@@ -8,6 +8,10 @@ import shutil
 from pathlib import Path
 
 from .descriptor import Descriptor
+from .java_emitter import (
+    Access, ArrayInit, Assign, BinOp, Call, CallStmt, Comment, Decl, If, Lit, Raw, Ref,
+    java_escape, render_statements,
+)
 from .render_model import RenderModel, as_render_model
 from .schema import generate_activity_xsd
 
@@ -91,8 +95,8 @@ def _literal(name: str) -> str:
     return re.sub(r"(?<!^)(?=[A-Z])", "_", name).upper()
 
 
-def _java_string(value: str) -> str:
-    return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t") + '"'
+def _cap(name: str) -> str:
+    return name[:1].upper() + name[1:]
 
 
 def _xml_escape(value: str) -> str:
@@ -111,45 +115,68 @@ def _properties_escape(value: str) -> str:
 
 def _advanced_defaults(a) -> str:
     lines = [f"{p.name}={p.default}" for p in a.advanced_properties]
-    if not lines:
-        return "null"
-    return _java_string("\n".join(lines))
+    return Lit("\n".join(lines)).render() if lines else Lit(None).render()
 
 
 def _model_helper_defaults(a) -> str:
     props = a.general_properties
     if not props:
-        return "// no properties declared"
-    return "\n".join(f'activity.set{p.name[:1].upper() + p.name[1:]}("{p.default}");' for p in props)
+        return render_statements([Comment("no properties declared")], level=2)
+    return render_statements(
+        [CallStmt(Call(Ref("activity"), f"set{_cap(p.name)}", [Lit(p.default)])) for p in props],
+        level=2,
+    )
 
 
 def _runtime_property_getter(a) -> str:
     props = a.general_properties
     if not props:
-        return "null"
-    return "activityConfig.get" + props[0].name[:1].upper() + props[0].name[1:] + "()"
+        return Lit(None).render()
+    return Call(Ref("activityConfig"), f"get{_cap(props[0].name)}", []).render()
 
 
 def _validator_property_block(a, palette_name: str) -> str:
     """Required-property checks for the validator; a TODO when none exist."""
     props = a.general_properties
     if not props:
-        return "\t// no general properties declared - add validation in begin-custom-code"
-    blocks = []
-    for prop in props:
-        camel = prop.name[:1].upper() + prop.name[1:]
-        blocks.append(
-            f'\t\tString {camel}Modul = context.getAttributeBindingPropertyName("{camel}");\n'
-            f'\t\tif ({camel}Modul == null || "".equals({camel}Modul)) {{\n'
-            f'\t\t    String {camel} = model.get{camel}();\n'
-            f'\t\t    if ({camel} == null || "".equals({camel})) {{\n'
-            f'\t\t        String message = ""; //$NON-NLS-1$\n'
-            f'\t\t        message = NLS.bind(Messages.PALETTE_PARAMETER_VALUE_INVALID, new String[] {{"{prop.label}"}});\n'
-            f'\t\t        context.createError(message, null, MessageCode.PARAMETER_NOT_SPECIFIED, {palette_name}Package.eINSTANCE.get{a.name}_{camel}());\n'
-            f'\t\t    }}\n'
-            f'\t\t}}'
+        return render_statements(
+            [Comment("no general properties declared - add validation in begin-custom-code")],
+            level=2,
         )
-    return "\n".join(blocks)
+    stmts = []
+    for prop in props:
+        camel = _cap(prop.name)
+        modul = f"{camel}Modul"
+        stmts += [
+            Decl("String", modul, Call(Ref("context"), "getAttributeBindingPropertyName", [Lit(camel)])),
+            If(
+                BinOp(BinOp(Ref(modul), "==", Lit(None)), "||",
+                      Call(Ref('""'), "equals", [Ref(modul)])),
+                then=(
+                    Decl("String", camel, Call(Ref("model"), f"get{camel}", [])),
+                    If(
+                        BinOp(BinOp(Ref(camel), "==", Lit(None)), "||",
+                              Call(Ref('""'), "equals", [Ref(camel)])),
+                        then=(
+                            Decl("String", "message", Lit("")),
+                            Raw("//$NON-NLS-1$"),
+                            Assign(Ref("message"), Call(Ref("NLS"), "bind", [
+                                Ref("Messages.PALETTE_PARAMETER_VALUE_INVALID"),
+                                ArrayInit((Lit(prop.label),), type="String"),
+                            ])),
+                            CallStmt(Call(Ref("context"), "createError", [
+                                Ref("message"),
+                                Lit(None),
+                                Ref("MessageCode.PARAMETER_NOT_SPECIFIED"),
+                                Call(Access(Ref(f"{palette_name}Package"), "eINSTANCE"),
+                                     f"get{a.name}_{camel}", []),
+                            ])),
+                        ),
+                    ),
+                ),
+            ),
+        ]
+    return render_statements(stmts, level=2)
 
 
 
@@ -159,7 +186,7 @@ def _validator_property_block(a, palette_name: str) -> str:
 def _escape_for_suffix(value: str, suffix: str) -> str:
     if suffix == ".java":
         # Java templates embed values inside string literals.
-        return value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+        return java_escape(value)
     if suffix in {".xml", ".ecore", ".genmodel", ".xsd", ".product", ".target"}:
         return _xml_escape(value)
     if suffix == ".mf":
@@ -188,9 +215,6 @@ def _subst(text: str, ctx: dict[str, str], *, suffix: str = "") -> str:
 
     return PLACEHOLDER.sub(repl, text)
 
-
-def _java_literal(value: str) -> str:
-    return _java_string(value)
 
 def _subst_path(path: Path, ctx: dict[str, str]) -> Path:
     return Path(*[_subst(part, ctx) for part in path.parts])

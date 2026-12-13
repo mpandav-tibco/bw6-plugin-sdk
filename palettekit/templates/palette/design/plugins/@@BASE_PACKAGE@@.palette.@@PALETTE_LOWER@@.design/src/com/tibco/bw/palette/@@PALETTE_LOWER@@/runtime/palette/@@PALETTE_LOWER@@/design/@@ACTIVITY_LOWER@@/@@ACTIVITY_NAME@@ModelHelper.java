@@ -12,7 +12,7 @@ public class @@ACTIVITY_NAME@@ModelHelper extends BWAbstractModelHelper {
     @Override
     public EObject createInstance() {
         @@ACTIVITY_NAME@@ activity = @@PALETTE_NAME@@Factory.eINSTANCE.create@@ACTIVITY_NAME@@();
-        @@MODEL_HELPER_DEFAULTS@@
+@@MODEL_HELPER_DEFAULTS@@
         activity.setAdvancedConfig(@@ADVANCED_DEFAULTS@@);
         return activity;
     }

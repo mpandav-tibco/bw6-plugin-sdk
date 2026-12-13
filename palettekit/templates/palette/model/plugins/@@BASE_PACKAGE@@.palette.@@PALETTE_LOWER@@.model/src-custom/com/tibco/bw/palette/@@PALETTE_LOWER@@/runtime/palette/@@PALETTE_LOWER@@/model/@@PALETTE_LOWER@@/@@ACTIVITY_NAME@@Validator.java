@@ -36,7 +36,7 @@ public class @@ACTIVITY_NAME@@Validator implements ActivityConfigurationValidato
 	public void validateBWActivityConfiguration(ActivityValidationContext context) {
 	    @@ACTIVITY_NAME@@ model = (@@ACTIVITY_NAME@@) context.getActivityConfigurationModel();    	
 		
-	    @@VALIDATOR_PROPERTY_BLOCK@@
+@@VALIDATOR_PROPERTY_BLOCK@@
 		// begin-custom-code
 		// add your own business code here
 		// end-custom-code

@@ -11,6 +11,11 @@ import shutil
 from pathlib import Path
 
 from .descriptor import Descriptor, SharedResource, Field
+from .java_emitter import (
+    Access, Assign, BinOp, Call, CallStmt, Cast, Catch, Class as JavaClass, Comment, Decl,
+    Field as JavaField, If, Interface as JavaInterface, JavaFile, Lit, Method, New,
+    Param, Raw, Ref, Return, Ternary, Try, java_escape, render_member, render_statements,
+)
 from .render_model import RenderModel, as_render_model, build_render_model
 
 JAVA_TYPE = {
@@ -46,7 +51,17 @@ DEFAULT_LITERAL = {
 
 
 def _jesc(s: str) -> str:
-    return str(s).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r")
+    return java_escape(str(s))
+
+
+def _jfield(type_: str, name: str, init=None, modifiers=("private",)) -> str:
+    """A field declaration line indented for a class body."""
+    return render_member(JavaField(type_, name, init=init, modifiers=modifiers), level=1)
+
+
+def _jstmt(*stmts, level: int = 2) -> str:
+    """A statement block indented for a method body."""
+    return render_statements(stmts, level=level)
 
 
 def _humanize(name: str) -> str:
@@ -498,51 +513,65 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
         setter = "set" + _cap(fname)
         dval = (f.default if getattr(f, "default", "") else "")
         if f.type in ("string", "password"):
-            val = f'"{dval}"' if dval else ('"http://localhost:8080"' if fname.lower() in ("baseurl", "url", "host", "endpoint") else '""')
-            setters.append(f'        connection.{setter}({val});')
+            val = dval or ("http://localhost:8080" if fname.lower() in ("baseurl", "url", "host", "endpoint") else "")
+            setters.append(CallStmt(Call(Ref("connection"), setter, [Lit(val)])))
         elif f.type in ("int","integer","short","long"):
             default = dval if dval else DEFAULT_LITERAL.get(f.type, "0")
             if fname.lower() == "timeout" and not dval: default = "30000"
-            setters.append(f'        connection.{setter}({default});')
+            setters.append(CallStmt(Call(Ref("connection"), setter, [Ref(default)])))
         elif f.type in ("boolean","bool"):
             dv = "true" if str(dval).lower() == "true" else "false"
-            setters.append(f'        connection.{setter}({dv});')
+            setters.append(CallStmt(Call(Ref("connection"), setter, [Ref(dv)])))
         elif f.type in ("float","double"):
-            setters.append(f'        connection.{setter}({dval or "0.0"});')
+            setters.append(CallStmt(Call(Ref("connection"), setter, [Ref(dval or "0.0")])))
         elif f.type == "decimal":
-            setters.append(f'        connection.{setter}(new java.math.BigDecimal("{dval or "0"}"));')
-    setters_s = "\n".join(setters) if setters else "        // no scalar defaults"
-    _write(wizard_dir / f"{name}Wizard.java", f'''package {wizard_pkg};
-
-import javax.xml.namespace.QName;
-import org.eclipse.emf.ecore.EObject;
-import {pkg}.{lower}.{name};
-import {pkg}.{lower}.{_cap(lower)}Factory;
-import com.tibco.bw.sharedresource.common.design.wizard.SharedResourceWizard;
-
-public class {name}Wizard extends SharedResourceWizard {{
-
-    public static final String TYPE_NAMESPACE = "{ns}";
-    public static final String FILE_EXTENSION = "{file_ext}";
-
-    @Override protected String getDefaultFilename() {{ return "{name}"; }}
-    @Override protected String getFileExtension() {{ return FILE_EXTENSION; }}
-
-    @Override
-    protected EObject createConfigurationModelInstance() {{
-        {name} connection = {_cap(lower)}Factory.eINSTANCE.create{name}();
-{setters_s}
-        return connection;
-    }}
-
-    @Override protected String getFirstPageTitle() {{ return "{r.display_name}"; }}
-    @Override protected String getFirstPageDescription() {{ return "Configure the {r.display_name} shared resource."; }}
-    @Override protected String getImagePath() {{ return "icons/obj16/{lower}.png"; }}
-    @Override protected String getHostPluginID() {{ return "{pkg}.design"; }}
-    @Override protected QName getType() {{ return new QName(TYPE_NAMESPACE, "{name}"); }}
-    @Override protected String getSRWizardTitle() {{ return "Create {r.display_name}"; }}
-}}
-''')
+            setters.append(CallStmt(Call(Ref("connection"), setter, [New("java.math.BigDecimal", [Lit(dval or "0")])])))
+    if not setters:
+        setters.append(Comment("no scalar defaults"))
+    _write(wizard_dir / f"{name}Wizard.java", JavaFile(
+        package=wizard_pkg,
+        imports=("javax.xml.namespace.QName",
+                 "org.eclipse.emf.ecore.EObject",
+                 f"{pkg}.{lower}.{name}",
+                 f"{pkg}.{lower}.{_cap(lower)}Factory",
+                 "com.tibco.bw.sharedresource.common.design.wizard.SharedResourceWizard"),
+        types=(JavaClass(
+            f"{name}Wizard", modifiers=("public",), extends="SharedResourceWizard",
+            members=(
+                JavaField("String", "TYPE_NAMESPACE", init=Lit(ns),
+                          modifiers=("public", "static", "final")),
+                JavaField("String", "FILE_EXTENSION", init=Lit(file_ext),
+                          modifiers=("public", "static", "final")),
+                Method("String", "getDefaultFilename", body=(Return(Lit(name)),),
+                       modifiers=("protected",), annotations=("Override",)),
+                Method("String", "getFileExtension", body=(Return(Ref("FILE_EXTENSION")),),
+                       modifiers=("protected",), annotations=("Override",)),
+                Method("EObject", "createConfigurationModelInstance",
+                       body=(Decl(name, "connection",
+                                  Call(Access(Ref(f"{_cap(lower)}Factory"), "eINSTANCE"),
+                                       f"create{name}", [])),
+                             *setters,
+                             Return(Ref("connection"))),
+                       modifiers=("protected",), annotations=("Override",)),
+                Method("String", "getFirstPageTitle", body=(Return(Lit(r.display_name)),),
+                       modifiers=("protected",), annotations=("Override",)),
+                Method("String", "getFirstPageDescription",
+                       body=(Return(Lit(f"Configure the {r.display_name} shared resource.")),),
+                       modifiers=("protected",), annotations=("Override",)),
+                Method("String", "getImagePath",
+                       body=(Return(Lit(f"icons/obj16/{lower}.png")),),
+                       modifiers=("protected",), annotations=("Override",)),
+                Method("String", "getHostPluginID", body=(Return(Lit(f"{pkg}.design")),),
+                       modifiers=("protected",), annotations=("Override",)),
+                Method("QName", "getType",
+                       body=(Return(New("QName", [Ref("TYPE_NAMESPACE"), Lit(name)])),),
+                       modifiers=("protected",), annotations=("Override",)),
+                Method("String", "getSRWizardTitle",
+                       body=(Return(Lit(f"Create {r.display_name}")),),
+                       modifiers=("protected",), annotations=("Override",)),
+            ),
+        ),),
+    ).render())
 
     # --- sections / editor generation (auto-registered) ---
     array_fields = [f for f in r.fields if f.type == "array" and f.fields]
@@ -603,22 +632,22 @@ public class {name}Wizard extends SharedResourceWizard {{
         {_gvar}Composite.setLayout(new org.eclipse.swt.layout.GridLayout(2, false));
         {_gvar}Section.setClient({_gvar}Composite);''')
                 create_parent = _gvar + 'Composite'
-            field_decls.append(f"    private org.eclipse.swt.widgets.Label {fname}Label;")
+            field_decls.append(_jfield("org.eclipse.swt.widgets.Label", f"{fname}Label"))
             if f.type in ("boolean", "bool"):
-                field_decls.append(f"    private com.tibco.bw.design.field.SRAttributeBindingField {fname}BindingField;")
-                field_decls.append(f"    private org.eclipse.swt.widgets.Composite {fname}Row;")
-                field_creates.append(f'        {fname}Row = BWFieldFactory.getInstance().createComposite(parent, 2);')
-                field_creates.append(f'        {fname}Row.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false, 2, 1));')
-                field_creates.append(f'        {fname}BindingField = com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory.createAttributeBindingCheckButton({fname}Row, "{_jesc(label)}", "{_jesc(tooltip)}");')
-                field_binds.append(f"        getBindingManager().bind({fname}BindingField, getInput(), {literal});")
+                field_decls.append(_jfield("com.tibco.bw.design.field.SRAttributeBindingField", f"{fname}BindingField"))
+                field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Row"))
+                field_creates.append(_jstmt(Assign(Ref(f"{fname}Row"), Call(Ref("BWFieldFactory.getInstance()"), "createComposite", [Ref("parent"), Lit(2)]))))
+                field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Row"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False), Lit(2), Lit(1)])]))))
+                field_creates.append(_jstmt(Assign(Ref(f"{fname}BindingField"), Call(Ref("com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory"), "createAttributeBindingCheckButton", [Ref(f"{fname}Row"), Lit(label), Lit(tooltip)]))))
+                field_binds.append(_jstmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(f"{fname}BindingField"), Ref("getInput()"), Ref(literal)]))))
                 ro_target = fname + "Row"
             elif f.type in ("int", "integer", "short", "long"):
-                field_decls.append(f"    private com.tibco.bw.design.field.SRAttributeBindingField {fname}BindingField;")
-                field_decls.append(f"    private org.eclipse.swt.widgets.Composite {fname}Row;")
-                field_creates.append(f'        {fname}Row = BWFieldFactory.getInstance().createComposite(parent, 2);')
-                field_creates.append(f'        {fname}Row.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false, 2, 1));')
-                field_creates.append(f'        {fname}BindingField = com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory.createAttributeBindingSpinner({fname}Row, "{_jesc(label)}", "{_jesc(tooltip)}", "");')
-                field_binds.append(f"        getBindingManager().bind({fname}BindingField, getInput(), {literal});")
+                field_decls.append(_jfield("com.tibco.bw.design.field.SRAttributeBindingField", f"{fname}BindingField"))
+                field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Row"))
+                field_creates.append(_jstmt(Assign(Ref(f"{fname}Row"), Call(Ref("BWFieldFactory.getInstance()"), "createComposite", [Ref("parent"), Lit(2)]))))
+                field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Row"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False), Lit(2), Lit(1)])]))))
+                field_creates.append(_jstmt(Assign(Ref(f"{fname}BindingField"), Call(Ref("com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory"), "createAttributeBindingSpinner", [Ref(f"{fname}Row"), Lit(label), Lit(tooltip), Lit("")]))))
+                field_binds.append(_jstmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(f"{fname}BindingField"), Ref("getInput()"), Ref(literal)]))))
                 _val = getattr(f, 'validation', None) or {}
                 _min, _max = _val.get('min'), _val.get('max')
                 if _min is not None or _max is not None:
@@ -628,14 +657,18 @@ public class {name}Wizard extends SharedResourceWizard {{
                     except (TypeError, ValueError):
                         _min_i = _max_i = None
                     if _min_i is not None or _max_i is not None:
-                        _setters = ""
+                        _body = [Decl("org.eclipse.swt.widgets.Spinner", "_spinner",
+                                      Cast("org.eclipse.swt.widgets.Spinner",
+                                           Call(Ref(f"{fname}BindingField.getControls()"), "get", [Lit(0)])))]
                         if _min_i is not None:
-                            _setters += f"            _spinner.setMinimum({_min_i});\n"
+                            _body.append(CallStmt(Call(Ref("_spinner"), "setMinimum", [Lit(_min_i)])))
                         if _max_i is not None:
-                            _setters += f"            _spinner.setMaximum({_max_i});\n"
-                        field_binds.append(f'''        if ({fname}BindingField.getControls().get(0) instanceof org.eclipse.swt.widgets.Spinner) {{
-            org.eclipse.swt.widgets.Spinner _spinner = (org.eclipse.swt.widgets.Spinner) {fname}BindingField.getControls().get(0);
-{_setters}        }}''')
+                            _body.append(CallStmt(Call(Ref("_spinner"), "setMaximum", [Lit(_max_i)])))
+                        field_binds.append(_jstmt(
+                            If(BinOp(Call(Ref(f"{fname}BindingField.getControls()"), "get", [Lit(0)]),
+                                     "instanceof", Ref("org.eclipse.swt.widgets.Spinner")),
+                               then=tuple(_body)),
+                        ))
                 ro_target = fname + "Row"
             elif getattr(f, 'resource_type', None):
                 rtype = str(getattr(f, 'resource_type'))
@@ -645,32 +678,34 @@ public class {name}Wizard extends SharedResourceWizard {{
                 else:
                     ns_r, local_r, prefix_r = rtype, rtype, rtype.lower()
                 qn_name = fname.upper() + '_QNAME'
-                field_decls.append(f'    protected static final javax.xml.namespace.QName {qn_name} = new javax.xml.namespace.QName("{_jesc(ns_r)}", "{_jesc(local_r)}", "{_jesc(prefix_r)}");')
+                field_decls.append(_jfield("javax.xml.namespace.QName", qn_name, init=New("javax.xml.namespace.QName", [Lit(ns_r), Lit(local_r), Lit(prefix_r)]), modifiers=("protected", "static", "final")))
                 prefix_name = _cap(fname)
                 extension = (getattr(f, 'resource_file_extension', '')
                              or local_r[:1].lower() + local_r[1:] + 'Resource')
-                field_decls.append(f"    private org.eclipse.swt.widgets.Composite {fname}Row;")
+                field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Row"))
                 if getattr(f, 'resource_viewer', 'resource') == 'identity':
-                    field_decls.append(f"    private com.tibco.bw.sharedresource.common.design.viewer.IdentityReferenceViewer {fname}Viewer;")
-                    field_creates.append(f"""        {fname}Row = BWFieldFactory.getInstance().createComposite(parent, 2);
-        {fname}Row.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false, 2, 1));
-        {fname}Viewer = com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory.createIdentityReferenceViewer(
-                toolkit, {fname}Row, "{_jesc(label)}", "{_jesc(tooltip)}", {qn_name}, "{_jesc(extension)}");""")
-                    field_binds.append(f"        bindIndentityReference({fname}Viewer, {qn_name});")
+                    field_decls.append(_jfield("com.tibco.bw.sharedresource.common.design.viewer.IdentityReferenceViewer", f"{fname}Viewer"))
+                    field_creates.append(_jstmt(
+                        Assign(Ref(f"{fname}Row"), Call(Ref("BWFieldFactory.getInstance()"), "createComposite", [Ref("parent"), Lit(2)])),
+                        CallStmt(Call(Ref(f"{fname}Row"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False), Lit(2), Lit(1)])])),
+                        Assign(Ref(f"{fname}Viewer"), Call(Ref("com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory"), "createIdentityReferenceViewer", [Ref("toolkit"), Ref(f"{fname}Row"), Lit(label), Lit(tooltip), Ref(qn_name), Lit(extension)])),
+                    ))
+                    field_binds.append(_jstmt(CallStmt(Call(None, "bindIndentityReference", [Ref(f"{fname}Viewer"), Ref(qn_name)]))))
                     ro_target = fname + "Row"
                 else:
-                    field_decls.append(f"    private org.eclipse.ui.forms.widgets.ImageHyperlink {fname}Link;")
-                    field_decls.append(f"    private org.eclipse.swt.widgets.Composite {fname}Control;")
-                    field_decls.append(f"    private com.tibco.bw.sharedresource.common.design.viewer.BWResourceReferenceViewer {fname}Viewer;")
-                    field_creates.append(f"""        {fname}Row = BWFieldFactory.getInstance().createComposite(parent, 2);
-        {fname}Row.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false, 2, 1));
-        {fname}Link = toolkit.createImageHyperlink({fname}Row, org.eclipse.swt.SWT.NONE);
-        {fname}Link.setText("{_jesc(label)}");
-        {fname}Link.setToolTipText("{_jesc(tooltip)}");
-        {fname}Control = BWFieldFactory.getInstance().createComposite({fname}Row, 2);
-        {fname}Viewer = com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory.createBWResourceReferenceViewer(
-                toolkit, {fname}Control, {fname}Link, "{prefix_name}", {qn_name}, "{_jesc(extension)}");""")
-                    field_binds.append(f'        bindBWNamedResourceReference({fname}Viewer, "{prefix_name}");')
+                    field_decls.append(_jfield("org.eclipse.ui.forms.widgets.ImageHyperlink", f"{fname}Link"))
+                    field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Control"))
+                    field_decls.append(_jfield("com.tibco.bw.sharedresource.common.design.viewer.BWResourceReferenceViewer", f"{fname}Viewer"))
+                    field_creates.append(_jstmt(
+                        Assign(Ref(f"{fname}Row"), Call(Ref("BWFieldFactory.getInstance()"), "createComposite", [Ref("parent"), Lit(2)])),
+                        CallStmt(Call(Ref(f"{fname}Row"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False), Lit(2), Lit(1)])])),
+                        Assign(Ref(f"{fname}Link"), Call(Ref("toolkit"), "createImageHyperlink", [Ref(f"{fname}Row"), Ref("org.eclipse.swt.SWT.NONE")])),
+                        CallStmt(Call(Ref(f"{fname}Link"), "setText", [Lit(label)])),
+                        CallStmt(Call(Ref(f"{fname}Link"), "setToolTipText", [Lit(tooltip)])),
+                        Assign(Ref(f"{fname}Control"), Call(Ref("BWFieldFactory.getInstance()"), "createComposite", [Ref(f"{fname}Row"), Lit(2)])),
+                        Assign(Ref(f"{fname}Viewer"), Call(Ref("com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory"), "createBWResourceReferenceViewer", [Ref("toolkit"), Ref(f"{fname}Control"), Ref(f"{fname}Link"), Lit(prefix_name), Ref(qn_name), Lit(extension)])),
+                    ))
+                    field_binds.append(_jstmt(CallStmt(Call(None, "bindBWNamedResourceReference", [Ref(f"{fname}Viewer"), Lit(prefix_name)]))))
                     ro_target = fname + "Row"
             elif getattr(f, 'control', None) == 'keyvalue':
                 _d, _c, _b, _m = _keyvalue_fragments(fname, literal, label, tooltip)
@@ -682,52 +717,62 @@ public class {name}Wizard extends SharedResourceWizard {{
             elif getattr(f, 'enum', None) and f.type == 'string':
                 enum_vals = list(getattr(f, 'enum', []) or [])
                 if modprop:
-                    field_decls.append(f"    private org.eclipse.swt.widgets.Composite {fname}Cell;")
-                    field_decls.append(f"    private org.eclipse.swt.custom.CCombo {fname}Combo;")
-                    field_decls.append(f"    private com.tibco.bw.design.field.SRAttributeBindingField {fname}BindingField;")
-                    field_creates.append(f"""        {fname}Label = BWFieldFactory.getInstance().createLabel(parent, "{_jesc(label)}", false);
-        {fname}Cell = new org.eclipse.swt.widgets.Composite(parent, org.eclipse.swt.SWT.NONE);
-        org.eclipse.swt.layout.GridLayout {fname}CellLayout = new org.eclipse.swt.layout.GridLayout(2, false);
-        {fname}CellLayout.marginWidth = 0; {fname}CellLayout.marginHeight = 0; {fname}CellLayout.horizontalSpacing = 0;
-        {fname}Cell.setLayout({fname}CellLayout);
-        {fname}Cell.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false));
-        {fname}Combo = new org.eclipse.swt.custom.CCombo({fname}Cell, org.eclipse.swt.SWT.BORDER | org.eclipse.swt.SWT.READ_ONLY);
-        {fname}Combo.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false));""")
+                    field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Cell"))
+                    field_decls.append(_jfield("org.eclipse.swt.custom.CCombo", f"{fname}Combo"))
+                    field_decls.append(_jfield("com.tibco.bw.design.field.SRAttributeBindingField", f"{fname}BindingField"))
+                    field_creates.append(_jstmt(
+                        Assign(Ref(f"{fname}Label"), Call(Ref("BWFieldFactory.getInstance()"), "createLabel", [Ref("parent"), Lit(label), Lit(False)])),
+                        Assign(Ref(f"{fname}Cell"), New("org.eclipse.swt.widgets.Composite", [Ref("parent"), Ref("org.eclipse.swt.SWT.NONE")])),
+                        Decl("org.eclipse.swt.layout.GridLayout", f"{fname}CellLayout", New("org.eclipse.swt.layout.GridLayout", [Lit(2), Lit(False)])),
+                        Assign(Access(Ref(f"{fname}CellLayout"), "marginWidth"), Lit(0)),
+                        Assign(Access(Ref(f"{fname}CellLayout"), "marginHeight"), Lit(0)),
+                        Assign(Access(Ref(f"{fname}CellLayout"), "horizontalSpacing"), Lit(0)),
+                        CallStmt(Call(Ref(f"{fname}Cell"), "setLayout", [Ref(f"{fname}CellLayout")])),
+                        CallStmt(Call(Ref(f"{fname}Cell"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False)])])),
+                        Assign(Ref(f"{fname}Combo"), New("org.eclipse.swt.custom.CCombo", [Ref(f"{fname}Cell"), BinOp(Ref("org.eclipse.swt.SWT.BORDER"), "|", Ref("org.eclipse.swt.SWT.READ_ONLY"))])),
+                        CallStmt(Call(Ref(f"{fname}Combo"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False)])])),
+                    ))
                     for ev in enum_vals:
-                        field_creates.append(f'        {fname}Combo.add("{_jesc(str(ev))}");')
+                        field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Combo"), "add", [Lit(str(ev))]))))
                     if tooltip:
-                        field_creates.append(f'        {fname}Combo.setToolTipText("{_jesc(tooltip)}");')
-                    field_creates.append(f'        {fname}BindingField = BWFieldFactory.getInstance().createSRAttributeBindingField({fname}Cell, {fname}Combo, com.tibco.bw.design.util.PropertyTypeQnameConstants.STRING_PRIMITIVE, {fname}Label);')
-                    field_creates.append(f'        {fname}BindingField.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.LEFT, org.eclipse.swt.SWT.CENTER, false, false));')
-                    field_binds.append(f"        getBindingManager().bind({fname}BindingField, getInput(), {literal});")
+                        field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Combo"), "setToolTipText", [Lit(tooltip)]))))
+                    field_creates.append(_jstmt(Assign(Ref(f"{fname}BindingField"), Call(Ref("BWFieldFactory.getInstance()"), "createSRAttributeBindingField", [Ref(f"{fname}Cell"), Ref(f"{fname}Combo"), Ref("com.tibco.bw.design.util.PropertyTypeQnameConstants.STRING_PRIMITIVE"), Ref(f"{fname}Label")]))))
+                    field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}BindingField"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.LEFT"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(False), Lit(False)])]))))
+                    field_binds.append(_jstmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(f"{fname}BindingField"), Ref("getInput()"), Ref(literal)]))))
                     ro_target = fname + "Cell"
                 else:
-                    field_decls.append(f"    private org.eclipse.swt.custom.CCombo {fname}Combo;")
-                    field_creates.append(f"""        {fname}Label = BWFieldFactory.getInstance().createLabel(parent, "{_jesc(label)}", false);
-        {fname}Combo = new org.eclipse.swt.custom.CCombo(parent, org.eclipse.swt.SWT.BORDER | org.eclipse.swt.SWT.READ_ONLY);
-        {fname}Combo.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false));""")
+                    field_decls.append(_jfield("org.eclipse.swt.custom.CCombo", f"{fname}Combo"))
+                    field_creates.append(_jstmt(
+                        Assign(Ref(f"{fname}Label"), Call(Ref("BWFieldFactory.getInstance()"), "createLabel", [Ref("parent"), Lit(label), Lit(False)])),
+                        Assign(Ref(f"{fname}Combo"), New("org.eclipse.swt.custom.CCombo", [Ref("parent"), BinOp(Ref("org.eclipse.swt.SWT.BORDER"), "|", Ref("org.eclipse.swt.SWT.READ_ONLY"))])),
+                        CallStmt(Call(Ref(f"{fname}Combo"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False)])])),
+                    ))
                     for ev in enum_vals:
-                        field_creates.append(f'        {fname}Combo.add("{_jesc(str(ev))}");')
+                        field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Combo"), "add", [Lit(str(ev))]))))
                     if tooltip:
-                        field_creates.append(f'        {fname}Combo.setToolTipText("{_jesc(tooltip)}");')
-                    field_binds.append(f"        getBindingManager().bind({fname}Combo, getInput(), {literal});")
+                        field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Combo"), "setToolTipText", [Lit(tooltip)]))))
+                    field_binds.append(_jstmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(f"{fname}Combo"), Ref("getInput()"), Ref(literal)]))))
                     ro_target = fname + "Combo"
             elif f.type == 'file' or getattr(f, 'control', None) == 'file':
-                field_decls.append(f"    private org.eclipse.swt.widgets.Composite {fname}Cell;")
-                field_decls.append(f"    private org.eclipse.swt.widgets.Text {fname}Text;")
+                field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Cell"))
+                field_decls.append(_jfield("org.eclipse.swt.widgets.Text", f"{fname}Text"))
                 if modprop:
-                    field_decls.append(f"    private com.tibco.bw.design.field.SRAttributeBindingField {fname}BindingField;")
-                field_creates.append(f"""        {fname}Label = BWFieldFactory.getInstance().createLabel(parent, "{_jesc(label)}", false);
-        {fname}Cell = new org.eclipse.swt.widgets.Composite(parent, org.eclipse.swt.SWT.NONE);
-        org.eclipse.swt.layout.GridLayout {fname}CellLayout = new org.eclipse.swt.layout.GridLayout({3 if modprop else 2}, false);
-        {fname}CellLayout.marginWidth = 0; {fname}CellLayout.marginHeight = 0; {fname}CellLayout.horizontalSpacing = 4;
-        {fname}Cell.setLayout({fname}CellLayout);
-        {fname}Cell.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false));
-        {fname}Text = new org.eclipse.swt.widgets.Text({fname}Cell, org.eclipse.swt.SWT.BORDER);
-        {fname}Text.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false));""")
+                    field_decls.append(_jfield("com.tibco.bw.design.field.SRAttributeBindingField", f"{fname}BindingField"))
+                field_creates.append(_jstmt(
+                    Assign(Ref(f"{fname}Label"), Call(Ref("BWFieldFactory.getInstance()"), "createLabel", [Ref("parent"), Lit(label), Lit(False)])),
+                    Assign(Ref(f"{fname}Cell"), New("org.eclipse.swt.widgets.Composite", [Ref("parent"), Ref("org.eclipse.swt.SWT.NONE")])),
+                    Decl("org.eclipse.swt.layout.GridLayout", f"{fname}CellLayout", New("org.eclipse.swt.layout.GridLayout", [Lit(3 if modprop else 2), Lit(False)])),
+                    Assign(Access(Ref(f"{fname}CellLayout"), "marginWidth"), Lit(0)),
+                    Assign(Access(Ref(f"{fname}CellLayout"), "marginHeight"), Lit(0)),
+                    Assign(Access(Ref(f"{fname}CellLayout"), "horizontalSpacing"), Lit(4)),
+                    CallStmt(Call(Ref(f"{fname}Cell"), "setLayout", [Ref(f"{fname}CellLayout")])),
+                    CallStmt(Call(Ref(f"{fname}Cell"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False)])])),
+                    Assign(Ref(f"{fname}Text"), New("org.eclipse.swt.widgets.Text", [Ref(f"{fname}Cell"), Ref("org.eclipse.swt.SWT.BORDER")])),
+                    CallStmt(Call(Ref(f"{fname}Text"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False)])])),
+                ))
                 if modprop:
-                    field_creates.append(f'        {fname}BindingField = BWFieldFactory.getInstance().createSRAttributeBindingField({fname}Cell, {fname}Text, com.tibco.bw.design.util.PropertyTypeQnameConstants.STRING_PRIMITIVE, {fname}Label);')
-                    field_creates.append(f'        {fname}BindingField.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.LEFT, org.eclipse.swt.SWT.CENTER, false, false));')
+                    field_creates.append(_jstmt(Assign(Ref(f"{fname}BindingField"), Call(Ref("BWFieldFactory.getInstance()"), "createSRAttributeBindingField", [Ref(f"{fname}Cell"), Ref(f"{fname}Text"), Ref("com.tibco.bw.design.util.PropertyTypeQnameConstants.STRING_PRIMITIVE"), Ref(f"{fname}Label")]))))
+                    field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}BindingField"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.LEFT"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(False), Lit(False)])]))))
                 field_creates.append(f"""        org.eclipse.swt.widgets.Button {fname}Browse = toolkit.createButton({fname}Cell, "Browse...", org.eclipse.swt.SWT.PUSH);
         {fname}Browse.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() {{
             @Override public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) {{
@@ -737,17 +782,17 @@ public class {name}Wizard extends SharedResourceWizard {{
             }}
         }});""")
                 if tooltip:
-                    field_creates.append(f'        {fname}Text.setToolTipText("{_jesc(tooltip)}");')
-                field_binds.append(f"        getBindingManager().bind({fname}{'BindingField' if modprop else 'Text'}, getInput(), {literal});")
+                    field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Text"), "setToolTipText", [Lit(tooltip)]))))
+                field_binds.append(_jstmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(f"{fname}{'BindingField' if modprop else 'Text'}"), Ref("getInput()"), Ref(literal)]))))
                 ro_target = fname + "Cell"
             else:
-                field_decls.append(f"    private com.tibco.bw.design.field.SRAttributeBindingField {fname}BindingField;")
-                field_decls.append(f"    private org.eclipse.swt.widgets.Composite {fname}Row;")
+                field_decls.append(_jfield("com.tibco.bw.design.field.SRAttributeBindingField", f"{fname}BindingField"))
+                field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Row"))
                 helper = 'createAttributeBindingPasswordText' if f.type == 'password' else 'createAttributeBindingText'
-                field_creates.append(f'        {fname}Row = BWFieldFactory.getInstance().createComposite(parent, 2);')
-                field_creates.append(f'        {fname}Row.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false, 2, 1));')
-                field_creates.append(f'        {fname}BindingField = com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory.{helper}({fname}Row, "{_jesc(label)}", "{_jesc(tooltip)}");')
-                field_binds.append(f"        getBindingManager().bind({fname}BindingField, getInput(), {literal});")
+                field_creates.append(_jstmt(Assign(Ref(f"{fname}Row"), Call(Ref("BWFieldFactory.getInstance()"), "createComposite", [Ref("parent"), Lit(2)]))))
+                field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Row"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False), Lit(2), Lit(1)])]))))
+                field_creates.append(_jstmt(Assign(Ref(f"{fname}BindingField"), Call(Ref("com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory"), helper, [Ref(f"{fname}Row"), Lit(label), Lit(tooltip)]))))
+                field_binds.append(_jstmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(f"{fname}BindingField"), Ref("getInput()"), Ref(literal)]))))
                 ro_target = fname + "Row"
                 _val = getattr(f, 'validation', None) or {}
                 if _val.get('regex'):
@@ -764,10 +809,16 @@ public class {name}Wizard extends SharedResourceWizard {{
             }});
         }}''')
                 if getattr(f, 'placeholder', ''):
-                    field_creates.append(f'        if ({fname}BindingField.getControls().get(0) instanceof org.eclipse.swt.widgets.Text) {{ ((org.eclipse.swt.widgets.Text){fname}BindingField.getControls().get(0)).setMessage("{_jesc(f.placeholder)}"); }}')
+                    _text_control = Cast("org.eclipse.swt.widgets.Text",
+                                         Call(Ref(f"{fname}BindingField.getControls()"), "get", [Lit(0)]))
+                    field_creates.append(_jstmt(
+                        If(BinOp(Call(Ref(f"{fname}BindingField.getControls()"), "get", [Lit(0)]),
+                                 "instanceof", Ref("org.eclipse.swt.widgets.Text")),
+                           then=(CallStmt(Call(_text_control, "setMessage", [Lit(f.placeholder)])),)),
+                    ))
             # read-only controls are disabled after creation (value still binds and saves)
             if getattr(f, 'read_only', False) and ro_target:
-                field_binds.append(f"        setEnabledRecursive({ro_target}, false);")
+                field_binds.append(_jstmt(CallStmt(Call(None, "setEnabledRecursive", [Ref(ro_target), Lit(False)]))))
                 needs_enable_helper = True
             if group_prefix:
                 field_creates[create_start:create_start] = group_prefix
@@ -961,37 +1012,33 @@ public class {name}Wizard extends SharedResourceWizard {{
         binds_s = ("\n".join(field_binds) if field_binds else "        // no bindings") + vis_hook + vis_listener
         section_label = sec_name if sec_name else "General"
 
-        _write(section_dir / f"{class_name}.java", f"""package {section_pkg};
-
-import com.tibco.bw.design.field.BWFieldFactory;
-import com.tibco.bw.sharedresource.common.design.sr.AbstractBWSharedResourceSection;
-import org.eclipse.ui.forms.widgets.FormToolkit;
-import org.eclipse.swt.widgets.Composite;
-
-import {pkg}.{lower}.{_cap(lower)}Package;
-
-public class {class_name} extends AbstractBWSharedResourceSection {{
-
-{decls_s}
-    private org.eclipse.swt.widgets.Composite parentComposite;
-
-    @Override
-    public String getSectionHeaderLabel() {{
-        return "{_jesc(section_label)}";
-    }}
-
-    @Override
-    protected void createChildControl(FormToolkit toolkit, Composite parent) {{
-        parentComposite = parent;
-{creates_s}
-    }}
-
-    @Override
-    protected void initBindings() {{
-{binds_s}
-    }}{vis_method}{extra_methods}
-}}
-""")
+        trailing = (vis_method + extra_methods).strip("\n")
+        members = [
+            Raw(decls_s, indent=False),
+            JavaField("org.eclipse.swt.widgets.Composite", "parentComposite", modifiers=("private",)),
+            Method("String", "getSectionHeaderLabel", body=(Return(Lit(section_label)),),
+                   modifiers=("public",), annotations=("Override",)),
+            Method("void", "createChildControl",
+                   params=(Param("FormToolkit", "toolkit"), Param("Composite", "parent")),
+                   body=(Assign(Ref("parentComposite"), Ref("parent")),
+                         Raw(creates_s, indent=False)),
+                   modifiers=("protected",), annotations=("Override",)),
+            Method("void", "initBindings", body=(Raw(binds_s, indent=False),),
+                   modifiers=("protected",), annotations=("Override",)),
+        ]
+        if trailing:
+            members.append(Raw(trailing, indent=False))
+        _write(section_dir / f"{class_name}.java", JavaFile(
+            package=section_pkg,
+            imports=("com.tibco.bw.design.field.BWFieldFactory",
+                     "com.tibco.bw.sharedresource.common.design.sr.AbstractBWSharedResourceSection",
+                     "org.eclipse.ui.forms.widgets.FormToolkit",
+                     "org.eclipse.swt.widgets.Composite",
+                     f"{pkg}.{lower}.{_cap(lower)}Package"),
+            types=(JavaClass(class_name, modifiers=("public",),
+                             extends="AbstractBWSharedResourceSection",
+                             members=tuple(members)),),
+        ).render())
 
     # table sections for array-of-objects
     table_section_classes = []
@@ -1009,33 +1056,62 @@ public class {class_name} extends AbstractBWSharedResourceSection {{
         editor_creates = []
         for i, cf in enumerate(cols):
             meta = col_meta.get(cf.name, {})
-            col_label = _jesc(str(meta.get('label') or _label(cf)))
+            col_label = str(meta.get('label') or _label(cf))
             col_width = int(meta.get('width', 150) or 150)
             editor = str(meta.get('editor', 'text')).lower()
-            col_consts.append(f'    private static final String COL_{_literal(cf.name)} = "{col_label}";')
-            col_creates.append(f'''        org.eclipse.swt.widgets.TableColumn c{i} = new org.eclipse.swt.widgets.TableColumn(table, org.eclipse.swt.SWT.LEFT);
-        c{i}.setText(COL_{_literal(cf.name)});
-        c{i}.setWidth({col_width});''')
+            col_name = _literal(cf.name)
+            col_consts.append(render_member(
+                JavaField("String", f"COL_{col_name}", init=Lit(col_label),
+                          modifiers=("private", "static", "final")), level=1))
+            col_creates.append(_jstmt(
+                Decl("org.eclipse.swt.widgets.TableColumn", f"c{i}",
+                     New("org.eclipse.swt.widgets.TableColumn", [Ref("table"), Ref("org.eclipse.swt.SWT.LEFT")])),
+                CallStmt(Call(Ref(f"c{i}"), "setText", [Ref(f"COL_{col_name}")])),
+                CallStmt(Call(Ref(f"c{i}"), "setWidth", [Lit(col_width)])),
+            ))
             getter = ("is" if cf.type in ("boolean", "bool") else "get") + _cap(cf.name)
             setter = "set" + _cap(cf.name)
+            getter_call = Call(Ref("item"), getter, [])
+            column = BinOp(Ref("columnIndex"), "==", Lit(i))
             if cf.type in ("boolean", "bool"):
-                col_label_cases.append(f'''                    if (columnIndex == {i}) return String.valueOf(item.{getter}());''')
+                col_label_cases.append(_jstmt(
+                    If(column, then=(Return(Call(Ref("String"), "valueOf", [getter_call])),)), level=5))
             else:
-                col_label_cases.append(f'''                    if (columnIndex == {i}) return item.{getter}() == null ? "" : String.valueOf(item.{getter}());''')
+                col_label_cases.append(_jstmt(
+                    If(column, then=(Return(Ternary(BinOp(getter_call, "==", Lit(None)), Lit(""),
+                                                   Call(Ref("String"), "valueOf", [getter_call]))),)), level=5))
             if editor == 'checkbox':
-                col_value_cases.append(f'''                    if (columnIndex == {i}) return Boolean.valueOf(item.{getter}());''')
-                editor_creates.append(f'        editors[{i}] = new org.eclipse.jface.viewers.CheckboxCellEditor(table);')
+                col_value_cases.append(_jstmt(
+                    If(column, then=(Return(Call(Ref("Boolean"), "valueOf", [getter_call])),)), level=5))
+                editor_creates.append(_jstmt(
+                    Assign(Ref(f"editors[{i}]"), New("org.eclipse.jface.viewers.CheckboxCellEditor", [Ref("table")]))))
             elif cf.type in ("boolean", "bool"):
-                col_value_cases.append(f'''                    if (columnIndex == {i}) return Boolean.valueOf(item.{getter}());''')
+                col_value_cases.append(_jstmt(
+                    If(column, then=(Return(Call(Ref("Boolean"), "valueOf", [getter_call])),)), level=5))
             else:
-                col_value_cases.append(f'''                    if (columnIndex == {i}) return item.{getter}() == null ? "" : String.valueOf(item.{getter}());''')
-                editor_creates.append(f'        editors[{i}] = new org.eclipse.jface.viewers.TextCellEditor(table);')
+                col_value_cases.append(_jstmt(
+                    If(column, then=(Return(Ternary(BinOp(getter_call, "==", Lit(None)), Lit(""),
+                                                   Call(Ref("String"), "valueOf", [getter_call]))),)), level=5))
+                editor_creates.append(_jstmt(
+                    Assign(Ref(f"editors[{i}]"), New("org.eclipse.jface.viewers.TextCellEditor", [Ref("table")]))))
             if cf.type in ("int","integer","short","long"):
-                col_set_cases.append(f'''                    if (columnIndex == {i}) {{ try {{ item.{setter}(Integer.parseInt(value)); }} catch (Exception e) {{ item.{setter}(0); }} }}''')
+                col_set_cases.append(_jstmt(
+                    If(column, then=(
+                        Try(
+                            body=(CallStmt(Call(Ref("item"), setter,
+                                               [Call(Ref("Integer"), "parseInt", [Ref("value")])])),),
+                            catches=(Catch("Exception e",
+                                           (CallStmt(Call(Ref("item"), setter, [Lit(0)])),)),),
+                        ),
+                    )), level=5))
             elif cf.type in ("boolean","bool"):
-                col_set_cases.append(f'''                    if (columnIndex == {i}) item.{setter}(Boolean.parseBoolean(value));''')
+                col_set_cases.append(_jstmt(
+                    If(column, then=(CallStmt(Call(Ref("item"), setter,
+                                                  [Call(Ref("Boolean"), "parseBoolean", [Ref("value")])])),)),
+                    level=5))
             else:
-                col_set_cases.append(f'''                    if (columnIndex == {i}) item.{setter}(value);''')
+                col_set_cases.append(_jstmt(
+                    If(column, then=(CallStmt(Call(Ref("item"), setter, [Ref("value")])),)), level=5))
         cols_s = "\n".join(col_consts)
         col_create_s = "\n".join(col_creates)
         col_label_s = "\n".join(col_label_cases)
@@ -1199,56 +1275,49 @@ public class {ts_name} extends AbstractBWSharedResourceSection {{
 ''')
 
     # page
-    section_adds = []
-    for sc in scalar_section_classes:
-        section_adds.append(f"        addSectionControl(body, new {sc}());")
-    for ts in table_section_classes:
-        section_adds.append(f"        addSectionControl(body, new {ts}());")
-    section_adds_s = "\n".join(section_adds)
-    _write(section_dir / f"{name}Page.java", f'''package {section_pkg};
-
-import org.eclipse.swt.widgets.Composite;
-import org.eclipse.ui.forms.editor.FormEditor;
-import com.tibco.bw.sharedresource.common.design.sr.AbstractBWSharedResourceFormPage;
-
-public class {name}Page extends AbstractBWSharedResourceFormPage {{
-
-    public {name}Page(FormEditor editor) {{
-        super(editor, "{lower}.main", "{_jesc(r.display_name)}");
-    }}
-
-    @Override
-    protected void addSections(Composite body) {{
-{section_adds_s}
-    }}
-
-    @Override
-    public String getSharedResourcePageHeader() {{
-        return "{_jesc(r.display_name)}";
-    }}
-}}
-''')
+    section_adds = tuple(
+        CallStmt(Call(None, "addSectionControl", [Ref("body"), New(sc)]))
+        for sc in (*scalar_section_classes, *table_section_classes)
+    )
+    _write(section_dir / f"{name}Page.java", JavaFile(
+        package=section_pkg,
+        imports=("org.eclipse.swt.widgets.Composite",
+                 "org.eclipse.ui.forms.editor.FormEditor",
+                 "com.tibco.bw.sharedresource.common.design.sr.AbstractBWSharedResourceFormPage"),
+        types=(JavaClass(
+            f"{name}Page", modifiers=("public",), extends="AbstractBWSharedResourceFormPage",
+            members=(
+                Method(None, f"{name}Page", params=(Param("FormEditor", "editor"),),
+                       body=(CallStmt(Call(None, "super", [
+                           Ref("editor"), Lit(f"{lower}.main"), Lit(r.display_name)])),),
+                       modifiers=("public",)),
+                Method("void", "addSections", params=(Param("Composite", "body"),),
+                       body=section_adds, modifiers=("protected",), annotations=("Override",)),
+                Method("String", "getSharedResourcePageHeader",
+                       body=(Return(Lit(r.display_name)),),
+                       modifiers=("public",), annotations=("Override",)),
+            ),
+        ),),
+    ).render())
 
     # editor
     editor_class = f"{editor_pkg}.{name}Editor"
-    _write(editor_dir / f"{name}Editor.java", f'''package {editor_pkg};
-
-import org.eclipse.ui.PartInitException;
-import com.tibco.bw.sharedresource.common.design.forms.AbstractSREditor;
-import {section_pkg}.{name}Page;
-
-public class {name}Editor extends AbstractSREditor {{
-
-    @Override
-    protected void addPages() {{
-        try {{
-            addPage(new {name}Page(this));
-        }} catch (PartInitException e) {{
-            throw new RuntimeException(e);
-        }}
-    }}
-}}
-''')
+    _write(editor_dir / f"{name}Editor.java", JavaFile(
+        package=editor_pkg,
+        imports=("org.eclipse.ui.PartInitException",
+                 "com.tibco.bw.sharedresource.common.design.forms.AbstractSREditor",
+                 f"{section_pkg}.{name}Page"),
+        types=(JavaClass(
+            f"{name}Editor", modifiers=("public",), extends="AbstractSREditor",
+            members=(
+                Method("void", "addPages", modifiers=("protected",), annotations=("Override",),
+                       body=(Try(
+                           body=(CallStmt(Call(None, "addPage", [New(f"{name}Page", [Ref("this")])])),),
+                           catches=(Catch("PartInitException e", (Raw("throw new RuntimeException(e);"),)),),
+                       ),)),
+            ),
+        ),),
+    ).render())
 
     _write(proj / "plugin.xml", f'''<?xml version="1.0" encoding="UTF-8"?>
 <?eclipse version="3.0"?>
@@ -1429,136 +1498,182 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
     factory = f"{name}ResourceFactory"
 
     # interface
-    methods = []
-    for fname, f in _flatten_fields(r.fields):
-        methods.append(f"    {JAVA_TYPE[f.type]} get{_cap(fname)}();")
-    _write(rdir / f"{iface}.java", f'''package {runtime_pkg};
-
-public interface {iface} {{
-{chr(10).join(methods)}
-}}
-''')
+    methods = tuple(
+        Method(JAVA_TYPE[f.type], f"get{_cap(fname)}", body=None)
+        for fname, f in _flatten_fields(r.fields)
+    )
+    _write(rdir / f"{iface}.java", JavaFile(
+        package=runtime_pkg,
+        types=(JavaInterface(iface, members=methods),),
+    ).render())
 
     # impl
+    impl_fields = []
     ctor_assigns = []
     getters = []
-    fields_decl = []
     to_string_parts = []
     for fname, f in _flatten_fields(r.fields):
         jt = JAVA_TYPE[f.type]
-        fields_decl.append(f"    private final {jt} {fname};")
+        impl_fields.append(JavaField(jt, fname, modifiers=("private", "final")))
         if f.type in ("string", "password"):
             dval = (f.default if getattr(f, "default", "") else "")
-            ctor_assigns.append(f'        this.{fname} = string(config, "{fname}", "{dval}");')
+            ctor_assigns.append(Assign(Ref(f"this.{fname}"), Call(None, "string", [Ref("config"), Lit(fname), Lit(dval)])))
         elif f.type in ("int","integer","short","long"):
             dval = (f.default if getattr(f, "default", "") else "0")
-            ctor_assigns.append(f'        this.{fname} = integer(config, "{fname}", {dval});')
+            ctor_assigns.append(Assign(Ref(f"this.{fname}"), Call(None, "integer", [Ref("config"), Lit(fname), Ref(str(dval))])))
         elif f.type in ("boolean","bool"):
             dval = "true" if str(getattr(f, "default", "")).lower() == "true" else "false"
-            ctor_assigns.append(f'        this.{fname} = bool(config, "{fname}", {dval});')
+            ctor_assigns.append(Assign(Ref(f"this.{fname}"), Call(None, "bool", [Ref("config"), Lit(fname), Ref(dval)])))
         elif f.type in ("float","double"):
             dval = (f.default if getattr(f, "default", "") else "0.0")
-            ctor_assigns.append(f'        this.{fname} = decimal(config, "{fname}", {dval});')
+            ctor_assigns.append(Assign(Ref(f"this.{fname}"), Call(None, "decimal", [Ref("config"), Lit(fname), Ref(str(dval))])))
         elif f.type == "decimal":
             dval = (f.default if getattr(f, "default", "") else "0")
-            ctor_assigns.append(f'        this.{fname} = bd(config, "{fname}", "{dval}");')
-        getters.append(f"    @Override public {jt} get{_cap(fname)}() {{ return {fname}; }}")
+            ctor_assigns.append(Assign(Ref(f"this.{fname}"), Call(None, "bd", [Ref("config"), Lit(fname), Lit(dval)])))
+        getters.append(Method(jt, f"get{_cap(fname)}", body=(Return(Ref(fname)),),
+                              modifiers=("public",), annotations=("Override",)))
         if f.type != "password" and fname.lower() not in ("password","apikey","secret","token","authorization"):
-            to_string_parts.append(f'{fname}=" + {fname} + "')
-    to_string = f'"{name} [' + ', '.join(to_string_parts) + ']"' if to_string_parts else f'"{name}"'
+            to_string_parts.append(fname)
 
-    _write(rdir / f"{impl}.java", f'''package {runtime_pkg};
+    if to_string_parts:
+        to_string = Lit(f"{name} [")
+        for i, part in enumerate(to_string_parts):
+            if i:
+                to_string = BinOp(to_string, "+", Lit(", "))
+            to_string = BinOp(to_string, "+", BinOp(Lit(f"{part}="), "+", Ref(part)))
+        to_string = BinOp(to_string, "+", Lit("]"))
+    else:
+        to_string = Lit(name)
 
-import java.util.Map;
-import com.tibco.bw.sharedresource.runtime.configuration.SharedResourceContext;
+    map_param = Param("Map<String, ?>", "config")
+    helpers = (
+        Method("String", "string",
+               params=(map_param, Param("String", "key"), Param("String", "fallback")),
+               body=(
+                   Decl("Object", "value",
+                        Ternary(BinOp(Ref("config"), "==", Lit(None)), Lit(None),
+                                Call(Ref("config"), "get", [Ref("key")]))),
+                   Return(Ternary(BinOp(Ref("value"), "==", Lit(None)), Ref("fallback"),
+                                  Call(Ref("String"), "valueOf", [Ref("value")]))),
+               ),
+               modifiers=("private", "static")),
+        Method("int", "integer",
+               params=(map_param, Param("String", "key"), Param("int", "fallback")),
+               body=(
+                   Try(
+                       body=(Return(Call(Ref("Integer"), "parseInt", [
+                           Call(None, "string", [Ref("config"), Ref("key"),
+                                                 Call(Ref("String"), "valueOf", [Ref("fallback")])])])),),
+                       catches=(Catch("NumberFormatException e", (Return(Ref("fallback")),)),),
+                   ),
+               ),
+               modifiers=("private", "static")),
+        Method("boolean", "bool",
+               params=(map_param, Param("String", "key"), Param("boolean", "fallback")),
+               body=(
+                   Decl("Object", "value",
+                        Ternary(BinOp(Ref("config"), "==", Lit(None)), Lit(None),
+                                Call(Ref("config"), "get", [Ref("key")]))),
+                   If(BinOp(Ref("value"), "==", Lit(None)), then=(Return(Ref("fallback")),)),
+                   Return(Call(Ref("Boolean"), "parseBoolean",
+                               [Call(Ref("String"), "valueOf", [Ref("value")])])),
+               ),
+               modifiers=("private", "static")),
+        Method("double", "decimal",
+               params=(map_param, Param("String", "key"), Param("double", "fallback")),
+               body=(
+                   Try(
+                       body=(Return(Call(Ref("Double"), "parseDouble", [
+                           Call(None, "string", [Ref("config"), Ref("key"),
+                                                 Call(Ref("String"), "valueOf", [Ref("fallback")])])])),),
+                       catches=(Catch("NumberFormatException e", (Return(Ref("fallback")),)),),
+                   ),
+               ),
+               modifiers=("private", "static")),
+        Method("java.math.BigDecimal", "bd",
+               params=(map_param, Param("String", "key")),
+               body=(
+                   Try(
+                       body=(Return(New("java.math.BigDecimal", [
+                           Call(None, "string", [Ref("config"), Ref("key"), Lit("0")])])),),
+                       catches=(Catch("NumberFormatException e",
+                                      (Return(Ref("java.math.BigDecimal.ZERO")),)),),
+                   ),
+               ),
+               modifiers=("private", "static")),
+    )
 
-public class {impl} implements {iface} {{
-
-{chr(10).join(fields_decl)}
-
-    public {impl}(SharedResourceContext context) {{
-        Map<String, ?> config = context.getSharedResourceConfiguration();
-{chr(10).join(ctor_assigns)}
-    }}
-
-    private static String string(Map<String, ?> config, String key, String fallback) {{
-        Object value = config == null ? null : config.get(key);
-        return value == null ? fallback : String.valueOf(value);
-    }}
-    private static int integer(Map<String, ?> config, String key, int fallback) {{
-        try {{ return Integer.parseInt(string(config, key, String.valueOf(fallback))); }}
-        catch (NumberFormatException e) {{ return fallback; }}
-    }}
-    private static boolean bool(Map<String, ?> config, String key, boolean fallback) {{
-        Object value = config == null ? null : config.get(key);
-        if (value == null) return fallback;
-        return Boolean.parseBoolean(String.valueOf(value));
-    }}
-    private static double decimal(Map<String, ?> config, String key, double fallback) {{
-        try {{ return Double.parseDouble(string(config, key, String.valueOf(fallback))); }}
-        catch (NumberFormatException e) {{ return fallback; }}
-    }}
-    private static java.math.BigDecimal bd(Map<String, ?> config, String key) {{
-        try {{ return new java.math.BigDecimal(string(config, key, "0")); }}
-        catch (NumberFormatException e) {{ return java.math.BigDecimal.ZERO; }}
-    }}
-
-{chr(10).join(getters)}
-
-    @Override
-    public String toString() {{
-        return {to_string};
-    }}
-}}
-''')
+    ctor = Method(None, impl, params=(Param("SharedResourceContext", "context"),),
+                  body=(Decl("Map<String, ?>", "config",
+                             Call(Ref("context"), "getSharedResourceConfiguration", [])),
+                        *ctor_assigns),
+                  modifiers=("public",))
+    to_string_method = Method("String", "toString", body=(Return(to_string),),
+                              modifiers=("public",), annotations=("Override",))
+    _write(rdir / f"{impl}.java", JavaFile(
+        package=runtime_pkg,
+        imports=("java.util.Map",
+                 "com.tibco.bw.sharedresource.runtime.configuration.SharedResourceContext"),
+        types=(JavaClass(impl, modifiers=("public",), implements=(iface,),
+                         members=(*impl_fields, ctor, *helpers, *getters, to_string_method)),),
+    ).render())
 
     # factory
-    _write(rdir / f"{factory}.java", f'''package {runtime_pkg};
-
-import java.util.Dictionary;
-import java.util.Hashtable;
-import org.osgi.framework.BundleContext;
-import org.osgi.framework.FrameworkUtil;
-import org.osgi.framework.ServiceRegistration;
-import com.tibco.bw.sharedresource.runtime.ResourceDependencyHandler;
-import com.tibco.bw.sharedresource.runtime.configuration.SharedResourceContext;
-import com.tibco.bw.sharedresource.runtime.configuration.SharedResourceFactory;
-import com.tibco.bw.sharedresource.runtime.configuration.SharedResourceLifeCycleFault;
-
-public class {factory} implements SharedResourceFactory {{
-
-    static final String RESOURCE_TYPE = "{{{ns}}}{name}";
-    private ServiceRegistration<?> registration;
-
-    @Override
-    public String getName() {{ return "{name}"; }}
-
-    @Override
-    public ResourceDependencyHandler create(SharedResourceContext context) throws SharedResourceLifeCycleFault {{
-        {iface} resource = new {impl}(context);
-        BundleContext bundleContext = FrameworkUtil.getBundle({factory}.class).getBundleContext();
-        Dictionary<String, Object> properties = new Hashtable<String, Object>();
-        properties.put("resource.type", RESOURCE_TYPE);
-        properties.put("resource.name", context.getSharedResourceName());
-        registration = bundleContext.registerService({iface}.class.getName(), resource, properties);
-        return context.getDependencyHandler();
-    }}
-
-    @Override public void start(SharedResourceContext context) throws SharedResourceLifeCycleFault {{ }}
-    @Override public void stop(SharedResourceContext context) throws SharedResourceLifeCycleFault {{ }}
-    @Override
-    public ResourceDependencyHandler update(SharedResourceContext context) throws SharedResourceLifeCycleFault {{
-        return context.getDependencyHandler();
-    }}
-    @Override
-    public void delete(SharedResourceContext context) throws SharedResourceLifeCycleFault {{
-        if (registration != null) {{
-            registration.unregister();
-            registration = null;
-        }}
-    }}
-}}
-''')
+    fault = "SharedResourceLifeCycleFault"
+    context_param = Param("SharedResourceContext", "context")
+    _write(rdir / f"{factory}.java", JavaFile(
+        package=runtime_pkg,
+        imports=("java.util.Dictionary", "java.util.Hashtable",
+                 "org.osgi.framework.BundleContext", "org.osgi.framework.FrameworkUtil",
+                 "org.osgi.framework.ServiceRegistration",
+                 "com.tibco.bw.sharedresource.runtime.ResourceDependencyHandler",
+                 "com.tibco.bw.sharedresource.runtime.configuration.SharedResourceContext",
+                 "com.tibco.bw.sharedresource.runtime.configuration.SharedResourceFactory",
+                 f"com.tibco.bw.sharedresource.runtime.configuration.{fault}"),
+        types=(JavaClass(
+            factory, modifiers=("public",), implements=("SharedResourceFactory",),
+            members=(
+                JavaField("String", "RESOURCE_TYPE", init=Lit(f"{{{ns}}}{name}"),
+                          modifiers=("static", "final")),
+                JavaField("ServiceRegistration<?>", "registration", modifiers=("private",)),
+                Method("String", "getName", body=(Return(Lit(name)),),
+                       modifiers=("public",), annotations=("Override",)),
+                Method("ResourceDependencyHandler", "create", params=(context_param,),
+                       throws=(fault,), modifiers=("public",), annotations=("Override",),
+                       body=(
+                           Decl(iface, "resource", New(impl, [Ref("context")])),
+                           Decl("BundleContext", "bundleContext",
+                                Call(Call(Ref("FrameworkUtil"), "getBundle",
+                                          [Access(Ref(factory), "class")]),
+                                     "getBundleContext", [])),
+                           Decl("Dictionary<String, Object>", "properties",
+                                New("java.util.Hashtable<String, Object>")),
+                           CallStmt(Call(Ref("properties"), "put",
+                                         [Lit("resource.type"), Ref("RESOURCE_TYPE")])),
+                           CallStmt(Call(Ref("properties"), "put",
+                                         [Lit("resource.name"),
+                                          Call(Ref("context"), "getSharedResourceName", [])])),
+                           Assign(Ref("registration"),
+                                  Call(Ref("bundleContext"), "registerService",
+                                       [Call(Access(Ref(iface), "class"), "getName", []),
+                                        Ref("resource"), Ref("properties")])),
+                           Return(Call(Ref("context"), "getDependencyHandler", [])),
+                       )),
+                Method("void", "start", params=(context_param,), throws=(fault,),
+                       modifiers=("public",), annotations=("Override",), body=()),
+                Method("void", "stop", params=(context_param,), throws=(fault,),
+                       modifiers=("public",), annotations=("Override",), body=()),
+                Method("ResourceDependencyHandler", "update", params=(context_param,),
+                       throws=(fault,), modifiers=("public",), annotations=("Override",),
+                       body=(Return(Call(Ref("context"), "getDependencyHandler", [])),)),
+                Method("void", "delete", params=(context_param,), throws=(fault,),
+                       modifiers=("public",), annotations=("Override",),
+                       body=(If(BinOp(Ref("registration"), "!=", Lit(None)),
+                                then=(CallStmt(Call(Ref("registration"), "unregister", [])),
+                                      Assign(Ref("registration"), Lit(None)))),)),
+            ),
+        ),),
+    ).render())
 
     _write(proj / "OSGI-INF" / f"{lower}factory.xml", f'''<?xml version="1.0" encoding="UTF-8"?>
 <scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.1.0"

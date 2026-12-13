@@ -3,15 +3,11 @@
 from __future__ import annotations
 
 from .descriptor import Descriptor
+from .java_emitter import (
+    Access, Assign, BinOp, Call, CallStmt, Comment, Field as JavaField, Lit, New, Raw, Ref,
+    java_string, render_member, render_statements,
+)
 from .render_model import RenderModel, as_render_model
-
-
-def _java_string(value: str) -> str:
-    return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t") + '"'
-
-
-def _java_literal(value: str) -> str:
-    return _java_string(value)
 
 
 def _qname_const_name(prop_name: str) -> str:
@@ -56,11 +52,23 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
     creates = []
     qnames = []
     seen_qnames = set()
+
+    def field(type_, name, init=None, modifiers=("private",)):
+        return render_member(JavaField(type_, name, init=init, modifiers=modifiers), level=1)
+
+    def stmt(*stmts):
+        return render_statements(stmts, level=2)
+
+    def label_create(prop, module: bool):
+        return stmt(CallStmt(Call(Ref("BWFieldFactory.getInstance()"), "createLabel",
+                                 [Ref("parent"), Lit(prop.label), Lit(module)])))
+
+    def bind(prop, *args):
+        return stmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(prop.name), *args])))
+
     for prop in props:
         camel = prop.name[:1].upper() + prop.name[1:]
         literal = f"{descriptor.palette.name}Package.eINSTANCE.get{a.name}_{camel}()"
-        label = _java_literal(prop.label)
-        tooltip = _java_literal(prop.tooltip)
         ptype = getattr(prop, "type", "string")
         control = getattr(prop, "control", None)
         enum_vals = list(getattr(prop, "enum", []) or [])
@@ -80,17 +88,24 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
                 ns, local, prefix = _resource_qname(rm, rname)
             qn = _qname_const_name(prop.name)
             if qn not in seen_qnames:
-                qnames.append(f'    protected static final QName {qn} = new QName("{ns}", "{local}", "{prefix}");')
+                qnames.append(field("QName", qn,
+                                    init=New("QName", [Lit(ns), Lit(local), Lit(prefix)]),
+                                    modifiers=("protected", "static", "final")))
                 seen_qnames.add(qn)
-            decls.append(f"    private PropertyField {prop.name};")
-            binds.append(
-                f"        getBindingManager().bind({prop.name}, {literal}, getInput(), "
-                "BWFieldFactory.getInstance().getPropertyTargetToModelUpdateValueStrategy(), null);")
-            creates.append(f'        BWFieldFactory.getInstance().createLabel(parent, {label}, true);')
-            creates.append(f"        {prop.name} = BWFieldFactory.getInstance().createPropertyField(parent, BWDesignConstants.PROPERTY, {qn});")
-            creates.append(f'        {prop.name}.setDefaultPropertyPrefix("{camel}");')
+            decls.append(field("PropertyField", prop.name))
+            binds.append(bind(prop, Ref(literal), Ref("getInput()"),
+                              Call(Ref("BWFieldFactory.getInstance()"),
+                                   "getPropertyTargetToModelUpdateValueStrategy", []),
+                              Lit(None)))
+            creates.append(label_create(prop, True))
+            creates.append(stmt(Assign(Ref(prop.name), Call(
+                Ref("BWFieldFactory.getInstance()"), "createPropertyField",
+                [Ref("parent"), Ref("BWDesignConstants.PROPERTY"), Ref(qn)]))))
+            creates.append(stmt(CallStmt(Call(Ref(prop.name), "setDefaultPropertyPrefix", [Lit(camel)]))))
             if prop.tooltip:
-                creates.append(f'        {prop.name}.getViewer().getControl().setToolTipText({tooltip});')
+                creates.append(stmt(CallStmt(Call(
+                    Call(Access(Ref(prop.name), "getViewer"), "getControl", []),
+                    "setToolTipText", [Lit(prop.tooltip)]))))
             continue
 
         # Boolean -> checkbox (or module-property boolean field)
@@ -98,90 +113,130 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
             if module_prop and control != "checkbox":
                 qn = _qname_const_name(prop.name)
                 if qn not in seen_qnames:
-                    qnames.append(f'    protected static final QName {qn} = PropertyTypeQnameConstants.BOOLEAN_PRIMITIVE;')
+                    qnames.append(field("QName", qn,
+                                        init=Ref("PropertyTypeQnameConstants.BOOLEAN_PRIMITIVE"),
+                                        modifiers=("protected", "static", "final")))
                     seen_qnames.add(qn)
-                decls.append(f"    private PropertyField {prop.name};")
-                binds.append(
-                    f"        getBindingManager().bind({prop.name}, {literal}, getInput(), "
-                    "BWFieldFactory.getInstance().getPropertyTargetToModelUpdateValueStrategy(), null);")
-                creates.append(f'        BWFieldFactory.getInstance().createLabel(parent, {label}, true);')
-                creates.append(f"        {prop.name} = BWFieldFactory.getInstance().createPropertyField(parent, BWDesignConstants.PROPERTY, {qn});")
-                creates.append(f'        {prop.name}.setDefaultPropertyPrefix("{camel}");')
+                decls.append(field("PropertyField", prop.name))
+                binds.append(bind(prop, Ref(literal), Ref("getInput()"),
+                                  Call(Ref("BWFieldFactory.getInstance()"),
+                                       "getPropertyTargetToModelUpdateValueStrategy", []),
+                                  Lit(None)))
+                creates.append(label_create(prop, True))
+                creates.append(stmt(Assign(Ref(prop.name), Call(
+                    Ref("BWFieldFactory.getInstance()"), "createPropertyField",
+                    [Ref("parent"), Ref("BWDesignConstants.PROPERTY"), Ref(qn)]))))
+                creates.append(stmt(CallStmt(Call(Ref(prop.name), "setDefaultPropertyPrefix", [Lit(camel)]))))
                 if prop.tooltip:
-                    creates.append(f'        {prop.name}.getViewer().getControl().setToolTipText({tooltip});')
+                    creates.append(stmt(CallStmt(Call(
+                        Call(Access(Ref(prop.name), "getViewer"), "getControl", []),
+                        "setToolTipText", [Lit(prop.tooltip)]))))
             else:
-                decls.append(f"    private Button {prop.name};")
-                binds.append(f"        getBindingManager().bind({prop.name}, {literal}, getInput(), null, null);")
-                creates.append(f'        BWFieldFactory.getInstance().createLabel(parent, {label}, false);')
-                creates.append(f"        {prop.name} = BWFieldFactory.getInstance().createCheckBox(parent);")
+                decls.append(field("Button", prop.name))
+                binds.append(bind(prop, Ref(literal), Ref("getInput()"), Lit(None), Lit(None)))
+                creates.append(label_create(prop, False))
+                creates.append(stmt(Assign(Ref(prop.name), Call(
+                    Ref("BWFieldFactory.getInstance()"), "createCheckBox", [Ref("parent")]))))
                 if prop.tooltip:
-                    creates.append(f'        {prop.name}.setToolTipText({tooltip});')
+                    creates.append(stmt(CallStmt(Call(Ref(prop.name), "setToolTipText",
+                                                     [Lit(prop.tooltip)]))))
             continue
 
         # Enum/combo
         if enum_vals and (control in (None, "", "combo")):
-            decls.append(f"    private CCombo {prop.name};")
-            binds.append(f"        getBindingManager().bind({prop.name}, getInput(), {literal});")
-            creates.append(f'        BWFieldFactory.getInstance().createLabel(parent, {label}, true);')
-            creates.append(f"        {prop.name} = new org.eclipse.swt.custom.CCombo(parent, org.eclipse.swt.SWT.BORDER | org.eclipse.swt.SWT.READ_ONLY);")
-            creates.append(f"        {prop.name}.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false));")
+            decls.append(field("CCombo", prop.name))
+            binds.append(bind(prop, Ref("getInput()"), Ref(literal)))
+            creates.append(label_create(prop, True))
+            creates.append(stmt(Assign(Ref(prop.name), New(
+                "org.eclipse.swt.custom.CCombo",
+                [Ref("parent"), BinOp(Ref("org.eclipse.swt.SWT.BORDER"), "|",
+                                      Ref("org.eclipse.swt.SWT.READ_ONLY"))]))))
+            creates.append(stmt(CallStmt(Call(Ref(prop.name), "setLayoutData", [New(
+                "org.eclipse.swt.layout.GridData",
+                [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"),
+                 Lit(True), Lit(False)])]))))
             for ev in enum_vals:
-                creates.append(f'        {prop.name}.add({_java_literal(ev)});')
+                creates.append(stmt(CallStmt(Call(Ref(prop.name), "add", [Lit(ev)]))))
             if prop.tooltip:
-                creates.append(f'        {prop.name}.setToolTipText({tooltip});')
+                creates.append(stmt(CallStmt(Call(Ref(prop.name), "setToolTipText",
+                                                 [Lit(prop.tooltip)]))))
             continue
 
         # Radio (enum + control=radio)
         if enum_vals and control == "radio":
             group_name = prop.name + "Group"
-            decls.append(f"    private org.eclipse.swt.widgets.Composite {group_name};")
+            decls.append(field("org.eclipse.swt.widgets.Composite", group_name))
             for i, ev in enumerate(enum_vals):
-                decls.append(f"    private org.eclipse.swt.widgets.Button {prop.name}Radio{i};")
-            creates.append(f'        BWFieldFactory.getInstance().createLabel(parent, {label}, true);')
-            creates.append(f"        {group_name} = new org.eclipse.swt.widgets.Composite(parent, org.eclipse.swt.SWT.NONE);")
-            creates.append(f"        {group_name}.setLayout(new org.eclipse.swt.layout.RowLayout(org.eclipse.swt.SWT.HORIZONTAL));")
-            creates.append(f"        {group_name}.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false));")
+                decls.append(field("org.eclipse.swt.widgets.Button", f"{prop.name}Radio{i}"))
+            creates.append(label_create(prop, True))
+            creates.append(stmt(Assign(Ref(group_name), New(
+                "org.eclipse.swt.widgets.Composite",
+                [Ref("parent"), Ref("org.eclipse.swt.SWT.NONE")]))))
+            creates.append(stmt(CallStmt(Call(Ref(group_name), "setLayout", [New(
+                "org.eclipse.swt.layout.RowLayout",
+                [Ref("org.eclipse.swt.SWT.HORIZONTAL")])]))))
+            creates.append(stmt(CallStmt(Call(Ref(group_name), "setLayoutData", [New(
+                "org.eclipse.swt.layout.GridData",
+                [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"),
+                 Lit(True), Lit(False)])]))))
             for i, ev in enumerate(enum_vals):
-                creates.append(f"        {prop.name}Radio{i} = new org.eclipse.swt.widgets.Button({group_name}, org.eclipse.swt.SWT.RADIO);")
-                creates.append(f"        {prop.name}Radio{i}.setText({_java_literal(ev)});")
+                creates.append(stmt(Assign(Ref(f"{prop.name}Radio{i}"), New(
+                    "org.eclipse.swt.widgets.Button",
+                    [Ref(group_name), Ref("org.eclipse.swt.SWT.RADIO")]))))
+                creates.append(stmt(CallStmt(Call(Ref(f"{prop.name}Radio{i}"), "setText",
+                                                 [Lit(ev)]))))
                 if prop.tooltip:
-                    creates.append(f"        {prop.name}Radio{i}.setToolTipText({tooltip});")
+                    creates.append(stmt(CallStmt(Call(Ref(f"{prop.name}Radio{i}"),
+                                                     "setToolTipText", [Lit(prop.tooltip)]))))
             # manual binding: set selection from model and listen
-            binds.append(f"        // radio binding for {prop.name}")
+            binds.append(stmt(Comment(f"radio binding for {prop.name}")))
             for i, ev in enumerate(enum_vals):
-                binds.append(f"        {prop.name}Radio{i}.setSelection({_java_literal(ev)}.equals(String.valueOf(getInput().eGet({literal}))));")
-                binds.append(f"        {prop.name}Radio{i}.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() {{ @Override public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) {{ if ({prop.name}Radio{i}.getSelection()) {{ getInput().eSet({literal}, {_java_literal(ev)}); }} }} }});")
+                binds.append(stmt(CallStmt(Call(
+                    Ref(f"{prop.name}Radio{i}"), "setSelection",
+                    [Call(Ref(java_string(ev)), "equals",
+                          [Call(Ref("String"), "valueOf",
+                                [Call(Ref("getInput()"), "eGet", [Ref(literal)])])])]))))
+                binds.append(render_statements([Raw(
+                    f'{prop.name}Radio{i}.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() '
+                    f'{{ @Override public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) '
+                    f'{{ if ({prop.name}Radio{i}.getSelection()) '
+                    f'{{ getInput().eSet({literal}, {java_string(ev)}); }} }} }});'
+                )], level=2))
             continue
 
         # Password/string with module property (default)
         if module_prop:
             qn = _qname_const_name(prop.name)
-            qname_type = "PropertyTypeQnameConstants.PASSWORD_PRIMITIVE" if ptype == "password" else "PropertyTypeQnameConstants.STRING_PRIMITIVE"
+            qname_type = ("PropertyTypeQnameConstants.PASSWORD_PRIMITIVE"
+                          if ptype == "password" else "PropertyTypeQnameConstants.STRING_PRIMITIVE")
             if qn not in seen_qnames:
-                qnames.append(f'    protected static final QName {qn} = {qname_type};')
+                qnames.append(field("QName", qn, init=Ref(qname_type),
+                                    modifiers=("protected", "static", "final")))
                 seen_qnames.add(qn)
-            decls.append(f"    private PropertyField {prop.name};")
-            binds.append(
-                f"        getBindingManager().bind({prop.name}, {literal}, getInput(), "
-                "BWFieldFactory.getInstance().getPropertyTargetToModelUpdateValueStrategy(), null);")
-            creates.append(f'        BWFieldFactory.getInstance().createLabel(parent, {label}, true);')
-            creates.append(f"        {prop.name} = BWFieldFactory.getInstance().createPropertyField(parent, BWDesignConstants.PROPERTY, {qn});")
-            creates.append(f'        {prop.name}.setDefaultPropertyPrefix("{camel}");')
+            decls.append(field("PropertyField", prop.name))
+            binds.append(bind(prop, Ref(literal), Ref("getInput()"),
+                              Call(Ref("BWFieldFactory.getInstance()"),
+                                   "getPropertyTargetToModelUpdateValueStrategy", []),
+                              Lit(None)))
+            creates.append(label_create(prop, True))
+            creates.append(stmt(Assign(Ref(prop.name), Call(
+                Ref("BWFieldFactory.getInstance()"), "createPropertyField",
+                [Ref("parent"), Ref("BWDesignConstants.PROPERTY"), Ref(qn)]))))
+            creates.append(stmt(CallStmt(Call(Ref(prop.name), "setDefaultPropertyPrefix", [Lit(camel)]))))
             if prop.tooltip:
-                creates.append(f'        {prop.name}.getViewer().getControl().setToolTipText({tooltip});')
+                creates.append(stmt(CallStmt(Call(
+                    Call(Access(Ref(prop.name), "getViewer"), "getControl", []),
+                    "setToolTipText", [Lit(prop.tooltip)]))))
         else:
-            if ptype == "password":
-                decls.append(f"    private Text {prop.name};")
-                binds.append(f"        getBindingManager().bind({prop.name}, {literal}, getInput(), null, null);")
-                creates.append(f'        BWFieldFactory.getInstance().createLabel(parent, {label}, true);')
-                creates.append(f"        {prop.name} = BWFieldFactory.getInstance().createPasswordField(parent);")
-            else:
-                decls.append(f"    private Text {prop.name};")
-                binds.append(f"        getBindingManager().bind({prop.name}, {literal}, getInput(), null, null);")
-                creates.append(f'        BWFieldFactory.getInstance().createLabel(parent, {label}, true);')
-                creates.append(f"        {prop.name} = BWFieldFactory.getInstance().createTextBox(parent);")
+            decls.append(field("Text", prop.name))
+            binds.append(bind(prop, Ref(literal), Ref("getInput()"), Lit(None), Lit(None)))
+            creates.append(label_create(prop, True))
+            method = "createPasswordField" if ptype == "password" else "createTextBox"
+            creates.append(stmt(Assign(Ref(prop.name), Call(
+                Ref("BWFieldFactory.getInstance()"), method, [Ref("parent")]))))
             if prop.tooltip:
-                creates.append(f'        {prop.name}.setToolTipText({tooltip});')
+                creates.append(stmt(CallStmt(Call(Ref(prop.name), "setToolTipText",
+                                                 [Lit(prop.tooltip)]))))
     return {
         "qnames": "\n".join(qnames),
         "decl": "\n".join(decls) if decls else "    // no properties",
