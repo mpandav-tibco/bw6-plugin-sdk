@@ -1,12 +1,13 @@
-/* DOM smoke test for the designer frontend, run with: node tests/js/smoke.test.js */
+/* DOM smoke test for the designer frontend, run with: node tests/js/smoke.test.cjs */
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const { pathToFileURL } = require('url');
 const { JSDOM } = require('jsdom');
 
 const root = path.resolve(__dirname, '..', '..');
 const html = fs.readFileSync(path.join(root, 'palettekit/ui/static/index.html'), 'utf8');
-const appJs = fs.readFileSync(path.join(root, 'palettekit/ui/static/app.js'), 'utf8');
+const appFile = path.join(root, 'palettekit/ui/static/app.js');
 
 const MODEL = {
   palette: { name: 'T', displayName: 'T' },
@@ -52,8 +53,9 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 25));
   const { fetch, calls } = mockFetch();
   global.fetch = fetch;
 
-  // eslint-disable-next-line no-eval
-  eval(appJs);
+  // jsdom does not execute type="module" scripts, so import the entry module
+  // ourselves after installing the DOM globals it expects.
+  await import(pathToFileURL(appFile).href);
   await tick();
 
   const tree = document.getElementById('tree');
