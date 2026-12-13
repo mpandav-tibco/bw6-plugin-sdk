@@ -23,7 +23,7 @@ STATIC = Path(__file__).parent / "static"
 TEXT_EXTENSIONS = {".java", ".xml", ".properties", ".txt", ".md", ".yaml", ".yml", ".json",
                    ".xsd", ".xslt", ".ecore", ".genmodel", ".MF", ".html", ".js", ".css", ".sh"}
 
-SKIP_DIRS = {".git", "build", "__pycache__", "node_modules", ".idea", ".mvn", "target"}
+SKIP_DIRS = {".git", "__pycache__", "node_modules", ".idea", ".mvn", "target"}
 
 
 def project_tree(root: Path, limit: int = 3000) -> list[dict]:

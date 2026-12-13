@@ -762,6 +762,7 @@
       return;
     }
     setStage(job.action, job.ok ? 'done' : 'failed');
+    if (!document.getElementById('side-files').classList.contains('hidden')) loadFiles();
     setStatus(job.ok === false ? 'pipeline step failed' : job.ok ? 'pipeline step finished' : '',
       job.ok === false);
   }

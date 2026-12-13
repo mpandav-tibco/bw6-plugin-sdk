@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="mytools" nsURI="http://ns.example.com/bw/palette/mytools" nsPrefix="mytools">
+  <eClassifiers xsi:type="ecore:EClass" name="Hello">
+    <eAnnotations source="dkactivityconfig">
+      <details key="activitytype" value="Synchronous"/>
+      <details key="schemaType" value="XSD Editor"/>
+      <details key="schemaFile" value="HelloSchema.xsd"/>
+      <details key="inputelementname" value="HelloInput"/>
+      <details key="outputelementname" value="HelloOutput"/>
+      <details key="faultelementname" value="HelloFault"/>
+      <details key="helpdocuuid" value="49c77885-49cb-400b-8456-55dfbad697b7"/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="AdvancedConfig" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="OutputElementQName"
+        eType="ecore:EDataType platform:/plugin/org.eclipse.emf.ecore/model/XMLType.ecore#//QName"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="InputElementQName"
+        eType="ecore:EDataType platform:/plugin/org.eclipse.emf.ecore/model/XMLType.ecore#//QName"/>
+  </eClassifiers>
+</ecore:EPackage>
