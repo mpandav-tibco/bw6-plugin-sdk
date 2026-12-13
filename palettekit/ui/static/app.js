@@ -5,7 +5,7 @@
   'use strict';
 
   const $ = (id) => document.getElementById(id);
-  const S = { path: '', model: {}, yaml: '', sel: ['palette'], preview: null, collapsed: new Set(), file: null, isDescriptor: true, descriptorRel: '', templateView: null };
+  const S = { path: '', model: {}, yaml: '', sel: ['palette'], preview: null, collapsed: new Set(), file: null, isDescriptor: true, descriptorRel: '', templateView: null, schema: null };
   let yamlEditor = null;
 
   function yamlText() {
@@ -357,34 +357,39 @@
       </div>`;
   }
 
+  // Keys shown in the field form; widget and allowed values come from $defs.field.
+  const FIELD_KEYS = ['name', 'type', 'label', 'tooltip', 'default', 'optional', 'section',
+    'control', 'enum', 'moduleProperty', 'hidden', 'placeholder', 'readOnly', 'priority',
+    'resourceType', 'resourceFileExtension', 'resourceViewer', 'itemName', 'itemType'];
+  const PROPERTY_KEYS = ['name', 'label', 'type', 'default', 'tooltip', 'tab',
+    'moduleProperty', 'enum', 'control', 'resourceType'];
+
+  function prettyLabel(key) {
+    return key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
+  }
+
+  function autoInput(obj, key, path, defName) {
+    const prop = S.schema?.$defs?.[defName]?.properties?.[key];
+    const label = prettyLabel(key);
+    if (prop?.enum) return selectInput(obj, key, label, prop.enum, path);
+    if (prop?.type === 'boolean') return checkInput(obj, key, label, path);
+    if (prop?.type === 'integer') return numInput(obj, key, label, path);
+    if (prop?.type === 'array') return listInput(obj, key, label, path);
+    return textInput(obj, key, label, path);
+  }
+
   function srFieldForm(obj, path) {
-    return `<h2>Shared-resource field</h2>
-      ${textInput(obj, 'name', 'Name', path)}
-      ${selectInput(obj, 'type', 'Type', ['string', 'password', 'int', 'long', 'boolean', 'date', 'decimal', 'object', 'array'], path)}
-      ${textInput(obj, 'label', 'Label', path)}
-      ${textInput(obj, 'tooltip', 'Tooltip', path)}
-      ${textInput(obj, 'default', 'Default', path)}
-      ${checkInput(obj, 'optional', 'Optional', path)}
-      ${textInput(obj, 'section', 'Section', path)}
-      ${selectInput(obj, 'control', 'Control', ['text', 'password', 'combo', 'checkbox', 'spinner', 'keyvalue', 'file'], path)}
-      ${listInput(obj, 'enum', 'Enum values', path)}
-      ${checkInput(obj, 'moduleProperty', 'Module property', path)}
-      ${checkInput(obj, 'hidden', 'Hidden (model only)', path)}
-      ${textInput(obj, 'placeholder', 'Placeholder', path)}
-      ${checkInput(obj, 'readOnly', 'Read only', path)}
-      ${numInput(obj, 'priority', 'Priority', path)}
-      ${ruleEditor(obj, 'visibleWhen', 'Visible when', path)}
-      ${ruleEditor(obj, 'enabledWhen', 'Enabled when', path)}
-      ${ruleEditor(obj, 'requiredWhen', 'Required when', path)}
-      ${validationEditor(obj, path)}
-      ${groupEditor(obj, path)}
-      ${textInput(obj, 'resourceType', 'Resource type (QName)', path)}
-      ${textInput(obj, 'resourceFileExtension', 'Resource extension', path)}
-      ${selectInput(obj, 'resourceViewer', 'Resource viewer', ['resource', 'identity'], path)}
-      ${valueMapEditor(obj, path)}
-      ${textInput(obj, 'itemName', 'Array item name', path)}
-      ${selectInput(obj, 'itemType', 'Array item type', ['string', 'int', 'boolean', 'object'], path)}
-      ${columnsEditor(obj, path)}
+    const rows = FIELD_KEYS.map((key) => autoInput(obj, key, path, 'field'));
+    rows.push(
+      ruleEditor(obj, 'visibleWhen', 'Visible when', path),
+      ruleEditor(obj, 'enabledWhen', 'Enabled when', path),
+      ruleEditor(obj, 'requiredWhen', 'Required when', path),
+      validationEditor(obj, path),
+      groupEditor(obj, path),
+      valueMapEditor(obj, path),
+      columnsEditor(obj, path),
+    );
+    return `<h2>Shared-resource field</h2>${rows.join('')}
       <div class="actions"><button data-remove='${esc(JSON.stringify(path))}'>Remove field</button></div>`;
   }
 
@@ -404,16 +409,7 @@
 
   function propertyForm(obj, path) {
     return `<h2>Property</h2>
-      ${textInput(obj, 'name', 'Name', path)}
-      ${textInput(obj, 'label', 'Label', path)}
-      ${selectInput(obj, 'type', 'Type', ['string', 'password', 'int', 'long', 'boolean', 'double'], path)}
-      ${textInput(obj, 'default', 'Default', path)}
-      ${textInput(obj, 'tooltip', 'Tooltip', path)}
-      ${selectInput(obj, 'tab', 'Tab', ['general', 'advanced'], path)}
-      ${checkInput(obj, 'moduleProperty', 'Module property', path)}
-      ${listInput(obj, 'enum', 'Enum values', path)}
-      ${selectInput(obj, 'control', 'Control', ['text', 'password', 'combo', 'checkbox', 'radio'], path)}
-      ${textInput(obj, 'resourceType', 'Resource type (QName)', path)}
+      ${PROPERTY_KEYS.map((key) => autoInput(obj, key, path, 'property')).join('')}
       <div class="actions"><button data-remove='${esc(JSON.stringify(path))}'>Remove property</button></div>`;
   }
 
@@ -1014,5 +1010,11 @@
     }
   });
 
+  async function loadSchema() {
+    const out = await api('/api/schema');
+    if (out.ok) S.schema = out.schema;
+  }
+
+  loadSchema().catch(() => {});
   loadState().catch((e) => setStatus(String(e), true));
 })();
