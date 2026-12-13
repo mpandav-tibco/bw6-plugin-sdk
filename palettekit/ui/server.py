@@ -394,7 +394,17 @@ def make_handler(root: Path):
                 file.suffix.lstrip("."), "application/octet-stream")
             self._send(200, file.read_bytes(), ctype)
 
+        def _origin_allowed(self) -> bool:
+            """Reject cross-origin browser POSTs (CSRF against localhost)."""
+            origin = self.headers.get("Origin")
+            if not origin:
+                return True  # non-browser client (curl, tests, MCP)
+            host = self.headers.get("Host") or ""
+            return origin in {f"http://{host}", f"https://{host}"}
+
         def do_POST(self):  # noqa: N802 - http.server API
+            if not self._origin_allowed():
+                return self._json({"ok": False, "error": "cross-origin request rejected"}, 403)
             length = int(self.headers.get("Content-Length") or 0)
             try:
                 payload = json.loads(self.rfile.read(length) or b"{}")

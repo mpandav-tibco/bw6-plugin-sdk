@@ -60,11 +60,12 @@ class UiServerTest(unittest.TestCase):
         self.httpd.server_close()
         self.tmp.cleanup()
 
-    def request(self, method, path, body=None):
+    def request(self, method, path, body=None, headers=None):
         conn = HTTPConnection("127.0.0.1", self.port, timeout=5)
         payload = json.dumps(body) if body is not None else None
-        headers = {"Content-Type": "application/json"} if payload else {}
-        conn.request(method, path, payload, headers)
+        hdrs = {"Content-Type": "application/json"} if payload else {}
+        hdrs.update(headers or {})
+        conn.request(method, path, payload, hdrs)
         res = conn.getresponse()
         data = json.loads(res.read() or b"{}")
         conn.close()
@@ -120,6 +121,16 @@ class UiServerTest(unittest.TestCase):
         res.read()
         self.assertEqual(res.status, 404)
         conn.close()
+
+    def test_cross_origin_post_is_rejected(self):
+        status, out = self.request("POST", "/api/validate", {"yaml": dump_model(STARTER)},
+                                   headers={"Origin": "https://evil.example"})
+        self.assertEqual(status, 403)
+        self.assertFalse(out["ok"])
+        status, out = self.request("POST", "/api/validate", {"yaml": dump_model(STARTER)},
+                                   headers={"Origin": f"http://127.0.0.1:{self.port}"})
+        self.assertEqual(status, 200)
+        self.assertTrue(out["ok"], out.get("error"))
 
     def test_project_files_listing_and_read(self):
         self.desc.write_text(dump_model(STARTER), encoding="utf-8")
