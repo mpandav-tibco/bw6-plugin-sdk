@@ -21,7 +21,7 @@ sharedResources:
       - { name: basePath, type: string, label: Base Path, default: "", optional: true, section: "Connection", tooltip: "Optional base path prefix (e.g. /api)" }
       - { name: endpointPath, type: string, label: GraphQL Path, default: "/graphql", section: "Connection", tooltip: "GraphQL endpoint path" }
       - { name: useWebSocket, type: boolean, label: Enable WebSocket Subscriptions, default: "false", section: "Connection", tooltip: "Use WebSocket endpoint for subscriptions" }
-      - { name: wsPath, type: string, label: WebSocket Path, default: "/graphql", optional: true, section: "Connection", tooltip: "WebSocket subscription path" }
+      - { name: wsPath, type: string, label: WebSocket Path, default: "/graphql", optional: true, section: "Connection", tooltip: "WebSocket subscription path", enabledWhen: { field: useWebSocket, equals: true } }
       - { name: connectionTimeoutMs, type: int, label: Connection Timeout (ms), default: "10000", section: "Connection", tooltip: "TCP/connect timeout in milliseconds", hidden: true }
       - { name: requestTimeoutMs, type: int, label: Request Timeout (ms), default: "30000", section: "Connection", tooltip: "Request timeout in milliseconds", hidden: true }
 

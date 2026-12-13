@@ -67,6 +67,13 @@ class Field:
     control: str | None = None    # text|password|combo|checkbox|radio|spinner (auto when None)
     resource_type: str | None = None  # external BW SR QName for SR reference fields
     visible_when: VisibilityRule | None = None
+    enabled_when: VisibilityRule | None = None
+    required_when: VisibilityRule | None = None
+    validation: dict | None = None
+    read_only: bool = False            # control stays populated but cannot be edited
+    priority: int = 0                 # higher priority renders first within a section
+    columns: list[dict] = field(default_factory=list)  # table column definitions for arrays
+    group: dict | None = None         # collapsible group inside a section
 
 
 @dataclass
@@ -145,15 +152,14 @@ def _require_segment(value: str, label: str) -> str:
     return value
 
 
-def _parse_visible_when(item: dict, owner: str) -> VisibilityRule | None:
-    raw = item.get('visibleWhen') or item.get('visible_when') or item.get('showWhen') or item.get('show_when')
+def _parse_rule(raw, owner: str) -> VisibilityRule | None:
     if raw is None:
         return None
     if not isinstance(raw, dict):
-        raise ValueError(f"{owner}: visibleWhen must be a mapping")
+        raise ValueError(f"{owner}: rule must be a mapping")
     field = raw.get('field') or raw.get('name')
     if not isinstance(field, str) or not field:
-        raise ValueError(f"{owner}: visibleWhen.field is required")
+        raise ValueError(f"{owner}: rule.field is required")
     in_values = raw.get('in') or raw.get('inValues') or raw.get('values') or []
     if isinstance(in_values, str):
         in_values = [in_values]
@@ -163,6 +169,11 @@ def _parse_visible_when(item: dict, owner: str) -> VisibilityRule | None:
         not_equals=str(raw['notEquals']) if 'notEquals' in raw and raw['notEquals'] is not None else (str(raw['not_equals']) if 'not_equals' in raw and raw['not_equals'] is not None else None),
         in_values=[str(v) for v in in_values],
     )
+
+
+def _parse_visible_when(item: dict, owner: str) -> VisibilityRule | None:
+    raw = item.get('visibleWhen') or item.get('visible_when') or item.get('showWhen') or item.get('show_when')
+    return _parse_rule(raw, owner)
 
 
 def _parse_fields(raw: list | None) -> list[Field]:
@@ -203,7 +214,7 @@ def _parse_fields(raw: list | None) -> list[Field]:
                 default=str(item.get("default", "")),
                 label=str(item.get("label", name)),
                 tooltip=str(item.get("tooltip", "")),
-                section=str(item.get("section", item.get("group", "General"))),
+                section=str(item.get("section", "General")),
                 control=(str(item.get("control")).lower().strip() if item.get("control") else None),
                 resource_type=(str(item.get("resourceType") or item.get("resource_type") or item.get("qname"))
                                if (item.get("resourceType") or item.get("resource_type") or item.get("qname")) else None),
@@ -213,6 +224,13 @@ def _parse_fields(raw: list | None) -> list[Field]:
                 hidden=bool(item.get("hidden", False)),
                 placeholder=str(item.get("placeholder", "")),
                 visible_when=_parse_visible_when(item, f"field {name}"),
+                enabled_when=_parse_rule(item.get("enabledWhen") or item.get("enabled_when"), f"field {name} enabledWhen"),
+                required_when=_parse_rule(item.get("requiredWhen") or item.get("required_when"), f"field {name} requiredWhen"),
+                validation=(dict(item.get("validation")) if isinstance(item.get("validation"), dict) else None),
+                read_only=bool(item.get("readOnly", False)),
+                priority=(int(item.get("priority", 0) or 0)),
+                columns=[dict(c) for c in (item.get("columns") or []) if isinstance(c, dict)],
+                group=((dict(item["group"]) if isinstance(item.get("group"), dict) else {"name": str(item["group"])}) if item.get("group") else None),
             )
         )
     return out

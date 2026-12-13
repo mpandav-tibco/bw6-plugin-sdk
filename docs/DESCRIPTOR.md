@@ -50,6 +50,33 @@ sharedResources:
       - { name: timeout, type: int, optional: true }
 ```
 
+### Shared-resource field UI keys
+
+Fields drive both the EMF model and the generated design UI. Supported keys:
+
+| Key | Meaning |
+|---|---|
+| `name`, `type`, `label`, `tooltip`, `default`, `optional` | model attribute and basic UI |
+| `section` | UI section (group) the field belongs to |
+| `control` | `text`, `password`, `combo`, `checkbox`, `spinner`, `keyvalue` (auto when omitted) |
+| `enum` | inline string enumeration; renders a read-only combo |
+| `hidden` | keep the EMF attribute but do not render it in the UI |
+| `placeholder` | hint text shown in an empty text/password control |
+| `visibleWhen` | `{ field, equals, not_equals, in_values }` - show/hide the field |
+| `enabledWhen` | same grammar - keep the field visible but enable/disable it |
+| `requiredWhen` | same grammar - append ` *` to the label while the rule is true |
+| `readOnly` | disable the control; the value still binds and is saved |
+| `validation` | `{ regex, message, min, max }` - regex tooltip on text, spinner bounds on int |
+| `priority` | integer; higher renders first within a section (declaration order breaks ties) |
+| `columns` | for array fields: `[{ name, label, width, editor: text\|checkbox }]` |
+| `group` | `{ name, label, collapsed }` - collapsible group inside the section |
+| `valueMap` | `{ field, values: { ... } }` - set this field's value from another field |
+| `resourceType`, `resourceFileExtension`, `resourceViewer` | native BW shared-resource reference (`resource` or `identity` viewer) |
+| `moduleProperty` | `false` for plain (non-module-property) controls |
+
+Rules (`visibleWhen`, `enabledWhen`, `requiredWhen`) share one grammar and
+re-evaluate when the controlling field changes.
+
 ## `activities[]`
 
 The descriptor accepts a full activity list. `palettekit build` currently emits one
