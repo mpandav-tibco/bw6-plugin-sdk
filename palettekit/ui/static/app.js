@@ -368,25 +368,39 @@
     return key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
   }
 
-  function autoInput(obj, key, path, defName) {
+  function autoInput(obj, key, path, defName, sub) {
     const prop = S.schema?.$defs?.[defName]?.properties?.[key];
     const label = prettyLabel(key);
-    if (prop?.enum) return selectInput(obj, key, label, prop.enum, path);
-    if (prop?.type === 'boolean') return checkInput(obj, key, label, path);
-    if (prop?.type === 'integer') return numInput(obj, key, label, path);
-    if (prop?.type === 'array') return listInput(obj, key, label, path);
-    return textInput(obj, key, label, path);
+    const opts = { sub };
+    if (prop?.enum) return selectInput(obj, key, label, prop.enum, path, opts);
+    if (prop?.type === 'boolean') return checkInput(obj, key, label, path, opts);
+    if (prop?.type === 'integer') return numInput(obj, key, label, path, opts);
+    if (prop?.type === 'array') return listInput(obj, key, label, path, opts);
+    if (prop?.type === 'object') return pairsInput(obj, key, label, path, opts);
+    return textInput(obj, key, label, path, opts);
+  }
+
+  function objectEditor(obj, key, path, label) {
+    const prop = S.schema?.$defs?.field?.properties?.[key]
+      || S.schema?.$defs?.property?.properties?.[key];
+    const ref = String(prop?.$ref || '').split('/').pop();
+    const def = S.schema?.$defs?.[ref];
+    if (!def?.properties) return '';
+    const value = obj?.[key] && typeof obj[key] === 'object' ? obj[key] : {};
+    return `<div class="subgroup"><div class="sg-title"><span>${esc(label || prettyLabel(key))}</span></div>
+      ${Object.keys(def.properties).map((sub) => autoInput(value, sub, path, ref, key)).join('')}
+    </div>`;
   }
 
   function srFieldForm(obj, path) {
     const rows = FIELD_KEYS.map((key) => autoInput(obj, key, path, 'field'));
     rows.push(
-      ruleEditor(obj, 'visibleWhen', 'Visible when', path),
-      ruleEditor(obj, 'enabledWhen', 'Enabled when', path),
-      ruleEditor(obj, 'requiredWhen', 'Required when', path),
-      validationEditor(obj, path),
-      groupEditor(obj, path),
-      valueMapEditor(obj, path),
+      objectEditor(obj, 'visibleWhen', path, 'Visible when'),
+      objectEditor(obj, 'enabledWhen', path, 'Enabled when'),
+      objectEditor(obj, 'requiredWhen', path, 'Required when'),
+      objectEditor(obj, 'validation', path),
+      objectEditor(obj, 'group', path),
+      objectEditor(obj, 'valueMap', path),
       columnsEditor(obj, path),
     );
     return `<h2>Shared-resource field</h2>${rows.join('')}
