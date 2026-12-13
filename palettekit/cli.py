@@ -88,6 +88,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_validate.add_argument("-d", "--descriptor", default="palette.yaml", help="path to palette.yaml")
     p_validate.add_argument("--json", action="store_true", help="emit machine-readable JSON")
 
+    p_ui = sub.add_parser("ui", help="open the local descriptor designer")
+    p_ui.add_argument("-d", "--descriptor", default="palette.yaml", help="path to palette.yaml")
+    p_ui.add_argument("--host", default="127.0.0.1")
+    p_ui.add_argument("--port", type=int, default=8765)
+    p_ui.add_argument("--no-browser", action="store_true", help="do not open a browser window")
+
     p_build = sub.add_parser("build", help="generate, compile, jar and publish a p2 repo")
     common(p_build)
     p_build.add_argument("--bw-home")
@@ -243,6 +249,12 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(result, indent=2))
         else:
             print(f"[palettekit] VALID: {descriptor.palette.name} {descriptor.palette.version} ({len(descriptor.activities)} activities, {len(descriptor.shared_resources)} shared resources)")
+        return 0
+
+    if args.command == "ui":
+        from .ui.server import serve
+        serve(args.descriptor, host=args.host, port=args.port,
+              open_browser=not args.no_browser)
         return 0
 
     descriptor = load(args.descriptor)

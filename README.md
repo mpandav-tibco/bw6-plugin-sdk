@@ -239,6 +239,7 @@ gotchas this prototype encodes.
 - [User guide](docs/USER_GUIDE.md)
 - [CLI reference](docs/CLI.md)
 - [Descriptor reference](docs/DESCRIPTOR.md)
+- [Local designer UI](docs/UI.md)
 - [SDK design and roadmap](docs/SDK.md)
 - [SDK validation](docs/SDK-VALIDATION.md)
 - [Architecture](docs/ARCHITECTURE.md)
