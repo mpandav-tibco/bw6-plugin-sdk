@@ -834,9 +834,56 @@
     }
   }
 
+  function renderMarkdown(md) {
+    const inline = (s) => esc(s)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    const lines = String(md || '').split('\n');
+    const out = [];
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (line.startsWith('```')) {
+        const code = [];
+        i++;
+        while (i < lines.length && !lines[i].startsWith('```')) { code.push(lines[i]); i++; }
+        i++;
+        out.push(`<pre class="md-code">${esc(code.join('\n'))}</pre>`);
+        continue;
+      }
+      if (/^\|/.test(line)) {
+        const rows = [];
+        while (i < lines.length && /^\|/.test(lines[i])) { rows.push(lines[i]); i++; }
+        const cells = (r) => r.replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+        const head = cells(rows[0]);
+        const body = rows.slice(2).map(cells);
+        out.push('<table class="md-table"><thead><tr>'
+          + head.map((c) => `<th>${inline(c)}</th>`).join('') + '</tr></thead><tbody>'
+          + body.map((r) => '<tr>' + r.map((c) => `<td>${inline(c)}</td>`).join('') + '</tr>').join('')
+          + '</tbody></table>');
+        continue;
+      }
+      const h = line.match(/^(#{1,4})\s+(.*)$/);
+      if (h) {
+        const level = Math.min(h[1].length + 1, 5);
+        out.push(`<h${level}>${inline(h[2])}</h${level}>`);
+        i++;
+        continue;
+      }
+      if (line.trim() === '') { i++; continue; }
+      const para = [];
+      while (i < lines.length && lines[i].trim() !== '' && !/^(#|\||```)/.test(lines[i])) {
+        para.push(lines[i]);
+        i++;
+      }
+      out.push(`<p>${inline(para.join(' '))}</p>`);
+    }
+    return `<div class="md">${out.join('')}</div>`;
+  }
+
   async function openReference() {
     const out = await api('/api/reference');
-    $('ref-body').textContent = out.ok ? out.markdown : out.error;
+    $('ref-body').innerHTML = out.ok ? renderMarkdown(out.markdown) : esc(out.error);
     $('reference-modal').classList.remove('hidden');
   }
 

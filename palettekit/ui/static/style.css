@@ -594,3 +594,29 @@ main {
 .stages [data-run][data-state="failed"]::before { background: #f04438; box-shadow: 0 0 0 3px #fee4e2; }
 #run-log { min-height: 72px; max-height: 26vh; }
 #run-log:empty::before { content: "Pipeline output appears here - validate, plan, generate, build or install."; color: #7c93a8; }
+
+/* rendered descriptor reference */
+.md { font-size: 13px; line-height: 1.6; max-width: 780px; }
+.md h2 { font-size: 16px; margin: 20px 0 8px; letter-spacing: -.01em; }
+.md h3 { font-size: 14px; margin: 18px 0 6px; }
+.md h4, .md h5 { font-size: 13px; margin: 14px 0 5px; }
+.md p { margin: 6px 0; }
+.md code {
+  background: #eef2f7;
+  border-radius: 3px;
+  padding: 0 4px;
+  font: 12px var(--mono, monospace);
+}
+.md .md-code {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  overflow: auto;
+  font: 11.5px/1.55 var(--mono, monospace);
+  margin: 8px 0;
+}
+.md-table { border-collapse: collapse; margin: 10px 0; width: 100%; font-size: 12px; }
+.md-table th, .md-table td { border: 1px solid var(--border); padding: 5px 8px; text-align: left; vertical-align: top; }
+.md-table th { background: var(--panel-2); font-weight: 600; }
+.md-table tr:nth-child(even) td { background: #fafbfd; }
