@@ -36,7 +36,7 @@ class UiModelTest(unittest.TestCase):
         self.assertEqual([s["name"] for s in sections], ["Connection"])
         self.assertEqual([f["name"] for f in sections[0]["fields"]], ["a", "b"])
         self.assertEqual(sections[0]["fields"][1]["control"], "checkbox")
-        self.assertEqual(preview["activities"][0]["input"], ["q"])
+        self.assertEqual([f["name"] for f in preview["activities"][0]["input"]], ["q"])
 
     def test_invalid_yaml_is_rejected(self):
         ok, error = validate_text("palette: [")
@@ -106,6 +106,18 @@ class UiServerTest(unittest.TestCase):
         conn.close()
         self.assertEqual(res.status, 200)
         self.assertIn("PaletteKit Designer", body)
+
+    def test_vendor_asset_served_and_traversal_blocked(self):
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=5)
+        conn.request("GET", "/vendor/codemirror.min.js")
+        res = conn.getresponse()
+        res.read()
+        self.assertEqual(res.status, 200)
+        conn.request("GET", "/../server.py")
+        res = conn.getresponse()
+        res.read()
+        self.assertEqual(res.status, 404)
+        conn.close()
 
 
 if __name__ == "__main__":

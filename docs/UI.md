@@ -16,10 +16,10 @@ starter descriptor and lets you save it.
 
 | Pane | Purpose |
 |---|---|
-| Tree (left) | Palette, shared resources grouped by section, activities with properties/input/output/fault. `+` adds nodes. |
+| Tree (left) | Palette, shared resources grouped by section, activities and starters with properties/input/output/fault. Icons per node type, collapsible groups, compact type badges; `+` adds nodes. |
 | Form (middle) | Editor for the selected node. Shared-resource fields expose the full descriptor vocabulary: type, control, section, enum, hidden, placeholder, readOnly, priority, `visibleWhen`/`enabledWhen`/`requiredWhen`, validation, collapsible group, resource reference, value map and table columns. |
-| YAML (right) | The exact document that will be saved. Edit it directly and press **Apply YAML** to re-parse; **Save** validates and writes the file. |
-| Preview UI | Approximate rendering of the Studio sections and fields the descriptor produces, including rule badges. |
+| YAML (right) | The exact document that will be saved, edited with CodeMirror (YAML highlighting, line numbers). Press **Apply YAML** to re-parse; **Save** (or Ctrl/Cmd-S) validates and writes the file. |
+| Preview UI | Approximate rendering of the Studio sections and fields the descriptor produces, with clickable activity tabs (General / Advanced / Input / Output) and rule badges. |
 
 ## Round-trip rules
 

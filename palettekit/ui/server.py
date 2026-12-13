@@ -128,13 +128,36 @@ def preview_structure(model: dict) -> dict:
     for act in model.get("activities") or []:
         if not isinstance(act, dict):
             continue
+        def _activity_fields(key):
+            out = []
+            for x in act.get(key) or []:
+                if not isinstance(x, dict):
+                    continue
+                out.append({
+                    "name": str(x.get("name") or ""),
+                    "type": str(x.get("type") or "string"),
+                    "optional": bool(x.get("optional")),
+                    "enum": [str(v) for v in x.get("enum") or []],
+                })
+            return out
+
+        properties = []
+        for x in act.get("properties") or []:
+            if not isinstance(x, dict):
+                continue
+            properties.append({
+                "name": str(x.get("name") or ""),
+                "label": str(x.get("label") or x.get("name") or ""),
+                "type": str(x.get("type") or "string"),
+                "tab": str(x.get("tab") or "general"),
+            })
         preview["activities"].append({
             "name": act.get("name"),
             "kind": act.get("kind") or "sync",
-            "input": [str(x.get("name")) for x in act.get("input") or [] if isinstance(x, dict)],
-            "output": [str(x.get("name")) for x in act.get("output") or [] if isinstance(x, dict)],
-            "fault": [str(x.get("name")) for x in act.get("fault") or [] if isinstance(x, dict)],
-            "properties": [str(x.get("name")) for x in act.get("properties") or [] if isinstance(x, dict)],
+            "input": _activity_fields("input"),
+            "output": _activity_fields("output"),
+            "fault": _activity_fields("fault"),
+            "properties": properties,
         })
     return preview
 
@@ -176,10 +199,8 @@ def make_handler(root: Path):
             if path == "/api/state":
                 return self._json(_state(self.descriptor))
             name = "index.html" if path in ("/", "/index.html") else path.lstrip("/")
-            if "/" in name or name.startswith("."):
-                return self._send(404, b"not found", "text/plain")
-            file = STATIC / name
-            if not file.is_file():
+            file = (STATIC / name).resolve()
+            if name.startswith(".") or not file.is_relative_to(STATIC.resolve()) or not file.is_file():
                 return self._send(404, b"not found", "text/plain")
             ctype = {"html": "text/html", "js": "application/javascript", "css": "text/css"}.get(
                 file.suffix.lstrip("."), "application/octet-stream")

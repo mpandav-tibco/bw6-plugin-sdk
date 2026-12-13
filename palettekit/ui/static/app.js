@@ -5,7 +5,20 @@
   'use strict';
 
   const $ = (id) => document.getElementById(id);
-  const S = { path: '', model: {}, yaml: '', sel: ['palette'], preview: null };
+  const S = { path: '', model: {}, yaml: '', sel: ['palette'], preview: null, collapsed: new Set() };
+  let yamlEditor = null;
+
+  function yamlText() {
+    return yamlEditor ? yamlEditor.getValue() : $('yaml').value;
+  }
+
+  function setYamlText(text) {
+    if (yamlEditor) {
+      if (yamlEditor.getValue() !== text) yamlEditor.setValue(text);
+    } else {
+      $('yaml').value = text;
+    }
+  }
 
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -70,7 +83,7 @@
     const out = await api('/api/render', { model: S.model });
     if (out.yaml !== undefined) {
       S.yaml = out.yaml;
-      $('yaml').value = out.yaml;
+      setYamlText(out.yaml);
     }
     if (out.preview) S.preview = out.preview;
     setStatus(out.ok ? 'valid' : out.error, !out.ok);
@@ -83,58 +96,126 @@
     S.model = state.model || {};
     S.yaml = state.yaml || '';
     $('path').textContent = S.path;
-    $('yaml').value = S.yaml;
+    setYamlText(S.yaml);
     setStatus(state.ok ? 'valid' : state.error, !state.ok);
     renderAll();
   }
 
   // ---------- tree ----------
 
-  function treeItem(label, path, badge) {
+  const _svg = 'width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"';
+  const ICON = {
+    palette: `<svg ${_svg}><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>`,
+    sr: `<svg ${_svg}><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4"/><path d="M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/></svg>`,
+    activity: `<svg ${_svg}><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M6 2.5v3M10 2.5v3M2.5 6h3M2.5 10h3"/></svg>`,
+    starter: `<svg ${_svg}><circle cx="8" cy="8" r="6"/><path d="M6.6 5.6l3.8 2.4-3.8 2.4z" fill="currentColor" stroke="none"/></svg>`,
+    property: `<svg ${_svg}><path d="M2 5h12M2 11h12"/><circle cx="6" cy="5" r="1.8" fill="#fff"/><circle cx="10" cy="11" r="1.8" fill="#fff"/></svg>`,
+    input: `<svg ${_svg}><path d="M2 8h9"/><path d="M8 5l3 3-3 3"/></svg>`,
+    output: `<svg ${_svg}><path d="M5 8h9"/><path d="M11 5l3 3-3 3"/></svg>`,
+    fault: `<svg ${_svg}><path d="M8 2.5l6 10.5H2z"/><path d="M8 6.5v3"/><circle cx="8" cy="11.4" r=".7" fill="currentColor" stroke="none"/></svg>`,
+    field: `<svg ${_svg}><circle cx="8" cy="8" r="2.2" fill="currentColor" stroke="none"/></svg>`,
+  };
+
+  function icon(name) {
+    return `<span class="ico">${ICON[name] || ICON.field}</span>`;
+  }
+
+  const TYPE_BADGE = {
+    string: 'str', password: 'pwd', int: 'int', integer: 'int', short: 'int', long: 'long',
+    boolean: 'bool', bool: 'bool', decimal: 'dec', date: 'date', dateTime: 'time',
+    object: 'obj', array: 'arr',
+  };
+
+  function badgeOf(f) {
+    if (f.resourceType) return 'res';
+    if (Array.isArray(f.enum) && f.enum.length) return 'enum';
+    return TYPE_BADGE[f.type] || f.type || '';
+  }
+
+  function treeItem(label, path, opts = {}) {
     const active = JSON.stringify(path) === JSON.stringify(S.sel) ? ' active' : '';
-    return `<div class="tree-item${active}" data-path='${esc(JSON.stringify(path))}'>${esc(label)}`
-      + (badge ? `<span class="badge">${esc(badge)}</span>` : '') + '</div>';
+    const level = opts.level || 0;
+    return `<div class="tree-item${active} lv${level}${opts.hidden ? ' is-hidden' : ''}"
+      data-path='${esc(JSON.stringify(path))}' title="${esc(opts.title || label)}">
+      ${icon(opts.icon || 'field')}
+      <span class="tree-label">${esc(label)}</span>
+      ${opts.badge ? `<span class="badge">${esc(opts.badge)}</span>` : ''}
+      ${opts.hidden ? '<span class="badge">hidden</span>' : ''}
+    </div>`;
+  }
+
+  function groupHeader(label, key, opts = {}) {
+    const collapsed = S.collapsed.has(key);
+    const add = opts.add
+      ? `<button data-add="${opts.add}" ${opts.addAttrs || ''} title="Add ${esc(label.toLowerCase())}">+</button>`
+      : '';
+    return `<div class="tree-group${opts.level ? ' lv' + opts.level : ''}" data-toggle="${esc(key)}">
+      <span class="chev">${collapsed ? '\u25B8' : '\u25BE'}</span>
+      <span class="g-label">${esc(label)}</span>${add}</div>`;
   }
 
   function renderTree() {
     const m = S.model;
     const html = [];
-    html.push(treeItem('Palette', ['palette']));
-    if (m.demo) html.push(treeItem('Demo application', ['demo']));
+    html.push(treeItem('Palette', ['palette'], { icon: 'palette', badge: m.palette?.name || '' }));
+    if (m.demo) html.push(treeItem('Demo application', ['demo'], { icon: 'starter' }));
 
-    html.push('<div class="tree-group"><span>Shared Resources</span><button data-add="sr" title="Add shared resource">+</button></div>');
-    (m.sharedResources || []).forEach((sr, i) => {
-      if (!sr || typeof sr !== 'object') return;
-      html.push(treeItem(sr.displayName || sr.name || `Resource ${i + 1}`, ['sharedResources', i], 'SR'));
-      const sections = new Map();
-      (sr.fields || []).forEach((f, j) => {
-        if (!f || typeof f !== 'object') return;
-        const sec = f.section || 'General';
-        if (!sections.has(sec)) sections.set(sec, []);
-        sections.get(sec).push([f, j]);
+    html.push(groupHeader('Shared Resources', 'sharedResources', { add: 'sr' }));
+    if (!S.collapsed.has('sharedResources')) {
+      (m.sharedResources || []).forEach((sr, i) => {
+        if (!sr || typeof sr !== 'object') return;
+        html.push(treeItem(sr.displayName || sr.name || `Resource ${i + 1}`,
+          ['sharedResources', i], { icon: 'sr', badge: 'SR', level: 1 }));
+        const sections = new Map();
+        (sr.fields || []).forEach((f, j) => {
+          if (!f || typeof f !== 'object') return;
+          const sec = f.section || 'General';
+          if (!sections.has(sec)) sections.set(sec, []);
+          sections.get(sec).push([f, j]);
+        });
+        for (const [sec, list] of sections) {
+          const key = `sr:${i}:${sec}`;
+          html.push(groupHeader(sec, key, { add: 'field', addAttrs: `data-sr="${i}"`, level: 2 }));
+          if (S.collapsed.has(key)) continue;
+          list.forEach(([f, j]) => html.push(treeItem(f.label || f.name || `Field ${j + 1}`,
+            ['sharedResources', i, 'fields', j],
+            { icon: 'field', badge: badgeOf(f), level: 3, hidden: !!f.hidden })));
+        }
+        if (!(sr.fields || []).length) html.push('<div class="tree-empty lv3">no fields</div>');
       });
-      for (const [sec, list] of sections) {
-        html.push(`<div class="tree-section"><span>${esc(sec)}</span><button data-add="field" data-sr="${i}" title="Add field">+</button></div>`);
-        list.forEach(([f, j]) => html.push(treeItem(f.label || f.name || `Field ${j + 1}`,
-          ['sharedResources', i, 'fields', j], f.type || 'string')));
-      }
-      if (!(sr.fields || []).length) {
-        html.push(`<div class="tree-section"><span>no fields</span><button data-add="field" data-sr="${i}">+</button></div>`);
-      }
-    });
+    }
 
-    html.push('<div class="tree-group"><span>Activities</span><button data-add="activity" title="Add activity">+</button></div>');
+    const activities = [];
+    const starters = [];
     (m.activities || []).forEach((a, i) => {
       if (!a || typeof a !== 'object') return;
-      html.push(treeItem(a.name || `Activity ${i + 1}`, ['activities', i], a.kind || 'sync'));
-      for (const key of ['properties', 'input', 'output', 'fault']) {
-        const list = a[key] || [];
-        if (!list.length && key !== 'input') continue;
-        html.push(`<div class="tree-section"><span>${key}</span><button data-add="${key}" data-act="${i}">+</button></div>`);
-        list.forEach((f, j) => html.push(treeItem(f.label || f.name || `${key} ${j + 1}`,
-          ['activities', i, key, j], f.type || '')));
-      }
+      (a.kind === 'starter' ? starters : activities).push([a, i]);
     });
+
+    const activityGroup = (title, key, items, kind) => {
+      html.push(groupHeader(title, key, { add: 'activity', addAttrs: kind ? `data-kind="${kind}"` : '' }));
+      if (S.collapsed.has(key)) return;
+      items.forEach(([a, i]) => {
+        html.push(treeItem(a.name || `Activity ${i + 1}`, ['activities', i],
+          { icon: a.kind === 'starter' ? 'starter' : 'activity', badge: a.kind || 'sync', level: 1 }));
+        for (const sub of ['properties', 'input', 'output', 'fault']) {
+          const list = a[sub] || [];
+          if (!list.length && sub !== 'input') continue;
+          const skey = `act:${i}:${sub}`;
+          html.push(groupHeader(sub, skey, { add: sub, addAttrs: `data-act="${i}"`, level: 2 }));
+          if (S.collapsed.has(skey)) continue;
+          list.forEach((f, j) => html.push(treeItem(f.label || f.name || `${sub} ${j + 1}`,
+            ['activities', i, sub, j],
+            {
+              icon: sub === 'properties' ? 'property' : sub,
+              badge: badgeOf(f), level: 3,
+            })));
+        }
+      });
+    };
+    activityGroup('Activities', 'activities-group', activities, '');
+    activityGroup('Starters', 'starters-group', starters, 'starter');
+
     $('tree').innerHTML = html.join('');
   }
 
@@ -417,7 +498,12 @@
       (m.sharedResources ||= []).push({ name: 'NewResource', displayName: 'New Resource', fields: [] });
       S.sel = ['sharedResources', m.sharedResources.length - 1];
     } else if (kind === 'activity') {
-      (m.activities ||= []).push({ name: 'NewActivity', kind: 'sync', schema: 'inline', input: [], output: [], fault: [] });
+      const starter = dataset.kind === 'starter';
+      (m.activities ||= []).push({
+        name: starter ? 'NewStarter' : 'NewActivity',
+        kind: starter ? 'starter' : 'sync',
+        schema: 'inline', input: [], output: [], fault: [],
+      });
       S.sel = ['activities', m.activities.length - 1];
     } else if (kind === 'field') {
       const i = dataset.sr !== undefined ? Number(dataset.sr)
@@ -474,7 +560,7 @@
   function renderPreview(p) {
     const parts = [`<h2>${esc(p.palette)}</h2>`];
     for (const sr of p.sharedResources || []) {
-      parts.push(`<div class="pv-section"><div class="pv-title">Shared Resource: ${esc(sr.displayName)}</div>`);
+      parts.push(`<div class="pv-section"><div class="pv-title">${icon('sr')} Shared Resource: ${esc(sr.displayName)}</div>`);
       for (const sec of sr.sections || []) {
         parts.push(`<div class="pv-title" style="background:#f7f8fa">${esc(sec.name)}</div><div class="pv-fields">`);
         for (const f of sec.fields) {
@@ -491,22 +577,46 @@
       }
       parts.push('</div>');
     }
-    for (const a of p.activities || []) {
-      const tabs = ['General', 'Advanced', 'Input Editor', 'Output Editor']
-        .map((t, i) => `<span class="pv-tab${i === 0 ? ' active' : ''}">${t}</span>`).join('');
-      const rows = [['Input', a.input], ['Output', a.output], ['Fault', a.fault], ['Properties', a.properties]]
-        .map(([label, list]) => `<div class="pv-row"><span class="pv-label">${label}</span>
-          <span class="pv-control">${esc((list || []).join(', ') || 'none')}</span></div>`).join('');
-      parts.push(`<div class="pv-section pv-activity"><div class="pv-title">Activity: ${esc(a.name)}
+    (p.activities || []).forEach((a, i) => {
+      const tabs = [['general', 'General'], ['advanced', 'Advanced'], ['input', 'Input Editor'], ['output', 'Output Editor']]
+        .map(([key, label], n) => `<span class="pv-tab${n === 0 ? ' active' : ''}" data-act="${i}" data-tab="${key}">${label}</span>`).join('');
+      parts.push(`<div class="pv-section pv-activity"><div class="pv-title">${icon(a.kind === 'starter' ? 'starter' : 'activity')} Activity: ${esc(a.name)}
         <span class="pv-badge">${esc(a.kind)}</span></div>
-        <div class="pv-tabs">${tabs}</div><div class="pv-fields">${rows}</div></div>`);
-    }
+        <div class="pv-tabs">${tabs}</div>
+        <div class="pv-fields" id="pv-act-${i}">${activityBody(a, 'general')}</div></div>`);
+    });
     return parts.join('');
+  }
+
+  function fieldRow(f) {
+    const extra = [f.optional ? 'optional' : '',
+      Array.isArray(f.enum) && f.enum.length ? `enum ${f.enum.join(' | ')}` : ''].filter(Boolean).join(' · ');
+    return `<div class="pv-row"><span class="pv-label">${esc(f.name)}</span>
+      <span class="pv-control">${esc(f.type || 'string')}</span>`
+      + (extra ? `<span class="pv-badge">${esc(extra)}</span>` : '') + '</div>';
+  }
+
+  function activityBody(a, tab) {
+    if (tab === 'input') {
+      return (a.input || []).map(fieldRow).join('') || '<div class="hint">No input fields</div>';
+    }
+    if (tab === 'output') {
+      const out = (a.output || []).map(fieldRow).join('');
+      const fault = (a.fault || []).length
+        ? '<div class="hint" style="margin-top:8px">Fault</div>' + (a.fault || []).map(fieldRow).join('')
+        : '';
+      return (out || '<div class="hint">No output fields</div>') + fault;
+    }
+    const props = (a.properties || []).filter((p) => (p.tab || 'general') === tab);
+    return props.map((p) => `<div class="pv-row"><span class="pv-label">${esc(p.label || p.name)}</span>
+      <span class="pv-control">${esc(p.type || 'string')}</span></div>`).join('')
+      || `<div class="hint">No ${esc(tab)} properties</div>`;
   }
 
   async function openPreview() {
     const out = await api('/api/render', { model: S.model });
     if (!out.ok) { setStatus(out.error, true); return; }
+    S.preview = out.preview;
     $('preview-body').innerHTML = renderPreview(out.preview);
     $('preview-modal').classList.remove('hidden');
   }
@@ -516,6 +626,13 @@
   $('tree').addEventListener('click', (e) => {
     const add = e.target.closest('[data-add]');
     if (add) { addNode(add.dataset.add, add.dataset); return; }
+    const toggle = e.target.closest('[data-toggle]');
+    if (toggle) {
+      const key = toggle.dataset.toggle;
+      if (S.collapsed.has(key)) S.collapsed.delete(key); else S.collapsed.add(key);
+      renderTree();
+      return;
+    }
     const item = e.target.closest('.tree-item');
     if (item) {
       S.sel = JSON.parse(item.dataset.path);
@@ -536,7 +653,7 @@
   });
 
   $('btn-apply').addEventListener('click', async () => {
-    const text = $('yaml').value;
+    const text = yamlText();
     const parsed = await api('/api/parse', { yaml: text });
     if (!parsed.ok) { setStatus(parsed.error, true); return; }
     S.model = parsed.model;
@@ -545,13 +662,35 @@
     renderAll();
   });
 
-  $('btn-save').addEventListener('click', async () => {
-    const out = await api('/api/save', { yaml: $('yaml').value });
+  async function saveYaml() {
+    const out = await api('/api/save', { yaml: yamlText() });
     setStatus(out.ok ? `saved ${out.path}` : out.error, !out.ok);
-  });
+  }
+
+  $('btn-save').addEventListener('click', saveYaml);
 
   $('btn-preview').addEventListener('click', openPreview);
   $('btn-close-preview').addEventListener('click', () => $('preview-modal').classList.add('hidden'));
+
+  $('preview-body').addEventListener('click', (e) => {
+    const tab = e.target.closest('.pv-tab');
+    if (!tab || tab.dataset.act === undefined) return;
+    const body = document.getElementById(`pv-act-${tab.dataset.act}`);
+    const act = S.preview?.activities?.[Number(tab.dataset.act)];
+    if (!body || !act) return;
+    tab.parentElement.querySelectorAll('.pv-tab').forEach((t) => t.classList.toggle('active', t === tab));
+    body.innerHTML = activityBody(act, tab.dataset.tab);
+  });
+
+  if (window.CodeMirror) {
+    yamlEditor = CodeMirror.fromTextArea($('yaml'), {
+      mode: 'text/x-yaml',
+      lineNumbers: true,
+      indentUnit: 2,
+      tabSize: 2,
+      extraKeys: { 'Cmd-S': saveYaml, 'Ctrl-S': saveYaml },
+    });
+  }
 
   loadState().catch((e) => setStatus(String(e), true));
 })();
