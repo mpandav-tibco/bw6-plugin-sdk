@@ -926,7 +926,6 @@
     const run = e.target.closest('[data-run]');
     if (run) runPipeline(run.dataset.run);
   });
-  $('btn-toggle-log').addEventListener('click', () => $('run-log').classList.toggle('hidden'));
 
   $('tpl-list').addEventListener('click', (e) => {
     const item = e.target.closest('[data-tpl]');
@@ -957,6 +956,9 @@
   }
 
   $('bw-home').value = localStorage.getItem('pk.bwHome') || '';
+  api('/api/config').then((cfg) => {
+    if (!$('bw-home').value && cfg.bwHome) $('bw-home').value = cfg.bwHome;
+  });
   api('/api/job').then((job) => {
     if (job.running || job.log) {
       logText(job.log);

@@ -89,6 +89,20 @@ def template_catalog() -> list[dict]:
     return items
 
 
+def detected_bw_home() -> str:
+    """Best-effort BW home detection for the UI."""
+    for env in ("BW_HOME", "TIBCO_HOME"):
+        value = os.environ.get(env)
+        if value:
+            return value
+    root = Path.home() / "tibco_home" / "bw6"
+    if root.is_dir():
+        versions = sorted(p for p in root.iterdir() if p.is_dir())
+        if versions:
+            return str(versions[-1])
+    return ""
+
+
 def reference_markdown() -> str:
     path = Path(__file__).resolve().parents[2] / "docs" / "DESCRIPTOR.md"
     if path.is_file():
@@ -338,6 +352,8 @@ def make_handler(root: Path):
             path = self.path.split("?")[0]
             if path == "/api/state":
                 return self._json(_state(self.descriptor))
+            if path == "/api/config":
+                return self._json({"ok": True, "bwHome": detected_bw_home()})
             if path == "/api/files":
                 root = self.descriptor.parent
                 return self._json({"ok": True, "root": str(root), "files": project_tree(root)})

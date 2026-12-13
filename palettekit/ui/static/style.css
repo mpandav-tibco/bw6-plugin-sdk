@@ -585,3 +585,12 @@ main {
   font: 11.5px/1.6 "SF Mono", Menlo, Consolas, monospace;
   white-space: pre;
 }
+
+/* pipeline bar polish */
+.stages [data-run] { height: 31px; padding: 0 15px; font-size: 12.5px; font-weight: 500; }
+.stages [data-run]::before { width: 8px; height: 8px; background: #2563eb; }
+.stages [data-run][data-state="running"]::before { background: #f0b429; box-shadow: 0 0 0 3px #fdf3d7; }
+.stages [data-run][data-state="done"]::before { background: #12b76a; box-shadow: 0 0 0 3px #d1fadf; }
+.stages [data-run][data-state="failed"]::before { background: #f04438; box-shadow: 0 0 0 3px #fee4e2; }
+#run-log { min-height: 72px; max-height: 26vh; }
+#run-log:empty::before { content: "Pipeline output appears here - validate, plan, generate, build or install."; color: #7c93a8; }
