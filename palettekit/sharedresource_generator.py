@@ -81,7 +81,177 @@ def _ns(descriptor: Descriptor, resource: SharedResource) -> str:
     return f"{descriptor.palette.namespace}/sharedresource/{resource.name.lower()}"
 
 
+def _fix_binding_field_layout(code: str) -> str:
+    """Give every SRAttributeBindingField explicit layout data.
+
+    Without GridData the small literal/module-property chooser is laid out with
+    zero width - it is clickable but invisible.
+    """
+    lines = code.splitlines()
+    out = []
+    for i, line in enumerate(lines):
+        out.append(line)
+        m = re.search(r'(\w+BindingField) = BWFieldFactory\.getInstance\(\)\.createSRAttributeBindingField\((.*)\);', line)
+        if not m:
+            continue
+        name, call_args = m.group(1), m.group(2)
+        # always pass the label to the binding field
+        depth, argc = 0, 1
+        for ch in call_args:
+            if ch == '(':
+                depth += 1
+            elif ch == ')':
+                depth -= 1
+            elif ch == ',' and depth == 0:
+                argc += 1
+        if argc == 3:
+            line = line[:m.start(2) + len(call_args)] + f', {name[:-len("BindingField")]}Label' + line[m.end(2):]
+            out[-1] = line
+        nxt = lines[i + 1] if i + 1 < len(lines) else ''
+        if f'{name}.setLayoutData' not in nxt:
+            out.append(f'        {name}.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.LEFT, org.eclipse.swt.SWT.CENTER, false, false));')
+    binding_names = [re.search(r'(\w+BindingField) = ', line).group(1)
+                     for line in out if re.search(r'(\w+BindingField) = ', line)]
+    if binding_names:
+        idx = next((i for i, line in enumerate(out) if 'void initBindings()' in line), None)
+        if idx is not None:
+            brace = next((i for i in range(idx, len(out)) if '{' in out[i]), None)
+            if brace is not None:
+                depth = 0
+                insert_at = None
+                for i in range(brace, len(out)):
+                    depth += out[i].count('{') - out[i].count('}')
+                    if depth == 0:
+                        insert_at = i
+                        break
+                if insert_at is not None:
+                    refresh = [f'        if ({name} != null) {{ {name}.refreshAvailableItems(); }}'
+                               for name in binding_names]
+                    out[insert_at:insert_at] = refresh
+    return '\n'.join(out) + ('\n' if code.endswith('\n') else '')
+
+
+
+def _keyvalue_fragments(fname: str, literal: str, label: str, tooltip: str):
+    # Name/value table that edits an EString holding a JSON object.
+    decl = f'''    private org.eclipse.swt.widgets.Table {fname}Table;
+    private org.eclipse.swt.widgets.Button {fname}Add;
+    private org.eclipse.swt.widgets.Button {fname}Remove;'''
+
+    create = f'''        {fname}Label = BWFieldFactory.getInstance().createLabel(parent, "{label}", false);
+        org.eclipse.swt.widgets.Composite {fname}Cell = new org.eclipse.swt.widgets.Composite(parent, org.eclipse.swt.SWT.NONE);
+        {fname}Cell.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.FILL, true, false));
+        {fname}Cell.setLayout(new org.eclipse.swt.layout.GridLayout(2, false));
+        {fname}Table = new org.eclipse.swt.widgets.Table({fname}Cell, org.eclipse.swt.SWT.BORDER | org.eclipse.swt.SWT.FULL_SELECTION | org.eclipse.swt.SWT.MULTI);
+        {fname}Table.setHeaderVisible(true);
+        {fname}Table.setLinesVisible(true);
+        {fname}Table.setToolTipText("{tooltip}");
+        {fname}Table.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.FILL, true, true, 1, 2));
+        org.eclipse.swt.widgets.TableColumn {fname}NameCol = new org.eclipse.swt.widgets.TableColumn({fname}Table, org.eclipse.swt.SWT.NONE);
+        {fname}NameCol.setText("Name");
+        {fname}NameCol.setWidth(240);
+        org.eclipse.swt.widgets.TableColumn {fname}ValueCol = new org.eclipse.swt.widgets.TableColumn({fname}Table, org.eclipse.swt.SWT.NONE);
+        {fname}ValueCol.setText("Value");
+        {fname}ValueCol.setWidth(480);
+        {fname}Add = new org.eclipse.swt.widgets.Button({fname}Cell, org.eclipse.swt.SWT.PUSH);
+        {fname}Add.setText("+");
+        {fname}Add.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, false, false));
+        {fname}Remove = new org.eclipse.swt.widgets.Button({fname}Cell, org.eclipse.swt.SWT.PUSH);
+        {fname}Remove.setText("-");
+        {fname}Remove.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.BEGINNING, false, false));'''
+
+    bind = f'''        load{fname}Rows();
+        {fname}Add.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() {{
+            @Override public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) {{
+                new org.eclipse.swt.widgets.TableItem({fname}Table, org.eclipse.swt.SWT.NONE).setText(new String[] {{"", ""}});
+                save{fname}Rows();
+            }}
+        }});
+        {fname}Remove.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() {{
+            @Override public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) {{
+                for (int i : {fname}Table.getSelectionIndices()) {{ {fname}Table.remove(i); }}
+                save{fname}Rows();
+            }}
+        }});
+        {fname}Table.addListener(org.eclipse.swt.SWT.MouseDoubleClick, new org.eclipse.swt.widgets.Listener() {{
+            @Override public void handleEvent(org.eclipse.swt.widgets.Event event) {{
+                org.eclipse.swt.widgets.TableItem[] items = {fname}Table.getSelection();
+                if (items.length == 0) {{ return; }}
+                int column = 0;
+                for (int i = 0; i < {fname}Table.getColumnCount(); i++) {{
+                    if (items[0].getBounds(i).contains(event.x, event.y)) {{ column = i; break; }}
+                }}
+                org.eclipse.jface.dialogs.InputDialog dialog = new org.eclipse.jface.dialogs.InputDialog(
+                        parent.getShell(), "Header", column == 0 ? "Name" : "Value",
+                        items[0].getText(column), null);
+                if (dialog.open() == org.eclipse.jface.window.Window.OK) {{
+                    items[0].setText(column, dialog.getValue());
+                    save{fname}Rows();
+                }}
+            }}
+        }});'''
+
+    methods = r'''    private void load__FNAME__Rows() {
+        __FNAME__Table.removeAll();
+        Object raw = getInput().eGet(__LITERAL__);
+        String json = raw == null ? "" : raw.toString().trim();
+        if (json.startsWith("{")) { json = json.substring(1); }
+        if (json.endsWith("}")) { json = json.substring(0, json.length() - 1); }
+        for (String part : splitJson__FNAME__(json)) {
+            int index = part.indexOf(':');
+            if (index < 0) { continue; }
+            org.eclipse.swt.widgets.TableItem item = new org.eclipse.swt.widgets.TableItem(
+                    __FNAME__Table, org.eclipse.swt.SWT.NONE);
+            item.setText(new String[] {
+                unquote__FNAME__(part.substring(0, index)),
+                unquote__FNAME__(part.substring(index + 1))
+            });
+        }
+    }
+
+    private void save__FNAME__Rows() {
+        StringBuilder sb = new StringBuilder("{");
+        for (org.eclipse.swt.widgets.TableItem item : __FNAME__Table.getItems()) {
+            if (item.getText(0).trim().isEmpty()) { continue; }
+            if (sb.length() > 1) { sb.append(','); }
+            sb.append('"').append(escape__FNAME__(item.getText(0))).append('"')
+              .append(':').append('"').append(escape__FNAME__(item.getText(1))).append('"');
+        }
+        sb.append('}');
+        getInput().eSet(__LITERAL__, sb.toString());
+    }
+
+    private java.util.List<String> splitJson__FNAME__(String value) {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        StringBuilder current = new StringBuilder();
+        boolean quoted = false;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '"') { quoted = !quoted; }
+            if (c == ',' && !quoted) { out.add(current.toString()); current.setLength(0); }
+            else { current.append(c); }
+        }
+        if (current.length() > 0) { out.add(current.toString()); }
+        return out;
+    }
+
+    private String unquote__FNAME__(String value) {
+        String v = value.trim();
+        if (v.startsWith("\"")) { v = v.substring(1); }
+        if (v.endsWith("\"")) { v = v.substring(0, v.length() - 1); }
+        return v;
+    }
+
+    private String escape__FNAME__(String value) {
+        return value.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+'''.replace('__FNAME__', fname).replace('__LITERAL__', literal)
+    return decl, create, bind, methods
+
+
 def _write(path: Path, content: str) -> None:
+    if path.suffix == '.java':
+        content = _fix_binding_field_layout(content)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content)
 
@@ -382,6 +552,9 @@ public class {name}Wizard extends SharedResourceWizard {{
 
     scalar_section_classes = []
     for sec_name, fields_in_group in groups:
+        fields_in_group = [f for f in fields_in_group if not getattr(f, 'hidden', False)]
+        if not fields_in_group:
+            continue
         sec_id = _cap(re.sub(r'[^A-Za-z0-9]+', '', sec_name)) or 'General'
         class_name = f"{name}MainSection" if sec_id.lower() == 'general' else f"{name}{sec_id}Section"
         scalar_section_classes.append(class_name)
@@ -389,6 +562,7 @@ public class {name}Wizard extends SharedResourceWizard {{
         field_decls = []
         field_creates = []
         field_binds = []
+        extra_methods = ""
         for f in fields_in_group:
             fname = f.name
             label = _label(f)
@@ -398,59 +572,19 @@ public class {name}Wizard extends SharedResourceWizard {{
             modprop = bool(getattr(f, "module_property", True))
             field_decls.append(f"    private org.eclipse.swt.widgets.Label {fname}Label;")
             if f.type in ("boolean", "bool"):
-                if modprop:
-                    field_decls.append(f"    private org.eclipse.swt.widgets.Composite {fname}Cell;")
-                    field_decls.append(f"    private org.eclipse.swt.widgets.Button {fname}Button;")
-                    field_decls.append(f"    private com.tibco.bw.design.field.SRAttributeBindingField {fname}BindingField;")
-                    field_creates.append(f"""        {fname}Label = BWFieldFactory.getInstance().createLabel(parent, "{_jesc(label)}", false);
-        {fname}Cell = new org.eclipse.swt.widgets.Composite(parent, org.eclipse.swt.SWT.NONE);
-        org.eclipse.swt.layout.GridLayout {fname}CellLayout = new org.eclipse.swt.layout.GridLayout(2, false);
-        {fname}CellLayout.marginWidth = 0; {fname}CellLayout.marginHeight = 0; {fname}CellLayout.horizontalSpacing = 5;
-        {fname}Cell.setLayout({fname}CellLayout);
-        {fname}Cell.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false));
-        {fname}Button = toolkit.createButton({fname}Cell, "", org.eclipse.swt.SWT.CHECK);
-        {fname}Button.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false));
-        {fname}BindingField = BWFieldFactory.getInstance().createSRAttributeBindingField({fname}Cell, {fname}Button, com.tibco.bw.design.util.PropertyTypeQnameConstants.BOOLEAN_PRIMITIVE, {fname}Label);
-        {fname}BindingField.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.LEFT, org.eclipse.swt.SWT.CENTER, false, false));""")
-                    if tooltip:
-                        field_creates.append(f'        {fname}Button.setToolTipText("{_jesc(tooltip)}");')
-                    field_binds.append(f"        getBindingManager().bind({fname}Button, getInput(), {literal});")
-                else:
-                    field_decls.append(f"    private org.eclipse.swt.widgets.Button {fname}Button;")
-                    field_creates.append(f"""        {fname}Label = BWFieldFactory.getInstance().createLabel(parent, "{_jesc(label)}", false);
-        {fname}Button = toolkit.createButton(parent, "", org.eclipse.swt.SWT.CHECK);
-        {fname}Button.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false));""")
-                    if tooltip:
-                        field_creates.append(f'        {fname}Button.setToolTipText("{_jesc(tooltip)}");')
-                    field_binds.append(f"        getBindingManager().bind({fname}Button, getInput(), {literal});")
+                field_decls.append(f"    private com.tibco.bw.design.field.SRAttributeBindingField {fname}BindingField;")
+                field_decls.append(f"    private org.eclipse.swt.widgets.Composite {fname}Row;")
+                field_creates.append(f'        {fname}Row = BWFieldFactory.getInstance().createComposite(parent, 2);')
+                field_creates.append(f'        {fname}Row.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false, 2, 1));')
+                field_creates.append(f'        {fname}BindingField = com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory.createAttributeBindingCheckButton({fname}Row, "{_jesc(label)}", "{_jesc(tooltip)}");')
+                field_binds.append(f"        getBindingManager().bind({fname}BindingField, getInput(), {literal});")
             elif f.type in ("int", "integer", "short", "long"):
-                if modprop:
-                    field_decls.append(f"    private org.eclipse.swt.widgets.Composite {fname}Cell;")
-                    field_decls.append(f"    private org.eclipse.swt.widgets.Text {fname}Text;")
-                    field_decls.append(f"    private com.tibco.bw.design.field.SRAttributeBindingField {fname}BindingField;")
-                    field_creates.append(f"""        {fname}Label = BWFieldFactory.getInstance().createLabel(parent, "{_jesc(label)}", false);
-        {fname}Cell = new org.eclipse.swt.widgets.Composite(parent, org.eclipse.swt.SWT.NONE);
-        org.eclipse.swt.layout.GridLayout {fname}CellLayout = new org.eclipse.swt.layout.GridLayout(2, false);
-        {fname}CellLayout.marginWidth = 0; {fname}CellLayout.marginHeight = 0; {fname}CellLayout.horizontalSpacing = 5;
-        {fname}Cell.setLayout({fname}CellLayout);
-        {fname}Cell.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false));
-        {fname}Text = new org.eclipse.swt.widgets.Text({fname}Cell, org.eclipse.swt.SWT.BORDER);
-        {fname}Text.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false));
-        {fname}BindingField = BWFieldFactory.getInstance().createSRAttributeBindingField({fname}Cell, {fname}Text, com.tibco.bw.design.util.PropertyTypeQnameConstants.INTEGER_PRIMITIVE, {fname}Label);
-        {fname}BindingField.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.LEFT, org.eclipse.swt.SWT.CENTER, false, false));""")
-                    if tooltip:
-                        field_creates.append(f'        {fname}Text.setToolTipText("{_jesc(tooltip)}");')
-                    field_binds.append(f"        getBindingManager().bind({fname}Text, getInput(), {literal});")
-                else:
-                    field_decls.append(f"    private org.eclipse.swt.widgets.Spinner {fname}Spinner;")
-                    field_creates.append(f"""        {fname}Label = BWFieldFactory.getInstance().createLabel(parent, "{_jesc(label)}", false);
-        {fname}Spinner = new org.eclipse.swt.widgets.Spinner(parent, org.eclipse.swt.SWT.BORDER);
-        {fname}Spinner.setMinimum(0);
-        {fname}Spinner.setMaximum(Integer.MAX_VALUE);
-        {fname}Spinner.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false));""")
-                    if tooltip:
-                        field_creates.append(f'        {fname}Spinner.setToolTipText("{_jesc(tooltip)}");')
-                    field_binds.append(f"        getBindingManager().bind({fname}Spinner, getInput(), {literal});")
+                field_decls.append(f"    private com.tibco.bw.design.field.SRAttributeBindingField {fname}BindingField;")
+                field_decls.append(f"    private org.eclipse.swt.widgets.Composite {fname}Row;")
+                field_creates.append(f'        {fname}Row = BWFieldFactory.getInstance().createComposite(parent, 2);')
+                field_creates.append(f'        {fname}Row.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false, 2, 1));')
+                field_creates.append(f'        {fname}BindingField = com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory.createAttributeBindingSpinner({fname}Row, "{_jesc(label)}", "{_jesc(tooltip)}", "");')
+                field_binds.append(f"        getBindingManager().bind({fname}BindingField, getInput(), {literal});")
             elif getattr(f, 'resource_type', None):
                 rtype = str(getattr(f, 'resource_type'))
                 if rtype.startswith('{') and '}' in rtype:
@@ -460,13 +594,36 @@ public class {name}Wizard extends SharedResourceWizard {{
                     ns_r, local_r, prefix_r = rtype, rtype, rtype.lower()
                 qn_name = fname.upper() + '_QNAME'
                 field_decls.append(f'    protected static final javax.xml.namespace.QName {qn_name} = new javax.xml.namespace.QName("{_jesc(ns_r)}", "{_jesc(local_r)}", "{_jesc(prefix_r)}");')
-                field_decls.append(f"    private com.tibco.bw.design.field.PropertyField {fname}Field;")
-                field_creates.append(f"""        {fname}Label = BWFieldFactory.getInstance().createLabel(parent, "{_jesc(label)}", false);
-        {fname}Field = BWFieldFactory.getInstance().createPropertyField(parent, com.tibco.bw.design.util.BWDesignConstants.PROPERTY, {qn_name});
-        {fname}Field.setDefaultPropertyPrefix("{_jesc(_cap(fname))}");""")
-                if tooltip:
-                    field_creates.append(f'        {fname}Field.getViewer().getControl().setToolTipText("{_jesc(tooltip)}");')
-                field_binds.append(f"        getBindingManager().bind({fname}Field, {literal}, getInput(), BWFieldFactory.getInstance().getPropertyTargetToModelUpdateValueStrategy(), null);")
+                prefix_name = _cap(fname)
+                extension = (getattr(f, 'resource_file_extension', '')
+                             or local_r[:1].lower() + local_r[1:] + 'Resource')
+                field_decls.append(f"    private org.eclipse.swt.widgets.Composite {fname}Row;")
+                if getattr(f, 'resource_viewer', 'resource') == 'identity':
+                    field_decls.append(f"    private com.tibco.bw.sharedresource.common.design.viewer.IdentityReferenceViewer {fname}Viewer;")
+                    field_creates.append(f"""        {fname}Row = BWFieldFactory.getInstance().createComposite(parent, 2);
+        {fname}Row.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false, 2, 1));
+        {fname}Viewer = com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory.createIdentityReferenceViewer(
+                toolkit, {fname}Row, "{_jesc(label)}", "{_jesc(tooltip)}", {qn_name}, "{_jesc(extension)}");""")
+                    field_binds.append(f"        bindIndentityReference({fname}Viewer, {qn_name});")
+                else:
+                    field_decls.append(f"    private org.eclipse.ui.forms.widgets.ImageHyperlink {fname}Link;")
+                    field_decls.append(f"    private org.eclipse.swt.widgets.Composite {fname}Control;")
+                    field_decls.append(f"    private com.tibco.bw.sharedresource.common.design.viewer.BWResourceReferenceViewer {fname}Viewer;")
+                    field_creates.append(f"""        {fname}Row = BWFieldFactory.getInstance().createComposite(parent, 2);
+        {fname}Row.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false, 2, 1));
+        {fname}Link = toolkit.createImageHyperlink({fname}Row, org.eclipse.swt.SWT.NONE);
+        {fname}Link.setText("{_jesc(label)}");
+        {fname}Link.setToolTipText("{_jesc(tooltip)}");
+        {fname}Control = BWFieldFactory.getInstance().createComposite({fname}Row, 2);
+        {fname}Viewer = com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory.createBWResourceReferenceViewer(
+                toolkit, {fname}Control, {fname}Link, "{prefix_name}", {qn_name}, "{_jesc(extension)}");""")
+                    field_binds.append(f'        bindBWNamedResourceReference({fname}Viewer, "{prefix_name}");')
+            elif getattr(f, 'control', None) == 'keyvalue':
+                _d, _c, _b, _m = _keyvalue_fragments(fname, literal, label, tooltip)
+                field_decls.append(_d)
+                field_creates.append(_c)
+                field_binds.append(_b)
+                extra_methods += "\n" + _m
             elif getattr(f, 'enum', None) and f.type == 'string':
                 enum_vals = list(getattr(f, 'enum', []) or [])
                 if modprop:
@@ -487,7 +644,7 @@ public class {name}Wizard extends SharedResourceWizard {{
                         field_creates.append(f'        {fname}Combo.setToolTipText("{_jesc(tooltip)}");')
                     field_creates.append(f'        {fname}BindingField = BWFieldFactory.getInstance().createSRAttributeBindingField({fname}Cell, {fname}Combo, com.tibco.bw.design.util.PropertyTypeQnameConstants.STRING_PRIMITIVE, {fname}Label);')
                     field_creates.append(f'        {fname}BindingField.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.LEFT, org.eclipse.swt.SWT.CENTER, false, false));')
-                    field_binds.append(f"        getBindingManager().bind({fname}Combo, getInput(), {literal});")
+                    field_binds.append(f"        getBindingManager().bind({fname}BindingField, getInput(), {literal});")
                 else:
                     field_decls.append(f"    private org.eclipse.swt.custom.CCombo {fname}Combo;")
                     field_creates.append(f"""        {fname}Label = BWFieldFactory.getInstance().createLabel(parent, "{_jesc(label)}", false);
@@ -524,36 +681,17 @@ public class {name}Wizard extends SharedResourceWizard {{
         }});""")
                 if tooltip:
                     field_creates.append(f'        {fname}Text.setToolTipText("{_jesc(tooltip)}");')
-                field_binds.append(f"        getBindingManager().bind({fname}Text, getInput(), {literal});")
+                field_binds.append(f"        getBindingManager().bind({fname}{'BindingField' if modprop else 'Text'}, getInput(), {literal});")
             else:
-                # For module-property string/password fields, add SRAttributeBindingField for BW6 module-property picker.
-                if modprop and f.type in ("string", "password"):
-                    field_decls.append(f"    private org.eclipse.swt.widgets.Composite {fname}Cell;")
-                    field_decls.append(f"    private org.eclipse.swt.widgets.Text {fname}Text;")
-                    field_decls.append(f"    private com.tibco.bw.design.field.SRAttributeBindingField {fname}BindingField;")
-                    style = "org.eclipse.swt.SWT.BORDER | org.eclipse.swt.SWT.PASSWORD" if f.type == "password" else "org.eclipse.swt.SWT.BORDER"
-                    field_creates.append(f"""        {fname}Label = BWFieldFactory.getInstance().createLabel(parent, "{_jesc(label)}", false);
-        {fname}Cell = new org.eclipse.swt.widgets.Composite(parent, org.eclipse.swt.SWT.NONE);
-        org.eclipse.swt.layout.GridLayout {fname}CellLayout = new org.eclipse.swt.layout.GridLayout(2, false);
-        {fname}CellLayout.marginWidth = 0; {fname}CellLayout.marginHeight = 0; {fname}CellLayout.horizontalSpacing = 5;
-        {fname}Cell.setLayout({fname}CellLayout);
-        {fname}Cell.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false));
-        {fname}Text = new org.eclipse.swt.widgets.Text({fname}Cell, {style});
-        {fname}Text.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false));
-        {fname}BindingField = BWFieldFactory.getInstance().createSRAttributeBindingField({fname}Cell, {fname}Text, com.tibco.bw.design.util.PropertyTypeQnameConstants.STRING_PRIMITIVE, {fname}Label);
-        {fname}BindingField.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.LEFT, org.eclipse.swt.SWT.CENTER, false, false));""")
-                    if tooltip:
-                        field_creates.append(f'        {fname}Text.setToolTipText("{_jesc(tooltip)}");')
-                    field_binds.append(f"        getBindingManager().bind({fname}Text, getInput(), {literal});")
-                else:
-                    field_decls.append(f"    private org.eclipse.swt.widgets.Text {fname}Text;")
-                    style = "org.eclipse.swt.SWT.BORDER | org.eclipse.swt.SWT.PASSWORD" if f.type == "password" else "org.eclipse.swt.SWT.BORDER"
-                    field_creates.append(f"""        {fname}Label = BWFieldFactory.getInstance().createLabel(parent, "{_jesc(label)}", false);
-        {fname}Text = new org.eclipse.swt.widgets.Text(parent, {style});
-        {fname}Text.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false));""")
-                    if tooltip:
-                        field_creates.append(f'        {fname}Text.setToolTipText("{_jesc(tooltip)}");')
-                    field_binds.append(f"        getBindingManager().bind({fname}Text, getInput(), {literal});")
+                field_decls.append(f"    private com.tibco.bw.design.field.SRAttributeBindingField {fname}BindingField;")
+                field_decls.append(f"    private org.eclipse.swt.widgets.Composite {fname}Row;")
+                helper = 'createAttributeBindingPasswordText' if f.type == 'password' else 'createAttributeBindingText'
+                field_creates.append(f'        {fname}Row = BWFieldFactory.getInstance().createComposite(parent, 2);')
+                field_creates.append(f'        {fname}Row.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, true, false, 2, 1));')
+                field_creates.append(f'        {fname}BindingField = com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory.{helper}({fname}Row, "{_jesc(label)}", "{_jesc(tooltip)}");')
+                field_binds.append(f"        getBindingManager().bind({fname}BindingField, getInput(), {literal});")
+                if getattr(f, 'placeholder', ''):
+                    field_creates.append(f'        if ({fname}BindingField.getControls().get(0) instanceof org.eclipse.swt.widgets.Text) {{ ((org.eclipse.swt.widgets.Text){fname}BindingField.getControls().get(0)).setMessage("{_jesc(f.placeholder)}"); }}')
 
         # visibility/enablement rules
         vis_updates = []
@@ -570,7 +708,7 @@ public class {name}Wizard extends SharedResourceWizard {{
                     if getattr(ff,'enum',None) and ff.type=='string':
                         ctrl_widget = ff.name + 'Combo'
                     elif ff.type in ('boolean','bool'):
-                        ctrl_widget = ff.name + 'Button'
+                        ctrl_widget = ff.name + 'BindingField'
                         ctrl_is_bool = True
                     elif ff.type in ('int','integer','short','long') and getattr(ff,'module_property',True):
                         ctrl_widget = ff.name + 'Text'
@@ -596,10 +734,12 @@ public class {name}Wizard extends SharedResourceWizard {{
                 target = f.name + 'Text'
             conds = []
             if ctrl_is_bool:
+                bool_expr = ('((org.eclipse.swt.widgets.Button)' + ctrl_widget
+                             + '.getControls().get(0)).getSelection()')
                 if vw.equals is not None:
-                    conds.append(('' if str(vw.equals).lower() == 'true' else '!') + ctrl_widget + '.getSelection()')
+                    conds.append(('' if str(vw.equals).lower() == 'true' else '!') + bool_expr)
                 if vw.not_equals is not None:
-                    conds.append(('!' if str(vw.not_equals).lower() == 'true' else '') + ctrl_widget + '.getSelection()')
+                    conds.append(('!' if str(vw.not_equals).lower() == 'true' else '') + bool_expr)
             else:
                 if vw.equals is not None:
                     conds.append('"' + _jesc(vw.equals) + '".equals(' + ctrl_widget + '.getText())')
@@ -612,19 +752,24 @@ public class {name}Wizard extends SharedResourceWizard {{
                 continue
             cond = ' && '.join(conds)
             # for module-prop fields wrapped in a cell, hide the whole cell composite
-            is_modprop_cell = (
+            is_helper = (f.type in ('string', 'password', 'int', 'integer', 'short', 'long', 'boolean', 'bool')
+                         and not getattr(f, 'resource_type', None)
+                         and not getattr(f, 'enum', None) and not getattr(f, 'control', None) == 'file')
+            is_modprop_cell = (not is_helper) and (
                 (f.type in ('string','password','int','integer','short','long','boolean','bool','file') and getattr(f,'module_property',True) and not getattr(f,'resource_type',None))
                 or (getattr(f,'enum',None) and f.type == 'string' and getattr(f,'module_property',True))
                 or (f.type == 'file')
             )
-            if is_modprop_cell:
+            if is_helper:
+                ctrl_to_hide = f.name + 'Row'
+            elif is_modprop_cell:
                 ctrl_to_hide = f.name + 'Cell'
             elif getattr(f,'resource_type',None):
-                ctrl_to_hide = f.name + 'Field.getViewer().getControl()'
+                ctrl_to_hide = f.name + 'Row'
             else:
                 ctrl_to_hide = target
             vis_updates.append('        { boolean _v = (' + cond + ');'
-                + ' if (' + f.name + 'Label != null) { ' + f.name + 'Label.setVisible(_v); if (' + f.name + 'Label.getLayoutData() instanceof org.eclipse.swt.layout.GridData) ((org.eclipse.swt.layout.GridData)' + f.name + 'Label.getLayoutData()).exclude = !_v; }'
+                + ' if (' + (f.name + 'BindingField.getFieldLabel()' if is_helper else f.name + 'Label') + ' != null) { ' + (f.name + 'BindingField.getFieldLabel()' if is_helper else f.name + 'Label') + '.setVisible(_v); if (' + (f.name + 'BindingField.getFieldLabel()' if is_helper else f.name + 'Label') + '.getLayoutData() instanceof org.eclipse.swt.layout.GridData) ((org.eclipse.swt.layout.GridData)' + (f.name + 'BindingField.getFieldLabel()' if is_helper else f.name + 'Label') + '.getLayoutData()).exclude = !_v; }'
                 + ' if (' + ctrl_to_hide + ' != null) { ((org.eclipse.swt.widgets.Control)' + ctrl_to_hide + ').setVisible(_v); ((org.eclipse.swt.widgets.Control)' + ctrl_to_hide + ').setEnabled(_v); if (((org.eclipse.swt.widgets.Control)' + ctrl_to_hide + ').getLayoutData() instanceof org.eclipse.swt.layout.GridData) ((org.eclipse.swt.layout.GridData)((org.eclipse.swt.widgets.Control)' + ctrl_to_hide + ').getLayoutData()).exclude = !_v; }'
                 + ' }')
 
@@ -634,14 +779,54 @@ public class {name}Wizard extends SharedResourceWizard {{
         if vis_updates:
             vis_body = '\n'.join(vis_updates)
             # layout refresh omitted (section API differs across BW versions)
-            vis_method = '\n\n    private void updateVisibility() {\n' + vis_body + '\n    }'
+            vis_method = ('\n\n    private void updateVisibility() {\n' + vis_body
+                          + '\n        if (parentComposite != null && !parentComposite.isDisposed()) { parentComposite.layout(true, true); }\n    }')
             vis_hook = '\n        updateVisibility();'
             for cw, is_bool in sorted(controller_widgets):
                 if is_bool:
-                    vis_listener += '\n        if (' + cw + ' != null) { ' + cw + '.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() { @Override public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) { updateVisibility(); } }); }'
+                    vis_listener += ('\n        if (' + cw + ' != null) { ((org.eclipse.swt.widgets.Button)'
+                                     + cw + '.getControls().get(0)).addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() { @Override public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) { updateVisibility(); } }); }')
                 else:
                     vis_listener += '\n        if (' + cw + ' != null) { ' + cw + '.addModifyListener(new org.eclipse.swt.events.ModifyListener() { @Override public void modifyText(org.eclipse.swt.events.ModifyEvent e) { updateVisibility(); } }); }'
                     vis_listener += '\n        if (' + cw + ' != null) { ' + cw + '.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() { @Override public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) { updateVisibility(); } }); }'
+
+        # value maps: changing one field updates another (e.g. scheme -> port)
+        for f in fields_in_group:
+            vmap = getattr(f, 'value_map', None)
+            if not isinstance(vmap, dict):
+                continue
+            controller = next((x for x in fields_in_group if x.name == vmap.get('field')), None)
+            if controller is None:
+                continue
+            if getattr(controller, 'enum', None) and controller.type == 'string':
+                ctrl = f"{controller.name}Combo"
+            else:
+                ctrl = f"{controller.name}BindingField.getControls().get(0)"
+            if f.type in ('int', 'integer', 'short', 'long'):
+                target = f"((org.eclipse.swt.widgets.Spinner){f.name}BindingField.getControls().get(0))"
+                setter = "setSelection"
+            elif f.type in ('boolean', 'bool'):
+                target = f"((org.eclipse.swt.widgets.Button){f.name}BindingField.getControls().get(0))"
+                setter = "setSelection"
+            else:
+                target = f"((org.eclipse.swt.widgets.Text){f.name}BindingField.getControls().get(0))"
+                setter = "setText"
+            target_literal = f"{_cap(lower)}Package.eINSTANCE.get{name}_{_cap(f.name)}()"
+            lines = [
+                f"        {ctrl}.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() {{",
+                "            @Override public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) {",
+                f"                String _value = {ctrl}.getText();",
+            ]
+            for key, value in (vmap.get('values') or {}).items():
+                if f.type in ('int', 'integer', 'short', 'long'):
+                    model_value = f"Integer.valueOf({value})"
+                elif f.type in ('boolean', 'bool'):
+                    model_value = f"Boolean.valueOf({value})"
+                else:
+                    model_value = f'"{_jesc(str(value))}"'
+                lines.append(f'                if ("{_jesc(str(key))}".equals(_value)) {{ {target}.{setter}({value}); getInput().eSet({target_literal}, {model_value}); }}')
+            lines += ["            }", "        });"]
+            field_binds.extend(lines)
 
         decls_s = "\n".join(field_decls) if field_decls else "    // no scalar fields"
         creates_s = "\n".join(field_creates) if field_creates else "        // no scalar fields"
@@ -660,6 +845,7 @@ import {pkg}.{lower}.{_cap(lower)}Package;
 public class {class_name} extends AbstractBWSharedResourceSection {{
 
 {decls_s}
+    private org.eclipse.swt.widgets.Composite parentComposite;
 
     @Override
     public String getSectionHeaderLabel() {{
@@ -668,13 +854,14 @@ public class {class_name} extends AbstractBWSharedResourceSection {{
 
     @Override
     protected void createChildControl(FormToolkit toolkit, Composite parent) {{
+        parentComposite = parent;
 {creates_s}
     }}
 
     @Override
     protected void initBindings() {{
 {binds_s}
-    }}{vis_method}
+    }}{vis_method}{extra_methods}
 }}
 """)
 

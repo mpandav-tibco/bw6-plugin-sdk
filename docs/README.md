@@ -6,6 +6,7 @@
 | [CLI reference](CLI.md) | generated command/option reference |
 | [Descriptor reference](DESCRIPTOR.md) | palette authors |
 | [SDK design](SDK.md) | product/architecture, activity matrix and roadmap |
+| [SDK validation](SDK-VALIDATION.md) | what the GraphQL connector proved about the SDK |
 | [Engine requirements](ENGINE.md) | headless engine scope and acceptance criteria |
 | [Architecture](ARCHITECTURE.md) | contributors to PaletteKit itself |
 | [Lessons](LESSONS.md) | BW6 integration gotchas and how they are handled |

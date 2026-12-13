@@ -39,6 +39,7 @@ public class @@ACTIVITY_NAME@@SynchronousActivity<N> extends SyncActivity<N> imp
             @@RESOURCE_CLASS@@ conn = resolveConnection();
             GraphQLSupport.Config cfg = toConfig(conn);
             GraphQLSupport.applyBwSslClient(cfg, FrameworkUtil.getBundle(getClass()).getBundleContext());
+            GraphQLSupport.applyHttpClient(cfg, FrameworkUtil.getBundle(getClass()).getBundleContext());
             GraphQLSupport support = new GraphQLSupport(cfg);
 
             String query = childText(model, input, "query");
@@ -97,6 +98,7 @@ public class @@ACTIVITY_NAME@@SynchronousActivity<N> extends SyncActivity<N> imp
         cfg.proxyHost = safe(conn.getProxyHost());
         cfg.proxyPort = conn.getProxyPort();
         cfg.enableRequestLogging = conn.getEnableRequestLogging();
+        cfg.httpClientResourceName = safe(conn.getHttpClient());
         return cfg;
     }
 

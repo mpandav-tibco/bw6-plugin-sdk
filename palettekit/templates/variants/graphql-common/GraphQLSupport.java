@@ -46,6 +46,8 @@ public class GraphQLSupport {
         public int retryBackoffMs = 500;
         public String proxyHost = "";
         public int proxyPort = 0;
+        // Optional native BW HTTP Client shared resource
+        public String httpClientResourceName = "";
         public boolean enableRequestLogging = false;
         // Resolved from BW SSL Client SR (preferred BW6 pattern)
         public javax.net.ssl.SSLContext sslContext;
@@ -392,6 +394,73 @@ public class GraphQLSupport {
             }
         } catch (Throwable ignore) {
             // leave cfg.sslContext null; fallback behavior applies
+        }
+    }
+
+    /**
+     * Reuses a native BW HTTP Client shared resource when one is selected.
+     * Reflection keeps the connector free of a hard dependency on the HTTP
+     * client API; any failure falls back to the connector's own settings.
+     */
+    public static void applyHttpClient(Config cfg, org.osgi.framework.BundleContext ctx) {
+        if (cfg == null || ctx == null) return;
+        String name = cfg.httpClientResourceName == null ? "" : cfg.httpClientResourceName.trim();
+        if (name.isEmpty()) return;
+        try {
+            String className = "com.tibco.bw.sharedresource.http.api.client.HTTPClientConfiguration";
+            org.osgi.framework.ServiceReference<?>[] refs = ctx.getServiceReferences(className, null);
+            if (refs == null) return;
+            for (org.osgi.framework.ServiceReference<?> ref : refs) {
+                boolean match = false;
+                for (String key : ref.getPropertyKeys()) {
+                    if (name.equals(String.valueOf(ref.getProperty(key)))) { match = true; break; }
+                }
+                if (!match) continue;
+                Object client = ctx.getService(ref);
+                if (client == null) continue;
+                try {
+                    cfg.scheme = invokeString(client, "getScheme", cfg.scheme);
+                    cfg.host = invokeString(client, "getHost", cfg.host);
+                    cfg.port = invokeInt(client, "getPort", cfg.port);
+                    cfg.connectionTimeoutMs = invokeInt(client, "getConnectionTimeout", cfg.connectionTimeoutMs);
+                    cfg.requestTimeoutMs = invokeInt(client, "getSoTimeout", cfg.requestTimeoutMs);
+                    cfg.followRedirects = invokeBoolean(client, "isAcceptRedirect", cfg.followRedirects);
+                    cfg.maxRetries = invokeInt(client, "getRetryCount", cfg.maxRetries);
+                    cfg.validateServerCertificate = true;
+                } finally {
+                    ctx.ungetService(ref);
+                }
+                return;
+            }
+        } catch (Throwable ignore) {
+            // fall back to the connector configuration
+        }
+    }
+
+    private static String invokeString(Object target, String method, String fallback) {
+        try {
+            Object value = target.getClass().getMethod(method).invoke(target);
+            return value == null ? fallback : String.valueOf(value);
+        } catch (Throwable t) {
+            return fallback;
+        }
+    }
+
+    private static int invokeInt(Object target, String method, int fallback) {
+        try {
+            Object value = target.getClass().getMethod(method).invoke(target);
+            return value instanceof Number ? ((Number) value).intValue() : fallback;
+        } catch (Throwable t) {
+            return fallback;
+        }
+    }
+
+    private static boolean invokeBoolean(Object target, String method, boolean fallback) {
+        try {
+            Object value = target.getClass().getMethod(method).invoke(target);
+            return value instanceof Boolean ? ((Boolean) value) : fallback;
+        } catch (Throwable t) {
+            return fallback;
         }
     }
 

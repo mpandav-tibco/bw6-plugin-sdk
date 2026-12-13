@@ -54,6 +54,11 @@ class Field:
     item_name: str | None = None
     item_type: str = "string"
     enum: list[str] = field(default_factory=list)
+    resource_file_extension: str = ""
+    resource_viewer: str = "resource"   # resource | identity
+    value_map: dict | None = None       # e.g. {field: scheme, values: {HTTP: 8080}}
+    hidden: bool = False                # keep in the EMF model, hide from the UI
+    placeholder: str = ""               # hint text for empty text controls
     module_property: bool = True
     default: str = ""
     label: str = ""
@@ -200,7 +205,13 @@ def _parse_fields(raw: list | None) -> list[Field]:
                 tooltip=str(item.get("tooltip", "")),
                 section=str(item.get("section", item.get("group", "General"))),
                 control=(str(item.get("control")).lower().strip() if item.get("control") else None),
-                resource_type=str(item.get("resourceType") or item.get("resource_type") or item.get("qname")) if (item.get("resourceType") or item.get("resource_type") or item.get("qname")) else None,
+                resource_type=(str(item.get("resourceType") or item.get("resource_type") or item.get("qname"))
+                               if (item.get("resourceType") or item.get("resource_type") or item.get("qname")) else None),
+                resource_file_extension=str(item.get("resourceFileExtension", "")),
+                resource_viewer=str(item.get("resourceViewer", "resource")),
+                value_map=(dict(item.get("valueMap")) if isinstance(item.get("valueMap"), dict) else None),
+                hidden=bool(item.get("hidden", False)),
+                placeholder=str(item.get("placeholder", "")),
                 visible_when=_parse_visible_when(item, f"field {name}"),
             )
         )

@@ -66,6 +66,7 @@ public class @@ACTIVITY_NAME@@EventSource<N> extends EventSource<N> implements @
                 @@RESOURCE_CLASS@@ conn = resolveConnection();
                 GraphQLSupport.Config cfg = toConfig(conn);
                 GraphQLSupport.applyBwSslClient(cfg, FrameworkUtil.getBundle(getClass()).getBundleContext());
+            GraphQLSupport.applyHttpClient(cfg, FrameworkUtil.getBundle(getClass()).getBundleContext());
                 String query = safe(activityConfig == null ? "" : activityConfig.getQuery());
                 if (query.trim().isEmpty()) query = "subscription { __typename }";
                 String variables = safe(activityConfig == null ? "{}" : activityConfig.getVariablesJson());
@@ -183,6 +184,7 @@ public class @@ACTIVITY_NAME@@EventSource<N> extends EventSource<N> implements @
         cfg.proxyHost = safe(conn.getProxyHost());
         cfg.proxyPort = conn.getProxyPort();
         cfg.enableRequestLogging = conn.getEnableRequestLogging();
+        cfg.httpClientResourceName = safe(conn.getHttpClient());
         return cfg;
     }
 

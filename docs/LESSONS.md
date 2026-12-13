@@ -68,6 +68,45 @@ This is the recipe that finally worked in Studio:
 Reference implementations in the product: Parse JSON (input + output editor),
 Mapper (`AbstractInputEditorSection`, input only; the output reuses the input).
 
+## Shared-resource design UI
+
+These are the connector UI rules we learned the hard way:
+
+1. **Bind the `SRAttributeBindingField`, not the underlying control.** Native
+   sections call `getBindingManager().bind(bindingField, input, literal)`.
+   Binding the inner `Text`/`Button` leaves the literal/module-property chooser
+   without a model and makes it look dead or invisible.
+2. **Always set `GridData` on the binding field.** Without layout data the
+   chooser gets zero width: it is clickable but not painted.
+3. **Pass the label** to `createSRAttributeBindingField(...)`; the 3-arg
+   overload leaves the row without a label.
+4. **Re-layout after visibility changes.** Setting `exclude` on `GridData` is
+   not enough; call `parentComposite.layout(true, true)` after toggling.
+5. **Hide the whole `PropertyField`** for conditional resource references, not
+   only its viewer control, otherwise stray icons remain on the canvas.
+6. **One resource type per concept.** Remove legacy shared-resource bundles
+   from the Studio p2 profile - two registered types show up twice in the New
+   menu even if only one is used.
+7. Native HTTP connector sections are the best reference: they use
+   `BWSRFieldFactory.createAttributeBinding*` helpers plus
+   `createBWResourceReferenceViewer`, which gives the blue resource link.
+8. Do not hand-build a `Text`/`Button` + `SRAttributeBindingField` cell. Use
+   `createAttributeBindingText`, `...PasswordText`, `...Spinner` and
+   `...CheckButton`; the helpers create the label, control and chooser with the
+   correct layout. Hand-built cells look full-width at the section level but
+   collapse the text to its preferred width.
+9. Resource viewers need the exact QName **and** file extension used by the
+   native palette. For identity that is
+   `{...identity/subject}SubjectConfiguration` + `userIdResource`
+   (capital `I`), not the `useridentity` package + `useridResource`.
+10. Wrap a resource viewer in its own row composite spanning both columns.
+    `getControl()` does not include the hyperlink, so hiding the viewer alone
+    leaves the link visible; hiding the row hides the whole thing.
+11. Bind the `SRAttributeBindingField` itself (`getBindingManager().bind(field,
+    input, literal)`), never the inner control.
+12. The section body is already full width (`GridLayout(2,false)`); when
+    controls look narrow, the bug is inside the field cell, not in the section.
+
 ## Still manual / next
 
 - regenerate EMF model Java from `ecore`/`genmodel` instead of adapting it
