@@ -267,3 +267,40 @@ main {
   font: 12px/1.5 "SF Mono", Menlo, Consolas, monospace;
   white-space: pre-wrap;
 }
+
+/* --- layout: tabbed sidebar + pipeline bar --- */
+.hidden { display: none !important; }
+#sidebar {
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  min-height: 0;
+}
+.side-tabs { display: flex; border-bottom: 1px solid var(--border); flex: none; }
+.side-tabs button {
+  flex: 1;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 6px 4px;
+  background: transparent;
+  color: var(--muted);
+}
+.side-tabs button.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.side-pane { flex: 1; overflow: auto; min-height: 0; padding: 8px 6px; }
+#tree { overflow: visible; border-right: 0; padding: 0; background: transparent; }
+.pane-tools { padding: 0 4px 6px; }
+#pipeline-bar { background: var(--panel); border-top: 1px solid var(--border); }
+.stages { display: flex; align-items: center; gap: 6px; padding: 6px 10px; flex-wrap: wrap; }
+.stage-title { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.mini-field { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+.mini-field input {
+  font: inherit;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  width: 250px;
+}
+.mini-field + .mini-field input { width: 80px; }
+#run-log { margin: 0; max-height: 30vh; border-radius: 0; }

@@ -712,24 +712,10 @@
     $('ws-tree').innerHTML = rows.join('') || '<div class="hint">No files</div>';
   }
 
-  async function refreshFiles() {
+  async function loadFiles() {
     const out = await api('/api/files');
     if (!out.ok) { setStatus(out.error, true); return; }
     renderFileTree(out.files);
-  }
-
-  async function openFiles() {
-    await refreshFiles();
-    $('ws-viewer').innerHTML = '<div class="hint">Pick a file to view or edit it.</div>';
-    $('files-modal').classList.remove('hidden');
-  }
-
-  async function viewFile(rel) {
-    const out = await api('/api/file?path=' + encodeURIComponent(rel));
-    if (!out.ok) { $('ws-viewer').innerHTML = `<div class="hint">${esc(out.error)}</div>`; return; }
-    $('ws-viewer').innerHTML = `<div class="ws-file-head">${esc(out.path)}
-        <button data-open-file="${esc(out.path)}">Open in editor</button></div>
-      <pre>${esc(out.content)}</pre>`;
   }
 
   async function openFile(rel) {
@@ -747,7 +733,6 @@
         renderAll();
       }
     }
-    $('files-modal').classList.add('hidden');
     setStatus(`editing ${rel}`);
   }
 
@@ -756,18 +741,8 @@
     if (!rel) return;
     const out = await api('/api/file', { path: rel, content: '' });
     if (!out.ok) { setStatus(out.error, true); return; }
-    await refreshFiles();
+    await loadFiles();
     await openFile(out.path);
-  }
-
-  async function openPipeline() {
-    $('bw-home').value = localStorage.getItem('pk.bwHome') || '';
-    $('pipeline-modal').classList.remove('hidden');
-    const job = await api('/api/job');
-    if (job.running || job.log) {
-      $('run-log').textContent = job.log;
-      if (job.running) pollJob();
-    }
   }
 
   function logText(text) {
@@ -811,29 +786,19 @@
     pollJob();
   }
 
-  async function openTemplates() {
+  async function loadTemplateList() {
     const out = await api('/api/templates');
     if (!out.ok) { setStatus(out.error, true); return; }
     S.templates = out.templates;
     $('tpl-list').innerHTML = out.templates.map((t, i) =>
       `<div class="ws-file" data-tpl="${i}" title="${esc(t.path)}">
         <span class="name">${esc(t.name)}</span></div>`).join('');
-    $('tpl-viewer').innerHTML = '<div class="hint">Pick a template.</div>';
-    $('templates-modal').classList.remove('hidden');
-  }
-
-  function showTemplate(i) {
-    const t = S.templates[i];
-    if (!t) return;
-    $('tpl-viewer').innerHTML = `<div class="ws-file-head">${esc(t.path)}
-        <button data-use-template="${i}">Load into editor</button></div>
-      <pre>${esc(t.yaml)}</pre>`;
   }
 
   async function useTemplate(i) {
-    const t = S.templates[i];
+    const t = S.templates?.[i];
     if (!t) return;
-    if (!window.confirm('Replace the editor content with this template?')) return;
+    if (!window.confirm(`Replace the editor content with template "${t.name}"?`)) return;
     setYamlText(t.yaml);
     const parsed = await api('/api/parse', { yaml: t.yaml });
     if (parsed.ok) {
@@ -844,7 +809,6 @@
       $('btn-apply').disabled = false;
       renderAll();
     }
-    $('templates-modal').classList.add('hidden');
   }
 
   async function openReference() {
@@ -913,36 +877,30 @@
   $('btn-preview').addEventListener('click', openPreview);
   $('btn-close-preview').addEventListener('click', () => $('preview-modal').classList.add('hidden'));
 
-  $('btn-files').addEventListener('click', openFiles);
-  $('btn-close-files').addEventListener('click', () => $('files-modal').classList.add('hidden'));
   $('btn-new-file').addEventListener('click', newFile);
   $('ws-tree').addEventListener('click', (e) => {
     const file = e.target.closest('.ws-file');
-    if (!file) return;
-    $('ws-tree').querySelectorAll('.ws-file').forEach((x) => x.classList.toggle('active', x === file));
-    viewFile(file.dataset.file);
-  });
-  $('ws-viewer').addEventListener('click', (e) => {
-    const open = e.target.closest('[data-open-file]');
-    if (open) openFile(open.dataset.openFile);
+    if (file) openFile(file.dataset.file);
   });
 
-  $('btn-pipeline').addEventListener('click', openPipeline);
-  $('btn-close-pipeline').addEventListener('click', () => $('pipeline-modal').classList.add('hidden'));
-  $('pipeline-modal').addEventListener('click', (e) => {
+  document.querySelector('.side-tabs').addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-side]');
+    if (!tab) return;
+    document.querySelectorAll('.side-tabs button').forEach((x) => x.classList.toggle('active', x === tab));
+    document.querySelectorAll('.side-pane').forEach((p) => p.classList.toggle('hidden', p.id !== 'side-' + tab.dataset.side));
+    if (tab.dataset.side === 'files') loadFiles();
+    if (tab.dataset.side === 'templates') loadTemplateList();
+  });
+
+  $('pipeline-bar').addEventListener('click', (e) => {
     const run = e.target.closest('[data-run]');
     if (run) runPipeline(run.dataset.run);
   });
+  $('btn-toggle-log').addEventListener('click', () => $('run-log').classList.toggle('hidden'));
 
-  $('btn-templates').addEventListener('click', openTemplates);
-  $('btn-close-templates').addEventListener('click', () => $('templates-modal').classList.add('hidden'));
   $('tpl-list').addEventListener('click', (e) => {
     const item = e.target.closest('[data-tpl]');
-    if (item) showTemplate(Number(item.dataset.tpl));
-  });
-  $('tpl-viewer').addEventListener('click', (e) => {
-    const use = e.target.closest('[data-use-template]');
-    if (use) useTemplate(Number(use.dataset.useTemplate));
+    if (item) useTemplate(Number(item.dataset.tpl));
   });
 
   $('btn-reference').addEventListener('click', openReference);
@@ -967,6 +925,14 @@
       extraKeys: { 'Cmd-S': saveYaml, 'Ctrl-S': saveYaml },
     });
   }
+
+  $('bw-home').value = localStorage.getItem('pk.bwHome') || '';
+  api('/api/job').then((job) => {
+    if (job.running || job.log) {
+      logText(job.log);
+      if (job.running) pollJob();
+    }
+  });
 
   loadState().catch((e) => setStatus(String(e), true));
 })();
