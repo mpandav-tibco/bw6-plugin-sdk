@@ -1,6 +1,7 @@
 import json
 import tempfile
 import threading
+import time
 import unittest
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
@@ -120,19 +121,62 @@ class UiServerTest(unittest.TestCase):
         self.assertEqual(res.status, 404)
         conn.close()
 
-    def test_workspace_generation_and_file_read(self):
-        status, out = self.request("POST", "/api/workspace", {"model": STARTER})
+    def test_project_files_listing_and_read(self):
+        self.desc.write_text(dump_model(STARTER), encoding="utf-8")
+        (self.desc.parent / "notes.md").write_text("# notes\n", encoding="utf-8")
+        status, out = self.request("GET", "/api/files")
+        self.assertEqual(status, 200)
+        self.assertTrue(out["ok"])
+        paths = [f["path"] for f in out["files"]]
+        self.assertIn("palette.yaml", paths)
+        self.assertIn("notes.md", paths)
+        status, file = self.request("GET", "/api/file?path=" + quote("notes.md"))
+        self.assertTrue(file["ok"], file.get("error"))
+        self.assertEqual(file["content"], "# notes\n")
+        status, blocked = self.request("GET", "/api/file?path=../palette.yaml")
+        self.assertFalse(blocked["ok"])
+
+    def test_project_file_write(self):
+        status, out = self.request("POST", "/api/file", {"path": "docs/design.md", "content": "hello"})
         self.assertEqual(status, 200)
         self.assertTrue(out["ok"], out.get("error"))
-        paths = [f["path"] for f in out["files"]]
-        target = next(p for p in paths if p.endswith("plugin.xml"))
-        status, file = self.request("GET", "/api/workspace/file?path=" + quote(target))
+        self.assertEqual((self.desc.parent / "docs" / "design.md").read_text(encoding="utf-8"), "hello")
+        status, bad = self.request("POST", "/api/file", {"path": "../escape-ui-test.md", "content": "x"})
+        self.assertEqual(status, 422)
+        self.assertFalse((self.desc.parent.parent / "escape-ui-test.md").exists())
+
+    def test_plan_endpoint(self):
+        status, out = self.request("POST", "/api/plan", {"model": STARTER})
         self.assertEqual(status, 200)
-        self.assertTrue(file["ok"], file.get("error"))
-        self.assertIn("plugin", file["content"])
-        status, blocked = self.request("GET", "/api/workspace/file?path=../palette.yaml")
+        self.assertTrue(out["ok"], out.get("error"))
+        self.assertIn("My Tools", out["plan"])
+
+    def test_templates_and_reference(self):
+        status, out = self.request("GET", "/api/templates")
+        self.assertTrue(out["ok"])
+        self.assertTrue(any(t["name"] == "starter" for t in out["templates"]))
+        status, ref = self.request("GET", "/api/reference")
+        self.assertTrue(ref["ok"])
+        self.assertIn("sharedResources", ref["markdown"])
+
+    def test_run_rejects_unknown_action(self):
+        status, out = self.request("POST", "/api/run", {"action": "explode"})
         self.assertEqual(status, 200)
-        self.assertFalse(blocked["ok"])
+        self.assertFalse(out["ok"])
+
+    def test_run_generate_job(self):
+        self.desc.write_text(dump_model(STARTER), encoding="utf-8")
+        status, out = self.request("POST", "/api/run", {"action": "generate", "out": "build"})
+        self.assertTrue(out["ok"], out.get("error"))
+        job = {"running": True}
+        for _ in range(300):
+            status, job = self.request("GET", "/api/job")
+            if not job["running"]:
+                break
+            time.sleep(0.1)
+        self.assertFalse(job["running"])
+        self.assertTrue(job["ok"], job["log"])
+        self.assertTrue(any((self.desc.parent / "build").rglob("plugin.xml")))
 
 
 if __name__ == "__main__":

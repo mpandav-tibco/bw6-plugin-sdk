@@ -6,10 +6,8 @@ before it is written.
 """
 from __future__ import annotations
 
-import atexit
 import json
-import shutil
-import tempfile
+import os
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,47 +20,17 @@ from ..descriptor import load
 
 STATIC = Path(__file__).parent / "static"
 
-_WORKSPACE: dict = {"root": None}
-
-
-def _cleanup_workspace() -> None:
-    root = _WORKSPACE.get("root")
-    if root:
-        shutil.rmtree(root, ignore_errors=True)
-    _WORKSPACE["root"] = None
-
-
-atexit.register(_cleanup_workspace)
-
 TEXT_EXTENSIONS = {".java", ".xml", ".properties", ".txt", ".md", ".yaml", ".yml", ".json",
                    ".xsd", ".xslt", ".ecore", ".genmodel", ".MF", ".html", ".js", ".css", ".sh"}
 
-
-def generate_workspace(model: dict) -> Path:
-    """Render the Eclipse projects for a descriptor model into a temp dir."""
-    from ..generator import render
-    from ..sdk_generator import generate as generate_sdk
-    from ..sharedresource_generator import generate_shared_resources
-
-    _cleanup_workspace()
-    root = Path(tempfile.mkdtemp(prefix="palettekit-ui-ws-"))
-    _WORKSPACE["root"] = root
-    desc = root / "palette.yaml"
-    desc.write_text(dump_model(model), encoding="utf-8")
-    descriptor = load(desc)
-    out = root / "workspace"
-    if len(descriptor.activities) > 1:
-        generate_sdk(descriptor, out, root / ".work" / "staging")
-    else:
-        render(descriptor, out)
-    if descriptor.shared_resources:
-        generate_shared_resources(descriptor, out)
-    return out
+SKIP_DIRS = {".git", "build", "__pycache__", "node_modules", ".idea", ".mvn", "target"}
 
 
-def workspace_tree(root: Path, limit: int = 3000) -> list[dict]:
+def project_tree(root: Path, limit: int = 3000) -> list[dict]:
     files = []
     for path in sorted(root.rglob("*")):
+        if any(part in SKIP_DIRS for part in path.relative_to(root).parts):
+            continue
         if not path.is_file():
             continue
         files.append({"path": str(path.relative_to(root)), "size": path.stat().st_size})
@@ -71,19 +39,118 @@ def workspace_tree(root: Path, limit: int = 3000) -> list[dict]:
     return files
 
 
-def read_workspace_file(rel: str) -> dict:
-    root = _WORKSPACE.get("root")
-    if not root:
-        return {"ok": False, "error": "no workspace generated"}
-    base = Path(root) / "workspace"
+def read_project_file(root: Path, rel: str) -> dict:
+    base = root.resolve()
     path = (base / rel).resolve()
-    if not path.is_relative_to(base.resolve()) or not path.is_file():
+    if not path.is_relative_to(base) or not path.is_file():
         return {"ok": False, "error": "file not found"}
-    if path.suffix not in TEXT_EXTENSIONS and path.name != "MANIFEST.MF":
+    if path.suffix not in TEXT_EXTENSIONS and path.name not in ("MANIFEST.MF", "Makefile"):
         return {"ok": False, "error": "binary file"}
     if path.stat().st_size > 512 * 1024:
         return {"ok": False, "error": "file too large"}
     return {"ok": True, "path": rel, "content": path.read_text(encoding="utf-8", errors="replace")}
+
+
+def write_project_file(root: Path, rel: str, content: str) -> dict:
+    base = root.resolve()
+    rel = str(rel or "").strip().lstrip("/")
+    path = (base / rel).resolve()
+    if not rel or not path.is_relative_to(base):
+        return {"ok": False, "error": "invalid path"}
+    if path.suffix not in TEXT_EXTENSIONS:
+        return {"ok": False, "error": f"unsupported file type: {path.suffix or '(none)'}"}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+    return {"ok": True, "path": str(path.relative_to(base))}
+
+
+def plan_text(model: dict) -> str:
+    import tempfile
+
+    from ..plan import format_plan
+
+    with tempfile.TemporaryDirectory() as td:
+        desc = Path(td) / "palette.yaml"
+        desc.write_text(dump_model(model), encoding="utf-8")
+        return format_plan(load(desc))
+
+
+def template_catalog() -> list[dict]:
+    root = Path(__file__).resolve().parents[2] / "examples"
+    items = [{"name": "starter", "path": "(built in)", "yaml": dump_model(STARTER)}]
+    if root.is_dir():
+        for path in sorted(root.glob("*/palette.yaml")):
+            try:
+                load(path)  # only offer valid examples
+                text = path.read_text(encoding="utf-8")
+            except Exception:  # noqa: BLE001 - skip broken examples
+                continue
+            items.append({"name": path.parent.name, "path": str(path), "yaml": text})
+    return items
+
+
+def reference_markdown() -> str:
+    path = Path(__file__).resolve().parents[2] / "docs" / "DESCRIPTOR.md"
+    if path.is_file():
+        return path.read_text(encoding="utf-8")
+    return (
+        "Descriptor reference (offline summary)\n\n"
+        "Top level: palette, demo, sharedResources[], activities[].\n"
+        "Shared-resource field keys: type, control, section, enum, hidden, placeholder, "
+        "visibleWhen, enabledWhen, requiredWhen, validation, readOnly, priority, columns, group, "
+        "resourceType, resourceFileExtension, resourceViewer, valueMap, moduleProperty.\n"
+        "Activities: name, description, kind (sync|async|starter), schema (inline|dynamic), "
+        "resource, properties[], input[], output[], fault[].\n"
+    )
+
+
+_JOB: dict = {"running": False, "log": "", "ok": None, "action": None}
+
+
+def job_state() -> dict:
+    return {"running": _JOB["running"], "log": _JOB["log"], "ok": _JOB["ok"],
+            "action": _JOB["action"]}
+
+
+def start_job(action: str, descriptor: Path, out: str, bw_home: str | None) -> dict:
+    """Run a CLI pipeline step in the background, capturing its output."""
+    import subprocess
+    import sys
+
+    if action not in ("generate", "build", "install"):
+        return {"ok": False, "error": f"unknown action: {action}"}
+    if _JOB["running"]:
+        return {"ok": False, "error": "a job is already running"}
+    if action in ("build", "install") and not bw_home:
+        return {"ok": False, "error": "BW home is required for build/install"}
+    argv = [sys.executable, "-c",
+            "import sys; from palettekit.cli import main; sys.exit(main(sys.argv[1:]))",
+            action, "-d", str(descriptor), "-o", out]
+    if bw_home:
+        argv += ["--bw-home", bw_home]
+    env = dict(os.environ)
+    pkg_root = str(Path(__file__).resolve().parents[2])
+    env["PYTHONPATH"] = pkg_root + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+
+    def worker() -> None:
+        _JOB.update(running=True, log="", ok=None, action=action)
+        try:
+            proc = subprocess.Popen(argv, cwd=str(descriptor.parent), env=env,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, errors="replace")
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                if len(_JOB["log"]) < 200_000:
+                    _JOB["log"] += line
+            code = proc.wait()
+            _JOB.update(ok=(code == 0), log=_JOB["log"] + f"\n[exit {code}]")
+        except Exception as e:  # noqa: BLE001 - surfaced to the UI
+            _JOB.update(ok=False, log=_JOB["log"] + f"\n{e}")
+        finally:
+            _JOB.update(running=False)
+
+    threading.Thread(target=worker, daemon=True).start()
+    return {"ok": True, "action": action}
 
 STARTER = {
     "palette": {
@@ -271,9 +338,18 @@ def make_handler(root: Path):
             path = self.path.split("?")[0]
             if path == "/api/state":
                 return self._json(_state(self.descriptor))
-            if path == "/api/workspace/file":
+            if path == "/api/files":
+                root = self.descriptor.parent
+                return self._json({"ok": True, "root": str(root), "files": project_tree(root)})
+            if path == "/api/file":
                 query = parse_qs(urlparse(self.path).query)
-                return self._json(read_workspace_file((query.get("path") or [""])[0]))
+                return self._json(read_project_file(self.descriptor.parent, (query.get("path") or [""])[0]))
+            if path == "/api/templates":
+                return self._json({"ok": True, "templates": template_catalog()})
+            if path == "/api/reference":
+                return self._json({"ok": True, "markdown": reference_markdown()})
+            if path == "/api/job":
+                return self._json(job_state())
             name = "index.html" if path in ("/", "/index.html") else path.lstrip("/")
             file = (STATIC / name).resolve()
             if name.startswith(".") or not file.is_relative_to(STATIC.resolve()) or not file.is_file():
@@ -306,15 +382,24 @@ def make_handler(root: Path):
                 if not ok:
                     return self._json({"ok": False, "error": error})
                 return self._json({"ok": True, "model": yaml.safe_load(text) or {}})
-            if path == "/api/workspace":
+            if path == "/api/plan":
                 model = payload.get("model")
                 if not isinstance(model, dict):
                     return self._json({"ok": False, "error": "model must be an object"}, 400)
                 try:
-                    out = generate_workspace(model)
+                    return self._json({"ok": True, "plan": plan_text(model)})
                 except Exception as e:  # noqa: BLE001 - surfaced to the UI
                     return self._json({"ok": False, "error": str(e)})
-                return self._json({"ok": True, "root": str(out), "files": workspace_tree(out)})
+            if path == "/api/file":
+                out = write_project_file(self.descriptor.parent,
+                                         str(payload.get("path") or ""),
+                                         str(payload.get("content") or ""))
+                return self._json(out, 200 if out["ok"] else 422)
+            if path == "/api/run":
+                return self._json(start_job(str(payload.get("action") or ""),
+                                            self.descriptor,
+                                            str(payload.get("out") or "build"),
+                                            payload.get("bwHome") or None))
             if path == "/api/save":
                 text = str(payload.get("yaml") or "")
                 ok, error = validate_text(text)

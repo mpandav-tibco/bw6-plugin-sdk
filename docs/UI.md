@@ -20,7 +20,10 @@ starter descriptor and lets you save it.
 | Form (middle) | Editor for the selected node. Shared-resource fields expose the full descriptor vocabulary: type, control, section, enum, hidden, placeholder, readOnly, priority, `visibleWhen`/`enabledWhen`/`requiredWhen`, validation, collapsible group, resource reference, value map and table columns. |
 | YAML (right) | The exact document that will be saved, edited with CodeMirror (YAML highlighting, line numbers). Press **Apply YAML** to re-parse; **Save** (or Ctrl/Cmd-S) validates and writes the file. |
 | Preview UI | Approximate rendering of the Studio sections and fields the descriptor produces: evaluated visibility/enablement against current values, module-property markers, group boxes, resource links, and clickable activity tabs (General / Advanced / Input / Output). |
-| Workspace | Renders the Eclipse projects for the current descriptor on demand and shows the generated file tree with a read-only file viewer. |
+| Workspace | The **Files** explorer lists the palette project directory (where `palette.yaml` and the rest of the plugin work live), previews any text file and opens it in the editor; new files can be created from here. |
+| Pipeline | Runs Validate / Plan / Generate / Build / Install against the saved descriptor. Generate/Build/Install run as a background CLI job with streamed log output; BW home and output dir are configurable (BW home remembered). |
+| Templates | Sample descriptors from the SDK examples (plus the built-in starter), previewed and loadable into the editor. |
+| Reference | The descriptor reference (`docs/DESCRIPTOR.md`) with the supported keys and constraints, available offline in the UI. |
 
 ## Round-trip rules
 
@@ -42,8 +45,14 @@ could reuse:
 | `POST /api/render` | `{model}` | `{ok, error, yaml, preview}` |
 | `POST /api/validate` | `{yaml}` | `{ok, error}` |
 | `POST /api/save` | `{yaml}` | `{ok, path}` or 422 with the parser error |
-| `POST /api/workspace` | `{model}` | `{ok, root, files: [{path, size}]}` - renders the Eclipse projects |
-| `GET /api/workspace/file?path=` | - | `{ok, path, content}` for a text file in the generated workspace |
+| `GET /api/files` | - | `{ok, root, files: [{path, size}]}` for the palette project directory |
+| `GET /api/file?path=` | - | `{ok, path, content}` for a text file in the project |
+| `POST /api/file` | `{path, content}` | writes/creates a text file under the project root |
+| `POST /api/plan` | `{model}` | `{ok, plan}` - the SDK plan text |
+| `GET /api/templates` | - | `{ok, templates: [{name, path, yaml}]}` |
+| `GET /api/reference` | - | `{ok, markdown}` - descriptor reference |
+| `POST /api/run` | `{action, bwHome, out}` | starts `generate`/`build`/`install` as a background CLI job |
+| `GET /api/job` | - | `{running, log, ok, action}` - poll job state and output |
 
 ## Notes
 

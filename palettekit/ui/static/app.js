@@ -5,7 +5,7 @@
   'use strict';
 
   const $ = (id) => document.getElementById(id);
-  const S = { path: '', model: {}, yaml: '', sel: ['palette'], preview: null, collapsed: new Set() };
+  const S = { path: '', model: {}, yaml: '', sel: ['palette'], preview: null, collapsed: new Set(), file: null, isDescriptor: true, descriptorRel: '' };
   let yamlEditor = null;
 
   function yamlText() {
@@ -96,6 +96,10 @@
     S.model = state.model || {};
     S.yaml = state.yaml || '';
     $('path').textContent = S.path;
+    S.descriptorRel = S.path.split(/[\\/]/).pop();
+    S.file = S.descriptorRel;
+    S.isDescriptor = true;
+    $('file-name').textContent = S.file;
     setYamlText(S.yaml);
     setStatus(state.ok ? 'valid' : state.error, !state.ok);
     renderAll();
@@ -683,7 +687,7 @@
     $('preview-modal').classList.remove('hidden');
   }
 
-  // ---------- workspace explorer ----------
+  // ---------- project files, plan, templates, reference ----------
 
   function fmtSize(n) {
     if (n >= 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' MB';
@@ -691,7 +695,7 @@
     return n + ' B';
   }
 
-  function renderWsTree(files) {
+  function renderFileTree(files) {
     const rows = [];
     let lastDir = null;
     for (const f of files) {
@@ -708,21 +712,145 @@
     $('ws-tree').innerHTML = rows.join('') || '<div class="hint">No files</div>';
   }
 
-  async function openWorkspace() {
-    setStatus('generating workspace...');
-    const out = await api('/api/workspace', { model: S.model });
+  async function refreshFiles() {
+    const out = await api('/api/files');
     if (!out.ok) { setStatus(out.error, true); return; }
-    setStatus(`workspace: ${out.files.length} files`);
-    renderWsTree(out.files);
-    $('ws-viewer').innerHTML = `<div class="hint">${out.files.length} files generated under
-      ${esc(out.root)}. Pick one on the left.</div>`;
-    $('workspace-modal').classList.remove('hidden');
+    renderFileTree(out.files);
   }
 
-  async function openWsFile(rel) {
-    const out = await api('/api/workspace/file?path=' + encodeURIComponent(rel));
+  async function openFiles() {
+    await refreshFiles();
+    $('ws-viewer').innerHTML = '<div class="hint">Pick a file to view or edit it.</div>';
+    $('files-modal').classList.remove('hidden');
+  }
+
+  async function viewFile(rel) {
+    const out = await api('/api/file?path=' + encodeURIComponent(rel));
     if (!out.ok) { $('ws-viewer').innerHTML = `<div class="hint">${esc(out.error)}</div>`; return; }
-    $('ws-viewer').innerHTML = `<div class="ws-file-head">${esc(out.path)}</div><pre>${esc(out.content)}</pre>`;
+    $('ws-viewer').innerHTML = `<div class="ws-file-head">${esc(out.path)}
+        <button data-open-file="${esc(out.path)}">Open in editor</button></div>
+      <pre>${esc(out.content)}</pre>`;
+  }
+
+  async function openFile(rel) {
+    const out = await api('/api/file?path=' + encodeURIComponent(rel));
+    if (!out.ok) { setStatus(out.error, true); return; }
+    S.file = rel;
+    S.isDescriptor = rel === S.descriptorRel;
+    $('file-name').textContent = rel;
+    $('btn-apply').disabled = !S.isDescriptor;
+    setYamlText(out.content);
+    if (S.isDescriptor) {
+      const parsed = await api('/api/parse', { yaml: out.content });
+      if (parsed.ok) {
+        S.model = parsed.model;
+        renderAll();
+      }
+    }
+    $('files-modal').classList.add('hidden');
+    setStatus(`editing ${rel}`);
+  }
+
+  async function newFile() {
+    const rel = window.prompt('New file path (relative to the palette directory):', 'notes.md');
+    if (!rel) return;
+    const out = await api('/api/file', { path: rel, content: '' });
+    if (!out.ok) { setStatus(out.error, true); return; }
+    await refreshFiles();
+    await openFile(out.path);
+  }
+
+  async function openPipeline() {
+    $('bw-home').value = localStorage.getItem('pk.bwHome') || '';
+    $('pipeline-modal').classList.remove('hidden');
+    const job = await api('/api/job');
+    if (job.running || job.log) {
+      $('run-log').textContent = job.log;
+      if (job.running) pollJob();
+    }
+  }
+
+  function logText(text) {
+    const el = $('run-log');
+    el.textContent = text;
+    el.scrollTop = el.scrollHeight;
+  }
+
+  let jobTimer = null;
+
+  async function pollJob() {
+    clearTimeout(jobTimer);
+    const job = await api('/api/job');
+    logText(job.log || '');
+    if (job.running) {
+      jobTimer = setTimeout(pollJob, 1200);
+      return;
+    }
+    setStatus(job.ok === false ? 'pipeline step failed' : job.ok ? 'pipeline step finished' : '',
+      job.ok === false);
+  }
+
+  async function runPipeline(action) {
+    if (action === 'validate') {
+      const out = await api('/api/validate', { yaml: yamlText() });
+      logText(out.ok ? 'descriptor is valid' : out.error);
+      return;
+    }
+    if (action === 'plan') {
+      const out = await api('/api/plan', { model: S.model });
+      logText(out.ok ? out.plan : out.error);
+      return;
+    }
+    const bwHome = $('bw-home').value.trim();
+    localStorage.setItem('pk.bwHome', bwHome);
+    const out = await api('/api/run', {
+      action, bwHome, out: $('out-dir').value.trim() || 'build',
+    });
+    if (!out.ok) { logText(out.error); return; }
+    logText(`running ${action}...`);
+    pollJob();
+  }
+
+  async function openTemplates() {
+    const out = await api('/api/templates');
+    if (!out.ok) { setStatus(out.error, true); return; }
+    S.templates = out.templates;
+    $('tpl-list').innerHTML = out.templates.map((t, i) =>
+      `<div class="ws-file" data-tpl="${i}" title="${esc(t.path)}">
+        <span class="name">${esc(t.name)}</span></div>`).join('');
+    $('tpl-viewer').innerHTML = '<div class="hint">Pick a template.</div>';
+    $('templates-modal').classList.remove('hidden');
+  }
+
+  function showTemplate(i) {
+    const t = S.templates[i];
+    if (!t) return;
+    $('tpl-viewer').innerHTML = `<div class="ws-file-head">${esc(t.path)}
+        <button data-use-template="${i}">Load into editor</button></div>
+      <pre>${esc(t.yaml)}</pre>`;
+  }
+
+  async function useTemplate(i) {
+    const t = S.templates[i];
+    if (!t) return;
+    if (!window.confirm('Replace the editor content with this template?')) return;
+    setYamlText(t.yaml);
+    const parsed = await api('/api/parse', { yaml: t.yaml });
+    if (parsed.ok) {
+      S.model = parsed.model;
+      S.isDescriptor = true;
+      S.file = S.descriptorRel;
+      $('file-name').textContent = S.file;
+      $('btn-apply').disabled = false;
+      renderAll();
+    }
+    $('templates-modal').classList.add('hidden');
+  }
+
+  async function openReference() {
+    const out = await api('/api/reference');
+    $('ref-body').textContent = out.ok ? out.markdown : out.error;
+    $('reference-modal').classList.remove('hidden');
   }
 
   // ---------- wiring ----------
@@ -757,6 +885,10 @@
   });
 
   $('btn-apply').addEventListener('click', async () => {
+    if (!S.isDescriptor) {
+      setStatus(`YAML apply is only available for ${S.descriptorRel}`);
+      return;
+    }
     const text = yamlText();
     const parsed = await api('/api/parse', { yaml: text });
     if (!parsed.ok) { setStatus(parsed.error, true); return; }
@@ -767,6 +899,11 @@
   });
 
   async function saveYaml() {
+    if (!S.isDescriptor) {
+      const out = await api('/api/file', { path: S.file, content: yamlText() });
+      setStatus(out.ok ? `saved ${out.path}` : out.error, !out.ok);
+      return;
+    }
     const out = await api('/api/save', { yaml: yamlText() });
     setStatus(out.ok ? `saved ${out.path}` : out.error, !out.ok);
   }
@@ -776,14 +913,40 @@
   $('btn-preview').addEventListener('click', openPreview);
   $('btn-close-preview').addEventListener('click', () => $('preview-modal').classList.add('hidden'));
 
-  $('btn-workspace').addEventListener('click', openWorkspace);
-  $('btn-close-workspace').addEventListener('click', () => $('workspace-modal').classList.add('hidden'));
+  $('btn-files').addEventListener('click', openFiles);
+  $('btn-close-files').addEventListener('click', () => $('files-modal').classList.add('hidden'));
+  $('btn-new-file').addEventListener('click', newFile);
   $('ws-tree').addEventListener('click', (e) => {
     const file = e.target.closest('.ws-file');
     if (!file) return;
     $('ws-tree').querySelectorAll('.ws-file').forEach((x) => x.classList.toggle('active', x === file));
-    openWsFile(file.dataset.file);
+    viewFile(file.dataset.file);
   });
+  $('ws-viewer').addEventListener('click', (e) => {
+    const open = e.target.closest('[data-open-file]');
+    if (open) openFile(open.dataset.openFile);
+  });
+
+  $('btn-pipeline').addEventListener('click', openPipeline);
+  $('btn-close-pipeline').addEventListener('click', () => $('pipeline-modal').classList.add('hidden'));
+  $('pipeline-modal').addEventListener('click', (e) => {
+    const run = e.target.closest('[data-run]');
+    if (run) runPipeline(run.dataset.run);
+  });
+
+  $('btn-templates').addEventListener('click', openTemplates);
+  $('btn-close-templates').addEventListener('click', () => $('templates-modal').classList.add('hidden'));
+  $('tpl-list').addEventListener('click', (e) => {
+    const item = e.target.closest('[data-tpl]');
+    if (item) showTemplate(Number(item.dataset.tpl));
+  });
+  $('tpl-viewer').addEventListener('click', (e) => {
+    const use = e.target.closest('[data-use-template]');
+    if (use) useTemplate(Number(use.dataset.useTemplate));
+  });
+
+  $('btn-reference').addEventListener('click', openReference);
+  $('btn-close-reference').addEventListener('click', () => $('reference-modal').classList.add('hidden'));
 
   $('preview-body').addEventListener('click', (e) => {
     const tab = e.target.closest('.pv-tab');
