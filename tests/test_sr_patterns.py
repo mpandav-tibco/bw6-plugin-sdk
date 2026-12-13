@@ -149,12 +149,18 @@ activities:
 
     def test_read_only_field_is_disabled(self):
         text = self.section("ValClientConnectionSection")
-        self.assertIn("regionRow.setEnabled(false);", text)
+        self.assertIn("setEnabledRecursive(regionRow, false);", text)
 
     def test_enabled_when_only_toggles_enablement(self):
         text = self.section("ValClientConnectionSection")
-        self.assertIn("tlsPathRow).setEnabled(_v);", text)
+        self.assertIn("setEnabledRecursive(tlsPathRow, _v);", text)
         self.assertNotIn("tlsPathRow).setVisible", text)
+
+    def test_visibility_change_relayouts_to_top_composite(self):
+        text = self.section("ValClientConnectionSection")
+        self.assertIn("refreshLayout();", text)
+        self.assertIn("while (_c.getParent() instanceof org.eclipse.swt.widgets.Composite)", text)
+        self.assertIn("_c.layout(true, true);", text)
 
     def test_required_when_marks_label(self):
         text = self.section("ValClientConnectionSection")

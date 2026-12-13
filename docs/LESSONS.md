@@ -106,6 +106,13 @@ These are the connector UI rules we learned the hard way:
     input, literal)`), never the inner control.
 12. The section body is already full width (`GridLayout(2,false)`); when
     controls look narrow, the bug is inside the field cell, not in the section.
+13. SWT `setEnabled` does **not** cascade from a composite to its children.
+    Disabling a row leaves the inner text/combo/button enabled; walk the
+    children recursively.
+14. After changing visibility, lay out the **top-most** ancestor composite,
+    not just the section body. The scrolled form only reflows (and dependent
+    rows only appear) when the outer container is laid out - collapsing or
+    expanding a section works for the same reason.
 
 ## Still manual / next
 

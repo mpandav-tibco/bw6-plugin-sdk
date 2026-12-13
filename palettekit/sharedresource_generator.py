@@ -568,6 +568,7 @@ public class {name}Wizard extends SharedResourceWizard {{
         field_binds = []
         extra_methods = ""
         declared_groups = set()
+        needs_enable_helper = False
         for f in fields_in_group:
             fname = f.name
             label = _label(f)
@@ -758,7 +759,8 @@ public class {name}Wizard extends SharedResourceWizard {{
                     field_creates.append(f'        if ({fname}BindingField.getControls().get(0) instanceof org.eclipse.swt.widgets.Text) {{ ((org.eclipse.swt.widgets.Text){fname}BindingField.getControls().get(0)).setMessage("{_jesc(f.placeholder)}"); }}')
             # read-only controls are disabled after creation (value still binds and saves)
             if getattr(f, 'read_only', False) and ro_target:
-                field_binds.append(f"        {ro_target}.setEnabled(false);")
+                field_binds.append(f"        setEnabledRecursive({ro_target}, false);")
+                needs_enable_helper = True
             if group_prefix:
                 field_creates[create_start:create_start] = group_prefix
             if create_parent != 'parent':
@@ -866,7 +868,7 @@ public class {name}Wizard extends SharedResourceWizard {{
                     + ' }')
             elif mode == 'enabled':
                 vis_updates.append('        { boolean _v = (' + cond + ');'
-                    + ' if (' + ctrl_to_hide + ' != null) { ((org.eclipse.swt.widgets.Control)' + ctrl_to_hide + ').setEnabled(_v); }'
+                    + ' if (' + ctrl_to_hide + ' != null) { setEnabledRecursive(' + ctrl_to_hide + ', _v); }'
                     + ' }')
             else:
                 vis_updates.append('        { boolean _v = (' + cond + ');'
@@ -881,7 +883,13 @@ public class {name}Wizard extends SharedResourceWizard {{
             vis_body = '\n'.join(vis_updates)
             # layout refresh omitted (section API differs across BW versions)
             vis_method = ('\n\n    private void updateVisibility() {\n' + vis_body
-                          + '\n        if (parentComposite != null && !parentComposite.isDisposed()) { parentComposite.layout(true, true); }\n    }')
+                          + '\n        refreshLayout();\n    }'
+                          + '\n\n    private void refreshLayout() {\n'
+                          + '        if (parentComposite == null || parentComposite.isDisposed()) { return; }\n'
+                          + '        org.eclipse.swt.widgets.Composite _c = parentComposite;\n'
+                          + '        while (_c.getParent() instanceof org.eclipse.swt.widgets.Composite) { _c = (org.eclipse.swt.widgets.Composite) _c.getParent(); }\n'
+                          + '        _c.layout(true, true);\n'
+                          + '    }')
             vis_hook = '\n        updateVisibility();'
             for cw, kind in sorted(controller_widgets):
                 if kind == 'selection':
@@ -890,6 +898,17 @@ public class {name}Wizard extends SharedResourceWizard {{
                 else:
                     vis_listener += '\n        if (' + cw + ' != null) { ' + cw + '.addModifyListener(new org.eclipse.swt.events.ModifyListener() { @Override public void modifyText(org.eclipse.swt.events.ModifyEvent e) { updateVisibility(); } }); }'
                     vis_listener += '\n        if (' + cw + ' != null) { ' + cw + '.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() { @Override public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) { updateVisibility(); } }); }'
+
+        if any(getattr(f, 'enabled_when', None) for f in fields_in_group):
+            needs_enable_helper = True
+        if needs_enable_helper:
+            extra_methods += ('\n\n    private static void setEnabledRecursive(org.eclipse.swt.widgets.Control _c, boolean _enabled) {\n'
+                              '        if (_c == null || _c.isDisposed()) { return; }\n'
+                              '        _c.setEnabled(_enabled);\n'
+                              '        if (_c instanceof org.eclipse.swt.widgets.Composite) {\n'
+                              '            for (org.eclipse.swt.widgets.Control _child : ((org.eclipse.swt.widgets.Composite) _c).getChildren()) { setEnabledRecursive(_child, _enabled); }\n'
+                              '        }\n'
+                              '    }')
 
         # value maps: changing one field updates another (e.g. scheme -> port)
         for f in fields_in_group:
