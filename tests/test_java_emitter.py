@@ -1,9 +1,9 @@
 import unittest
 
 from palettekit.java_emitter import (
-    Access, ArrayInit, Assign, BinOp, Call, CallStmt, Cast, Catch, Class, Comment,
-    Decl, Field, For, If, Interface, JavaFile, Lit, Method, New, Param, Raw, Ref,
-    Return, Ternary, Try, java_string, render_statements,
+    Access, AnonClass, ArrayInit, Assign, BinOp, Block, Call, CallStmt, Cast, Catch,
+    Class, Comment, Decl, Field, For, ForC, If, Interface, JavaFile, Lit, Method, New, Not,
+    Param, Raw, Ref, Return, Ternary, Try, While, java_string, render_statements,
 )
 
 
@@ -44,6 +44,26 @@ class ExpressionTest(unittest.TestCase):
         self.assertEqual(New("java.util.ArrayList<String>").render(),
                          "new java.util.ArrayList<String>()")
         self.assertEqual(New("StringBuilder", [Lit("x")]).render(), 'new StringBuilder("x")')
+
+    def test_not_expression(self):
+        self.assertEqual(Not(Ref("flag")).render(), "!flag")
+        self.assertEqual(Not(BinOp(Ref("a"), "&&", Ref("b"))).render(), "!(a && b)")
+
+    def test_anonymous_class_expression(self):
+        anon = AnonClass("org.eclipse.swt.events.SelectionAdapter", members=(
+            Method("void", "widgetSelected", body=(CallStmt(Call(None, "refresh", [])),),
+                   modifiers=("public",), annotations=("Override",)),
+        ))
+        self.assertEqual(
+            render_statements([CallStmt(Call(Ref("button"), "addSelectionListener", [anon]))], level=1),
+            "\n".join([
+                "    button.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() {",
+                "        @Override",
+                "        public void widgetSelected() {",
+                "            refresh();",
+                "        }",
+                "    });",
+            ]))
 
     def test_binop_and_ternary(self):
         cond = BinOp(Ref("a"), ">", Lit(0))
@@ -125,6 +145,38 @@ class StatementTest(unittest.TestCase):
     def test_decl_without_initializer(self):
         self.assertEqual(render_statements([Decl("java.util.List<String>", "items")]),
                          "java.util.List<String> items;")
+
+    def test_block_scope_and_while(self):
+        stmts = [
+            Block((Decl("boolean", "_v", Lit(True)),
+                   While(Ref("_v"), body=(Assign(Ref("_v"), Lit(False)),)))),
+            Block((Decl("boolean", "_v", Lit(False)),)),
+        ]
+        self.assertEqual(render_statements(stmts), "\n".join([
+            "{",
+            "    boolean _v = true;",
+            "    while (_v) {",
+            "        _v = false;",
+            "    }",
+            "}",
+            "{",
+            "    boolean _v = false;",
+            "}",
+        ]))
+
+    def test_classic_for_loop(self):
+        loop = ForC(Decl("int", "i", Lit(0)), BinOp(Ref("i"), "<", Ref("n")), "i++",
+                    body=(CallStmt(Call(Ref("out"), "add", [Ref("i")])),))
+        self.assertEqual(render_statements([loop], level=1), "\n".join([
+            "    for (int i = 0; i < n; i++) {",
+            "        out.add(i);",
+            "    }",
+        ]))
+
+    def test_final_decl(self):
+        self.assertEqual(
+            render_statements([Decl("Text", "t", Cast("Text", Ref("c")), final=True)], level=1),
+            "    final Text t = (Text) c;")
 
     def test_raw_block_keeps_relative_indentation(self):
         raw = Raw("int a = 1;\n    int b = 2;")

@@ -18,9 +18,9 @@ from typing import Iterable, Sequence
 
 __all__ = [
     # expressions
-    "Lit", "Ref", "Access", "Call", "New", "Cast", "BinOp", "Ternary", "ArrayInit",
+    "Lit", "Ref", "Access", "Call", "New", "AnonClass", "Cast", "BinOp", "Not", "Ternary", "ArrayInit",
     # statements
-    "Raw", "Comment", "Decl", "Assign", "If", "For", "Try", "Catch", "Return", "CallStmt",
+    "Raw", "Comment", "Block", "Decl", "Assign", "If", "For", "ForC", "While", "Try", "Catch", "Return", "CallStmt",
     # members / types / files
     "Param", "Field", "Method", "TypeDecl", "Class", "Interface", "JavaFile",
     # helpers
@@ -155,6 +155,14 @@ def _args(args: Iterable[Expr], ctx: _Ctx) -> str:
     return ", ".join(a.render(ctx) for a in args)
 
 
+def _indent_continuation(text: str, pad: str) -> str:
+    """Indent continuation lines of a multi-line expression to the statement's column."""
+    lines = text.splitlines()
+    if len(lines) <= 1:
+        return text
+    return "\n".join([lines[0], *(pad + line for line in lines[1:])])
+
+
 @dataclass(frozen=True)
 class Call(Expr):
     base: Expr | None
@@ -192,6 +200,31 @@ class New(Expr):
 
 
 @dataclass(frozen=True)
+class AnonClass(Expr):
+    """``new Type(args) { members }`` - an anonymous subclass with a body."""
+
+    type: str
+    args: tuple[Expr, ...] = ()
+    members: tuple["Field | Method", ...] = ()
+
+    def render(self, ctx: "_Ctx | None" = None) -> str:
+        c = _ctx(ctx)
+        lines = [f"new {c.type(self.type)}({_args(self.args, c)}) {{"]
+        for member in self.members:
+            lines.extend(member.render_lines(c, 1))
+        lines.append("}")
+        return "\n".join(lines)
+
+    def used_types(self) -> set[str]:
+        out = _type_names(self.type)
+        for arg in self.args:
+            out |= arg.used_types()
+        for member in self.members:
+            out |= member.used_types()
+        return out
+
+
+@dataclass(frozen=True)
 class Cast(Expr):
     type: str
     expr: Expr
@@ -219,6 +252,20 @@ class BinOp(Expr):
 
     def used_types(self) -> set[str]:
         return self.left.used_types() | self.right.used_types()
+
+
+@dataclass(frozen=True)
+class Not(Expr):
+    expr: Expr
+
+    def render(self, ctx: "_Ctx | None" = None) -> str:
+        text = self.expr.render(_ctx(ctx))
+        if isinstance(self.expr, (BinOp, Ternary)):
+            return f"!({text})"
+        return f"!{text}"
+
+    def used_types(self) -> set[str]:
+        return self.expr.used_types()
 
 
 @dataclass(frozen=True)
@@ -311,15 +358,33 @@ class Comment(Stmt):
 
 
 @dataclass(frozen=True)
+class Block(Stmt):
+    """A braced scope, e.g. for rules that each declare their own locals."""
+
+    body: tuple[Stmt, ...] = ()
+
+    def render_lines(self, ctx: _Ctx, level: int) -> list[str]:
+        pad = INDENT * level
+        return [f"{pad}{{"] + _body(self.body, ctx, level + 1) + [f"{pad}}}"]
+
+    def used_types(self) -> set[str]:
+        out = set()
+        for stmt in self.body:
+            out |= stmt.used_types()
+        return out
+
+
+@dataclass(frozen=True)
 class Decl(Stmt):
     type: str
     name: str
     init: Expr | None = None
+    final: bool = False
 
     def render_lines(self, ctx: _Ctx, level: int) -> list[str]:
-        text = f"{INDENT * level}{ctx.type(self.type)} {self.name}"
+        text = f"{INDENT * level}{'final ' if self.final else ''}{ctx.type(self.type)} {self.name}"
         if self.init is not None:
-            text += " = " + self.init.render(ctx)
+            text += " = " + _indent_continuation(self.init.render(ctx), INDENT * level)
         return [text + ";"]
 
     def used_types(self) -> set[str]:
@@ -335,7 +400,8 @@ class Assign(Stmt):
     expr: Expr
 
     def render_lines(self, ctx: _Ctx, level: int) -> list[str]:
-        return [f"{INDENT * level}{self.target.render(ctx)} = {self.expr.render(ctx)};"]
+        pad = INDENT * level
+        return [f"{pad}{self.target.render(ctx)} = {_indent_continuation(self.expr.render(ctx), pad)};"]
 
     def used_types(self) -> set[str]:
         return self.target.used_types() | self.expr.used_types()
@@ -404,6 +470,59 @@ class For(Stmt):
 
 
 @dataclass(frozen=True)
+class ForC(Stmt):
+    """A classic ``for (init; cond; update)`` loop."""
+
+    init: "Decl | str | None" = None
+    cond: "Expr | str | None" = None
+    update: str = ""
+    body: tuple[Stmt, ...] = ()
+
+    def render_lines(self, ctx: _Ctx, level: int) -> list[str]:
+        pad = INDENT * level
+        if isinstance(self.init, Decl):
+            init = f"{ctx.type(self.init.type)} {self.init.name}"
+            if self.init.init is not None:
+                init += " = " + self.init.init.render(ctx)
+        else:
+            init = str(self.init or "")
+        cond = self.cond.render(ctx) if isinstance(self.cond, Expr) else str(self.cond or "")
+        out = [f"{pad}for ({init}; {cond}; {self.update}) {{"]
+        out += _body(self.body, ctx, level + 1)
+        out.append(f"{pad}}}")
+        return out
+
+    def used_types(self) -> set[str]:
+        out = set()
+        if isinstance(self.init, Decl):
+            out |= self.init.used_types()
+        if isinstance(self.cond, Expr):
+            out |= self.cond.used_types()
+        for stmt in self.body:
+            out |= stmt.used_types()
+        return out
+
+
+@dataclass(frozen=True)
+class While(Stmt):
+    cond: Expr
+    body: tuple[Stmt, ...] = ()
+
+    def render_lines(self, ctx: _Ctx, level: int) -> list[str]:
+        pad = INDENT * level
+        out = [f"{pad}while ({self.cond.render(ctx)}) {{"]
+        out += _body(self.body, ctx, level + 1)
+        out.append(f"{pad}}}")
+        return out
+
+    def used_types(self) -> set[str]:
+        out = self.cond.used_types()
+        for stmt in self.body:
+            out |= stmt.used_types()
+        return out
+
+
+@dataclass(frozen=True)
 class Catch:
     param: str
     body: tuple[Stmt, ...] = ()
@@ -460,7 +579,9 @@ class Return(Stmt):
 
     def render_lines(self, ctx: _Ctx, level: int) -> list[str]:
         pad = INDENT * level
-        return [f"{pad}return;" if self.expr is None else f"{pad}return {self.expr.render(ctx)};"]
+        if self.expr is None:
+            return [f"{pad}return;"]
+        return [f"{pad}return {_indent_continuation(self.expr.render(ctx), pad)};"]
 
     def used_types(self) -> set[str]:
         return self.expr.used_types() if self.expr is not None else set()
@@ -471,7 +592,8 @@ class CallStmt(Stmt):
     expr: Expr
 
     def render_lines(self, ctx: _Ctx, level: int) -> list[str]:
-        return [f"{INDENT * level}{self.expr.render(ctx)};"]
+        pad = INDENT * level
+        return [f"{pad}{_indent_continuation(self.expr.render(ctx), pad)};"]
 
     def used_types(self) -> set[str]:
         return self.expr.used_types()

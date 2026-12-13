@@ -12,9 +12,10 @@ from pathlib import Path
 
 from .descriptor import Descriptor, SharedResource, Field
 from .java_emitter import (
-    Access, Assign, BinOp, Call, CallStmt, Cast, Catch, Class as JavaClass, Comment, Decl,
-    Field as JavaField, If, Interface as JavaInterface, JavaFile, Lit, Method, New,
-    Param, Raw, Ref, Return, Ternary, Try, java_escape, render_member, render_statements,
+    Access, AnonClass, ArrayInit, Assign, BinOp, Block, Call, CallStmt, Cast, Catch,
+    Class as JavaClass, Comment, Decl, Field as JavaField, For, ForC, If, Interface as JavaInterface,
+    JavaFile, Lit, Method, New, Not, Param, Raw, Ref, Return, Ternary, Try, While,
+    java_escape, render_member, render_statements,
 )
 from .render_model import RenderModel, as_render_model, build_render_model
 
@@ -148,119 +149,209 @@ def _fix_binding_field_layout(code: str) -> str:
 
 
 def _keyvalue_fragments(fname: str, literal: str, label: str, tooltip: str):
-    # Name/value table that edits an EString holding a JSON object.
-    decl = f'''    private org.eclipse.swt.widgets.Table {fname}Table;
-    private org.eclipse.swt.widgets.Button {fname}Add;
-    private org.eclipse.swt.widgets.Button {fname}Remove;'''
+    """Name/value table that edits an EString holding a JSON object."""
+    table = Ref(f"{fname}Table")
+    cell = Ref(f"{fname}Cell")
 
-    create = f'''        {fname}Label = BWFieldFactory.getInstance().createLabel(parent, "{label}", false);
-        org.eclipse.swt.widgets.Composite {fname}Cell = new org.eclipse.swt.widgets.Composite(parent, org.eclipse.swt.SWT.NONE);
-        {fname}Cell.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.FILL, true, false));
-        {fname}Cell.setLayout(new org.eclipse.swt.layout.GridLayout(2, false));
-        {fname}Table = new org.eclipse.swt.widgets.Table({fname}Cell, org.eclipse.swt.SWT.BORDER | org.eclipse.swt.SWT.FULL_SELECTION | org.eclipse.swt.SWT.MULTI);
-        {fname}Table.setHeaderVisible(true);
-        {fname}Table.setLinesVisible(true);
-        {fname}Table.setToolTipText("{tooltip}");
-        {fname}Table.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.FILL, true, true, 1, 2));
-        org.eclipse.swt.widgets.TableColumn {fname}NameCol = new org.eclipse.swt.widgets.TableColumn({fname}Table, org.eclipse.swt.SWT.NONE);
-        {fname}NameCol.setText("Name");
-        {fname}NameCol.setWidth(240);
-        org.eclipse.swt.widgets.TableColumn {fname}ValueCol = new org.eclipse.swt.widgets.TableColumn({fname}Table, org.eclipse.swt.SWT.NONE);
-        {fname}ValueCol.setText("Value");
-        {fname}ValueCol.setWidth(480);
-        {fname}Add = new org.eclipse.swt.widgets.Button({fname}Cell, org.eclipse.swt.SWT.PUSH);
-        {fname}Add.setText("+");
-        {fname}Add.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.CENTER, false, false));
-        {fname}Remove = new org.eclipse.swt.widgets.Button({fname}Cell, org.eclipse.swt.SWT.PUSH);
-        {fname}Remove.setText("-");
-        {fname}Remove.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.BEGINNING, false, false));'''
+    decl = "\n".join((
+        _jfield("org.eclipse.swt.widgets.Table", f"{fname}Table"),
+        _jfield("org.eclipse.swt.widgets.Button", f"{fname}Add"),
+        _jfield("org.eclipse.swt.widgets.Button", f"{fname}Remove"),
+    ))
 
-    bind = f'''        load{fname}Rows();
-        {fname}Add.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() {{
-            @Override public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) {{
-                new org.eclipse.swt.widgets.TableItem({fname}Table, org.eclipse.swt.SWT.NONE).setText(new String[] {{"", ""}});
-                save{fname}Rows();
-            }}
-        }});
-        {fname}Remove.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() {{
-            @Override public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) {{
-                for (int i : {fname}Table.getSelectionIndices()) {{ {fname}Table.remove(i); }}
-                save{fname}Rows();
-            }}
-        }});
-        {fname}Table.addListener(org.eclipse.swt.SWT.MouseDoubleClick, new org.eclipse.swt.widgets.Listener() {{
-            @Override public void handleEvent(org.eclipse.swt.widgets.Event event) {{
-                org.eclipse.swt.widgets.TableItem[] items = {fname}Table.getSelection();
-                if (items.length == 0) {{ return; }}
-                int column = 0;
-                for (int i = 0; i < {fname}Table.getColumnCount(); i++) {{
-                    if (items[0].getBounds(i).contains(event.x, event.y)) {{ column = i; break; }}
-                }}
-                org.eclipse.jface.dialogs.InputDialog dialog = new org.eclipse.jface.dialogs.InputDialog(
-                        parent.getShell(), "Header", column == 0 ? "Name" : "Value",
-                        items[0].getText(column), null);
-                if (dialog.open() == org.eclipse.jface.window.Window.OK) {{
-                    items[0].setText(column, dialog.getValue());
-                    save{fname}Rows();
-                }}
-            }}
-        }});'''
+    create = _jstmt(
+        Assign(Ref(f"{fname}Label"),
+               Call(Ref("BWFieldFactory.getInstance()"), "createLabel",
+                    [Ref("parent"), Lit(label), Lit(False)])),
+        Decl("org.eclipse.swt.widgets.Composite", f"{fname}Cell",
+             New("org.eclipse.swt.widgets.Composite", [Ref("parent"), Ref("org.eclipse.swt.SWT.NONE")])),
+        CallStmt(Call(cell, "setLayoutData",
+                      [New("org.eclipse.swt.layout.GridData",
+                           [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.FILL"),
+                            Lit(True), Lit(False)])])),
+        CallStmt(Call(cell, "setLayout",
+                      [New("org.eclipse.swt.layout.GridLayout", [Lit(2), Lit(False)])])),
+        Assign(table, New("org.eclipse.swt.widgets.Table", [
+            cell,
+            BinOp(BinOp(Ref("org.eclipse.swt.SWT.BORDER"), "|", Ref("org.eclipse.swt.SWT.FULL_SELECTION")),
+                  "|", Ref("org.eclipse.swt.SWT.MULTI")),
+        ])),
+        CallStmt(Call(table, "setHeaderVisible", [Lit(True)])),
+        CallStmt(Call(table, "setLinesVisible", [Lit(True)])),
+        CallStmt(Call(table, "setToolTipText", [Lit(tooltip)])),
+        CallStmt(Call(table, "setLayoutData",
+                      [New("org.eclipse.swt.layout.GridData",
+                           [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.FILL"),
+                            Lit(True), Lit(True), Lit(1), Lit(2)])])),
+        Decl("org.eclipse.swt.widgets.TableColumn", f"{fname}NameCol",
+             New("org.eclipse.swt.widgets.TableColumn", [table, Ref("org.eclipse.swt.SWT.NONE")])),
+        CallStmt(Call(Ref(f"{fname}NameCol"), "setText", [Lit("Name")])),
+        CallStmt(Call(Ref(f"{fname}NameCol"), "setWidth", [Lit(240)])),
+        Decl("org.eclipse.swt.widgets.TableColumn", f"{fname}ValueCol",
+             New("org.eclipse.swt.widgets.TableColumn", [table, Ref("org.eclipse.swt.SWT.NONE")])),
+        CallStmt(Call(Ref(f"{fname}ValueCol"), "setText", [Lit("Value")])),
+        CallStmt(Call(Ref(f"{fname}ValueCol"), "setWidth", [Lit(480)])),
+        Assign(Ref(f"{fname}Add"),
+               New("org.eclipse.swt.widgets.Button", [cell, Ref("org.eclipse.swt.SWT.PUSH")])),
+        CallStmt(Call(Ref(f"{fname}Add"), "setText", [Lit("+")])),
+        CallStmt(Call(Ref(f"{fname}Add"), "setLayoutData",
+                      [New("org.eclipse.swt.layout.GridData",
+                           [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"),
+                            Lit(False), Lit(False)])])),
+        Assign(Ref(f"{fname}Remove"),
+               New("org.eclipse.swt.widgets.Button", [cell, Ref("org.eclipse.swt.SWT.PUSH")])),
+        CallStmt(Call(Ref(f"{fname}Remove"), "setText", [Lit("-")])),
+        CallStmt(Call(Ref(f"{fname}Remove"), "setLayoutData",
+                      [New("org.eclipse.swt.layout.GridData",
+                           [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.BEGINNING"),
+                            Lit(False), Lit(False)])])),
+    )
 
-    methods = r'''    private void load__FNAME__Rows() {
-        __FNAME__Table.removeAll();
-        Object raw = getInput().eGet(__LITERAL__);
-        String json = raw == null ? "" : raw.toString().trim();
-        if (json.startsWith("{")) { json = json.substring(1); }
-        if (json.endsWith("}")) { json = json.substring(0, json.length() - 1); }
-        for (String part : splitJson__FNAME__(json)) {
-            int index = part.indexOf(':');
-            if (index < 0) { continue; }
-            org.eclipse.swt.widgets.TableItem item = new org.eclipse.swt.widgets.TableItem(
-                    __FNAME__Table, org.eclipse.swt.SWT.NONE);
-            item.setText(new String[] {
-                unquote__FNAME__(part.substring(0, index)),
-                unquote__FNAME__(part.substring(index + 1))
-            });
-        }
-    }
+    add_listener = CallStmt(Call(Ref(f"{fname}Add"), "addSelectionListener", [AnonClass(
+        "org.eclipse.swt.events.SelectionAdapter",
+        members=(Method("void", "widgetSelected",
+                        params=(Param("org.eclipse.swt.events.SelectionEvent", "e"),),
+                        body=(
+                            CallStmt(Call(
+                                New("org.eclipse.swt.widgets.TableItem",
+                                    [table, Ref("org.eclipse.swt.SWT.NONE")]),
+                                "setText", [ArrayInit((Lit(""), Lit("")), type="String")])),
+                            CallStmt(Call(None, f"save{fname}Rows", [])),
+                        ),
+                        modifiers=("public",), annotations=("Override",)),),
+    )]))
+    remove_listener = CallStmt(Call(Ref(f"{fname}Remove"), "addSelectionListener", [AnonClass(
+        "org.eclipse.swt.events.SelectionAdapter",
+        members=(Method("void", "widgetSelected",
+                        params=(Param("org.eclipse.swt.events.SelectionEvent", "e"),),
+                        body=(
+                            For(Decl("int", "i"), Call(table, "getSelectionIndices", []),
+                                body=(CallStmt(Call(table, "remove", [Ref("i")])),)),
+                            CallStmt(Call(None, f"save{fname}Rows", [])),
+                        ),
+                        modifiers=("public",), annotations=("Override",)),),
+    )]))
+    double_click_listener = CallStmt(Call(table, "addListener", [
+        Ref("org.eclipse.swt.SWT.MouseDoubleClick"),
+        AnonClass("org.eclipse.swt.widgets.Listener", members=(
+            Method("void", "handleEvent",
+                   params=(Param("org.eclipse.swt.widgets.Event", "event"),),
+                   body=(
+                       Decl("org.eclipse.swt.widgets.TableItem[]", "items",
+                            Call(table, "getSelection", [])),
+                       If(BinOp(Access(Ref("items"), "length"), "==", Lit(0)),
+                          then=(Return(),)),
+                       Decl("int", "column", Lit(0)),
+                       Raw(f'''for (int i = 0; i < {fname}Table.getColumnCount(); i++) {{
+    if (items[0].getBounds(i).contains(event.x, event.y)) {{ column = i; break; }}
+}}'''),
+                       Decl("org.eclipse.jface.dialogs.InputDialog", "dialog",
+                            New("org.eclipse.jface.dialogs.InputDialog", [
+                                Call(Ref("parent"), "getShell", []),
+                                Lit("Header"),
+                                Ternary(BinOp(Ref("column"), "==", Lit(0)),
+                                        Lit("Name"), Lit("Value")),
+                                Call(Ref("items[0]"), "getText", [Ref("column")]),
+                                Lit(None),
+                            ])),
+                       If(BinOp(Call(Ref("dialog"), "open", []), "==",
+                                Ref("org.eclipse.jface.window.Window.OK")),
+                          then=(
+                              CallStmt(Call(Ref("items[0]"), "setText",
+                                            [Ref("column"), Call(Ref("dialog"), "getValue", [])])),
+                              CallStmt(Call(None, f"save{fname}Rows", [])),
+                          )),
+                   ),
+                   modifiers=("public",), annotations=("Override",)),),
+        ),
+    ]))
 
-    private void save__FNAME__Rows() {
-        StringBuilder sb = new StringBuilder("{");
-        for (org.eclipse.swt.widgets.TableItem item : __FNAME__Table.getItems()) {
-            if (item.getText(0).trim().isEmpty()) { continue; }
-            if (sb.length() > 1) { sb.append(','); }
-            sb.append('"').append(escape__FNAME__(item.getText(0))).append('"')
-              .append(':').append('"').append(escape__FNAME__(item.getText(1))).append('"');
-        }
-        sb.append('}');
-        getInput().eSet(__LITERAL__, sb.toString());
-    }
+    bind = _jstmt(
+        CallStmt(Call(None, f"load{fname}Rows", [])),
+        add_listener,
+        remove_listener,
+        double_click_listener,
+    )
 
-    private java.util.List<String> splitJson__FNAME__(String value) {
-        java.util.List<String> out = new java.util.ArrayList<String>();
-        StringBuilder current = new StringBuilder();
-        boolean quoted = false;
-        for (int i = 0; i < value.length(); i++) {
-            char c = value.charAt(i);
-            if (c == '"') { quoted = !quoted; }
-            if (c == ',' && !quoted) { out.add(current.toString()); current.setLength(0); }
-            else { current.append(c); }
-        }
-        if (current.length() > 0) { out.add(current.toString()); }
-        return out;
-    }
+    append = Call(Ref("sb"), "append", [Lit('"')])
+    for arg in (
+        Call(None, f"escape{fname}", [Call(Ref("item"), "getText", [Lit(0)])]),
+        Lit('"'), Lit(":"), Lit('"'),
+        Call(None, f"escape{fname}", [Call(Ref("item"), "getText", [Lit(1)])]),
+        Lit('"'),
+    ):
+        append = Call(append, "append", [arg])
 
-    private String unquote__FNAME__(String value) {
-        String v = value.trim();
-        if (v.startsWith("\"")) { v = v.substring(1); }
-        if (v.endsWith("\"")) { v = v.substring(0, v.length() - 1); }
-        return v;
-    }
+    load_rows = Method("void", f"load{fname}Rows", body=(
+        CallStmt(Call(table, "removeAll", [])),
+        Decl("Object", "raw", Call(Ref("getInput()"), "eGet", [Ref(literal)])),
+        Decl("String", "json",
+             Ternary(BinOp(Ref("raw"), "==", Lit(None)), Lit(""),
+                     Call(Call(Ref("raw"), "toString", []), "trim", []))),
+        If(Call(Ref("json"), "startsWith", [Lit("{")]),
+           then=(Assign(Ref("json"), Call(Ref("json"), "substring", [Lit(1)])),)),
+        If(Call(Ref("json"), "endsWith", [Lit("}")]),
+           then=(Assign(Ref("json"), Call(Ref("json"), "substring",
+                                         [Lit(0), BinOp(Call(Ref("json"), "length", []), "-", Lit(1))])),)),
+        For(Decl("String", "part"), Call(None, f"splitJson{fname}", [Ref("json")]), body=(
+            Decl("int", "index", Call(Ref("part"), "indexOf", [Lit(":")])),
+            If(BinOp(Ref("index"), "<", Lit(0)), then=(Raw("continue;"),)),
+            Decl("org.eclipse.swt.widgets.TableItem", "item",
+                 New("org.eclipse.swt.widgets.TableItem", [table, Ref("org.eclipse.swt.SWT.NONE")])),
+            CallStmt(Call(Ref("item"), "setText", [ArrayInit((
+                Call(None, f"unquote{fname}", [Call(Ref("part"), "substring", [Lit(0), Ref("index")])]),
+                Call(None, f"unquote{fname}", [Call(Ref("part"), "substring",
+                                                     [BinOp(Ref("index"), "+", Lit(1))])]),
+            ), type="String")])),
+        )),
+    ), modifiers=("private",))
 
-    private String escape__FNAME__(String value) {
-        return value.replace("\\", "\\\\").replace("\"", "\\\"");
-    }
-'''.replace('__FNAME__', fname).replace('__LITERAL__', literal)
+    save_rows = Method("void", f"save{fname}Rows", body=(
+        Decl("StringBuilder", "sb", New("StringBuilder", [Lit("{")])),
+        For(Decl("org.eclipse.swt.widgets.TableItem", "item"), Call(table, "getItems", []), body=(
+            If(Call(Call(Call(Ref("item"), "getText", [Lit(0)]), "trim", []), "isEmpty", []),
+               then=(Raw("continue;"),)),
+            If(BinOp(Call(Ref("sb"), "length", []), ">", Lit(1)),
+               then=(CallStmt(Call(Ref("sb"), "append", [Lit(",")])),)),
+            CallStmt(append),
+        )),
+        CallStmt(Call(Ref("sb"), "append", [Lit("}")])),
+        CallStmt(Call(Ref("getInput()"), "eSet",
+                      [Ref(literal), Call(Ref("sb"), "toString", [])])),
+    ), modifiers=("private",))
+
+    split_json = Method("java.util.List<String>", f"splitJson{fname}",
+                        params=(Param("String", "value"),), body=(
+        Decl("java.util.List<String>", "out", New("java.util.ArrayList<String>")),
+        Decl("StringBuilder", "current", New("StringBuilder")),
+        Decl("boolean", "quoted", Lit(False)),
+        Raw('''for (int i = 0; i < value.length(); i++) {
+    char c = value.charAt(i);
+    if (c == '"') { quoted = !quoted; }
+    if (c == ',' && !quoted) { out.add(current.toString()); current.setLength(0); }
+    else { current.append(c); }
+}'''),
+        If(BinOp(Call(Ref("current"), "length", []), ">", Lit(0)),
+           then=(CallStmt(Call(Ref("out"), "add", [Call(Ref("current"), "toString", [])])),)),
+        Return(Ref("out")),
+    ), modifiers=("private",))
+
+    unquote = Method("String", f"unquote{fname}", params=(Param("String", "value"),), body=(
+        Decl("String", "v", Call(Ref("value"), "trim", [])),
+        If(Call(Ref("v"), "startsWith", [Lit('"')]),
+           then=(Assign(Ref("v"), Call(Ref("v"), "substring", [Lit(1)])),)),
+        If(Call(Ref("v"), "endsWith", [Lit('"')]),
+           then=(Assign(Ref("v"), Call(Ref("v"), "substring",
+                                    [Lit(0), BinOp(Call(Ref("v"), "length", []), "-", Lit(1))])),)),
+        Return(Ref("v")),
+    ), modifiers=("private",))
+
+    escape = Method("String", f"escape{fname}", params=(Param("String", "value"),), body=(
+        Return(Call(Call(Ref("value"), "replace", [Lit("\\"), Lit("\\\\")]),
+                    "replace", [Lit('"'), Lit('\\"')])),
+    ), modifiers=("private",))
+
+    methods = (load_rows, save_rows, split_json, unquote, escape)
     return decl, create, bind, methods
 
 
@@ -603,7 +694,7 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
         field_decls = []
         field_creates = []
         field_binds = []
-        extra_methods = ""
+        extra_methods = []
         declared_groups = set()
         needs_enable_helper = False
         for f in fields_in_group:
@@ -624,13 +715,26 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                 if _gvar not in declared_groups:
                     declared_groups.add(_gvar)
                     _glabel = str(_group.get('label') or _gname)
-                    _expanded = '' if _group.get('collapsed') else ' | org.eclipse.ui.forms.widgets.Section.EXPANDED'
-                    group_prefix.append(f'''        org.eclipse.ui.forms.widgets.Section {_gvar}Section = toolkit.createSection(parent, org.eclipse.ui.forms.widgets.Section.TWISTIE | org.eclipse.ui.forms.widgets.Section.TITLE_BAR{_expanded});
-        {_gvar}Section.setText("{_jesc(_glabel)}");
-        {_gvar}Section.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.FILL, true, false, 2, 1));
-        org.eclipse.swt.widgets.Composite {_gvar}Composite = toolkit.createComposite({_gvar}Section);
-        {_gvar}Composite.setLayout(new org.eclipse.swt.layout.GridLayout(2, false));
-        {_gvar}Section.setClient({_gvar}Composite);''')
+                    section_style = Ref("org.eclipse.ui.forms.widgets.Section.TWISTIE"
+                                        " | org.eclipse.ui.forms.widgets.Section.TITLE_BAR")
+                    if not _group.get('collapsed'):
+                        section_style = BinOp(section_style, "|",
+                                              Ref("org.eclipse.ui.forms.widgets.Section.EXPANDED"))
+                    group_prefix.append(_jstmt(
+                        Decl("org.eclipse.ui.forms.widgets.Section", f"{_gvar}Section",
+                             Call(Ref("toolkit"), "createSection", [Ref("parent"), section_style])),
+                        CallStmt(Call(Ref(f"{_gvar}Section"), "setText", [Lit(_glabel)])),
+                        CallStmt(Call(Ref(f"{_gvar}Section"), "setLayoutData",
+                                      [New("org.eclipse.swt.layout.GridData",
+                                           [Ref("org.eclipse.swt.SWT.FILL"),
+                                            Ref("org.eclipse.swt.SWT.FILL"),
+                                            Lit(True), Lit(False), Lit(2), Lit(1)])])),
+                        Decl("org.eclipse.swt.widgets.Composite", f"{_gvar}Composite",
+                             Call(Ref("toolkit"), "createComposite", [Ref(f"{_gvar}Section")])),
+                        CallStmt(Call(Ref(f"{_gvar}Composite"), "setLayout",
+                                      [New("org.eclipse.swt.layout.GridLayout", [Lit(2), Lit(False)])])),
+                        CallStmt(Call(Ref(f"{_gvar}Section"), "setClient", [Ref(f"{_gvar}Composite")])),
+                    ))
                 create_parent = _gvar + 'Composite'
             field_decls.append(_jfield("org.eclipse.swt.widgets.Label", f"{fname}Label"))
             if f.type in ("boolean", "bool"):
@@ -712,8 +816,8 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                 field_decls.append(_d)
                 field_creates.append(_c)
                 field_binds.append(_b)
+                extra_methods.extend(_m)
                 ro_target = fname + "Cell"
-                extra_methods += "\n" + _m
             elif getattr(f, 'enum', None) and f.type == 'string':
                 enum_vals = list(getattr(f, 'enum', []) or [])
                 if modprop:
@@ -773,14 +877,28 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                 if modprop:
                     field_creates.append(_jstmt(Assign(Ref(f"{fname}BindingField"), Call(Ref("BWFieldFactory.getInstance()"), "createSRAttributeBindingField", [Ref(f"{fname}Cell"), Ref(f"{fname}Text"), Ref("com.tibco.bw.design.util.PropertyTypeQnameConstants.STRING_PRIMITIVE"), Ref(f"{fname}Label")]))))
                     field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}BindingField"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.LEFT"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(False), Lit(False)])]))))
-                field_creates.append(f"""        org.eclipse.swt.widgets.Button {fname}Browse = toolkit.createButton({fname}Cell, "Browse...", org.eclipse.swt.SWT.PUSH);
-        {fname}Browse.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() {{
-            @Override public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) {{
-                org.eclipse.swt.widgets.FileDialog dlg = new org.eclipse.swt.widgets.FileDialog(parent.getShell(), org.eclipse.swt.SWT.OPEN);
-                String p = dlg.open();
-                if (p != null) {{ {fname}Text.setText(p); }}
-            }}
-        }});""")
+                field_creates.append(_jstmt(
+                    Decl("org.eclipse.swt.widgets.Button", f"{fname}Browse",
+                         Call(Ref("toolkit"), "createButton",
+                              [Ref(f"{fname}Cell"), Lit("Browse..."), Ref("org.eclipse.swt.SWT.PUSH")])),
+                    CallStmt(Call(Ref(f"{fname}Browse"), "addSelectionListener", [AnonClass(
+                        "org.eclipse.swt.events.SelectionAdapter",
+                        members=(Method(
+                            "void", "widgetSelected",
+                            params=(Param("org.eclipse.swt.events.SelectionEvent", "e"),),
+                            body=(
+                                Decl("org.eclipse.swt.widgets.FileDialog", "dlg",
+                                     New("org.eclipse.swt.widgets.FileDialog",
+                                         [Call(Ref("parent"), "getShell", []),
+                                          Ref("org.eclipse.swt.SWT.OPEN")])),
+                                Decl("String", "p", Call(Ref("dlg"), "open", [])),
+                                If(BinOp(Ref("p"), "!=", Lit(None)),
+                                   then=(CallStmt(Call(Ref(f"{fname}Text"), "setText",
+                                                       [Ref("p")])),)),
+                            ),
+                            modifiers=("public",), annotations=("Override",)),),
+                    )])),
+                ))
                 if tooltip:
                     field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Text"), "setToolTipText", [Lit(tooltip)]))))
                 field_binds.append(_jstmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(f"{fname}{'BindingField' if modprop else 'Text'}"), Ref("getInput()"), Ref(literal)]))))
@@ -796,18 +914,34 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                 ro_target = fname + "Row"
                 _val = getattr(f, 'validation', None) or {}
                 if _val.get('regex'):
-                    _msg = _jesc(str(_val.get('message', 'Invalid value')))
-                    _rx = _jesc(str(_val['regex']))
-                    field_binds.append(f'''        if ({fname}BindingField.getControls().get(0) instanceof org.eclipse.swt.widgets.Text) {{
-            final org.eclipse.swt.widgets.Text {fname}Text = (org.eclipse.swt.widgets.Text) {fname}BindingField.getControls().get(0);
-            {fname}Text.addListener(org.eclipse.swt.SWT.Modify, new org.eclipse.swt.widgets.Listener() {{
-                @Override public void handleEvent(org.eclipse.swt.widgets.Event e) {{
-                    String _v = {fname}Text.getText();
-                    boolean _ok = _v.isEmpty() || _v.matches("{_rx}");
-                    {fname}Text.setToolTipText(_ok ? "" : "{_msg}");
-                }}
-            }});
-        }}''')
+                    _controls = Call(Ref(f"{fname}BindingField.getControls()"), "get", [Lit(0)])
+                    field_binds.append(_jstmt(
+                        If(BinOp(_controls, "instanceof", Ref("org.eclipse.swt.widgets.Text")),
+                           then=(
+                               Decl("org.eclipse.swt.widgets.Text", f"{fname}Text",
+                                    Cast("org.eclipse.swt.widgets.Text", _controls), final=True),
+                               CallStmt(Call(Ref(f"{fname}Text"), "addListener", [
+                                   Ref("org.eclipse.swt.SWT.Modify"),
+                                   AnonClass("org.eclipse.swt.widgets.Listener", members=(
+                                       Method(
+                                           "void", "handleEvent",
+                                           params=(Param("org.eclipse.swt.widgets.Event", "e"),),
+                                           body=(
+                                               Decl("String", "_v",
+                                                    Call(Ref(f"{fname}Text"), "getText", [])),
+                                               Decl("boolean", "_ok", BinOp(
+                                                   Call(Ref("_v"), "isEmpty", []), "||",
+                                                   Call(Ref("_v"), "matches",
+                                                        [Lit(str(_val['regex']))]))),
+                                               CallStmt(Call(Ref(f"{fname}Text"),
+                                                             "setToolTipText",
+                                                             [Ternary(Ref("_ok"), Lit(""),
+                                                                      Lit(str(_val.get('message', 'Invalid value'))))])),
+                                           ),
+                                           modifiers=("public",), annotations=("Override",)),),
+                               )])),
+                           )),
+                    ))
                 if getattr(f, 'placeholder', ''):
                     _text_control = Cast("org.eclipse.swt.widgets.Text",
                                          Call(Ref(f"{fname}BindingField.getControls()"), "get", [Lit(0)]))
@@ -844,35 +978,36 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
             for ff in fields_in_group:
                 if ff.name != ctrl:
                     continue
+                controls = Call(Ref(f"{ff.name}BindingField.getControls()"), "get", [Lit(0)])
                 if getattr(ff, 'enum', None) and ff.type == 'string':
-                    read_expr = ff.name + 'Combo.getText()'
-                    listen_expr = ff.name + 'Combo'
+                    listen_expr = Ref(ff.name + 'Combo')
+                    read_expr = Call(listen_expr, 'getText', [])
                     listen_kind = 'modify'
                 elif ff.type in ('boolean', 'bool'):
-                    listen_expr = ('((org.eclipse.swt.widgets.Button)'
-                                   + ff.name + 'BindingField.getControls().get(0))')
-                    read_expr = listen_expr + '.getSelection()'
+                    listen_expr = Cast('org.eclipse.swt.widgets.Button', controls)
+                    read_expr = Call(listen_expr, 'getSelection', [])
                     listen_kind = 'selection'
                 elif ff.type in ('int', 'integer', 'short', 'long'):
-                    listen_expr = ('((org.eclipse.swt.widgets.Spinner)'
-                                   + ff.name + 'BindingField.getControls().get(0))')
-                    read_expr = listen_expr + '.getText()'
+                    listen_expr = Cast('org.eclipse.swt.widgets.Spinner', controls)
+                    read_expr = Call(listen_expr, 'getText', [])
                     listen_kind = 'modify'
                 elif getattr(ff, 'control', None) == 'file':
-                    read_expr = ff.name + 'Text.getText()'
-                    listen_expr = ff.name + 'Text'
+                    listen_expr = Ref(ff.name + 'Text')
+                    read_expr = Call(listen_expr, 'getText', [])
                     listen_kind = 'modify'
                 elif getattr(ff, 'resource_type', None) or getattr(ff, 'control', None) == 'keyvalue':
                     break  # cannot read this control's value reliably
                 else:
-                    listen_expr = ('((org.eclipse.swt.widgets.Text)'
-                                   + ff.name + 'BindingField.getControls().get(0))')
-                    read_expr = listen_expr + '.getText()'
+                    listen_expr = Cast('org.eclipse.swt.widgets.Text', controls)
+                    read_expr = Call(listen_expr, 'getText', [])
                     listen_kind = 'modify'
                 break
-            if not read_expr:
+            if read_expr is None:
                 continue
-            controller_widgets.add((listen_expr, listen_kind))
+            listen_text = listen_expr.render()
+            if isinstance(listen_expr, (Cast, BinOp, Ternary)):
+                listen_text = f"({listen_text})"
+            controller_widgets.add((listen_text, listen_kind))
             if getattr(f, 'control', None) == 'keyvalue':
                 continue
             if getattr(f,'resource_type',None):
@@ -886,20 +1021,23 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
             conds = []
             if listen_kind == 'selection':
                 if vw.equals is not None:
-                    conds.append(('' if str(vw.equals).lower() == 'true' else '!') + read_expr)
+                    conds.append(read_expr if str(vw.equals).lower() == 'true' else Not(read_expr))
                 if vw.not_equals is not None:
-                    conds.append(('!' if str(vw.not_equals).lower() == 'true' else '') + read_expr)
+                    conds.append(Not(read_expr) if str(vw.not_equals).lower() == 'true' else read_expr)
             else:
                 if vw.equals is not None:
-                    conds.append('"' + _jesc(vw.equals) + '".equals(' + read_expr + ')')
+                    conds.append(Call(Lit(vw.equals), 'equals', [read_expr]))
                 if vw.not_equals is not None:
-                    conds.append('!"' + _jesc(vw.not_equals) + '".equals(' + read_expr + ')')
+                    conds.append(Not(Call(Lit(vw.not_equals), 'equals', [read_expr])))
                 if vw.in_values:
-                    vals = ', '.join('"' + _jesc(v) + '"' for v in vw.in_values)
-                    conds.append('java.util.Arrays.asList(' + vals + ').contains(' + read_expr + ')')
+                    conds.append(Call(Call(Ref('java.util.Arrays'), 'asList',
+                                           [Lit(v) for v in vw.in_values]),
+                                      'contains', [read_expr]))
             if not conds:
                 continue
-            cond = ' && '.join(conds)
+            cond = conds[0]
+            for extra in conds[1:]:
+                cond = BinOp(cond, '&&', extra)
             # for module-prop fields wrapped in a cell, hide the whole cell composite
             is_helper = (f.type in ('string', 'password', 'int', 'integer', 'short', 'long', 'boolean', 'bool')
                          and not getattr(f, 'resource_type', None)
@@ -918,56 +1056,125 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
             else:
                 ctrl_to_hide = target
             if mode == 'required':
-                _req_label = _jesc(_label(f))
+                _req_label = _label(f)
                 label_expr = (f.name + 'BindingField.getFieldLabel()' if is_helper
                               else f.name + 'Link' if getattr(f, 'resource_type', None)
                               else f.name + 'Label')
-                vis_updates.append('        { boolean _v = (' + cond + ');'
-                    + ' if (' + label_expr + ' != null) { ' + label_expr + '.setText(_v ? "' + _req_label + ' *" : "' + _req_label + '"); }'
-                    + ' }')
+                vis_updates.append(Block((
+                    Decl("boolean", "_v", cond),
+                    If(BinOp(Ref(label_expr), "!=", Lit(None)),
+                       then=(CallStmt(Call(Ref(label_expr), "setText",
+                                          [Ternary(Ref("_v"), Lit(f"{_req_label} *"), Lit(_req_label))])),)),
+                )))
             elif mode == 'enabled':
-                vis_updates.append('        { boolean _v = (' + cond + ');'
-                    + ' if (' + ctrl_to_hide + ' != null) { setEnabledRecursive(' + ctrl_to_hide + ', _v); }'
-                    + ' }')
+                vis_updates.append(Block((
+                    Decl("boolean", "_v", cond),
+                    If(BinOp(Ref(ctrl_to_hide), "!=", Lit(None)),
+                       then=(CallStmt(Call(None, "setEnabledRecursive",
+                                          [Ref(ctrl_to_hide), Ref("_v")])),)),
+                )))
             else:
-                vis_updates.append('        { boolean _v = (' + cond + ');'
-                    + ' if (' + (f.name + 'BindingField.getFieldLabel()' if is_helper else f.name + 'Label') + ' != null) { ' + (f.name + 'BindingField.getFieldLabel()' if is_helper else f.name + 'Label') + '.setVisible(_v); if (' + (f.name + 'BindingField.getFieldLabel()' if is_helper else f.name + 'Label') + '.getLayoutData() instanceof org.eclipse.swt.layout.GridData) ((org.eclipse.swt.layout.GridData)' + (f.name + 'BindingField.getFieldLabel()' if is_helper else f.name + 'Label') + '.getLayoutData()).exclude = !_v; }'
-                    + ' if (' + ctrl_to_hide + ' != null) { ((org.eclipse.swt.widgets.Control)' + ctrl_to_hide + ').setVisible(_v); ((org.eclipse.swt.widgets.Control)' + ctrl_to_hide + ').setEnabled(_v); if (((org.eclipse.swt.widgets.Control)' + ctrl_to_hide + ').getLayoutData() instanceof org.eclipse.swt.layout.GridData) ((org.eclipse.swt.layout.GridData)((org.eclipse.swt.widgets.Control)' + ctrl_to_hide + ').getLayoutData()).exclude = !_v; }'
-                    + ' }')
+                _label_ctrl = (f.name + 'BindingField.getFieldLabel()' if is_helper
+                               else f.name + 'Label')
+                _target_ctrl = Cast("org.eclipse.swt.widgets.Control", Ref(ctrl_to_hide))
+                vis_updates.append(Block((
+                    Decl("boolean", "_v", cond),
+                    If(BinOp(Ref(_label_ctrl), "!=", Lit(None)),
+                       then=(
+                           CallStmt(Call(Ref(_label_ctrl), "setVisible", [Ref("_v")])),
+                           If(BinOp(Call(Ref(_label_ctrl), "getLayoutData", []), "instanceof",
+                                    Ref("org.eclipse.swt.layout.GridData")),
+                              then=(Assign(Access(Cast("org.eclipse.swt.layout.GridData",
+                                                       Call(Ref(_label_ctrl), "getLayoutData", [])),
+                                                  "exclude"),
+                                           Not(Ref("_v"))),)),
+                       )),
+                    If(BinOp(Ref(ctrl_to_hide), "!=", Lit(None)),
+                       then=(
+                           CallStmt(Call(_target_ctrl, "setVisible", [Ref("_v")])),
+                           CallStmt(Call(_target_ctrl, "setEnabled", [Ref("_v")])),
+                           If(BinOp(Call(_target_ctrl, "getLayoutData", []), "instanceof",
+                                    Ref("org.eclipse.swt.layout.GridData")),
+                              then=(Assign(Access(Cast("org.eclipse.swt.layout.GridData",
+                                                       Call(_target_ctrl, "getLayoutData", [])),
+                                                  "exclude"),
+                                           Not(Ref("_v"))),)),
+                       )),
+                )))
 
-        vis_method = ''
-        vis_hook = ''
-        vis_listener = ''
+        vis_methods = []
+        vis_hook = None
+        vis_listeners = []
         if vis_updates:
-            vis_body = '\n'.join(vis_updates)
             # layout refresh omitted (section API differs across BW versions)
-            vis_method = ('\n\n    private void updateVisibility() {\n' + vis_body
-                          + '\n        refreshLayout();\n    }'
-                          + '\n\n    private void refreshLayout() {\n'
-                          + '        if (parentComposite == null || parentComposite.isDisposed()) { return; }\n'
-                          + '        org.eclipse.swt.widgets.Composite _c = parentComposite;\n'
-                          + '        while (_c.getParent() instanceof org.eclipse.swt.widgets.Composite) { _c = (org.eclipse.swt.widgets.Composite) _c.getParent(); }\n'
-                          + '        _c.layout(true, true);\n'
-                          + '    }')
-            vis_hook = '\n        updateVisibility();'
+            vis_methods.append(Method(
+                "void", "updateVisibility",
+                body=(*vis_updates, CallStmt(Call(None, "refreshLayout", []))),
+                modifiers=("private",)))
+            vis_methods.append(Method(
+                "void", "refreshLayout",
+                body=(
+                    If(BinOp(BinOp(Ref("parentComposite"), "==", Lit(None)), "||",
+                             Call(Ref("parentComposite"), "isDisposed", [])),
+                       then=(Return(),)),
+                    Decl("org.eclipse.swt.widgets.Composite", "_c", Ref("parentComposite")),
+                    While(BinOp(Call(Ref("_c"), "getParent", []), "instanceof",
+                                Ref("org.eclipse.swt.widgets.Composite")),
+                          body=(Assign(Ref("_c"), Cast("org.eclipse.swt.widgets.Composite",
+                                                      Call(Ref("_c"), "getParent", []))),)),
+                    CallStmt(Call(Ref("_c"), "layout", [Lit(True), Lit(True)])),
+                ),
+                modifiers=("private",)))
+            vis_hook = CallStmt(Call(None, "updateVisibility", []))
             for cw, kind in sorted(controller_widgets):
+                selection_listener = Method(
+                    "void", "widgetSelected",
+                    params=(Param("org.eclipse.swt.events.SelectionEvent", "e"),),
+                    body=(CallStmt(Call(None, "updateVisibility", [])),),
+                    modifiers=("public",), annotations=("Override",))
                 if kind == 'selection':
-                    vis_listener += ('\n        if (' + cw + ' != null) { ' + cw
-                                     + '.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() { @Override public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) { updateVisibility(); } }); }')
+                    vis_listeners.append(If(
+                        BinOp(Ref(cw), "!=", Lit(None)),
+                        then=(CallStmt(Call(Ref(cw), "addSelectionListener",
+                                           [AnonClass("org.eclipse.swt.events.SelectionAdapter",
+                                                      members=(selection_listener,))])),)))
                 else:
-                    vis_listener += '\n        if (' + cw + ' != null) { ' + cw + '.addModifyListener(new org.eclipse.swt.events.ModifyListener() { @Override public void modifyText(org.eclipse.swt.events.ModifyEvent e) { updateVisibility(); } }); }'
-                    vis_listener += '\n        if (' + cw + ' != null) { ' + cw + '.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() { @Override public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) { updateVisibility(); } }); }'
+                    modify_listener = Method(
+                        "void", "modifyText",
+                        params=(Param("org.eclipse.swt.events.ModifyEvent", "e"),),
+                        body=(CallStmt(Call(None, "updateVisibility", [])),),
+                        modifiers=("public",), annotations=("Override",))
+                    vis_listeners.append(If(
+                        BinOp(Ref(cw), "!=", Lit(None)),
+                        then=(CallStmt(Call(Ref(cw), "addModifyListener",
+                                           [AnonClass("org.eclipse.swt.events.ModifyListener",
+                                                      members=(modify_listener,))])),)))
+                    vis_listeners.append(If(
+                        BinOp(Ref(cw), "!=", Lit(None)),
+                        then=(CallStmt(Call(Ref(cw), "addSelectionListener",
+                                           [AnonClass("org.eclipse.swt.events.SelectionAdapter",
+                                                      members=(selection_listener,))])),)))
 
         if any(getattr(f, 'enabled_when', None) for f in fields_in_group):
             needs_enable_helper = True
         if needs_enable_helper:
-            extra_methods += ('\n\n    private static void setEnabledRecursive(org.eclipse.swt.widgets.Control _c, boolean _enabled) {\n'
-                              '        if (_c == null || _c.isDisposed()) { return; }\n'
-                              '        _c.setEnabled(_enabled);\n'
-                              '        if (_c instanceof org.eclipse.swt.widgets.Composite) {\n'
-                              '            for (org.eclipse.swt.widgets.Control _child : ((org.eclipse.swt.widgets.Composite) _c).getChildren()) { setEnabledRecursive(_child, _enabled); }\n'
-                              '        }\n'
-                              '    }')
+            extra_methods.append(Method(
+                "void", "setEnabledRecursive",
+                params=(Param("org.eclipse.swt.widgets.Control", "_c"),
+                        Param("boolean", "_enabled")),
+                body=(
+                    If(BinOp(BinOp(Ref("_c"), "==", Lit(None)), "||",
+                             Call(Ref("_c"), "isDisposed", [])),
+                       then=(Return(),)),
+                    CallStmt(Call(Ref("_c"), "setEnabled", [Ref("_enabled")])),
+                    If(BinOp(Ref("_c"), "instanceof", Ref("org.eclipse.swt.widgets.Composite")),
+                       then=(For(Decl("org.eclipse.swt.widgets.Control", "_child"),
+                                 Call(Cast("org.eclipse.swt.widgets.Composite", Ref("_c")),
+                                      "getChildren", []),
+                                 body=(CallStmt(Call(None, "setEnabledRecursive",
+                                                     [Ref("_child"), Ref("_enabled")])),)),)),
+                ),
+                modifiers=("private", "static")))
 
         # value maps: changing one field updates another (e.g. scheme -> port)
         for f in fields_in_group:
@@ -982,37 +1189,52 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
             else:
                 ctrl = f"{controller.name}BindingField.getControls().get(0)"
             if f.type in ('int', 'integer', 'short', 'long'):
-                target = f"((org.eclipse.swt.widgets.Spinner){f.name}BindingField.getControls().get(0))"
+                target = Cast("org.eclipse.swt.widgets.Spinner",
+                              Call(Ref(f"{f.name}BindingField.getControls()"), "get", [Lit(0)]))
                 setter = "setSelection"
             elif f.type in ('boolean', 'bool'):
-                target = f"((org.eclipse.swt.widgets.Button){f.name}BindingField.getControls().get(0))"
+                target = Cast("org.eclipse.swt.widgets.Button",
+                              Call(Ref(f"{f.name}BindingField.getControls()"), "get", [Lit(0)]))
                 setter = "setSelection"
             else:
-                target = f"((org.eclipse.swt.widgets.Text){f.name}BindingField.getControls().get(0))"
+                target = Cast("org.eclipse.swt.widgets.Text",
+                              Call(Ref(f"{f.name}BindingField.getControls()"), "get", [Lit(0)]))
                 setter = "setText"
             target_literal = f"{_cap(lower)}Package.eINSTANCE.get{name}_{_cap(f.name)}()"
-            lines = [
-                f"        {ctrl}.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() {{",
-                "            @Override public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) {",
-                f"                String _value = {ctrl}.getText();",
-            ]
+            map_cases = []
             for key, value in (vmap.get('values') or {}).items():
                 if f.type in ('int', 'integer', 'short', 'long'):
-                    model_value = f"Integer.valueOf({value})"
+                    model_value = Call(Ref("Integer"), "valueOf", [Lit(int(value))])
                 elif f.type in ('boolean', 'bool'):
-                    model_value = f"Boolean.valueOf({value})"
+                    model_value = Call(Ref("Boolean"), "valueOf",
+                                       [Lit(str(value).lower() == 'true')])
                 else:
-                    model_value = f'"{_jesc(str(value))}"'
-                lines.append(f'                if ("{_jesc(str(key))}".equals(_value)) {{ {target}.{setter}({value}); getInput().eSet({target_literal}, {model_value}); }}')
-            lines += ["            }", "        });"]
-            field_binds.extend(lines)
+                    model_value = Lit(str(value))
+                map_cases.append(If(
+                    Call(Lit(str(key)), "equals", [Ref("_value")]),
+                    then=(CallStmt(Call(target, setter, [Ref(str(value))])),
+                          CallStmt(Call(Ref("getInput()"), "eSet",
+                                        [Ref(target_literal), model_value]))),
+                ))
+            map_listener = Method(
+                "void", "widgetSelected",
+                params=(Param("org.eclipse.swt.events.SelectionEvent", "e"),),
+                body=(Decl("String", "_value", Call(Ref(ctrl), "getText", [])), *map_cases),
+                modifiers=("public",), annotations=("Override",))
+            field_binds.append(render_statements((CallStmt(Call(
+                Ref(ctrl), "addSelectionListener",
+                [AnonClass("org.eclipse.swt.events.SelectionAdapter", members=(map_listener,))])),),
+                level=2))
 
         decls_s = "\n".join(field_decls) if field_decls else "    // no scalar fields"
         creates_s = "\n".join(field_creates) if field_creates else "        // no scalar fields"
-        binds_s = ("\n".join(field_binds) if field_binds else "        // no bindings") + vis_hook + vis_listener
+        binds_s = "\n".join(field_binds) if field_binds else "        // no bindings"
+        if vis_hook is not None:
+            binds_s += "\n" + render_statements((vis_hook,), level=2)
+        for listener in vis_listeners:
+            binds_s += "\n" + render_statements((listener,), level=2)
         section_label = sec_name if sec_name else "General"
 
-        trailing = (vis_method + extra_methods).strip("\n")
         members = [
             Raw(decls_s, indent=False),
             JavaField("org.eclipse.swt.widgets.Composite", "parentComposite", modifiers=("private",)),
@@ -1025,9 +1247,9 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                    modifiers=("protected",), annotations=("Override",)),
             Method("void", "initBindings", body=(Raw(binds_s, indent=False),),
                    modifiers=("protected",), annotations=("Override",)),
+            *vis_methods,
+            *extra_methods,
         ]
-        if trailing:
-            members.append(Raw(trailing, indent=False))
         _write(section_dir / f"{class_name}.java", JavaFile(
             package=section_pkg,
             imports=("com.tibco.bw.design.field.BWFieldFactory",
@@ -1060,12 +1282,12 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
             col_width = int(meta.get('width', 150) or 150)
             editor = str(meta.get('editor', 'text')).lower()
             col_name = _literal(cf.name)
-            col_consts.append(render_member(
-                JavaField("String", f"COL_{col_name}", init=Lit(col_label),
-                          modifiers=("private", "static", "final")), level=1))
-            col_creates.append(_jstmt(
+            col_consts.append(JavaField("String", f"COL_{col_name}", init=Lit(col_label),
+                                        modifiers=("private", "static", "final")))
+            col_creates.extend((
                 Decl("org.eclipse.swt.widgets.TableColumn", f"c{i}",
-                     New("org.eclipse.swt.widgets.TableColumn", [Ref("table"), Ref("org.eclipse.swt.SWT.LEFT")])),
+                     New("org.eclipse.swt.widgets.TableColumn",
+                         [Ref("table"), Ref("org.eclipse.swt.SWT.LEFT")])),
                 CallStmt(Call(Ref(f"c{i}"), "setText", [Ref(f"COL_{col_name}")])),
                 CallStmt(Call(Ref(f"c{i}"), "setWidth", [Lit(col_width)])),
             ))
@@ -1074,205 +1296,321 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
             getter_call = Call(Ref("item"), getter, [])
             column = BinOp(Ref("columnIndex"), "==", Lit(i))
             if cf.type in ("boolean", "bool"):
-                col_label_cases.append(_jstmt(
-                    If(column, then=(Return(Call(Ref("String"), "valueOf", [getter_call])),)), level=5))
+                col_label_cases.append(If(column, then=(
+                    Return(Call(Ref("String"), "valueOf", [getter_call])),)))
             else:
-                col_label_cases.append(_jstmt(
-                    If(column, then=(Return(Ternary(BinOp(getter_call, "==", Lit(None)), Lit(""),
-                                                   Call(Ref("String"), "valueOf", [getter_call]))),)), level=5))
+                col_label_cases.append(If(column, then=(
+                    Return(Ternary(BinOp(getter_call, "==", Lit(None)), Lit(""),
+                                   Call(Ref("String"), "valueOf", [getter_call]))),)))
             if editor == 'checkbox':
-                col_value_cases.append(_jstmt(
-                    If(column, then=(Return(Call(Ref("Boolean"), "valueOf", [getter_call])),)), level=5))
-                editor_creates.append(_jstmt(
-                    Assign(Ref(f"editors[{i}]"), New("org.eclipse.jface.viewers.CheckboxCellEditor", [Ref("table")]))))
+                col_value_cases.append(If(column, then=(
+                    Return(Call(Ref("Boolean"), "valueOf", [getter_call])),)))
+                editor_creates.append(Assign(
+                    Ref(f"editors[{i}]"),
+                    New("org.eclipse.jface.viewers.CheckboxCellEditor", [Ref("table")])))
             elif cf.type in ("boolean", "bool"):
-                col_value_cases.append(_jstmt(
-                    If(column, then=(Return(Call(Ref("Boolean"), "valueOf", [getter_call])),)), level=5))
+                col_value_cases.append(If(column, then=(
+                    Return(Call(Ref("Boolean"), "valueOf", [getter_call])),)))
             else:
-                col_value_cases.append(_jstmt(
-                    If(column, then=(Return(Ternary(BinOp(getter_call, "==", Lit(None)), Lit(""),
-                                                   Call(Ref("String"), "valueOf", [getter_call]))),)), level=5))
-                editor_creates.append(_jstmt(
-                    Assign(Ref(f"editors[{i}]"), New("org.eclipse.jface.viewers.TextCellEditor", [Ref("table")]))))
-            if cf.type in ("int","integer","short","long"):
-                col_set_cases.append(_jstmt(
-                    If(column, then=(
-                        Try(
-                            body=(CallStmt(Call(Ref("item"), setter,
-                                               [Call(Ref("Integer"), "parseInt", [Ref("value")])])),),
-                            catches=(Catch("Exception e",
-                                           (CallStmt(Call(Ref("item"), setter, [Lit(0)])),)),),
-                        ),
-                    )), level=5))
-            elif cf.type in ("boolean","bool"):
-                col_set_cases.append(_jstmt(
-                    If(column, then=(CallStmt(Call(Ref("item"), setter,
-                                                  [Call(Ref("Boolean"), "parseBoolean", [Ref("value")])])),)),
-                    level=5))
+                col_value_cases.append(If(column, then=(
+                    Return(Ternary(BinOp(getter_call, "==", Lit(None)), Lit(""),
+                                   Call(Ref("String"), "valueOf", [getter_call]))),)))
+                editor_creates.append(Assign(
+                    Ref(f"editors[{i}]"),
+                    New("org.eclipse.jface.viewers.TextCellEditor", [Ref("table")])))
+            if cf.type in ("int", "integer", "short", "long"):
+                col_set_cases.append(If(column, then=(
+                    Try(body=(CallStmt(Call(Ref("item"), setter,
+                                           [Call(Ref("Integer"), "parseInt", [Ref("value")])])),),
+                        catches=(Catch("Exception e",
+                                       (CallStmt(Call(Ref("item"), setter, [Lit(0)])),)),)),
+                )))
+            elif cf.type in ("boolean", "bool"):
+                col_set_cases.append(If(column, then=(
+                    CallStmt(Call(Ref("item"), setter,
+                                  [Call(Ref("Boolean"), "parseBoolean", [Ref("value")])])),)))
             else:
-                col_set_cases.append(_jstmt(
-                    If(column, then=(CallStmt(Call(Ref("item"), setter, [Ref("value")])),)), level=5))
-        cols_s = "\n".join(col_consts)
-        col_create_s = "\n".join(col_creates)
-        col_label_s = "\n".join(col_label_cases)
-        col_get_s = "\n".join(col_value_cases)
-        col_set_s = "\n".join(col_set_cases)
-        editor_creates_s = "\n".join(editor_creates)
+                col_set_cases.append(If(column, then=(
+                    CallStmt(Call(Ref("item"), setter, [Ref("value")])),)))
         ncols = len(cols)
-        props_init = ", ".join(f'COL_{_literal(cf.name)}' for cf in cols)
-        _write(section_dir / f"{ts_name}.java", f'''package {section_pkg};
 
-import com.tibco.bw.sharedresource.common.design.sr.AbstractBWSharedResourceSection;
-import org.eclipse.ui.forms.widgets.FormToolkit;
-import org.eclipse.swt.widgets.Composite;
-import org.eclipse.swt.widgets.Table;
-import org.eclipse.jface.viewers.*;
+        label_provider = AnonClass("ITableLabelProvider", members=(
+            Method("org.eclipse.swt.graphics.Image", "getColumnImage",
+                   params=(Param("Object", "element"), Param("int", "columnIndex")),
+                   body=(Return(Lit(None)),),
+                   modifiers=("public",), annotations=("Override",)),
+            Method("String", "getColumnText",
+                   params=(Param("Object", "element"), Param("int", "columnIndex")),
+                   body=(
+                       If(Not(BinOp(Ref("element"), "instanceof", Ref(item_class))),
+                          then=(Return(Lit("")),)),
+                       Decl(item_class, "item", Cast(item_class, Ref("element"))),
+                       *col_label_cases,
+                       Return(Lit("")),
+                   ),
+                   modifiers=("public",), annotations=("Override",)),
+            Method("void", "addListener",
+                   params=(Param("ILabelProviderListener", "listener"),),
+                   body=(), modifiers=("public",), annotations=("Override",)),
+            Method("void", "dispose", body=(),
+                   modifiers=("public",), annotations=("Override",)),
+            Method("boolean", "isLabelProperty",
+                   params=(Param("Object", "element"), Param("String", "property")),
+                   body=(Return(Lit(True)),),
+                   modifiers=("public",), annotations=("Override",)),
+            Method("void", "removeListener",
+                   params=(Param("ILabelProviderListener", "listener"),),
+                   body=(), modifiers=("public",), annotations=("Override",)),
+        ))
 
-import {pkg}.{lower}.{name};
-import {pkg}.{lower}.{_cap(lower)}Factory;
-import {pkg}.{lower}.{_cap(lower)}Package;
-import {pkg}.{lower}.{item_class};
+        cell_modifier = AnonClass("ICellModifier", members=(
+            Method("boolean", "canModify",
+                   params=(Param("Object", "element"), Param("String", "property")),
+                   body=(Return(Not(Call(None, "isReadOnly", []))),),
+                   modifiers=("public",), annotations=("Override",)),
+            Method("Object", "getValue",
+                   params=(Param("Object", "element"), Param("String", "property")),
+                   body=(
+                       If(Not(BinOp(Ref("element"), "instanceof", Ref(item_class))),
+                          then=(Return(Lit("")),)),
+                       Decl(item_class, "item", Cast(item_class, Ref("element"))),
+                       ForC(Decl("int", "columnIndex", Lit(0)),
+                            BinOp(Ref("columnIndex"), "<", Access(Ref("props"), "length")),
+                            "columnIndex++",
+                            body=(
+                                If(Not(Call(Ref("props[columnIndex]"), "equals",
+                                            [Ref("property")])),
+                                   then=(Raw("continue;"),)),
+                                *col_value_cases,
+                            )),
+                       Return(Lit("")),
+                   ),
+                   modifiers=("public",), annotations=("Override",)),
+            Method("void", "modify",
+                   params=(Param("Object", "element"), Param("String", "property"),
+                           Param("Object", "value")),
+                   body=(
+                       Decl("Object", "target", Ternary(
+                           BinOp(Ref("element"), "instanceof",
+                                 Ref("org.eclipse.swt.widgets.Item")),
+                           Call(Cast("org.eclipse.swt.widgets.Item", Ref("element")),
+                                "getData", []),
+                           Ref("element"))),
+                       If(Not(BinOp(Ref("target"), "instanceof", Ref(item_class))),
+                          then=(Return(),)),
+                       Decl(item_class, "item", Cast(item_class, Ref("target"))),
+                       Decl("String", "s", Ternary(BinOp(Ref("value"), "==", Lit(None)),
+                                                   Lit(""),
+                                                   Call(Ref("String"), "valueOf",
+                                                        [Ref("value")]))),
+                       ForC(Decl("int", "columnIndex", Lit(0)),
+                            BinOp(Ref("columnIndex"), "<", Access(Ref("props"), "length")),
+                            "columnIndex++",
+                            body=(
+                                If(Not(Call(Ref("props[columnIndex]"), "equals",
+                                            [Ref("property")])),
+                                   then=(Raw("continue;"),)),
+                                Decl("int", "idx", Ref("columnIndex"), final=True),
+                                Decl("String", "val", Ref("s"), final=True),
+                                Decl("org.eclipse.emf.transaction.TransactionalEditingDomain",
+                                     "domain", Call(None, "getTransactionalEditingDomain", [])),
+                                If(BinOp(Ref("domain"), "!=", Lit(None)),
+                                   then=(CallStmt(Call(
+                                       Call(Ref("domain"), "getCommandStack", []), "execute",
+                                       [AnonClass(
+                                           "org.eclipse.emf.transaction.RecordingCommand",
+                                           args=(Ref("domain"),),
+                                           members=(Method(
+                                               "void", "doExecute",
+                                               body=(CallStmt(Call(None, "applyColumn",
+                                                                   [Ref("item"), Ref("idx"),
+                                                                    Ref("val")])),),
+                                               modifiers=("protected",),
+                                               annotations=("Override",)),))])),),
+                                   else_=(CallStmt(Call(None, "applyColumn",
+                                                       [Ref("item"), Ref("idx"),
+                                                        Ref("val")])),)),
+                            )),
+                       CallStmt(Call(Ref("viewer"), "refresh", [Ref("item"), Lit(True)])),
+                   ),
+                   modifiers=("public",), annotations=("Override",)),
+        ))
 
-public class {ts_name} extends AbstractBWSharedResourceSection {{
+        def _selection_listener(action: str) -> AnonClass:
+            return AnonClass("org.eclipse.swt.events.SelectionAdapter", members=(
+                Method("void", "widgetSelected",
+                       params=(Param("org.eclipse.swt.events.SelectionEvent", "e"),),
+                       body=(CallStmt(Call(None, action, [])),),
+                       modifiers=("public",), annotations=("Override",)),
+            ))
 
-{cols_s}
-    private TableViewer viewer;
+        create_method = Method(
+            "void", "createChildControl",
+            params=(Param("FormToolkit", "toolkit"), Param("Composite", "parent")),
+            body=(
+                Decl("org.eclipse.swt.widgets.Composite", "container",
+                     Call(Ref("toolkit"), "createComposite", [Ref("parent")])),
+                CallStmt(Call(Ref("container"), "setLayoutData",
+                              [New("org.eclipse.swt.layout.GridData",
+                                   [Ref("org.eclipse.swt.SWT.FILL"),
+                                    Ref("org.eclipse.swt.SWT.FILL"), Lit(True), Lit(True)])])),
+                CallStmt(Call(Ref("container"), "setLayout",
+                              [New("org.eclipse.swt.layout.GridLayout", [Lit(2), Lit(False)])])),
+                Decl("Table", "table", Call(Ref("toolkit"), "createTable", [
+                    Ref("container"),
+                    BinOp(BinOp(Ref("org.eclipse.swt.SWT.BORDER"), "|",
+                                Ref("org.eclipse.swt.SWT.FULL_SELECTION")),
+                          "|", Ref("org.eclipse.swt.SWT.MULTI")),
+                ])),
+                CallStmt(Call(Ref("table"), "setHeaderVisible", [Lit(True)])),
+                CallStmt(Call(Ref("table"), "setLinesVisible", [Lit(True)])),
+                Decl("org.eclipse.swt.layout.GridData", "gd",
+                     New("org.eclipse.swt.layout.GridData",
+                         [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.FILL"),
+                          Lit(True), Lit(True)])),
+                Assign(Access(Ref("gd"), "heightHint"), Lit(160)),
+                CallStmt(Call(Ref("table"), "setLayoutData", [Ref("gd")])),
+                *col_creates,
+                Assign(Ref("viewer"), New("TableViewer", [Ref("table")])),
+                CallStmt(Call(Ref("viewer"), "setContentProvider",
+                              [Call(Ref("ArrayContentProvider"), "getInstance", [])])),
+                CallStmt(Call(Ref("viewer"), "setLabelProvider", [label_provider])),
+                Decl("String[]", "props",
+                     ArrayInit(tuple(Ref(f"COL_{_literal(cf.name)}") for cf in cols),
+                               type="String"), final=True),
+                CallStmt(Call(Ref("viewer"), "setColumnProperties", [Ref("props")])),
+                Decl("org.eclipse.jface.viewers.CellEditor[]", "editors",
+                     Ref(f"new org.eclipse.jface.viewers.CellEditor[{ncols}]")),
+                *editor_creates,
+                CallStmt(Call(Ref("viewer"), "setCellEditors", [Ref("editors")])),
+                CallStmt(Call(Ref("viewer"), "setCellModifier", [cell_modifier])),
+                Decl("org.eclipse.swt.widgets.Composite", "buttons",
+                     Call(Ref("toolkit"), "createComposite", [Ref("container")])),
+                CallStmt(Call(Ref("buttons"), "setLayoutData",
+                              [New("org.eclipse.swt.layout.GridData",
+                                   [Ref("org.eclipse.swt.SWT.FILL"),
+                                    Ref("org.eclipse.swt.SWT.TOP"), Lit(False), Lit(False)])])),
+                CallStmt(Call(Ref("buttons"), "setLayout",
+                              [New("org.eclipse.swt.layout.GridLayout", [Lit(1), Lit(True)])])),
+                Decl("org.eclipse.swt.widgets.Button", "add",
+                     Call(Ref("toolkit"), "createButton",
+                          [Ref("buttons"), Lit("Add"), Ref("org.eclipse.swt.SWT.PUSH")])),
+                CallStmt(Call(Ref("add"), "setLayoutData",
+                              [New("org.eclipse.swt.layout.GridData",
+                                   [Ref("org.eclipse.swt.SWT.FILL"),
+                                    Ref("org.eclipse.swt.SWT.TOP"), Lit(False), Lit(False)])])),
+                CallStmt(Call(Ref("add"), "addSelectionListener",
+                              [_selection_listener("addRow")])),
+                Decl("org.eclipse.swt.widgets.Button", "remove",
+                     Call(Ref("toolkit"), "createButton",
+                          [Ref("buttons"), Lit("Remove"), Ref("org.eclipse.swt.SWT.PUSH")])),
+                CallStmt(Call(Ref("remove"), "setLayoutData",
+                              [New("org.eclipse.swt.layout.GridData",
+                                   [Ref("org.eclipse.swt.SWT.FILL"),
+                                    Ref("org.eclipse.swt.SWT.TOP"), Lit(False), Lit(False)])])),
+                CallStmt(Call(Ref("remove"), "addSelectionListener",
+                              [_selection_listener("removeSelected")])),
+            ),
+            modifiers=("protected",), annotations=("Override",))
 
-    @Override
-    public String getSectionHeaderLabel() {{
-        return "{_jesc(getattr(af, 'label', None) or _cap(af.name))}";
-    }}
+        containment = f"get{_cap(af.name)}"
+        add_row_method = Method(
+            "void", "addRow", body=(
+                Decl("Object", "input", Call(None, "getInput", [])),
+                If(Not(BinOp(Ref("input"), "instanceof", Ref(name))), then=(Return(),)),
+                Decl(name, "model", Cast(name, Ref("input")), final=True),
+                Decl(item_class, "row",
+                     Call(Ref(f"{_cap(lower)}Factory.eINSTANCE"), f"create{item_class}", []),
+                     final=True),
+                Decl("org.eclipse.emf.transaction.TransactionalEditingDomain", "domain",
+                     Call(None, "getTransactionalEditingDomain", [])),
+                If(BinOp(Ref("domain"), "!=", Lit(None)),
+                   then=(CallStmt(Call(
+                       Call(Ref("domain"), "getCommandStack", []), "execute",
+                       [AnonClass("org.eclipse.emf.transaction.RecordingCommand",
+                                  args=(Ref("domain"),),
+                                  members=(Method(
+                                      "void", "doExecute",
+                                      body=(CallStmt(Call(Call(Ref("model"), containment, []),
+                                                         "add", [Ref("row")])),),
+                                      modifiers=("protected",),
+                                      annotations=("Override",)),))])),),
+                   else_=(CallStmt(Call(Call(Ref("model"), containment, []),
+                                       "add", [Ref("row")])),)),
+                CallStmt(Call(Ref("viewer"), "refresh", [])),
+            ), modifiers=("private",))
 
-    @Override
-    protected void createChildControl(FormToolkit toolkit, Composite parent) {{
-        org.eclipse.swt.widgets.Composite container = toolkit.createComposite(parent);
-        container.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.FILL, true, true));
-        container.setLayout(new org.eclipse.swt.layout.GridLayout(2, false));
+        remove_method = Method(
+            "void", "removeSelected", body=(
+                Decl("Object", "input", Call(None, "getInput", [])),
+                If(Not(BinOp(Ref("input"), "instanceof", Ref(name))), then=(Return(),)),
+                Decl(name, "model", Cast(name, Ref("input")), final=True),
+                Decl("org.eclipse.jface.viewers.IStructuredSelection", "sel",
+                     Call(Ref("viewer"), "getStructuredSelection", [])),
+                If(BinOp(BinOp(Ref("sel"), "==", Lit(None)), "||",
+                         Call(Ref("sel"), "isEmpty", [])), then=(Return(),)),
+                Decl("java.util.List<?>", "selected", Call(Ref("sel"), "toList", []), final=True),
+                Decl("org.eclipse.emf.transaction.TransactionalEditingDomain", "domain",
+                     Call(None, "getTransactionalEditingDomain", [])),
+                If(BinOp(Ref("domain"), "!=", Lit(None)),
+                   then=(CallStmt(Call(
+                       Call(Ref("domain"), "getCommandStack", []), "execute",
+                       [AnonClass("org.eclipse.emf.transaction.RecordingCommand",
+                                  args=(Ref("domain"),),
+                                  members=(Method(
+                                      "void", "doExecute",
+                                      body=(CallStmt(Call(Call(Ref("model"), containment, []),
+                                                         "removeAll", [Ref("selected")])),),
+                                      modifiers=("protected",),
+                                      annotations=("Override",)),))])),),
+                   else_=(CallStmt(Call(Call(Ref("model"), containment, []),
+                                       "removeAll", [Ref("selected")])),)),
+                CallStmt(Call(Ref("viewer"), "refresh", [])),
+            ), modifiers=("private",))
 
-        Table table = toolkit.createTable(container, org.eclipse.swt.SWT.BORDER | org.eclipse.swt.SWT.FULL_SELECTION | org.eclipse.swt.SWT.MULTI);
-        table.setHeaderVisible(true);
-        table.setLinesVisible(true);
-        org.eclipse.swt.layout.GridData gd = new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.FILL, true, true);
-        gd.heightHint = 160;
-        table.setLayoutData(gd);
-{col_create_s}
+        init_bindings_method = Method(
+            "void", "initBindings", body=(
+                Decl("Object", "input", Call(None, "getInput", [])),
+                If(BinOp(Ref("input"), "instanceof", Ref(name)),
+                   then=(CallStmt(Call(Ref("viewer"), "setInput",
+                                       [Call(Cast(name, Ref("input")), containment, [])])),)),
+            ),
+            modifiers=("protected",), annotations=("Override",))
 
-        viewer = new TableViewer(table);
-        viewer.setContentProvider(ArrayContentProvider.getInstance());
-        viewer.setLabelProvider(new ITableLabelProvider() {{
-            @Override public org.eclipse.swt.graphics.Image getColumnImage(Object element, int columnIndex) {{ return null; }}
-            @Override public String getColumnText(Object element, int columnIndex) {{
-                if (!(element instanceof {item_class})) return "";
-                {item_class} item = ({item_class}) element;
-{col_label_s}
-                return "";
-            }}
-            @Override public void addListener(ILabelProviderListener listener) {{}}
-            @Override public void dispose() {{}}
-            @Override public boolean isLabelProperty(Object element, String property) {{ return true; }}
-            @Override public void removeListener(ILabelProviderListener listener) {{}}
-        }});
-
-        final String[] props = new String[]{{ {props_init} }};
-        viewer.setColumnProperties(props);
-        org.eclipse.jface.viewers.CellEditor[] editors = new org.eclipse.jface.viewers.CellEditor[{ncols}];
-{editor_creates_s}
-        viewer.setCellEditors(editors);
-        viewer.setCellModifier(new ICellModifier() {{
-            @Override public boolean canModify(Object element, String property) {{ return !isReadOnly(); }}
-            @Override public Object getValue(Object element, String property) {{
-                if (!(element instanceof {item_class})) return "";
-                {item_class} item = ({item_class}) element;
-                for (int columnIndex = 0; columnIndex < props.length; columnIndex++) {{
-                    if (!props[columnIndex].equals(property)) continue;
-{col_get_s}
-                }}
-                return "";
-            }}
-            @Override public void modify(Object element, String property, Object value) {{
-                Object target = element instanceof org.eclipse.swt.widgets.Item ? ((org.eclipse.swt.widgets.Item) element).getData() : element;
-                if (!(target instanceof {item_class})) return;
-                {item_class} item = ({item_class}) target;
-                String s = value == null ? "" : String.valueOf(value);
-                for (int columnIndex = 0; columnIndex < props.length; columnIndex++) {{
-                    if (!props[columnIndex].equals(property)) continue;
-                    final int idx = columnIndex;
-                    final String val = s;
-                    org.eclipse.emf.transaction.TransactionalEditingDomain domain = getTransactionalEditingDomain();
-                    if (domain != null) {{
-                        domain.getCommandStack().execute(new org.eclipse.emf.transaction.RecordingCommand(domain) {{
-                            @Override protected void doExecute() {{ applyColumn(item, idx, val); }}
-                        }});
-                    }} else {{
-                        applyColumn(item, idx, val);
-                    }}
-                }}
-                viewer.refresh(item, true);
-            }}
-        }});
-
-        org.eclipse.swt.widgets.Composite buttons = toolkit.createComposite(container);
-        buttons.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.TOP, false, false));
-        buttons.setLayout(new org.eclipse.swt.layout.GridLayout(1, true));
-        org.eclipse.swt.widgets.Button add = toolkit.createButton(buttons, "Add", org.eclipse.swt.SWT.PUSH);
-        add.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.TOP, false, false));
-        add.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() {{
-            @Override public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) {{ addRow(); }}
-        }});
-        org.eclipse.swt.widgets.Button remove = toolkit.createButton(buttons, "Remove", org.eclipse.swt.SWT.PUSH);
-        remove.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.TOP, false, false));
-        remove.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() {{
-            @Override public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) {{ removeSelected(); }}
-        }});
-    }}
-
-    private void applyColumn({item_class} item, int columnIndex, String value) {{
-{col_set_s}
-    }}
-
-    private void addRow() {{
-        Object input = getInput();
-        if (!(input instanceof {name})) return;
-        final {name} model = ({name}) input;
-        final {item_class} row = {_cap(lower)}Factory.eINSTANCE.create{item_class}();
-        org.eclipse.emf.transaction.TransactionalEditingDomain domain = getTransactionalEditingDomain();
-        if (domain != null) {{
-            domain.getCommandStack().execute(new org.eclipse.emf.transaction.RecordingCommand(domain) {{
-                @Override protected void doExecute() {{ model.get{_cap(af.name)}().add(row); }}
-            }});
-        }} else {{
-            model.get{_cap(af.name)}().add(row);
-        }}
-        viewer.refresh();
-    }}
-
-    private void removeSelected() {{
-        Object input = getInput();
-        if (!(input instanceof {name})) return;
-        final {name} model = ({name}) input;
-        org.eclipse.jface.viewers.IStructuredSelection sel = viewer.getStructuredSelection();
-        if (sel == null || sel.isEmpty()) return;
-        final java.util.List<?> selected = sel.toList();
-        org.eclipse.emf.transaction.TransactionalEditingDomain domain = getTransactionalEditingDomain();
-        if (domain != null) {{
-            domain.getCommandStack().execute(new org.eclipse.emf.transaction.RecordingCommand(domain) {{
-                @Override protected void doExecute() {{ model.get{_cap(af.name)}().removeAll(selected); }}
-            }});
-        }} else {{
-            model.get{_cap(af.name)}().removeAll(selected);
-        }}
-        viewer.refresh();
-    }}
-
-    @Override
-    protected void initBindings() {{
-        Object input = getInput();
-        if (input instanceof {name}) {{
-            viewer.setInput((({name}) input).get{_cap(af.name)}());
-        }}
-    }}
-}}
-''')
+        _write(section_dir / f"{ts_name}.java", JavaFile(
+            package=section_pkg,
+            imports=(
+                "com.tibco.bw.sharedresource.common.design.sr.AbstractBWSharedResourceSection",
+                "org.eclipse.ui.forms.widgets.FormToolkit",
+                "org.eclipse.swt.widgets.Composite",
+                "org.eclipse.swt.widgets.Table",
+                "org.eclipse.jface.viewers.*",
+                f"{pkg}.{lower}.{name}",
+                f"{pkg}.{lower}.{_cap(lower)}Factory",
+                f"{pkg}.{lower}.{_cap(lower)}Package",
+                f"{pkg}.{lower}.{item_class}",
+            ),
+            auto_imports=False,
+            types=(JavaClass(ts_name, modifiers=("public",),
+                             extends="AbstractBWSharedResourceSection",
+                             members=(
+                                 *col_consts,
+                                 JavaField("TableViewer", "viewer", modifiers=("private",)),
+                                 Method("String", "getSectionHeaderLabel",
+                                        body=(Return(Lit(getattr(af, 'label', None)
+                                                         or _cap(af.name))),),
+                                        modifiers=("public",), annotations=("Override",)),
+                                 create_method,
+                                 Method("void", "applyColumn",
+                                        params=(Param(item_class, "item"),
+                                                Param("int", "columnIndex"),
+                                                Param("String", "value")),
+                                        body=tuple(col_set_cases), modifiers=("private",)),
+                                 add_row_method,
+                                 remove_method,
+                                 init_bindings_method,
+                             )),),
+        ).render())
 
     # page
     section_adds = tuple(
