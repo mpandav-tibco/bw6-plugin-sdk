@@ -761,18 +761,26 @@
       jobTimer = setTimeout(pollJob, 1200);
       return;
     }
+    setStage(job.action, job.ok ? 'done' : 'failed');
     setStatus(job.ok === false ? 'pipeline step failed' : job.ok ? 'pipeline step finished' : '',
       job.ok === false);
+  }
+
+  function setStage(name, state) {
+    const button = document.querySelector(`#pipeline-bar [data-run="${name}"]`);
+    if (button) button.dataset.state = state;
   }
 
   async function runPipeline(action) {
     if (action === 'validate') {
       const out = await api('/api/validate', { yaml: yamlText() });
+      setStage('validate', out.ok ? 'done' : 'failed');
       logText(out.ok ? 'descriptor is valid' : out.error);
       return;
     }
     if (action === 'plan') {
       const out = await api('/api/plan', { model: S.model });
+      setStage('plan', out.ok ? 'done' : 'failed');
       logText(out.ok ? out.plan : out.error);
       return;
     }
@@ -781,7 +789,8 @@
     const out = await api('/api/run', {
       action, bwHome, out: $('out-dir').value.trim() || 'build',
     });
-    if (!out.ok) { logText(out.error); return; }
+    if (!out.ok) { setStage(action, 'failed'); logText(out.error); return; }
+    setStage(action, 'running');
     logText(`running ${action}...`);
     pollJob();
   }

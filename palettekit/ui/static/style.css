@@ -554,3 +554,18 @@ main {
   background: #fbfcfe;
   white-space: pre;
 }
+
+/* pipeline stage status */
+.stages [data-run] { display: inline-flex; align-items: center; gap: 6px; }
+.stages [data-run]::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #cfd6e0;
+  flex: none;
+}
+.stages [data-run][data-state="running"]::before { background: #f0b429; box-shadow: 0 0 0 3px #fdf3d7; animation: stage-pulse 1s infinite alternate; }
+.stages [data-run][data-state="done"]::before { background: #12b76a; }
+.stages [data-run][data-state="failed"]::before { background: #f04438; box-shadow: 0 0 0 3px #fee4e2; }
+@keyframes stage-pulse { from { opacity: .35; } to { opacity: 1; } }
