@@ -176,7 +176,7 @@ activities:
         self.assertIn("c0.setWidth(200);", text)
         self.assertIn("c1.setWidth(150);", text)
         self.assertIn("editors[1] = new org.eclipse.jface.viewers.CheckboxCellEditor(table);", text)
-        self.assertIn("return Boolean.valueOf(item.getHeaderValue());", text)
+        self.assertIn("return Boolean.valueOf(item.isHeaderValue());", text)
 
     def test_collapsible_group_wraps_fields(self):
         text = self.section("ValClientConnectionSection")

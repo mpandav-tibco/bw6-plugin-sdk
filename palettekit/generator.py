@@ -58,7 +58,7 @@ def context_for(rm: RenderModel | Descriptor) -> dict[str, str]:
         "HAS_INPUT": "false" if a.kind == "starter" else "true",
         "HAS_OUTPUT": "true",
         "ADVANCED_DEFAULTS": _advanced_defaults(a),
-        "VALIDATOR_PROPERTY_BLOCK": _validator_property_block(a),
+        "VALIDATOR_PROPERTY_BLOCK": _validator_property_block(a, p.name),
         "MODEL_HELPER_DEFAULTS": _model_helper_defaults(a),
         "RUNTIME_PROPERTY_GETTER": _runtime_property_getter(a),
         "ACTIVITY_LITERAL": _literal(a.name),
@@ -130,7 +130,7 @@ def _runtime_property_getter(a) -> str:
     return "activityConfig.get" + props[0].name[:1].upper() + props[0].name[1:] + "()"
 
 
-def _validator_property_block(a) -> str:
+def _validator_property_block(a, palette_name: str) -> str:
     """Required-property checks for the validator; a TODO when none exist."""
     props = a.general_properties
     if not props:
@@ -145,7 +145,7 @@ def _validator_property_block(a) -> str:
             f'\t\t    if ({camel} == null || "".equals({camel})) {{\n'
             f'\t\t        String message = ""; //$NON-NLS-1$\n'
             f'\t\t        message = NLS.bind(Messages.PALETTE_PARAMETER_VALUE_INVALID, new String[] {{"{prop.label}"}});\n'
-            f'\t\t        context.createError(message, null, MessageCode.PARAMETER_NOT_SPECIFIED, @@PALETTE_NAME@@Package.eINSTANCE.get@@ACTIVITY_NAME@@_{camel}());\n'
+            f'\t\t        context.createError(message, null, MessageCode.PARAMETER_NOT_SPECIFIED, {palette_name}Package.eINSTANCE.get{a.name}_{camel}());\n'
             f'\t\t    }}\n'
             f'\t\t}}'
         )
