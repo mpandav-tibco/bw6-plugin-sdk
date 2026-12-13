@@ -1,4 +1,5 @@
 import json
+import sys
 import tempfile
 import threading
 import time
@@ -6,9 +7,16 @@ import unittest
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 from urllib.parse import quote
 
 from palettekit.ui.server import STARTER, dump_model, make_handler, preview_structure, validate_text
+
+try:
+    import ruamel.yaml  # noqa: F401
+    HAS_RUAMEL = True
+except ImportError:
+    HAS_RUAMEL = False
 
 
 class UiModelTest(unittest.TestCase):
@@ -46,6 +54,37 @@ class UiModelTest(unittest.TestCase):
         self.assertIn("YAML error", error)
 
 
+COMMENTED_DESCRIPTOR = """\
+palette:
+  name: Commented
+  displayName: Commented
+  package: com.example.commented
+  namespace: http://ns.example.com/commented
+  version: 1.0.0
+  provider: Example
+sharedResources:
+  - name: Client
+    displayName: Client
+    fields:
+      # endpoint of the service
+      - name: url
+        type: string
+        label: Endpoint
+        section: Connection
+      # how long to wait
+      - name: timeout
+        type: int
+        label: Timeout
+        section: Connection
+activities:
+  - name: Query
+    kind: sync
+    input:
+      - name: q
+        type: string
+"""
+
+
 class UiServerTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -70,6 +109,62 @@ class UiServerTest(unittest.TestCase):
         data = json.loads(res.read() or b"{}")
         conn.close()
         return res.status, data
+
+    def load_commented(self, text=COMMENTED_DESCRIPTOR):
+        self.desc.write_text(text, encoding="utf-8")
+        status, state = self.request("GET", "/api/state")
+        self.assertEqual(status, 200)
+        self.assertTrue(state["ok"], state.get("error"))
+        return state["model"]
+
+    def render(self, model):
+        status, out = self.request("POST", "/api/render", {"model": model})
+        self.assertEqual(status, 200)
+        self.assertTrue(out["ok"], out.get("error"))
+        return out["yaml"]
+
+    @unittest.skipUnless(HAS_RUAMEL, "ruamel.yaml is not installed")
+    def test_form_edit_keeps_comment_above_field(self):
+        model = self.load_commented()
+        model["sharedResources"][0]["fields"][0]["label"] = "Service URL"
+        text = self.render(model)
+        self.assertIn("# endpoint of the service", text)
+        self.assertIn("label: Service URL", text)
+
+    @unittest.skipUnless(HAS_RUAMEL, "ruamel.yaml is not installed")
+    def test_form_edit_keeps_comment_when_adding_sibling(self):
+        model = self.load_commented()
+        model["sharedResources"][0]["fields"].append(
+            {"name": "retries", "type": "int", "label": "Retries", "section": "Connection"})
+        text = self.render(model)
+        self.assertIn("# endpoint of the service", text)
+        self.assertIn("# how long to wait", text)
+        self.assertIn("name: retries", text)
+
+    @unittest.skipUnless(HAS_RUAMEL, "ruamel.yaml is not installed")
+    def test_form_edit_drops_comment_with_removed_node(self):
+        model = self.load_commented()
+        del model["sharedResources"][0]["fields"][0]
+        text = self.render(model)
+        self.assertNotIn("# endpoint of the service", text)
+        self.assertIn("# how long to wait", text)
+
+    def test_unchanged_model_round_trips_original_text(self):
+        model = self.load_commented()
+        self.assertEqual(self.render(model), COMMENTED_DESCRIPTOR)
+
+    def test_render_falls_back_to_pyyaml_without_ruamel(self):
+        self.desc.write_text(COMMENTED_DESCRIPTOR, encoding="utf-8")
+        with mock.patch.dict(sys.modules, {"ruamel.yaml": None}):
+            status, state = self.request("GET", "/api/state")
+            self.assertEqual(status, 200)
+            self.assertTrue(state["ok"], state.get("error"))
+            model = state["model"]
+            model["palette"]["version"] = "2.0.0"
+            text = self.render(model)
+        self.assertIn("2.0.0", text)
+        ok, error = validate_text(text)
+        self.assertTrue(ok, error)
 
     def test_state_returns_starter_when_file_missing(self):
         status, data = self.request("GET", "/api/state")

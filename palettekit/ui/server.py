@@ -212,6 +212,416 @@ def dump_model(model: dict) -> str:
                           default_flow_style=False, width=100)
 
 
+# Round-trip documents are kept per descriptor so form edits can be merged onto
+# the user's original YAML (comments, anchors and quoting included) instead of
+# re-serializing a fresh tree with PyYAML.
+_RT_LOCK = threading.RLock()
+_RT_DOCS: dict[str, dict] = {}
+
+
+def _ruamel_yaml():
+    """Return a configured ruamel round-trip YAML instance, or None if absent."""
+    try:
+        from ruamel.yaml import YAML
+    except ImportError:
+        return None
+    rt = YAML(typ="rt")
+    rt.preserve_quotes = True
+    rt.allow_unicode = True
+    rt.width = 100
+    rt.default_flow_style = False
+    rt.indent(mapping=2, sequence=4, offset=2)
+    return rt
+
+
+def _doc_key(root: Path) -> str:
+    return str(Path(root).expanduser().resolve())
+
+
+def _remember_document(root: Path, text: str) -> dict:
+    """Remember ``text`` as the round-trip source for ``root`` (if it changed)."""
+    key = _doc_key(root)
+    with _RT_LOCK:
+        entry = _RT_DOCS.get(key)
+        if entry is not None and entry["source"] == text:
+            return entry
+        doc = None
+        rt = _ruamel_yaml()
+        if rt is not None:
+            try:
+                doc = rt.load(text)
+            except Exception:  # noqa: BLE001 - invalid text is handled by validate_text
+                doc = None
+        entry = {"source": text, "doc": doc}
+        _RT_DOCS[key] = entry
+        return entry
+
+
+def _document_for(root: Path) -> dict:
+    key = _doc_key(root)
+    with _RT_LOCK:
+        entry = _RT_DOCS.get(key)
+    if entry is not None:
+        return entry
+    root = Path(root)
+    if root.exists():
+        return _remember_document(root, root.read_text(encoding="utf-8"))
+    return _remember_document(root, dump_model(STARTER))
+
+
+def _dump_rt(document) -> str:
+    from io import StringIO
+
+    rt = _ruamel_yaml()
+    stream = StringIO()
+    assert rt is not None
+    rt.dump(document, stream)
+    return stream.getvalue()
+
+
+def _token_like(token, value: str):
+    import copy
+
+    out = copy.copy(token)
+    out.value = value
+    return out
+
+
+def _split_comment(value: str | None) -> tuple[str | None, str | None]:
+    """Split a comment token into (inline part, following lines)."""
+    if not value:
+        return None, None
+    lines = value.splitlines(keepends=True)
+    if not lines:
+        return None, None
+    first = lines[0]
+    if first.lstrip().startswith("#"):
+        inline = first if first.endswith("\n") else first + "\n"
+        rest = "".join(lines[1:])
+    else:
+        inline = None
+        rest = value
+    return inline, (rest or None)
+
+
+def _leading_text(tokens, at_start: bool) -> str:
+    text = "".join(token.value for token in tokens)
+    if at_start:
+        return text.lstrip("\n")
+    if not text.startswith("\n"):
+        text = "\n" + text
+    return text
+
+
+def _to_rt(value):
+    """Convert a plain JSON value into ruamel's round-trip containers."""
+    if isinstance(value, dict):
+        from ruamel.yaml.comments import CommentedMap
+
+        out = CommentedMap()
+        for key, item in value.items():
+            out[key] = _to_rt(item)
+        return out
+    if isinstance(value, list):
+        from ruamel.yaml.comments import CommentedSeq
+
+        out = CommentedSeq()
+        for item in value:
+            out.append(_to_rt(item))
+        return out
+    return value
+
+
+def _capture_map_comments(mapping: dict) -> tuple[dict, tuple[str, object] | None]:
+    """Detach leading comments from a CommentedMap, keyed by their node."""
+    ca = getattr(mapping, "ca", None)
+    if ca is None:
+        return {}, None
+    keys = list(mapping.keys())
+    leading: dict = {}
+    trailing = None
+    if not keys:
+        return leading, trailing
+    if ca.comment and len(ca.comment) > 1 and ca.comment[1]:
+        tokens = ca.comment[1]
+        column = getattr(getattr(tokens[0], "start_mark", None), "column", 0) or 0
+        leading[keys[0]] = (" " * column + _leading_text(tokens, True), tokens[0])
+        ca.comment[1] = None
+    for index, key in enumerate(keys):
+        entry = ca.items.get(key)
+        if not entry or len(entry) < 3 or entry[2] is None:
+            continue
+        token = entry[2]
+        inline, rest = _split_comment(token.value)
+        entry[2] = _token_like(token, inline) if inline else None
+        if not rest:
+            continue
+        text = rest if rest.startswith("\n") else "\n" + rest
+        if index + 1 < len(keys):
+            leading[keys[index + 1]] = (text, token)
+        else:
+            trailing = (text, token)
+    return leading, trailing
+
+
+def _restore_map_comments(mapping: dict, leading: dict,
+                          trailing: tuple[str, object] | None) -> None:
+    ca = getattr(mapping, "ca", None)
+    if ca is None:
+        return
+    keys = list(mapping.keys())
+    if not keys:
+        return
+    if ca.comment is None:
+        ca.comment = [None, None]
+    while len(ca.comment) < 2:
+        ca.comment.append(None)
+    ca.comment[1] = None
+    for index, key in enumerate(keys):
+        item = leading.get(key)
+        if item is None:
+            continue
+        text, token = item
+        if index == 0:
+            token.value = text.lstrip()
+            ca.comment[1] = [token]
+        else:
+            _attach_post(ca, keys[index - 1], text, token)
+    if trailing is not None:
+        _attach_post(ca, keys[-1], trailing[0], trailing[1])
+
+
+def _attach_post(ca, key, text: str, token) -> None:
+    entry = ca.items.setdefault(key, [None, None, None, None])
+    while len(entry) < 4:
+        entry.append(None)
+    if not text.startswith("\n"):
+        text = "\n" + text
+    existing = entry[2].value if entry[2] is not None else ""
+    if existing and not existing.endswith("\n"):
+        existing += "\n"
+    combined = existing + (text[1:] if existing else text)
+    target = entry[2] if entry[2] is not None else token
+    target.value = combined
+    entry[2] = target
+
+
+def _merge_mapping(base: dict, incoming: dict) -> dict:
+    leading, trailing = _capture_map_comments(base)
+    for key in list(base.keys()):
+        if key not in incoming:
+            del base[key]
+            if getattr(base, "ca", None) is not None:
+                base.ca.items.pop(key, None)
+    for key, value in incoming.items():
+        if key in base:
+            merged = _merge_value(base[key], value)
+            base[key] = merged
+            _sync_child_comment(base, key, merged)
+        else:
+            base[key] = _to_rt(value)
+    _restore_map_comments(base, leading, trailing)
+    return base
+
+
+def _sync_child_comment(mapping: dict, key, child) -> None:
+    """Keep a parent's pre-value comment in sync with a nested document node."""
+    ca = getattr(mapping, "ca", None)
+    if ca is None or getattr(child, "ca", None) is None:
+        return
+    entry = ca.items.get(key)
+    if not entry or len(entry) < 4:
+        return
+    comment = getattr(getattr(child, "ca", None), "comment", None)
+    entry[3] = comment[1] if comment and len(comment) > 1 else None
+
+
+def _item_name(item):
+    if not isinstance(item, dict) or "name" not in item:
+        return None
+    name = item["name"]
+    try:
+        hash(name)
+    except TypeError:
+        return None
+    return name
+
+
+def _match_sequence(base: list, incoming: list) -> list:
+    used: set[int] = set()
+    matches: list[int | None] = [None] * len(incoming)
+    by_name: dict = {}
+    for index, item in enumerate(base):
+        name = _item_name(item)
+        if name is not None:
+            by_name.setdefault(name, []).append(index)
+    # Name matches win over positional matches so inserting/removing a field
+    # does not shift comments onto a different node.
+    for position, item in enumerate(incoming):
+        name = _item_name(item)
+        if name is None:
+            continue
+        queue = by_name.get(name) or []
+        while queue and queue[0] in used:
+            queue.pop(0)
+        if queue:
+            matches[position] = queue.pop(0)
+            used.add(matches[position])
+    for position in range(len(incoming)):
+        if matches[position] is None and position < len(base) and position not in used:
+            matches[position] = position
+            used.add(position)
+    return matches
+
+
+def _capture_seq_comments(seq: list) -> tuple[dict, tuple[str, object] | None, dict]:
+    ca = getattr(seq, "ca", None)
+    if ca is None:
+        return {}, None, {}
+    leading: dict = {}
+    trailing = None
+    if ca.comment and len(ca.comment) > 1 and ca.comment[1]:
+        tokens = ca.comment[1]
+        column = getattr(getattr(tokens[0], "start_mark", None), "column", 0) or 0
+        leading[0] = (" " * column + _leading_text(tokens, True), tokens[0])
+        ca.comment[1] = None
+    for index, item in enumerate(seq):
+        if isinstance(item, dict) and item and getattr(item, "ca", None) is not None:
+            keys = list(item.keys())
+            entry = item.ca.items.get(keys[-1])
+            if entry and len(entry) >= 3 and entry[2] is not None:
+                token = entry[2]
+                inline, rest = _split_comment(token.value)
+                entry[2] = _token_like(token, inline) if inline else None
+                if rest:
+                    text = rest if rest.startswith("\n") else "\n" + rest
+                    if index + 1 < len(seq):
+                        leading[index + 1] = (text, token)
+                    else:
+                        trailing = (text, token)
+        else:
+            entry = ca.items.get(index)
+            if entry and entry[0] is not None:
+                token = entry[0]
+                inline, rest = _split_comment(token.value)
+                entry[0] = _token_like(token, inline) if inline else None
+                if rest:
+                    text = rest if rest.startswith("\n") else "\n" + rest
+                    if index + 1 < len(seq):
+                        leading[index + 1] = (text, token)
+                    else:
+                        trailing = (text, token)
+    entries = dict(ca.items)
+    return leading, trailing, entries
+
+
+def _attach_seq_post(seq: list, index: int, text: str, token) -> None:
+    item = seq[index]
+    if isinstance(item, dict) and item:
+        _attach_post(item.ca, list(item.keys())[-1], text, token)
+        return
+    entry = seq.ca.items.setdefault(index, [None, None, None, None])
+    while len(entry) < 4:
+        entry.append(None)
+    if not text.startswith("\n"):
+        text = "\n" + text
+    existing = entry[0].value if entry[0] is not None else ""
+    if existing and not existing.endswith("\n"):
+        existing += "\n"
+    combined = existing + (text[1:] if existing else text)
+    target = entry[0] if entry[0] is not None else token
+    target.value = combined
+    entry[0] = target
+
+
+def _restore_seq_comments(seq: list, leading: dict,
+                          trailing: tuple[str, object] | None,
+                          old_to_new: dict, entries: dict) -> None:
+    ca = getattr(seq, "ca", None)
+    if ca is None:
+        return
+    new_to_old = {new: old for old, new in old_to_new.items()}
+    if ca.comment is None:
+        ca.comment = [None, None]
+    while len(ca.comment) < 2:
+        ca.comment.append(None)
+    ca.comment[1] = None
+    ca.items.clear()
+    for old, entry in entries.items():
+        new = old_to_new.get(old)
+        if new is not None:
+            ca.items[new] = entry
+    if not seq:
+        return
+    for position in range(len(seq)):
+        old = new_to_old.get(position)
+        item = leading.get(old) if old is not None else None
+        if item is None:
+            continue
+        text, token = item
+        if position == 0:
+            token.value = text.lstrip()
+            ca.comment[1] = [token]
+        else:
+            _attach_seq_post(seq, position - 1, text, token)
+    if trailing is not None:
+        _attach_seq_post(seq, len(seq) - 1, trailing[0], trailing[1])
+
+
+def _merge_sequence(base: list, incoming: list) -> list:
+    matches = _match_sequence(base, incoming)
+    old_to_new = {old: new for new, old in enumerate(matches) if old is not None}
+    leading, trailing, entries = _capture_seq_comments(base)
+    new_items = []
+    for position, item in enumerate(incoming):
+        old = matches[position]
+        if old is not None:
+            new_items.append(_merge_value(base[old], item))
+        else:
+            new_items.append(_to_rt(item))
+    list.__setitem__(base, slice(None), new_items)
+    _restore_seq_comments(base, leading, trailing, old_to_new, entries)
+    return base
+
+
+def _merge_value(base, incoming):
+    """Merge ``incoming`` onto ``base`` in place, keeping round-trip metadata."""
+    if isinstance(incoming, dict):
+        if not isinstance(base, dict):
+            return _to_rt(incoming)
+        return _merge_mapping(base, incoming)
+    if isinstance(incoming, list):
+        if not isinstance(base, list):
+            return _to_rt(incoming)
+        return _merge_sequence(base, incoming)
+    if base == incoming and isinstance(base, bool) == isinstance(incoming, bool):
+        return base
+    return _to_rt(incoming)
+
+
+def _render_model(root: Path, model: dict) -> str:
+    """Render a form-edited model on top of the remembered round-trip document."""
+    key = _doc_key(root)
+    with _RT_LOCK:
+        entry = _RT_DOCS.get(key)
+        if entry is None:
+            entry = _document_for(root)
+        source = entry["source"]
+        document = entry["doc"]
+        try:
+            unchanged = yaml.safe_load(source) == model
+        except yaml.YAMLError:
+            unchanged = False
+        if unchanged:
+            return source
+        if document is None:
+            return dump_model(model)
+        merged = _merge_value(document, model)
+        text = _dump_rt(merged)
+        _RT_DOCS[key] = {"source": text, "doc": merged}
+        return text
+
+
 def validate_text(text: str) -> tuple[bool, str]:
     """Parse YAML and run the real descriptor validation."""
     import tempfile
@@ -340,9 +750,11 @@ def _state(root: Path) -> dict:
             model = yaml.safe_load(text) or {}
         except yaml.YAMLError as e:
             return {"path": str(root), "yaml": text, "model": {}, "ok": False, "error": f"YAML error: {e}"}
+        _remember_document(root, text)
     else:
         model = json.loads(json.dumps(STARTER))
         text = dump_model(model)
+        _remember_document(root, text)
     ok, error = validate_text(text)
     return {"path": str(root), "yaml": text, "model": model, "ok": ok, "error": error}
 
@@ -415,7 +827,7 @@ def make_handler(root: Path):
                 model = payload.get("model")
                 if not isinstance(model, dict):
                     return self._json({"ok": False, "error": "model must be an object"}, 400)
-                text = dump_model(model)
+                text = _render_model(self.descriptor, model)
                 ok, error = validate_text(text)
                 return self._json({"ok": ok, "error": error, "yaml": text,
                                    "preview": preview_structure(model)})
@@ -427,6 +839,7 @@ def make_handler(root: Path):
                 ok, error = validate_text(text)
                 if not ok:
                     return self._json({"ok": False, "error": error})
+                _remember_document(self.descriptor, text)
                 return self._json({"ok": True, "model": yaml.safe_load(text) or {}})
             if path == "/api/plan":
                 model = payload.get("model")
@@ -455,6 +868,7 @@ def make_handler(root: Path):
                 tmp = self.descriptor.with_suffix(self.descriptor.suffix + ".tmp")
                 tmp.write_text(text, encoding="utf-8")
                 tmp.replace(self.descriptor)
+                _remember_document(self.descriptor, text)
                 return self._json({"ok": True, "path": str(self.descriptor)})
             return self._json({"ok": False, "error": "unknown endpoint"}, 404)
 

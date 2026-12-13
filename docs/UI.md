@@ -28,9 +28,13 @@ starter descriptor and lets you save it.
 ## Round-trip rules
 
 - Editing YAML text directly preserves the file byte-for-byte until you save
-  (comments included).
-- Editing the form re-serializes the model to YAML, so comments are dropped.
-  Use the form for structure, the YAML pane for commented hand-editing.
+  (comments included). Apply/Save are authoritative: they reset the round-trip
+  state from the exact text in the pane.
+- Editing the form merges the model onto the last round-trip document, so
+  comments, anchors and quoting on untouched nodes survive. Install the
+  optional dependency (`pip install palettekit[roundtrip]`) to enable this;
+  without `ruamel.yaml` the designer falls back to PyYAML and comments are
+  dropped.
 - Invalid descriptors are never written: save returns the parser error.
 
 ## HTTP API
