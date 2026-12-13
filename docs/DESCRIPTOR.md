@@ -2,6 +2,17 @@
 
 `palette.yaml` is the single source of truth for a palette.
 
+A machine-readable JSON Schema of this vocabulary is available:
+
+```bash
+palettekit schema            # print the schema
+palettekit schema -o palette.schema.json
+```
+
+Editors can use it for YAML autocomplete and validation (for example with the
+VS Code YAML extension), the designer UI serves it at `/api/schema`, and future
+MCP clients can read the same schema to describe the available keys.
+
 ```yaml
 palette:
   name: DemoTools

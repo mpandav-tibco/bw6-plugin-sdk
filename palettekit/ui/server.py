@@ -354,6 +354,9 @@ def make_handler(root: Path):
                 return self._json(_state(self.descriptor))
             if path == "/api/config":
                 return self._json({"ok": True, "bwHome": detected_bw_home()})
+            if path == "/api/schema":
+                from ..descriptor_schema import descriptor_schema
+                return self._json({"ok": True, "schema": descriptor_schema()})
             if path == "/api/files":
                 root = self.descriptor.parent
                 return self._json({"ok": True, "root": str(root), "files": project_tree(root)})

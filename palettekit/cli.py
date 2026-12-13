@@ -159,6 +159,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("reference", help="print the CLI reference as Markdown")
 
+    p_schema = sub.add_parser("schema", help="print the descriptor JSON Schema")
+    p_schema.add_argument("-o", "--out", help="write the schema to this file instead of stdout")
+
     return parser
 
 
@@ -169,6 +172,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "reference":
         from .cliref import render as render_ref
         print(render_ref(parser))
+        return 0
+
+    if args.command == "schema":
+        from .descriptor_schema import schema_json
+        text = schema_json()
+        if args.out:
+            Path(args.out).expanduser().write_text(text, encoding="utf-8")
+            print(f"[palettekit] wrote {args.out}")
+        else:
+            print(text, end="")
         return 0
 
     if args.command == "init":
