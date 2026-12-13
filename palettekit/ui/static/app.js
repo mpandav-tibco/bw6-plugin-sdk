@@ -274,43 +274,6 @@
 
   // ---------- composite editors ----------
 
-  function ruleEditor(obj, key, label, path) {
-    const rule = obj?.[key] && typeof obj[key] === 'object' ? obj[key] : {};
-    return `<div class="subgroup"><div class="sg-title"><span>${esc(label)}</span></div>
-      ${textInput(rule, 'field', 'Field', path, { sub: key })}
-      ${textInput(rule, 'equals', 'Equals', path, { sub: key })}
-      ${textInput(rule, 'notEquals', 'Not equals', path, { sub: key })}
-      ${listInput(rule, 'in', 'One of', path, { sub: key })}
-    </div>`;
-  }
-
-  function validationEditor(obj, path) {
-    const v = obj?.validation && typeof obj.validation === 'object' ? obj.validation : {};
-    return `<div class="subgroup"><div class="sg-title"><span>Validation</span></div>
-      ${textInput(v, 'regex', 'Regex', path, { sub: 'validation' })}
-      ${textInput(v, 'message', 'Message', path, { sub: 'validation' })}
-      ${numInput(v, 'min', 'Min', path, { sub: 'validation' })}
-      ${numInput(v, 'max', 'Max', path, { sub: 'validation' })}
-    </div>`;
-  }
-
-  function groupEditor(obj, path) {
-    const g = obj?.group && typeof obj.group === 'object' ? obj.group : {};
-    return `<div class="subgroup"><div class="sg-title"><span>Collapsible group</span></div>
-      ${textInput(g, 'name', 'Name', path, { sub: 'group' })}
-      ${textInput(g, 'label', 'Label', path, { sub: 'group' })}
-      ${checkInput(g, 'collapsed', 'Collapsed by default', path, { sub: 'group' })}
-    </div>`;
-  }
-
-  function valueMapEditor(obj, path) {
-    const vm = obj?.valueMap && typeof obj.valueMap === 'object' ? obj.valueMap : {};
-    return `<div class="subgroup"><div class="sg-title"><span>Value map</span></div>
-      ${textInput(vm, 'field', 'Controlled by field', path, { sub: 'valueMap' })}
-      ${pairsInput(vm, 'values', 'Values', path, { sub: 'valueMap' })}
-    </div>`;
-  }
-
   function columnsEditor(obj, path) {
     if (obj?.type !== 'array' && !Array.isArray(obj?.columns)) return '';
     const cols = Array.isArray(obj.columns) ? obj.columns : [];
@@ -318,10 +281,7 @@
       const p = [...path, 'columns', i];
       return `<div class="subgroup"><div class="sg-title"><span>Column ${i + 1}</span>
           <button data-remove='${esc(JSON.stringify(p))}' class="mini">remove</button></div>
-        ${textInput(c, 'name', 'Name', p)}
-        ${textInput(c, 'label', 'Label', p)}
-        ${numInput(c, 'width', 'Width', p)}
-        ${selectInput(c, 'editor', 'Editor', ['text', 'checkbox'], p)}
+        ${Object.keys(S.schema?.$defs?.column?.properties || {}).map((k) => autoInput(c, k, p, 'column')).join('')}
       </div>`;
     }).join('');
     return `<div class="subgroup"><div class="sg-title"><span>Table columns</span>
