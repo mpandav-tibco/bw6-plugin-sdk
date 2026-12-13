@@ -5,7 +5,7 @@
   'use strict';
 
   const $ = (id) => document.getElementById(id);
-  const S = { path: '', model: {}, yaml: '', sel: ['palette'], preview: null, collapsed: new Set(), file: null, isDescriptor: true, descriptorRel: '' };
+  const S = { path: '', model: {}, yaml: '', sel: ['palette'], preview: null, collapsed: new Set(), file: null, isDescriptor: true, descriptorRel: '', templateView: null };
   let yamlEditor = null;
 
   function yamlText() {
@@ -807,11 +807,14 @@
   function showTemplateDrawer(i) {
     const t = S.templates?.[i];
     if (!t) return;
-    $('tpl-drawer').innerHTML = `<div class="drawer-head"><span>${esc(t.name)}</span>
-        <button data-use-template="${i}">Use template</button></div>
-      <div class="hint drawer-path">${esc(t.path)}</div>
-      <pre class="drawer-body">${esc(t.yaml)}</pre>`;
-    $('tpl-drawer').classList.remove('hidden');
+    S.templateView = i;
+    $('form').innerHTML = `<h2>Template: ${esc(t.name)}</h2>
+      <div class="hint template-path">${esc(t.path)}</div>
+      <div class="actions">
+        <button data-use-template="${i}">Use template</button>
+        <button data-close-template="1">Back to palette</button>
+      </div>
+      <pre class="template-preview">${esc(t.yaml)}</pre>`;
   }
 
   async function useTemplate(i) {
@@ -826,6 +829,7 @@
       S.file = S.descriptorRel;
       $('file-name').textContent = S.file;
       $('btn-apply').disabled = false;
+      S.templateView = null;
       renderAll();
     }
   }
@@ -850,6 +854,7 @@
     }
     const item = e.target.closest('.tree-item');
     if (item) {
+      S.templateView = null;
       S.sel = JSON.parse(item.dataset.path);
       renderAll();
     }
@@ -864,7 +869,13 @@
     const add = e.target.closest('[data-add]');
     if (add) { addNode(add.dataset.add, add.dataset); return; }
     const rm = e.target.closest('[data-remove]');
-    if (rm) removeNode(JSON.parse(rm.dataset.remove));
+    if (rm) { removeNode(JSON.parse(rm.dataset.remove)); return; }
+    const use = e.target.closest('[data-use-template]');
+    if (use) { useTemplate(Number(use.dataset.useTemplate)); return; }
+    if (e.target.closest('[data-close-template]')) {
+      S.templateView = null;
+      renderAll();
+    }
   });
 
   $('btn-apply').addEventListener('click', async () => {
@@ -920,10 +931,6 @@
   $('tpl-list').addEventListener('click', (e) => {
     const item = e.target.closest('[data-tpl]');
     if (item) showTemplateDrawer(Number(item.dataset.tpl));
-  });
-  $('tpl-drawer').addEventListener('click', (e) => {
-    const use = e.target.closest('[data-use-template]');
-    if (use) useTemplate(Number(use.dataset.useTemplate));
   });
 
   $('btn-reference').addEventListener('click', openReference);
