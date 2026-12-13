@@ -5,6 +5,7 @@ import unittest
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import quote
 
 from palettekit.ui.server import STARTER, dump_model, make_handler, preview_structure, validate_text
 
@@ -118,6 +119,20 @@ class UiServerTest(unittest.TestCase):
         res.read()
         self.assertEqual(res.status, 404)
         conn.close()
+
+    def test_workspace_generation_and_file_read(self):
+        status, out = self.request("POST", "/api/workspace", {"model": STARTER})
+        self.assertEqual(status, 200)
+        self.assertTrue(out["ok"], out.get("error"))
+        paths = [f["path"] for f in out["files"]]
+        target = next(p for p in paths if p.endswith("plugin.xml"))
+        status, file = self.request("GET", "/api/workspace/file?path=" + quote(target))
+        self.assertEqual(status, 200)
+        self.assertTrue(file["ok"], file.get("error"))
+        self.assertIn("plugin", file["content"])
+        status, blocked = self.request("GET", "/api/workspace/file?path=../palette.yaml")
+        self.assertEqual(status, 200)
+        self.assertFalse(blocked["ok"])
 
 
 if __name__ == "__main__":

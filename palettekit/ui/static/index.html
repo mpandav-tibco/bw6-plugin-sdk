@@ -14,6 +14,7 @@
   <span id="status" class="status"></span>
   <span class="spacer"></span>
   <button id="btn-preview">Preview UI</button>
+  <button id="btn-workspace">Workspace</button>
   <button id="btn-save" class="primary">Save</button>
 </header>
 <main>
@@ -28,6 +29,15 @@
   <div class="modal-box">
     <div class="modal-head"><span>Approximate Studio UI</span><button id="btn-close-preview">Close</button></div>
     <div id="preview-body"></div>
+  </div>
+</div>
+<div id="workspace-modal" class="modal hidden">
+  <div class="modal-box ws-box">
+    <div class="modal-head"><span>Generated workspace</span><button id="btn-close-workspace">Close</button></div>
+    <div class="ws-body">
+      <aside id="ws-tree"><div class="hint">No workspace generated yet.</div></aside>
+      <section id="ws-viewer"><div class="hint">Pick a file to inspect it.</div></section>
+    </div>
   </div>
 </div>
 <script src="/vendor/codemirror.min.js"></script>

@@ -19,7 +19,8 @@ starter descriptor and lets you save it.
 | Tree (left) | Palette, shared resources grouped by section, activities and starters with properties/input/output/fault. Icons per node type, collapsible groups, compact type badges; `+` adds nodes. |
 | Form (middle) | Editor for the selected node. Shared-resource fields expose the full descriptor vocabulary: type, control, section, enum, hidden, placeholder, readOnly, priority, `visibleWhen`/`enabledWhen`/`requiredWhen`, validation, collapsible group, resource reference, value map and table columns. |
 | YAML (right) | The exact document that will be saved, edited with CodeMirror (YAML highlighting, line numbers). Press **Apply YAML** to re-parse; **Save** (or Ctrl/Cmd-S) validates and writes the file. |
-| Preview UI | Approximate rendering of the Studio sections and fields the descriptor produces, with clickable activity tabs (General / Advanced / Input / Output) and rule badges. |
+| Preview UI | Approximate rendering of the Studio sections and fields the descriptor produces: evaluated visibility/enablement against current values, module-property markers, group boxes, resource links, and clickable activity tabs (General / Advanced / Input / Output). |
+| Workspace | Renders the Eclipse projects for the current descriptor on demand and shows the generated file tree with a read-only file viewer. |
 
 ## Round-trip rules
 
@@ -41,6 +42,8 @@ could reuse:
 | `POST /api/render` | `{model}` | `{ok, error, yaml, preview}` |
 | `POST /api/validate` | `{yaml}` | `{ok, error}` |
 | `POST /api/save` | `{yaml}` | `{ok, path}` or 422 with the parser error |
+| `POST /api/workspace` | `{model}` | `{ok, root, files: [{path, size}]}` - renders the Eclipse projects |
+| `GET /api/workspace/file?path=` | - | `{ok, path, content}` for a text file in the generated workspace |
 
 ## Notes
 

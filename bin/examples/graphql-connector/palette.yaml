@@ -1,0 +1,162 @@
+# Enterprise GraphQL Connector for TIBCO BusinessWorks 6
+# Built with PaletteKit SDK (descriptor-driven, BW6 PDK-compatible output).
+
+palette:
+  name: GraphQL
+  displayName: GraphQL Connector
+  package: com.tibco.bw.palette.graphql
+  namespace: http://ns.tibco.com/bw/palette/graphql
+  version: 1.0.0
+  provider: TIBCO Community
+
+sharedResources:
+  - name: GraphQLClient
+    displayName: GraphQL Client
+    fields:
+      # Connection
+      - { name: httpClient, type: string, label: HTTP Client, resourceType: "{http://xsd.tns.tibco.com/bw/models/sharedresource/httpclient}HttpClientConfiguration", resourceFileExtension: httpClientResource, section: "Connection", tooltip: "Optional native BW HTTP Client - reuses pooling, TLS, proxy, auth and timeouts" }
+      - { name: scheme, type: string, label: Scheme, default: "HTTPS", enum: [HTTP, HTTPS], section: "Connection", tooltip: "HTTP protocol scheme", hidden: true }
+      - { name: host, type: string, label: Host, default: "localhost", section: "Connection", tooltip: "GraphQL server host name or IP", hidden: true }
+      - { name: port, type: int, label: Port, default: "443", section: "Connection", tooltip: "GraphQL server port", valueMap: { field: scheme, values: { HTTP: 8080, HTTPS: 443 } }, hidden: true }
+      - { name: basePath, type: string, label: Base Path, default: "", optional: true, section: "Connection", tooltip: "Optional base path prefix (e.g. /api)" }
+      - { name: endpointPath, type: string, label: GraphQL Path, default: "/graphql", section: "Connection", tooltip: "GraphQL endpoint path" }
+      - { name: useWebSocket, type: boolean, label: Enable WebSocket Subscriptions, default: "false", section: "Connection", tooltip: "Use WebSocket endpoint for subscriptions" }
+      - { name: wsPath, type: string, label: WebSocket Path, default: "/graphql", optional: true, section: "Connection", tooltip: "WebSocket subscription path", visibleWhen: { field: useWebSocket, equals: true } }
+      - { name: connectionTimeoutMs, type: int, label: Connection Timeout (ms), default: "10000", section: "Connection", tooltip: "TCP/connect timeout in milliseconds", hidden: true }
+      - { name: requestTimeoutMs, type: int, label: Request Timeout (ms), default: "30000", section: "Connection", tooltip: "Request timeout in milliseconds", hidden: true }
+
+      # Security / SSL
+      - { name: enableSsl, type: boolean, label: Enable SSL/TLS, default: "true", section: "SSL/TLS", tooltip: "Enable TLS for HTTPS/WSS connections" }
+      - { name: sslClient, type: string, label: SSL Client, default: "", optional: true, section: "SSL/TLS", resourceType: "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/sslclient}SSLClientConfiguration", resourceFileExtension: sslClientResource, tooltip: "BW SSL Client shared resource (for truststore/keystore/mTLS)", visibleWhen: { field: enableSsl, equals: "true" } }
+      - { name: validateServerCertificate, type: boolean, label: Validate Server Certificate, default: "true", section: "SSL/TLS", tooltip: "Validate server certificate (disable only for trusted dev environments)", visibleWhen: { field: enableSsl, equals: "true" } }
+
+      # Authentication
+      - { name: authType, type: string, label: Authentication Type, default: "NONE", enum: [NONE, BASIC, BEARER_TOKEN, API_KEY, OAUTH2_CLIENT_CREDENTIALS], section: "Authentication", tooltip: "Authentication mode" }
+      - { name: username, type: string, label: Username (manual), default: "", optional: true, section: "Authentication", tooltip: "Deprecated: use Identity Provider", visibleWhen: { field: authType, equals: __manual__ } }
+      - { name: password, type: password, label: Password (manual), default: "", optional: true, section: "Authentication", tooltip: "Deprecated: use Identity Provider", visibleWhen: { field: authType, equals: __manual__ } }
+      - { name: bearerToken, type: password, label: Bearer Token, default: "", optional: true, section: "Authentication", tooltip: "Bearer token", visibleWhen: { field: authType, equals: BEARER_TOKEN } }
+      - { name: apiKeyHeaderName, type: string, label: API Key Header Name, default: "X-API-Key", optional: true, section: "Authentication", tooltip: "Header name for API key auth", visibleWhen: { field: authType, equals: API_KEY } }
+      - { name: apiKeyValue, type: password, label: API Key Value, default: "", optional: true, section: "Authentication", tooltip: "API key value", visibleWhen: { field: authType, equals: API_KEY } }
+      - { name: identityProvider, type: string, label: Identity Provider, resourceType: "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/identity/subject}SubjectConfiguration", resourceFileExtension: userIdResource, resourceViewer: identity, section: "Authentication", tooltip: "Reuse a BW Identity Provider shared resource for BASIC auth", visibleWhen: { field: authType, equals: BASIC } }
+      - { name: oauthConfiguration, type: string, label: OAuth Configuration, resourceType: "{http://xsd.tns.tibco.com/bw/models/sharedresource/oauth}OauthConfiguration", resourceFileExtension: OauthConfigurationResource, section: "Authentication", tooltip: "Reuse a BW OAuth Configuration shared resource", visibleWhen: { field: authType, equals: OAUTH2_CLIENT_CREDENTIALS } }
+      - { name: oauthTokenUrl, type: string, label: OAuth Token URL, default: "", optional: true, section: "Authentication", tooltip: "OAuth2 token endpoint (client_credentials)", visibleWhen: { field: authType, equals: __manual__ } }
+      - { name: oauthClientId, type: string, label: OAuth Client ID, default: "", optional: true, section: "Authentication", tooltip: "OAuth2 client id", visibleWhen: { field: authType, equals: __manual__ } }
+      - { name: oauthClientSecret, type: password, label: OAuth Client Secret, default: "", optional: true, section: "Authentication", tooltip: "OAuth2 client secret", visibleWhen: { field: authType, equals: __manual__ } }
+      - { name: oauthScope, type: string, label: OAuth Scope, default: "", optional: true, section: "Authentication", tooltip: "OAuth2 scope (optional)", visibleWhen: { field: authType, equals: __manual__ } }
+
+      # Advanced
+      - { name: defaultHeadersJson, type: string, label: Default Headers, default: "{}", optional: true, section: "Advanced", control: keyvalue, tooltip: "Default HTTP headers as name/value pairs" }
+      - { name: followRedirects, type: boolean, label: Follow Redirects, default: "true", section: "Advanced", tooltip: "Follow HTTP redirects", hidden: true }
+      - { name: maxRetries, type: int, label: Max Retries, default: "0", section: "Advanced", tooltip: "Retry count for transient failures (0 disables)", hidden: true }
+      - { name: retryBackoffMs, type: int, label: Retry Backoff (ms), default: "500", section: "Advanced", tooltip: "Backoff between retries", hidden: true }
+      - { name: proxyHost, type: string, label: Proxy Host, default: "", optional: true, section: "Advanced", tooltip: "HTTP proxy host", hidden: true }
+      - { name: proxyPort, type: int, label: Proxy Port, default: "0", optional: true, section: "Advanced", tooltip: "HTTP proxy port", hidden: true }
+      - { name: enableRequestLogging, type: boolean, label: Enable Request Logging, default: "false", section: "Advanced", tooltip: "Log request/response metadata", hidden: true }
+
+activities:
+  - name: GraphQLQuery
+    kind: sync
+    schema: inline
+    runtimeTemplate: graphql-query
+    resource: GraphQLClient
+    description: Executes a GraphQL query using a shared GraphQL Client resource.
+    properties:
+      - { name: graphqlClient, label: GraphQL Client, moduleProperty: true, tooltip: "Shared GraphQL Client resource." }
+      - { name: operationName, label: Operation Name, default: "", moduleProperty: true, tooltip: "Default operation name (overridden by input)." }
+      - { name: timeoutMs, label: Timeout Override (ms), default: "0", moduleProperty: true, tooltip: "Override request timeout (0 uses shared resource)." }
+      - { name: failOnGraphQLErrors, label: Fail On GraphQL Errors, type: boolean, default: "true", tab: advanced, moduleProperty: true, tooltip: "Throw activity fault when GraphQL response contains errors." }
+      - { name: logPayload, label: Log Payload, type: boolean, default: "false", tab: advanced, moduleProperty: true, tooltip: "Log request/response payloads." }
+    input:
+      - { name: query, type: string }
+      - { name: variablesJson, type: string, optional: true }
+      - { name: operationName, type: string, optional: true }
+      - { name: headersJson, type: string, optional: true }
+    output:
+      - { name: statusCode, type: int }
+      - { name: dataJson, type: string }
+      - { name: errorsJson, type: string, optional: true }
+      - { name: extensionsJson, type: string, optional: true }
+      - { name: responseJson, type: string }
+    fault:
+      - { name: errorCode, type: string, optional: true }
+      - { name: errorMessage, type: string, optional: true }
+      - { name: details, type: string, optional: true }
+
+  - name: GraphQLMutation
+    kind: sync
+    schema: inline
+    runtimeTemplate: graphql-query
+    resource: GraphQLClient
+    description: Executes a GraphQL mutation using a shared GraphQL Client resource.
+    properties:
+      - { name: graphqlClient, label: GraphQL Client, moduleProperty: true, tooltip: "Shared GraphQL Client resource." }
+      - { name: operationName, label: Operation Name, default: "", moduleProperty: true, tooltip: "Default operation name (overridden by input)." }
+      - { name: timeoutMs, label: Timeout Override (ms), default: "0", moduleProperty: true, tooltip: "Override request timeout (0 uses shared resource)." }
+      - { name: failOnGraphQLErrors, label: Fail On GraphQL Errors, type: boolean, default: "true", tab: advanced, moduleProperty: true, tooltip: "Throw activity fault when GraphQL response contains errors." }
+      - { name: logPayload, label: Log Payload, type: boolean, default: "false", tab: advanced, moduleProperty: true, tooltip: "Log request/response payloads." }
+    input:
+      - { name: query, type: string }
+      - { name: variablesJson, type: string, optional: true }
+      - { name: operationName, type: string, optional: true }
+      - { name: headersJson, type: string, optional: true }
+    output:
+      - { name: statusCode, type: int }
+      - { name: dataJson, type: string }
+      - { name: errorsJson, type: string, optional: true }
+      - { name: extensionsJson, type: string, optional: true }
+      - { name: responseJson, type: string }
+    fault:
+      - { name: errorCode, type: string, optional: true }
+      - { name: errorMessage, type: string, optional: true }
+      - { name: details, type: string, optional: true }
+
+  - name: GraphQLAsyncRequest
+    kind: async
+    schema: inline
+    runtimeTemplate: graphql-async
+    resource: GraphQLClient
+    description: Executes a GraphQL request asynchronously using a shared GraphQL Client resource.
+    properties:
+      - { name: graphqlClient, label: GraphQL Client, moduleProperty: true, tooltip: "Shared GraphQL Client resource." }
+      - { name: operationName, label: Operation Name, default: "", moduleProperty: true, tooltip: "Default operation name (overridden by input)." }
+      - { name: timeoutMs, label: Timeout Override (ms), default: "0", moduleProperty: true, tooltip: "Override request timeout (0 uses shared resource)." }
+      - { name: failOnGraphQLErrors, label: Fail On GraphQL Errors, type: boolean, default: "true", tab: advanced, moduleProperty: true, tooltip: "Throw activity fault when GraphQL response contains errors." }
+      - { name: logPayload, label: Log Payload, type: boolean, default: "false", tab: advanced, moduleProperty: true, tooltip: "Log request/response payloads." }
+    input:
+      - { name: query, type: string }
+      - { name: variablesJson, type: string, optional: true }
+      - { name: operationName, type: string, optional: true }
+      - { name: headersJson, type: string, optional: true }
+    output:
+      - { name: statusCode, type: int }
+      - { name: dataJson, type: string }
+      - { name: errorsJson, type: string, optional: true }
+      - { name: extensionsJson, type: string, optional: true }
+      - { name: responseJson, type: string }
+    fault:
+      - { name: errorCode, type: string, optional: true }
+      - { name: errorMessage, type: string, optional: true }
+      - { name: details, type: string, optional: true }
+
+  - name: GraphQLSubscription
+    kind: starter
+    schema: inline
+    runtimeTemplate: graphql-subscription
+    resource: GraphQLClient
+    description: Starts a process for GraphQL subscription events (WebSocket graphql-transport-ws or polling fallback).
+    properties:
+      - { name: graphqlClient, label: GraphQL Client, moduleProperty: true, tooltip: "Shared GraphQL Client resource." }
+      - { name: query, label: Subscription Query, default: "", moduleProperty: true, tooltip: "GraphQL subscription query." }
+      - { name: variablesJson, label: Variables JSON, default: "{}", moduleProperty: true, tooltip: "Variables JSON object." }
+      - { name: operationName, label: Operation Name, default: "", moduleProperty: true, tooltip: "Optional operation name." }
+      - { name: pollingIntervalMs, label: Polling Interval (ms), default: "5000", tab: advanced, moduleProperty: true, tooltip: "Polling interval when WebSocket is not enabled." }
+      - { name: reconnectDelayMs, label: Reconnect Delay (ms), default: "3000", tab: advanced, moduleProperty: true, tooltip: "Reconnect delay for WebSocket subscriptions." }
+      - { name: logPayload, label: Log Payload, type: boolean, default: "false", tab: advanced, moduleProperty: true, tooltip: "Log subscription payloads." }
+    output:
+      - { name: eventId, type: string }
+      - { name: dataJson, type: string }
+      - { name: errorsJson, type: string, optional: true }
+      - { name: payloadJson, type: string }
+    fault:
+      - { name: errorCode, type: string, optional: true }
+      - { name: errorMessage, type: string, optional: true }

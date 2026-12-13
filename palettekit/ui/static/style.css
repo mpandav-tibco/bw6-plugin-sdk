@@ -185,12 +185,11 @@ main {
 .pv-row { display: flex; align-items: center; gap: 10px; padding: 3px 0; }
 .pv-label { width: 200px; text-align: right; color: var(--muted); }
 .pv-control {
-  flex: 0 1 320px;
-  min-height: 20px;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  background: #fff;
-  padding: 1px 6px;
+  flex: 0 0 auto;
+  min-width: 240px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
   color: var(--muted);
   font-size: 12px;
 }
@@ -200,3 +199,57 @@ main {
 .pv-tabs { display: flex; gap: 6px; padding: 4px 10px; }
 .pv-tab { border-bottom: 2px solid transparent; padding: 2px 8px; font-size: 12px; color: var(--muted); }
 .pv-tab.active { border-color: var(--accent); color: var(--accent); }
+
+.pv-control input[type="text"],
+.pv-control input[type="password"],
+.pv-control input[type="number"],
+.pv-control select {
+  font: inherit;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: #fff;
+  width: 220px;
+  color: var(--text);
+}
+.pv-row.pv-hidden { opacity: .35; }
+.pv-mp {
+  font-size: 9px;
+  border: 1px solid #c8a24a;
+  color: #8a6420;
+  border-radius: 3px;
+  padding: 0 3px;
+  flex: none;
+}
+.pv-link { color: var(--accent); text-decoration: underline; }
+.pv-icon { color: var(--muted); font-size: 11px; }
+.pv-group { border: 1px solid var(--border); border-radius: 4px; margin: 4px 0; padding: 2px 8px 6px; }
+.pv-group legend { color: var(--muted); font-size: 11px; padding: 0 4px; }
+.pv-table { border-collapse: collapse; width: 100%; }
+.pv-table th, .pv-table td {
+  border: 1px solid var(--border);
+  padding: 2px 6px;
+  text-align: left;
+  font-size: 12px;
+}
+.pv-table th { background: #f2f4f7; font-weight: 600; }
+
+.ws-box { width: min(1100px, 94vw); height: 84vh; }
+.ws-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 330px 1fr; }
+#ws-tree { overflow: auto; border-right: 1px solid var(--border); padding: 8px 6px; }
+#ws-viewer { overflow: auto; padding: 10px 12px; background: #fbfcfd; }
+#ws-viewer pre { font: 12px/1.5 "SF Mono", Menlo, Consolas, monospace; margin: 0; white-space: pre; }
+.ws-file {
+  display: flex;
+  gap: 6px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.ws-file:hover { background: #eef1f5; }
+.ws-file.active { background: var(--accent-soft); color: var(--accent); }
+.ws-file .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-file .sz { margin-left: auto; color: var(--muted); font-size: 10px; flex: none; }
+.ws-dir { font-size: 11px; color: var(--muted); padding: 3px 6px; margin-top: 4px; }
+.ws-file-head { font-family: monospace; font-size: 11px; color: var(--muted); margin-bottom: 6px; }

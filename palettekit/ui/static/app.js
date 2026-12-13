@@ -561,18 +561,13 @@
     const parts = [`<h2>${esc(p.palette)}</h2>`];
     for (const sr of p.sharedResources || []) {
       parts.push(`<div class="pv-section"><div class="pv-title">${icon('sr')} Shared Resource: ${esc(sr.displayName)}</div>`);
+      const byName = {};
+      for (const sec of sr.sections || []) for (const f of sec.fields) byName[f.name] = f;
       for (const sec of sr.sections || []) {
+        const hidden = sec.fields.filter((f) => !ruleMatches(f.visibleWhen, byName)).length;
         parts.push(`<div class="pv-title" style="background:#f7f8fa">${esc(sec.name)}</div><div class="pv-fields">`);
-        for (const f of sec.fields) {
-          const badges = [];
-          for (const [key, label] of [['visibleWhen', 'visible'], ['enabledWhen', 'enabled'], ['requiredWhen', 'required']]) {
-            if (f[key]) badges.push(`<span class="pv-badge rule">${label} when ${esc(ruleText(f[key]))}</span>`);
-          }
-          if (f.readOnly) badges.push('<span class="pv-badge">read only</span>');
-          if (f.group) badges.push(`<span class="pv-badge">group ${esc(f.group.label || f.group.name)}</span>`);
-          parts.push(`<div class="pv-row"><span class="pv-label">${esc(f.label)}</span>
-            <span class="pv-control">${esc(f.control)}</span>${badges.join('')}</div>`);
-        }
+        parts.push(renderSrFields(sec.fields, byName));
+        if (hidden) parts.push(`<div class="hint">${hidden} field(s) hidden by rules with current values</div>`);
         parts.push('</div>');
       }
       parts.push('</div>');
@@ -588,29 +583,96 @@
     return parts.join('');
   }
 
-  function fieldRow(f) {
-    const extra = [f.optional ? 'optional' : '',
-      Array.isArray(f.enum) && f.enum.length ? `enum ${f.enum.join(' | ')}` : ''].filter(Boolean).join(' · ');
-    return `<div class="pv-row"><span class="pv-label">${esc(f.name)}</span>
-      <span class="pv-control">${esc(f.type || 'string')}</span>`
-      + (extra ? `<span class="pv-badge">${esc(extra)}</span>` : '') + '</div>';
+  function ruleMatches(rule, byName) {
+    if (!rule || typeof rule !== 'object' || !rule.field) return true;
+    const value = String(byName[rule.field]?.default ?? '');
+    const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+    if (rule.equals !== undefined && rule.equals !== null && !same(rule.equals, value)) return false;
+    if (rule.notEquals !== undefined && rule.notEquals !== null && same(rule.notEquals, value)) return false;
+    if (Array.isArray(rule.in) && rule.in.length && !rule.in.map(String).includes(value)) return false;
+    return true;
+  }
+
+  function controlMock(f) {
+    const v = f.default || '';
+    if (f.control === 'checkbox') return `<input type="checkbox" disabled${/^true$/i.test(v) ? ' checked' : ''}>`;
+    if (f.control === 'resource reference') {
+      return `<span class="pv-link">${esc(v || 'none')}</span><span class="pv-icon">..</span><span class="pv-icon">x</span>`;
+    }
+    if (f.control === 'combo') {
+      const values = f.enum.length ? f.enum : [v];
+      const opts = values.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('');
+      return `<select disabled>${opts}</select>`;
+    }
+    if (f.control === 'key/value table') {
+      return '<table class="pv-table"><tr><th>Name</th><th>Value</th></tr><tr><td>&nbsp;</td><td></td></tr></table>';
+    }
+    if (f.control === 'password') return `<input type="password" disabled value="${esc(v)}">`;
+    if (f.control === 'spinner') return `<input type="number" disabled value="${esc(v)}">`;
+    return `<input type="text" disabled value="${esc(v)}"${f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : ''}>`;
+  }
+
+  function srFieldRow(f, byName) {
+    const shown = ruleMatches(f.visibleWhen, byName);
+    const enabled = shown && ruleMatches(f.enabledWhen, byName);
+    const badges = [];
+    for (const [key, label] of [['visibleWhen', 'visible'], ['enabledWhen', 'enabled'], ['requiredWhen', 'required']]) {
+      if (f[key]) badges.push(`<span class="pv-badge rule">${label} when ${esc(ruleText(f[key]))}</span>`);
+    }
+    if (f.readOnly) badges.push('<span class="pv-badge">read only</span>');
+    return `<div class="pv-row${shown ? '' : ' pv-hidden'}">
+      <span class="pv-label">${esc(f.label)}</span>
+      <span class="pv-control">${controlMock(f)}</span>
+      ${f.moduleProperty ? '<span class="pv-mp" title="module property">MP</span>' : ''}
+      ${enabled ? '' : '<span class="pv-badge">disabled</span>'}
+      ${badges.join('')}</div>`;
+  }
+
+  function renderSrFields(fields, byName) {
+    const out = [];
+    let i = 0;
+    while (i < fields.length) {
+      const f = fields[i];
+      if (f.group) {
+        const gname = f.group.name || f.group.label;
+        const members = [];
+        while (i < fields.length && fields[i].group
+               && (fields[i].group.name || fields[i].group.label) === gname) {
+          members.push(fields[i]);
+          i++;
+        }
+        out.push(`<fieldset class="pv-group"><legend>${esc(f.group.label || gname)}</legend>
+          ${members.map((x) => srFieldRow(x, byName)).join('')}</fieldset>`);
+      } else {
+        out.push(srFieldRow(f, byName));
+        i++;
+      }
+    }
+    return out.join('');
+  }
+
+  function schemaTable(fields) {
+    if (!fields.length) return '<div class="hint">No fields</div>';
+    return `<table class="pv-table"><tr><th>Name</th><th>Type</th><th>Optional</th></tr>
+      ${fields.map((f) => `<tr><td>${esc(f.name)}</td><td>${esc(f.type)}</td><td>${f.optional ? 'yes' : ''}</td></tr>`).join('')}</table>`;
+  }
+
+  function propertyTable(props) {
+    if (!props.length) return '<div class="hint">No properties</div>';
+    return `<table class="pv-table"><tr><th>Name</th><th>Type</th></tr>
+      ${props.map((p) => `<tr><td>${esc(p.label || p.name)}</td><td>${esc(p.type)}
+        ${p.moduleProperty ? '<span class="pv-mp" title="module property">MP</span>' : ''}</td></tr>`).join('')}</table>`;
   }
 
   function activityBody(a, tab) {
-    if (tab === 'input') {
-      return (a.input || []).map(fieldRow).join('') || '<div class="hint">No input fields</div>';
-    }
+    if (tab === 'input') return schemaTable(a.input || []);
     if (tab === 'output') {
-      const out = (a.output || []).map(fieldRow).join('');
-      const fault = (a.fault || []).length
-        ? '<div class="hint" style="margin-top:8px">Fault</div>' + (a.fault || []).map(fieldRow).join('')
-        : '';
-      return (out || '<div class="hint">No output fields</div>') + fault;
+      return schemaTable(a.output || [])
+        + ((a.fault || []).length
+          ? '<div class="hint" style="margin-top:8px">Fault</div>' + schemaTable(a.fault)
+          : '');
     }
-    const props = (a.properties || []).filter((p) => (p.tab || 'general') === tab);
-    return props.map((p) => `<div class="pv-row"><span class="pv-label">${esc(p.label || p.name)}</span>
-      <span class="pv-control">${esc(p.type || 'string')}</span></div>`).join('')
-      || `<div class="hint">No ${esc(tab)} properties</div>`;
+    return propertyTable((a.properties || []).filter((p) => (p.tab || 'general') === tab));
   }
 
   async function openPreview() {
@@ -619,6 +681,48 @@
     S.preview = out.preview;
     $('preview-body').innerHTML = renderPreview(out.preview);
     $('preview-modal').classList.remove('hidden');
+  }
+
+  // ---------- workspace explorer ----------
+
+  function fmtSize(n) {
+    if (n >= 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' MB';
+    if (n >= 1024) return Math.round(n / 1024) + ' KB';
+    return n + ' B';
+  }
+
+  function renderWsTree(files) {
+    const rows = [];
+    let lastDir = null;
+    for (const f of files) {
+      const parts = f.path.split('/');
+      const dir = parts.slice(0, -1).join('/');
+      if (dir !== lastDir) {
+        rows.push(`<div class="ws-dir">${esc(dir || '/')}</div>`);
+        lastDir = dir;
+      }
+      rows.push(`<div class="ws-file" data-file="${esc(f.path)}" title="${esc(f.path)}">
+        <span class="name">${esc(parts[parts.length - 1])}</span>
+        <span class="sz">${fmtSize(f.size)}</span></div>`);
+    }
+    $('ws-tree').innerHTML = rows.join('') || '<div class="hint">No files</div>';
+  }
+
+  async function openWorkspace() {
+    setStatus('generating workspace...');
+    const out = await api('/api/workspace', { model: S.model });
+    if (!out.ok) { setStatus(out.error, true); return; }
+    setStatus(`workspace: ${out.files.length} files`);
+    renderWsTree(out.files);
+    $('ws-viewer').innerHTML = `<div class="hint">${out.files.length} files generated under
+      ${esc(out.root)}. Pick one on the left.</div>`;
+    $('workspace-modal').classList.remove('hidden');
+  }
+
+  async function openWsFile(rel) {
+    const out = await api('/api/workspace/file?path=' + encodeURIComponent(rel));
+    if (!out.ok) { $('ws-viewer').innerHTML = `<div class="hint">${esc(out.error)}</div>`; return; }
+    $('ws-viewer').innerHTML = `<div class="ws-file-head">${esc(out.path)}</div><pre>${esc(out.content)}</pre>`;
   }
 
   // ---------- wiring ----------
@@ -671,6 +775,15 @@
 
   $('btn-preview').addEventListener('click', openPreview);
   $('btn-close-preview').addEventListener('click', () => $('preview-modal').classList.add('hidden'));
+
+  $('btn-workspace').addEventListener('click', openWorkspace);
+  $('btn-close-workspace').addEventListener('click', () => $('workspace-modal').classList.add('hidden'));
+  $('ws-tree').addEventListener('click', (e) => {
+    const file = e.target.closest('.ws-file');
+    if (!file) return;
+    $('ws-tree').querySelectorAll('.ws-file').forEach((x) => x.classList.toggle('active', x === file));
+    openWsFile(file.dataset.file);
+  });
 
   $('preview-body').addEventListener('click', (e) => {
     const tab = e.target.closest('.pv-tab');

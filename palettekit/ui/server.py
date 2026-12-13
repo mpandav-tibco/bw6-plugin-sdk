@@ -6,17 +6,84 @@ before it is written.
 """
 from __future__ import annotations
 
+import atexit
 import json
+import shutil
+import tempfile
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 import yaml
 
 from ..descriptor import load
 
 STATIC = Path(__file__).parent / "static"
+
+_WORKSPACE: dict = {"root": None}
+
+
+def _cleanup_workspace() -> None:
+    root = _WORKSPACE.get("root")
+    if root:
+        shutil.rmtree(root, ignore_errors=True)
+    _WORKSPACE["root"] = None
+
+
+atexit.register(_cleanup_workspace)
+
+TEXT_EXTENSIONS = {".java", ".xml", ".properties", ".txt", ".md", ".yaml", ".yml", ".json",
+                   ".xsd", ".xslt", ".ecore", ".genmodel", ".MF", ".html", ".js", ".css", ".sh"}
+
+
+def generate_workspace(model: dict) -> Path:
+    """Render the Eclipse projects for a descriptor model into a temp dir."""
+    from ..generator import render
+    from ..sdk_generator import generate as generate_sdk
+    from ..sharedresource_generator import generate_shared_resources
+
+    _cleanup_workspace()
+    root = Path(tempfile.mkdtemp(prefix="palettekit-ui-ws-"))
+    _WORKSPACE["root"] = root
+    desc = root / "palette.yaml"
+    desc.write_text(dump_model(model), encoding="utf-8")
+    descriptor = load(desc)
+    out = root / "workspace"
+    if len(descriptor.activities) > 1:
+        generate_sdk(descriptor, out, root / ".work" / "staging")
+    else:
+        render(descriptor, out)
+    if descriptor.shared_resources:
+        generate_shared_resources(descriptor, out)
+    return out
+
+
+def workspace_tree(root: Path, limit: int = 3000) -> list[dict]:
+    files = []
+    for path in sorted(root.rglob("*")):
+        if not path.is_file():
+            continue
+        files.append({"path": str(path.relative_to(root)), "size": path.stat().st_size})
+        if len(files) >= limit:
+            break
+    return files
+
+
+def read_workspace_file(rel: str) -> dict:
+    root = _WORKSPACE.get("root")
+    if not root:
+        return {"ok": False, "error": "no workspace generated"}
+    base = Path(root) / "workspace"
+    path = (base / rel).resolve()
+    if not path.is_relative_to(base.resolve()) or not path.is_file():
+        return {"ok": False, "error": "file not found"}
+    if path.suffix not in TEXT_EXTENSIONS and path.name != "MANIFEST.MF":
+        return {"ok": False, "error": "binary file"}
+    if path.stat().st_size > 512 * 1024:
+        return {"ok": False, "error": "file too large"}
+    return {"ok": True, "path": rel, "content": path.read_text(encoding="utf-8", errors="replace")}
 
 STARTER = {
     "palette": {
@@ -113,6 +180,10 @@ def preview_structure(model: dict) -> dict:
                 "label": str(f.get("label") or f.get("name") or ""),
                 "type": str(f.get("type") or "string"),
                 "control": _control_for(f),
+                "default": str(f.get("default") if f.get("default") is not None else ""),
+                "enum": [str(v) for v in f.get("enum") or []],
+                "moduleProperty": bool(f.get("moduleProperty", True)),
+                "optional": bool(f.get("optional")),
                 "visibleWhen": f.get("visibleWhen"),
                 "enabledWhen": f.get("enabledWhen"),
                 "requiredWhen": f.get("requiredWhen"),
@@ -138,6 +209,7 @@ def preview_structure(model: dict) -> dict:
                     "type": str(x.get("type") or "string"),
                     "optional": bool(x.get("optional")),
                     "enum": [str(v) for v in x.get("enum") or []],
+                    "moduleProperty": bool(x.get("moduleProperty", True)),
                 })
             return out
 
@@ -150,6 +222,7 @@ def preview_structure(model: dict) -> dict:
                 "label": str(x.get("label") or x.get("name") or ""),
                 "type": str(x.get("type") or "string"),
                 "tab": str(x.get("tab") or "general"),
+                "moduleProperty": bool(x.get("moduleProperty", True)),
             })
         preview["activities"].append({
             "name": act.get("name"),
@@ -198,6 +271,9 @@ def make_handler(root: Path):
             path = self.path.split("?")[0]
             if path == "/api/state":
                 return self._json(_state(self.descriptor))
+            if path == "/api/workspace/file":
+                query = parse_qs(urlparse(self.path).query)
+                return self._json(read_workspace_file((query.get("path") or [""])[0]))
             name = "index.html" if path in ("/", "/index.html") else path.lstrip("/")
             file = (STATIC / name).resolve()
             if name.startswith(".") or not file.is_relative_to(STATIC.resolve()) or not file.is_file():
@@ -230,6 +306,15 @@ def make_handler(root: Path):
                 if not ok:
                     return self._json({"ok": False, "error": error})
                 return self._json({"ok": True, "model": yaml.safe_load(text) or {}})
+            if path == "/api/workspace":
+                model = payload.get("model")
+                if not isinstance(model, dict):
+                    return self._json({"ok": False, "error": "model must be an object"}, 400)
+                try:
+                    out = generate_workspace(model)
+                except Exception as e:  # noqa: BLE001 - surfaced to the UI
+                    return self._json({"ok": False, "error": str(e)})
+                return self._json({"ok": True, "root": str(out), "files": workspace_tree(out)})
             if path == "/api/save":
                 text = str(payload.get("yaml") or "")
                 ok, error = validate_text(text)
