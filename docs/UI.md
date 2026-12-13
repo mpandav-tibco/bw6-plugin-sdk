@@ -61,3 +61,9 @@ could reuse:
   by building and installing the palette into Studio.
 - The UI is read/write on the descriptor only; it does not run builds. Use
   `palettekit build` / `palettekit dev` alongside it.
+
+## Tests
+
+- `python3 -m unittest discover -s tests` - SDK, generator and UI server tests.
+- `npm test` - DOM smoke test of the designer frontend (jsdom): tree rendering,
+  form edits calling `/api/render`, and saving the YAML pane.

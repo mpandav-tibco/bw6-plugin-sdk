@@ -212,3 +212,19 @@ def descriptor_schema() -> dict:
 
 def schema_json(indent: int = 2) -> str:
     return json.dumps(descriptor_schema(), indent=indent) + "\n"
+
+
+def semantic_errors(data: dict) -> list[str]:
+    """Validate a parsed descriptor against the schema (empty when unavailable)."""
+    try:
+        import jsonschema
+    except ImportError:
+        return []
+    validator = jsonschema.Draft202012Validator(descriptor_schema())
+    errors = sorted(validator.iter_errors(data),
+                    key=lambda e: [str(p) for p in e.absolute_path])
+    out = []
+    for error in errors:
+        where = "/".join(str(p) for p in error.absolute_path) or "(root)"
+        out.append(f"{where}: {error.message}")
+    return out

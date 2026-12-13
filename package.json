@@ -1,0 +1,11 @@
+{
+  "name": "palettekit-ui-tests",
+  "private": true,
+  "description": "DOM smoke tests for the PaletteKit designer frontend",
+  "scripts": {
+    "test": "node tests/js/smoke.test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.0"
+  }
+}

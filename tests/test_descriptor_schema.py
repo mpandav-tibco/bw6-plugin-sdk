@@ -5,7 +5,7 @@ from pathlib import Path
 import yaml
 
 from palettekit.descriptor import ACTIVITY_KINDS, FIELD_TYPES
-from palettekit.descriptor_schema import descriptor_schema, schema_json
+from palettekit.descriptor_schema import descriptor_schema, schema_json, semantic_errors
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -49,6 +49,14 @@ class DescriptorSchemaTest(unittest.TestCase):
         ):
             with self.subTest(bad=bad), self.assertRaises(jsonschema.ValidationError):
                 jsonschema.validate(bad, schema)
+
+    @unittest.skipIf(jsonschema is None, "jsonschema not installed")
+    def test_semantic_errors(self):
+        good = yaml.safe_load((ROOT / "examples" / "graphql-query" / "palette.yaml").read_text())
+        self.assertEqual(semantic_errors(good), [])
+        bad = {"palette": {"name": "X"}, "activities": [{"name": "A", "kind": "nope"}]}
+        errors = semantic_errors(bad)
+        self.assertTrue(any("kind" in e for e in errors), errors)
 
 
 if __name__ == "__main__":

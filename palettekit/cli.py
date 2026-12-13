@@ -249,6 +249,19 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print(f"[palettekit] INVALID: {e}")
             return 1
+        from .descriptor_schema import semantic_errors
+        import yaml as _yaml
+        schema_errors = semantic_errors(
+            _yaml.safe_load(Path(args.descriptor).expanduser().read_text(encoding="utf-8")) or {})
+        if schema_errors:
+            if getattr(args, "json", False):
+                import json
+                print(json.dumps({"ok": False, "errors": schema_errors}, indent=2))
+            else:
+                print("[palettekit] INVALID (schema):")
+                for error in schema_errors:
+                    print(f"  - {error}")
+            return 1
         result = {
             "ok": True,
             "descriptor": str(Path(args.descriptor).expanduser()),
