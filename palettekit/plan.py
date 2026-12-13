@@ -1,0 +1,70 @@
+"""Human-readable generation plan for an SDK descriptor."""
+
+from __future__ import annotations
+
+from .descriptor import Activity, Descriptor
+
+KIND_LABEL = {
+    "starter": "Starter / event source",
+    "sync": "Synchronous activity",
+    "async": "Asynchronous activity",
+}
+
+
+def _activity_line(a: Activity) -> str:
+    bits = [
+        f"{a.name:<18}",
+        f"{a.kind:<8}",
+        f"schema={a.schema:<8}",
+    ]
+    if a.resource:
+        bits.append(f"resource={a.resource:<16}")
+    bits.append(f"in={len(a.input):<2} out={len(a.output):<2} fault={len(a.fault)}")
+    if a.advanced_properties:
+        bits.append(f"advanced={len(a.advanced_properties)}")
+    return "  " + " ".join(bits)
+
+
+def format_plan(d: Descriptor) -> str:
+    p = d.palette
+    lines = [
+        f"{p.display_name} {p.version}",
+        f"  package   {p.package}",
+        f"  namespace {p.namespace}",
+        f"  provider  {p.provider}",
+        "",
+        f"Activities ({len(d.activities)}):",
+    ]
+    for a in d.activities:
+        lines.append(_activity_line(a))
+    lines.append("")
+    lines.append(f"Shared resources ({len(d.shared_resources)}):")
+    for r in d.shared_resources:
+        lines.append(f"  {r.name:<18} {r.display_name} ({len(r.fields)} fields)")
+    if not d.shared_resources:
+        lines.append("  -")
+    lines.append("")
+    lines.append("Generated bundles:")
+    per_activity = 6
+    total = per_activity * len(d.activities)
+    if len(d.activities) == 1:
+        lines.append("  design / model / runtime plugins + features (6 Eclipse projects)")
+    else:
+        lines.append(f"  design / model / runtime plugins + features ({per_activity} projects per activity, {total} total)")
+    lines.append("")
+    lines.append("Per activity:")
+    for a in d.activities:
+        artifacts = ["signature", "palette entry", "SCR component"]
+        if a.kind == "starter":
+            artifacts.append("EventSource")
+        else:
+            artifacts.append("SyncActivity" if a.kind == "sync" else "AsyncActivity")
+        if a.schema == "dynamic":
+            artifacts.extend(["input editor", "output editor", "QName model features"])
+        lines.append(f"  {a.name}: " + ", ".join(artifacts))
+    if d.shared_resources:
+        lines.append("")
+        lines.append("Shared resources:")
+        for r in d.shared_resources:
+            lines.append(f"  - {r.name}: {r.display_name} ({len(r.fields)} fields) [model/design/runtime + features]")
+    return "\n".join(lines)

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+
+   <extension point="org.eclipse.emf.ecore.generated_package">
+      <package
+            uri="@@NS_URI@@"
+            class="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.model.@@PALETTE_LOWER@@.@@PALETTE_NAME@@Package"
+            genModel="model/@@PALETTE_LOWER@@.activity.genmodel"/>
+   </extension>
+   <extension
+         point="com.tibco.bw.model.ActivityIcon">
+    <activityIcon
+            activityTypeID="bw.@@PALETTE_LOWER@@.@@ACTIVITY_LOWER@@"
+            diagramIcon="icons/obj48/@@PALETTE_LOWER@@_@@ACTIVITY_LOWER@@_48x48.png"
+            largeIcon="icons/obj32/@@PALETTE_LOWER@@_@@ACTIVITY_LOWER@@_32x32.png"
+            smallIcon="icons/obj16/@@PALETTE_LOWER@@_@@ACTIVITY_LOWER@@_16x16.png">
+      </activityIcon>
+    </extension>
+</plugin>

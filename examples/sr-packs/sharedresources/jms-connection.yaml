@@ -1,0 +1,9 @@
+name: JMSConnection
+displayName: JMS Connection
+fields:
+  - { name: providerUrl, type: string, label: Provider URL }
+  - { name: connectionFactory, type: string, label: Connection Factory }
+  - { name: username, type: string, label: Username, optional: true }
+  - { name: password, type: password, label: Password, optional: true }
+  - { name: useSSL, type: boolean, label: Use SSL, default: "false" }
+  - { name: reconnectEnabled, type: boolean, label: Reconnect Enabled, default: "true" }

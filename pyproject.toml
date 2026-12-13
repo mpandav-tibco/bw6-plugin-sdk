@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "palettekit"
+version = "0.1.0"
+description = "Descriptor-driven TIBCO BusinessWorks 6 extension SDK prototype"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["PyYAML>=6"]
+
+[project.scripts]
+palettekit = "palettekit.cli:main"
+
+[tool.setuptools]
+packages = ["palettekit"]
+include-package-data = true
+
+[tool.setuptools.package-data]
+palettekit = ["templates/palette/**/*"]
+
+[project.optional-dependencies]
+dev = ["ruff>=0.5", "mypy>=1.8"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.mypy]
+python_version = "3.10"
+warn_unused_ignores = true
+ignore_missing_imports = true

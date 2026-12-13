@@ -1,0 +1,314 @@
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import sys
+import time
+from pathlib import Path
+
+from . import build as buildmod
+from .descriptor import load
+from .generator import render
+from .plan import format_plan
+from . import engine as engine_module
+from .bwinstall import bw_dir
+from . import doctor as doctormod
+from .scaffold import init as scaffold_init
+
+
+def _bw_home(value: str | None) -> Path:
+    if value:
+        return Path(value).expanduser()
+    env = os.environ.get("BW_HOME")
+    if env:
+        return Path(env).expanduser()
+    raise SystemExit("pass --bw-home (or set BW_HOME) to the BW6 installation")
+
+
+def _fingerprint(descriptor, root: Path):
+    entries = [(descriptor.source, descriptor.source.stat().st_mtime_ns)]
+    base = root / "palettekit"
+    if base.exists():
+        for path in base.rglob("*"):
+            if not path.is_file() or "__pycache__" in path.parts:
+                continue
+            if path.suffix in {".py", ".java", ".xml", ".MF", ".properties", ".xsd", ".ecore", ".genmodel",
+                               ".product", ".target", ".ini", ".md", ".yaml", ".yml", ".project", ".classpath"}:
+                st = path.stat()
+                entries.append((path, st.st_mtime_ns ^ st.st_size))
+    return tuple(sorted((str(p), v) for p, v in entries))
+
+
+def _dev_loop(descriptor, bw_home: Path, out: Path, interval: float, once: bool,
+              emf_codegen: bool = True, jobs: int = 2) -> None:
+    root = Path(__file__).resolve().parent.parent
+    last = None
+    print("[palettekit] dev mode - watching descriptor and templates (Ctrl+C to stop)")
+    try:
+        while True:
+            current = _fingerprint(descriptor, root)
+            if current != last:
+                try:
+                    buildmod.build(descriptor, bw_home, out, emf_codegen=emf_codegen, jobs=jobs)
+                    buildmod.install(descriptor, bw_home, out)
+                    last = current
+                    print("[palettekit] dev cycle complete")
+                except Exception as e:  # noqa: BLE001
+                    print(f"[palettekit] dev cycle failed: {e}")
+                    # Keep watching; next change or retry will pick up.
+                    last = current
+            if once:
+                return
+            time.sleep(interval)
+    except KeyboardInterrupt:
+        print("\n[palettekit] dev mode stopped")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="palettekit",
+        description="Descriptor-driven BusinessWorks 6 extension prototype",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    def common(p: argparse.ArgumentParser) -> None:
+        p.add_argument("-d", "--descriptor", default="palette.yaml", help="path to palette.yaml")
+        p.add_argument("-o", "--out", default="build", help="output directory")
+
+    p_gen = sub.add_parser("generate", help="render the Eclipse projects only")
+    common(p_gen)
+    p_gen.add_argument("--bw-home")
+
+    p_plan = sub.add_parser("plan", help="show what the descriptor would generate")
+    common(p_plan)
+    p_plan.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+
+    p_validate = sub.add_parser("validate", help="validate a descriptor without generating")
+    p_validate.add_argument("-d", "--descriptor", default="palette.yaml", help="path to palette.yaml")
+    p_validate.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+
+    p_build = sub.add_parser("build", help="generate, compile, jar and publish a p2 repo")
+    common(p_build)
+    p_build.add_argument("--bw-home")
+    p_build.add_argument("--no-install", action="store_true")
+    p_build.add_argument("--no-emf-codegen", action="store_true",
+                         help="reuse the template model Java instead of running EMF codegen")
+    p_build.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 2),
+                         help="parallel EMF codegen jobs")
+
+    p_install = sub.add_parser("install", help="install the palette into BW6/Studio")
+    common(p_install)
+    p_install.add_argument("--bw-home")
+    p_install.add_argument("--no-studio", action="store_true", help="skip p2 installation into Studio")
+
+    p_engine = sub.add_parser("engine", help="run a BW application in a headless local engine")
+    p_engine.add_argument("--bw-home")
+    p_engine.add_argument("-w", "--workspace",
+                          help="Studio workspace containing .com.tibco.bw.rad/runtime.target")
+    p_engine.add_argument("--app", action="append", default=[],
+                          help="BW project directory (repeatable)")
+    p_engine.add_argument("--studio-launch", action="store_true",
+                          help="reuse the launch configuration Studio generated for this workspace")
+    p_engine.add_argument("--port", type=int, default=8090)
+    p_engine.add_argument("--timeout", type=int, default=300)
+    p_engine.add_argument("--osgi-command", action="append", default=[],
+                          help="OSGi command to run after startup (repeatable)")
+    p_engine.add_argument("--suite-xml", help="BW test suite XML posted to /bwut/tests/runtest")
+    p_engine.add_argument("--report-out", help="write the test report to this file")
+    p_engine.add_argument("--keep", action="store_true", help="leave the engine running")
+
+    p_dev = sub.add_parser("dev", help="rebuild and reinstall the palette when files change")
+    common(p_dev)
+    p_dev.add_argument("--bw-home")
+    p_dev.add_argument("--interval", type=float, default=2.0)
+    p_dev.add_argument("--once", action="store_true", help="run one build/install cycle and exit")
+    p_dev.add_argument("--no-emf-codegen", action="store_true")
+    p_dev.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 2),
+                       help="parallel EMF codegen jobs")
+
+    p_uninstall = sub.add_parser("uninstall", help="remove the palette from BW6/Studio")
+    common(p_uninstall)
+    p_uninstall.add_argument("--bw-home")
+    p_uninstall.add_argument("--no-studio", action="store_true", help="skip p2 removal from Studio")
+    p_uninstall.add_argument("--purge", action="store_true", help="also delete the palette files")
+
+    p_repair = sub.add_parser("repair", help="inspect/repair palette installation state (files/link/p2)")
+    common(p_repair)
+    p_repair.add_argument("--bw-home")
+    p_repair.add_argument("--no-studio", action="store_true", help="skip Studio p2 repair")
+    p_repair.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+
+    p_init = sub.add_parser("init", help="create a starter palette descriptor")
+    p_init.add_argument("directory")
+    p_init.add_argument("--name", default="MyTools")
+    p_init.add_argument("--package", default="com.example.bw.mytools")
+
+    p_doctor = sub.add_parser("doctor", help="check the BusinessWorks installation")
+    p_doctor.add_argument("--bw-home")
+    p_doctor.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+
+    p_clean = sub.add_parser("clean", help="remove build output")
+    p_clean.add_argument("-o", "--out", default="build")
+
+    sub.add_parser("reference", help="print the CLI reference as Markdown")
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.command == "reference":
+        from .cliref import render as render_ref
+        print(render_ref(parser))
+        return 0
+
+    if args.command == "init":
+        path = scaffold_init(Path(args.directory).expanduser(), args.name, args.package)
+        print(f"[palettekit] created {path}")
+        return 0
+
+    if args.command == "doctor":
+        passed, failed = doctormod.run(_bw_home(args.bw_home))
+        if getattr(args, "json", False):
+            import json
+            print(json.dumps({
+                "ok": len(failed) == 0,
+                "passed": [{"name": c.name, "detail": c.detail} for c in passed],
+                "failed": [{"name": c.name, "detail": c.detail} for c in failed],
+            }, indent=2))
+        else:
+            for check in passed:
+                print(f"  OK   {check.name}" + (f"  ({check.detail})" if check.detail else ""))
+            for check in failed:
+                print(f"  FAIL {check.name}" + (f"  ({check.detail})" if check.detail else ""))
+            print(f"\n{len(passed)} passed, {len(failed)} failed")
+        return 1 if failed else 0
+
+    if args.command == "engine":
+        bw_home = _bw_home(args.bw_home)
+        bw = bw_dir(bw_home)
+        try:
+            bw_rel = str(bw.relative_to(bw_home))
+        except Exception:
+            bw_rel = str(bw)
+        argv = ["engine", "--tibco-home", str(bw_home),
+                "--bw-home", bw_rel,
+                "--port", str(args.port), "--timeout", str(args.timeout)]
+        if args.workspace:
+            argv += ["--workspace", str(Path(args.workspace).expanduser())]
+        if args.studio_launch:
+            argv += ["--source", "studio"]
+        for app in args.app:
+            argv += ["--app", app]
+        for command in args.osgi_command:
+            argv += ["--osgi-command", command]
+        if args.suite_xml:
+            argv += ["--suite-xml", args.suite_xml]
+        if args.report_out:
+            argv += ["--report-out", args.report_out]
+        if args.keep:
+            argv.append("--keep")
+        return engine_module.main(argv)
+
+    out = Path(getattr(args, "out", "build")).expanduser()
+
+    if args.command == "clean":
+        if out.exists():
+            shutil.rmtree(out)
+        return 0
+
+    if args.command == "validate":
+        try:
+            descriptor = load(args.descriptor)
+        except Exception as e:
+            if getattr(args, "json", False):
+                import json
+                print(json.dumps({"ok": False, "error": str(e)}, indent=2))
+            else:
+                print(f"[palettekit] INVALID: {e}")
+            return 1
+        result = {
+            "ok": True,
+            "descriptor": str(Path(args.descriptor).expanduser()),
+            "palette": descriptor.palette.name,
+            "version": descriptor.palette.version,
+            "activities": [a.name for a in descriptor.activities],
+            "sharedResources": [s.name for s in descriptor.shared_resources],
+        }
+        if getattr(args, "json", False):
+            import json
+            print(json.dumps(result, indent=2))
+        else:
+            print(f"[palettekit] VALID: {descriptor.palette.name} {descriptor.palette.version} ({len(descriptor.activities)} activities, {len(descriptor.shared_resources)} shared resources)")
+        return 0
+
+    descriptor = load(args.descriptor)
+
+    if args.command == "generate":
+        if len(descriptor.activities) > 1:
+            from .sdk_generator import generate as generate_sdk
+            generate_sdk(descriptor, out / "workspace", out / ".work" / "staging")
+        else:
+            render(descriptor, out / "workspace")
+        if descriptor.shared_resources:
+            from .sharedresource_generator import generate_shared_resources
+            generated = generate_shared_resources(descriptor, out / "workspace")
+            print(f"[palettekit] generated {len(descriptor.shared_resources)} shared resource(s) ({len(generated)} projects)")
+        print(f"[palettekit] projects rendered at {out / 'workspace'}")
+        return 0
+
+    if args.command == "plan":
+        if getattr(args, "json", False):
+            import json
+            print(json.dumps({
+                "palette": {"name": descriptor.palette.name, "displayName": descriptor.palette.display_name, "package": descriptor.palette.package, "namespace": descriptor.palette.namespace, "version": descriptor.palette.version, "provider": descriptor.palette.provider},
+                "activities": [{"name": a.name, "kind": a.kind, "resource": a.resource, "properties": [p.name for p in a.properties]} for a in descriptor.activities],
+                "sharedResources": [{"name": s.name, "displayName": s.display_name, "fields": [f.name for f in s.fields]} for s in descriptor.shared_resources],
+            }, indent=2))
+        else:
+            print(format_plan(descriptor))
+        return 0
+
+    if args.command == "build":
+        bw_home = _bw_home(args.bw_home)
+        buildmod.build(descriptor, bw_home, out, emf_codegen=not args.no_emf_codegen,
+                       jobs=args.jobs)
+        if not args.no_install:
+            buildmod.install(descriptor, bw_home, out)
+        return 0
+
+    if args.command == "install":
+        bw_home = _bw_home(args.bw_home)
+        buildmod.install(descriptor, bw_home, out, studio=not args.no_studio)
+        return 0
+
+    if args.command == "dev":
+        bw_home = _bw_home(args.bw_home)
+        _dev_loop(descriptor, bw_home, out, args.interval, args.once,
+                  emf_codegen=not args.no_emf_codegen, jobs=args.jobs)
+        return 0
+
+    if args.command == "uninstall":
+        bw_home = _bw_home(args.bw_home)
+        buildmod.uninstall(descriptor, bw_home, out, studio=not args.no_studio, purge=args.purge)
+        return 0
+
+    if args.command == "repair":
+        bw_home = _bw_home(args.bw_home)
+        result = buildmod.repair(descriptor, bw_home, out, studio=not args.no_studio)
+        if getattr(args, "json", False):
+            import json
+            print(json.dumps(result, indent=2))
+        if result.get("status") != "ok":
+            print(f"[palettekit] repair hint: {result.get('hint', 'see install-report.json')}")
+            return 2
+        return 0
+
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,78 @@
+# Full SDK-mode descriptor example: one palette, every activity shape.
+# `palettekit plan -d examples/sdk-palette/palette.yaml` shows the generation plan.
+# Multi-activity code generation is the next phase; `build` still emits one
+# activity per palette.
+
+palette:
+  name: AcmeConnect
+  displayName: ACME Connect
+  package: com.acme.bw.connect
+  namespace: http://ns.acme.com/bw/palette/connect
+  version: 1.0.0
+  provider: ACME Corp
+
+sharedResources:
+  - name: ApiConnection
+    displayName: API Connection
+    fields:
+      - { name: baseUrl, type: string }
+      - { name: apiKey, type: string }
+      - { name: timeout, type: int, optional: true }
+
+activities:
+  - name: ReceiveEvent
+    kind: starter
+    description: Receives an event from the external system.
+    resource: ApiConnection
+    properties:
+      - { name: topic, label: Topic, default: "demo" }
+      - { name: sequenceKey, label: Sequence Key, tab: advanced }
+      - { name: customJobId, label: Custom Job Id, tab: advanced }
+    output:
+      - { name: eventId, type: string }
+      - { name: payload, type: string }
+      - { name: receivedAt, type: datetime }
+
+  - name: TransformOrder
+    resource: ApiConnection
+    kind: sync
+    schema: inline
+    description: Transforms an order into the canonical shape.
+    properties:
+      - { name: strictMode, label: Strict mode, type: boolean, default: "true" }
+      - { name: retryCount, label: Retry Count, type: string, default: "3", tab: advanced }
+    input:
+      - { name: orderId, type: string }
+      - name: items
+        type: array
+        itemName: item
+        fields:
+          - { name: sku, type: string }
+          - { name: quantity, type: int }
+    output:
+      - { name: orderId, type: string }
+      - { name: itemCount, type: int }
+
+  - name: LookupCustomer
+    resource: ApiConnection
+    kind: sync
+    schema: dynamic
+    description: Looks up a customer using a user-selected schema.
+
+  - name: SendRequest
+    kind: async
+    schema: inline
+    description: Sends a request and waits for the callback.
+    resource: ApiConnection
+    input:
+      - { name: requestId, type: string }
+      - { name: body, type: string }
+    output:
+      - { name: statusCode, type: int }
+      - { name: response, type: string }
+
+  - name: InvokeAsync
+    kind: async
+    schema: dynamic
+    resource: ApiConnection
+    description: Asynchronous invocation with a user-selected schema.

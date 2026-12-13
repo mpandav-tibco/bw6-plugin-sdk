@@ -1,0 +1,9 @@
+name: KafkaConnection
+displayName: Kafka Connection
+fields:
+  - { name: bootstrapServers, type: string, label: Bootstrap Servers, default: "localhost:9092" }
+  - { name: clientId, type: string, label: Client ID, optional: true }
+  - { name: securityProtocol, type: string, label: Security Protocol, default: "PLAINTEXT", enum: [PLAINTEXT, SSL, SASL_PLAINTEXT, SASL_SSL] }
+  - { name: saslMechanism, type: string, label: SASL Mechanism, optional: true }
+  - { name: username, type: string, label: Username, optional: true }
+  - { name: password, type: password, label: Password, optional: true }

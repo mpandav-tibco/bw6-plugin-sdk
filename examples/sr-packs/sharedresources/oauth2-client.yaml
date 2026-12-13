@@ -1,0 +1,8 @@
+name: OAuth2Client
+displayName: OAuth2 Client
+fields:
+  - { name: tokenUrl, type: string, label: Token URL }
+  - { name: clientId, type: string, label: Client ID }
+  - { name: clientSecret, type: password, label: Client Secret }
+  - { name: scope, type: string, label: Scope, optional: true }
+  - { name: grantType, type: string, label: Grant Type, default: "client_credentials", enum: [client_credentials, password, refresh_token] }

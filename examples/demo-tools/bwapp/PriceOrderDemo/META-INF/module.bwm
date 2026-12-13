@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sca:composite xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:BW="http://xsd.tns.tibco.com/amf/models/sca/implementationtype/BW" xmlns:XMLSchema="http://www.w3.org/2001/XMLSchema" xmlns:compositeext="http://schemas.tibco.com/amx/3.0/compositeext" xmlns:sca="http://www.osoa.org/xmlns/sca/1.0" xmlns:scaext="http://xsd.tns.tibco.com/amf/models/sca/extensions" xmi:id="_234Z0PWWEfGB_qR51gR9qw" targetNamespace="http://tns.tibco.com/bw/composite/PriceOrderDemo" name="PriceOrderDemo" compositeext:version="1.0.0" compositeext:formatVersion="2">
+  <mcpStarterConfig xmi:id="_XDPuEPWXEfGeSpXygUgJTQ"/>
+  <sca:property xmi:id="_2_VFoPWWEfGB_qR51gR9qw" name="BW.DEPLOYMENTUNIT.TYPE" type="XMLSchema:string" scalable="true"/>
+  <sca:property xmi:id="_2_ZXEPWWEfGB_qR51gR9qw" name="BW.APPNODE.NAME" type="XMLSchema:string" scalable="true"/>
+  <sca:property xmi:id="_2_Z-IPWWEfGB_qR51gR9qw" name="BW.DEPLOYMENTUNIT.NAME" type="XMLSchema:string" scalable="true"/>
+  <sca:property xmi:id="_2_alMPWWEfGB_qR51gR9qw" name="BW.HOST.NAME" type="XMLSchema:string" scalable="true"/>
+  <sca:property xmi:id="_2_bMQPWWEfGB_qR51gR9qw" name="BW.DOMAIN.NAME" type="XMLSchema:string" scalable="true"/>
+  <sca:property xmi:id="_2_bzUPWWEfGB_qR51gR9qw" name="BW.DEPLOYMENTUNIT.VERSION" type="XMLSchema:string" scalable="true"/>
+  <sca:property xmi:id="_2_dBcPWWEfGB_qR51gR9qw" name="BW.APPSPACE.NAME" type="XMLSchema:string" scalable="true"/>
+  <sca:property xmi:id="_2_dogPWWEfGB_qR51gR9qw" name="BW.MODULE.VERSION" type="XMLSchema:string" scalable="true"/>
+  <sca:property xmi:id="_2_dogfWWEfGB_qR51gR9qw" name="BW.MODULE.NAME" type="XMLSchema:string" scalable="true"/>
+  <sca:component xmi:id="_2_FOAPWWEfGB_qR51gR9qw" name="ComponentMainProcess" compositeext:version="1.0.0.qualifier">
+    <scaext:implementation xsi:type="BW:BWComponentImplementation" xmi:id="_2_F1EPWWEfGB_qR51gR9qw" processName="priceorderdemo.MainProcess"/>
+  </sca:component>
+</sca:composite>

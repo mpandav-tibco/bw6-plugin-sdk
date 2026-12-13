@@ -1,0 +1,344 @@
+"""Render the palette template tree from a descriptor."""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+from pathlib import Path
+
+from .descriptor import Descriptor
+from .render_model import RenderModel, as_render_model
+from .schema import generate_activity_xsd
+
+PLACEHOLDER = re.compile(r"@@[A-Z0-9_]+@@")
+TEMPLATE_ROOT = Path(__file__).resolve().parent / "templates" / "palette"
+BINARY_EXT = {".png", ".gif", ".jpg", ".jpeg", ".jar", ".zip", ".class", ".ico"}
+
+
+def context_for(rm: RenderModel | Descriptor) -> dict[str, str]:
+    rm = as_render_model(rm)
+    descriptor = rm.descriptor
+    a = rm.activity
+    p = rm.palette
+    prop = a.property
+    ctx = {
+        "BASE_PACKAGE": p.package,
+        "BASE_PACKAGE_PATH": p.package.replace(".", "/"),
+        "PALETTE_NAME": p.name,
+        "PALETTE_LOWER": p.name.lower(),
+        "PALETTE_UPPER": p.name.upper(),
+        "PALETTE_DISPLAY_NAME": p.display_name,
+        "ACTIVITY_NAME": a.name,
+        "ACTIVITY_LOWER": a.name.lower(),
+        "ACTIVITY_UPPER": a.name.upper(),
+        "ACTIVITY_DESCRIPTION": a.description,
+        "NS_URI": p.namespace,
+        "VERSION": p.version,
+        "PROVIDER": p.provider,
+        "PROPERTY_NAME": prop.name,
+        "PROPERTY_NAME_CAMEL": prop.name[:1].upper() + prop.name[1:],
+        "PROPERTY_NAME_UPPER": prop.name.upper(),
+        "PROPERTY_LABEL": prop.label,
+        "PROPERTY_DEFAULT": prop.default,
+        "PROPERTY_TOOLTIP": prop.tooltip,
+        "ACTIVITY_KIND": a.kind,
+        "RUNTIME_CLASS_NAME": {
+            "sync": f"{a.name}SynchronousActivity",
+            "async": f"{a.name}AsynchronousActivity",
+            "starter": f"{a.name}EventSource",
+        }[a.kind],
+        "ACTIVITY_TYPE": "Starter" if a.kind == "starter" else "Standard",
+        "ACTIVITY_TYPE_ECORE": {"sync": "Synchronous", "async": "Asynchronous", "starter": "Process Starter"}.get(a.kind, "Synchronous"),
+        "EVENT_SOURCE_ATTRS": (
+            'isEventSource="true"\n            canCreateInstance="true"'
+            if a.kind == "starter"
+            else ""
+        ),
+        "HAS_INPUT": "false" if a.kind == "starter" else "true",
+        "HAS_OUTPUT": "true",
+        "ADVANCED_DEFAULTS": _advanced_defaults(a),
+        "ACTIVITY_LITERAL": _literal(a.name),
+        "PROPERTY_LITERAL": f"{_literal(a.name)}__{_literal(prop.name)}",
+    }
+    _resource_snippets(ctx, a)
+    from .generator_sections import section_code
+    general = section_code(rm, a.general_properties)
+    advanced = section_code(rm, a.advanced_properties)
+    ctx["GENERAL_QNAME_DECLS"] = general["qnames"]
+    ctx["GENERAL_FIELD_DECL"] = general["decl"]
+    ctx["GENERAL_FIELD_BIND"] = general["bind"]
+    ctx["GENERAL_FIELD_CREATE"] = general["create"]
+    ctx["ADVANCED_QNAME_DECLS"] = advanced["qnames"]
+    ctx["ADVANCED_FIELD_DECL"] = advanced["decl"]
+    ctx["ADVANCED_FIELD_BIND"] = advanced["bind"]
+    ctx["ADVANCED_FIELD_CREATE"] = advanced["create"]
+    return ctx
+
+
+def _resource_snippets(ctx: dict[str, str], a) -> None:
+    # compatibility defaults; per-section generation is primary
+    ctx.setdefault("FIELD_DECL", "")
+    ctx.setdefault("FIELD_BIND", "")
+    ctx.setdefault("FIELD_CREATE", "")
+    ctx.setdefault("RESOURCE_FIELD", "")
+
+
+def _literal(name: str) -> str:
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", name).upper()
+
+
+def _java_string(value: str) -> str:
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t") + '"'
+
+
+def _xml_escape(value: str) -> str:
+    return (value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace('"', "&quot;").replace("'", "&apos;"))
+
+
+def _properties_escape(value: str) -> str:
+    # Keep .properties values on one line and avoid accidental key/value breaks.
+    out = value.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+    out = out.replace("=", "\\=").replace(":", "\\:")
+    if out.startswith(" "):
+        out = "\\ " + out[1:]
+    return out
+
+
+def _advanced_defaults(a) -> str:
+    lines = [f"{p.name}={p.default}" for p in a.advanced_properties]
+    if not lines:
+        return "null"
+    return _java_string("\n".join(lines))
+
+
+
+
+
+
+def _escape_for_suffix(value: str, suffix: str) -> str:
+    if suffix == ".java":
+        # Java templates embed values inside string literals.
+        return value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+    if suffix in {".xml", ".ecore", ".genmodel", ".xsd", ".product", ".target"}:
+        return _xml_escape(value)
+    if suffix == ".mf":
+        # MANIFEST.MF is line-oriented; keep values single-line and safe.
+        return value.replace("\r", " ").replace("\n", " ")
+    if suffix == ".properties":
+        return _properties_escape(value)
+    return value
+
+
+_TEXT_KEYS = {
+    "PALETTE_DISPLAY_NAME", "ACTIVITY_DESCRIPTION", "PROVIDER",
+    "PROPERTY_LABEL", "PROPERTY_DEFAULT", "PROPERTY_TOOLTIP",
+}
+
+
+def _subst(text: str, ctx: dict[str, str], *, suffix: str = "") -> str:
+    def repl(m: re.Match[str]) -> str:
+        key = m.group(0)[2:-2]
+        if key not in ctx:
+            raise KeyError(f"unknown template placeholder {m.group(0)}")
+        value = ctx[key]
+        if key in _TEXT_KEYS:
+            value = _escape_for_suffix(value, suffix.lower())
+        return value
+
+    return PLACEHOLDER.sub(repl, text)
+
+
+def _java_literal(value: str) -> str:
+    return _java_string(value)
+
+def _subst_path(path: Path, ctx: dict[str, str]) -> Path:
+    return Path(*[_subst(part, ctx) for part in path.parts])
+
+
+def _package_of(java_file: Path, ctx: dict[str, str] | None = None) -> str | None:
+    try:
+        text = java_file.read_text(errors="ignore")
+    except OSError:
+        return None
+    if ctx:
+        text = _subst(text, ctx, suffix=".java")
+    m = re.search(r"^\s*package\s+([\w.]+)\s*;", text, re.MULTILINE)
+    return m.group(1) if m else None
+
+
+def _project_and_rel(rel: Path) -> tuple[str, Path]:
+    parts = rel.parts
+    for marker in ("plugins", "features"):
+        if marker in parts:
+            i = parts.index(marker)
+            return parts[i + 1], Path(*parts[i + 2 :])
+    raise ValueError(f"template path is not inside a plugins/features project: {rel}")
+
+
+def _generate_icons(out_dir: Path, ctx: dict[str, str]) -> None:
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except Exception:
+        return
+    color = (0, 112, 168, 255)
+    for path in out_dir.rglob("*.png"):
+        size = None
+        for s in (16, 32, 48):
+            if f"_{s}x{s}" in path.name:
+                size = s
+                break
+        if size is None:
+            continue
+        img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        draw.rounded_rectangle(
+            [0, 0, size - 1, size - 1], radius=max(2, size // 5), fill=color
+        )
+        letter = "D"
+        if ctx["ACTIVITY_LOWER"] in path.name:
+            letter = ctx["ACTIVITY_NAME"][:1].upper()
+        try:
+            font = ImageFont.truetype("Helvetica.ttc", max(8, int(size * 0.62)))
+        except Exception:
+            font = ImageFont.load_default()
+        box = draw.textbbox((0, 0), letter, font=font)
+        draw.text(
+            ((size - (box[2] - box[0])) / 2 - box[0], (size - (box[3] - box[1])) / 2 - box[1]),
+            letter,
+            fill=(255, 255, 255, 255),
+            font=font,
+        )
+        img.save(path)
+
+def _write_model_files(rm: RenderModel | Descriptor, out_dir: Path) -> None:
+    from .generator_model import write_model_files
+    return write_model_files(rm, out_dir)
+
+def _resource_runtime_ctx(rm: RenderModel | Descriptor) -> dict[str, str]:
+    from .generator_sections import resource_runtime_ctx
+    return resource_runtime_ctx(rm)
+
+
+def render(d: Descriptor | RenderModel, out_dir: str | Path, template_root: str | Path = TEMPLATE_ROOT) -> Path:
+    rm = as_render_model(d)
+    ctx = context_for(rm)
+    ctx.update(_resource_runtime_ctx(rm))
+    out_dir = Path(out_dir)
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+    out_dir.mkdir(parents=True)
+
+    template_root = Path(template_root)
+    staged: list[tuple[Path, Path]] = []
+
+    for dirpath, _dirnames, filenames in os.walk(template_root):
+        for name in filenames:
+            src = Path(dirpath) / name
+            rel = src.relative_to(template_root)
+            rendered_rel = _subst_path(rel, ctx)
+            project, inner = _project_and_rel(rendered_rel)
+            staged.append((src, out_dir / project / inner))
+
+    # Figure out the destination package for resources that live in a source folder
+    # by looking at a Java sibling in the same template directory.
+    for src, dest in staged:
+        if not src.exists():
+            continue
+        # Find the project root (the ancestor that is a direct child of out_dir).
+        rel_parts = dest.relative_to(out_dir).parts
+        project = rel_parts[0]
+        inner = Path(*rel_parts[1:])
+        project_dir = out_dir / project
+
+        parts = inner.parts
+        source_root = None
+        for candidate in ("src", "src-custom"):
+            if candidate in parts:
+                source_root = candidate
+                break
+
+        if source_root and src.suffix.lower() not in BINARY_EXT:
+            if src.suffix == ".java":
+                text = _subst(src.read_text(errors="surrogateescape"), ctx, suffix=src.suffix)
+                m = re.search(r"^\s*package\s+([\w.]+)\s*;", text, re.MULTILINE)
+                pkg = m.group(1) if m else ""
+                target = project_dir / source_root
+                if pkg:
+                    target = target.joinpath(*pkg.split("."))
+                target.mkdir(parents=True, exist_ok=True)
+                (target / dest.name).write_text(text, errors="surrogateescape")
+                continue
+
+            # Non-Java resource inside a source folder: use a Java sibling's package.
+            pkg = None
+            for sibling in sorted(src.parent.glob("*.java")):
+                pkg = _package_of(sibling, ctx)
+                if pkg:
+                    break
+            if pkg:
+                target = project_dir / source_root
+                target = target.joinpath(*pkg.split("."))
+                target.mkdir(parents=True, exist_ok=True)
+                data = src.read_bytes()
+                if src.suffix.lower() not in BINARY_EXT:
+                    data = _subst(data.decode("utf-8", errors="surrogateescape"), ctx, suffix=src.suffix).encode(
+                        "utf-8", errors="surrogateescape"
+                    )
+                (target / dest.name).write_bytes(data)
+                continue
+
+        project_dir.mkdir(parents=True, exist_ok=True)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if src.suffix.lower() in BINARY_EXT:
+            shutil.copyfile(src, dest)
+        else:
+            data = src.read_text(errors="surrogateescape")
+            dest.write_text(_subst(data, ctx, suffix=dest.suffix), errors="surrogateescape")
+
+    _generate_icons(out_dir, ctx)
+
+    # Runtime activity class comes from the variant for the activity kind.
+    variant_dir = TEMPLATE_ROOT.parent / "variants" / rm.activity.kind
+    if rm.activity.runtime_template:
+        variant_dir = Path(rm.activity.runtime_template)
+        if not variant_dir.is_absolute():
+            variant_dir = TEMPLATE_ROOT.parent / "variants" / variant_dir
+    runtime_pkg = f"{rm.palette.package}.palette.{rm.palette.name.lower()}.runtime"
+    runtime_project = out_dir / f"{rm.palette.package}.palette.{rm.palette.name.lower()}.runtime"
+    target_dir = runtime_project / "src"
+    target_dir = target_dir.joinpath(*runtime_pkg.split("."))
+    target_dir.mkdir(parents=True, exist_ok=True)
+    for src in sorted(variant_dir.glob("*.java")):
+        target = target_dir / _subst(src.name, ctx)
+        target.write_text(_subst(src.read_text(errors="surrogateescape"), ctx, suffix=src.suffix),
+                          errors="surrogateescape")
+
+    # Shared helpers used by every GraphQL activity template.
+    if rm.activity.runtime_template and rm.activity.runtime_template.startswith("graphql"):
+        common_dir = TEMPLATE_ROOT.parent / "variants" / "graphql-common"
+        for src in sorted(common_dir.glob("*.java")):
+            target = target_dir / _subst(src.name, ctx)
+            target.write_text(_subst(src.read_text(errors="surrogateescape"), ctx, suffix=src.suffix),
+                              errors="surrogateescape")
+
+        # The activity schema is generated from the descriptor, not templated.
+    if rm.activity.input or rm.activity.output or rm.activity.fault:
+        design = out_dir / f"{rm.palette.package}.palette.{rm.palette.name.lower()}.design"
+        schema_dir = design / "schema"
+        schema_dir.mkdir(parents=True, exist_ok=True)
+        (schema_dir / f"{rm.activity.name}Schema.xsd").write_text(
+            generate_activity_xsd(
+                rm.activity.name,
+                rm.palette.namespace,
+                rm.activity.input,
+                rm.activity.output,
+                rm.activity.fault,
+            )
+        )
+
+    # Regenerate ecore/genmodel for all declared properties (supports multiple properties).
+    _write_model_files(rm, out_dir)
+
+    return out_dir

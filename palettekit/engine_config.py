@@ -1,0 +1,661 @@
+"""Engine module."""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import zipfile
+from pathlib import Path
+
+from . import manifest as manifestlib
+from .engine_control import eprint
+from .engine_discovery import (collect_module_dirs, discover_osgi_framework,
+                               _is_java_project, _module_property)
+
+
+def get_target_platform(tibco_home: Path, bw_home: str):
+    """Mirrors ConfigFileGenerator.getTargetPlatform() exactly."""
+    bw_home_str = str(tibco_home) + os.sep + bw_home.lstrip('/')
+    bw_home_path = Path(bw_home_str)
+    platform_dirs = [
+        "system/hotfix/lib/common",
+        "system/lib/common",
+        "system/hotfix/palettes",
+        "system/palettes",
+        "system/hotfix/shared",
+        "system/shared",
+        "config/drivers/shells/jdbc.oracle.runtime/hotfix/runtime/plugins",
+        "config/drivers/shells/jdbc.oracle.runtime/runtime/plugins",
+        "config/drivers/shells/jdbc.mysql.runtime/hotfix/runtime/plugins",
+        "config/drivers/shells/jdbc.mysql.runtime/runtime/plugins",
+        "config/drivers/shells/jdbc.mariadb.runtime/hotfix/runtime/plugins",
+        "config/drivers/shells/jdbc.mariadb.runtime/runtime/plugins",
+        "config/drivers/shells/jdbc.db2.runtime/hotfix/runtime/plugins",
+        "config/drivers/shells/jdbc.db2.runtime/runtime/plugins",
+    ]
+
+    result = []
+    # plugin palettes
+    if 'bwce' in bw_home.lower():
+        plugin_palettes = tibco_home / 'bwce' / 'palettes'
+    else:
+        plugin_palettes = tibco_home / 'bw' / 'palettes'
+    if plugin_palettes.exists() and plugin_palettes.is_dir():
+        for plugin_dir in _get_plugin_platform_dirs(plugin_palettes):
+            plugins = plugin_dir / 'plugins'
+            if plugins.exists():
+                result.append(plugins)
+
+    for rel in platform_dirs:
+        f = bw_home_path / rel
+        if f.exists():
+            result.append(f)
+    return result
+
+def _get_plugin_platform_dirs(palettes_path: Path):
+    # mirrors getPluginPlatformDir: find dirs ending with "runtime"
+    result = []
+    try:
+        for p in palettes_path.rglob('*'):
+            if p.is_dir() and p.name == 'runtime':
+                result.append(p)
+    except Exception:
+        pass
+    return result
+
+def _has_db_jar(lib_folder: Path) -> bool:
+    try:
+        for child in lib_folder.iterdir():
+            if child.is_file() and child.name.endswith('.jar'):
+                return True
+            if child.is_dir() and _has_db_jar(child):
+                return True
+    except Exception:
+        return False
+    return False
+
+def _start_values_map():
+    # mirrors ConfigFileGenerator.getStartValuesMap()
+    return {
+        "com.tibco.tpcl.javax.system.exports": "",
+        "com.tibco.bw.extensions.logback": "",
+        "com.tibco.bw.thor.equinox.env": "",
+        "com.tibco.neo.eclipse.support.osgi": "@3:start",
+        "org.eclipse.osgi.compatibility.state": "",
+        "com.tibco.bw.thor.runtime.tools": "@2:start",
+        "com.tibco.tpcl.javax.osgi.factories": "@1:start",
+        "org.eclipse.equinox.common": "@2:start",
+        "com.tibco.tpcl.javax.system.exports.sun": "",
+        "org.eclipse.equinox.console.jaas.fragment": "",
+    }
+
+def _get_start_value(key: str) -> str:
+    m = _start_values_map()
+    return m[key] if key in m else "@start"
+
+def _add_reference(builder: list, file: Path, key: str):
+    # mirrors addReference() using Path.removeTrailingSeparator semantics
+    p = str(file.resolve()).rstrip('/')
+    builder.append("reference:")
+    builder.append("file:")
+    builder.append(p)
+    builder.append(_get_start_value(key))
+
+def add_plugins_from_dir(target: Path, builder: list, bundle_names: list):
+    """Mirrors ConfigFileGenerator.addPluginsFromDir()."""
+    try:
+        files = sorted(target.iterdir())
+    except Exception:
+        return
+    for f in files:
+        if 'DS_Store' in f.name:
+            continue
+        # skip driver lib folders with no db jar (datadirect exempt)
+        lib_folder = f / 'lib'
+        if lib_folder.exists():
+            lib_abs = str(lib_folder)
+            if 'com.tibco.bw.jdbc.datasourcefactory.datadirect' not in lib_abs:
+                if lib_folder.is_dir() and not _has_db_jar(lib_folder):
+                    continue
+
+        split = f.name.split('_')
+        base = split[0]
+        is_bundle_to_start = False
+        if not bundle_names:
+            bundle_names.append(base)
+            is_bundle_to_start = True
+        else:
+            found = False
+            for bn in bundle_names:
+                if bn is not None and bn == base:
+                    is_bundle_to_start = False
+                    found = True
+                    break
+            if not found:
+                is_bundle_to_start = True
+        if is_bundle_to_start and base not in bundle_names:
+            bundle_names.append(base)
+        # The Java code has a slightly quirky structure: it adds to list when first or when not found,
+        # then checks isBundleToStart to emit. Replicate effect: emit when is_bundle_to_start.
+        if is_bundle_to_start:
+            if len(builder) > 0:
+                builder.append(",")
+            _add_reference(builder, f, base)
+
+def _add_palette_link_bundles(tibco_home: Path, bw_home: str, builder: list, bundle_names: list):
+    # Spec 3.3: include installed palette runtime bundles from ext/palettes/*.link
+    bw = Path(str(tibco_home) + os.sep + bw_home.lstrip('/'))
+    links = bw / 'ext' / 'palettes'
+    if not links.is_dir():
+        return 0
+    added = 0
+    for link in sorted(links.glob('*.link')):
+        try:
+            props = {}
+            for line in link.read_text().splitlines():
+                if '=' in line:
+                    k, v = line.split('=', 1)
+                    props[k.strip()] = v.strip()
+            location = Path(props.get('location', '').replace('file:', ''))
+            plugins = location / 'runtime' / 'plugins'
+            if plugins.is_dir():
+                before = len(bundle_names)
+                add_plugins_from_dir(plugins, builder, bundle_names)
+                added += len(bundle_names) - before
+        except Exception:
+            pass
+    return added
+
+def ensure_emf_bootstrap_bundle(config_dir: Path, tibco_home: Path, bw_home: str) -> Path | None:
+    """Build a small bootstrap bundle that registers EMF generated packages into the
+    OSGiEnabledPackageRegistry singleton fallback. Fixes headless deserialization where
+    the deploy thread has no bundle thread-local set (WSL/graphql package-not-found NPE)."""
+    src_dir = config_dir / "_bootstrap_src" / "com" / "palettekit" / "engine" / "bootstrap"
+    src_dir.mkdir(parents=True, exist_ok=True)
+    java_src = r"""
+package com.palettekit.engine.bootstrap;
+import org.osgi.framework.*;
+import org.eclipse.emf.ecore.*;
+import java.util.*;
+import java.lang.reflect.*;
+import java.io.*;
+import javax.xml.parsers.*;
+import org.w3c.dom.*;
+
+public class Activator implements BundleActivator, SynchronousBundleListener {
+  private BundleContext ctx;
+  private Object singleton;
+  private Map singletonMap;
+
+  public void start(BundleContext ctx) throws Exception {
+    this.ctx = ctx;
+    try {
+      Class reg = Class.forName("com.tibco.tpcl.org.eclipse.emf.OSGiEnabledPackageRegistry");
+      // wire service lookup context if needed
+      try {
+        Object mgr = null;
+        ServiceReference[] refs = ctx.getServiceReferences("com.tibco.neo.component.osgi.OSGiEMFPackageRegistryManager", null);
+        if (refs != null && refs.length > 0) mgr = ctx.getService(refs[0]);
+        if (mgr == null) {
+          try {
+            Class mgrClass = Class.forName("com.tibco.neo.component.osgi.OSGiEMFPackageRegistryManager");
+            ServiceReference ref = ctx.getServiceReference(mgrClass);
+            if (ref != null) mgr = ctx.getService(ref);
+          } catch (Throwable t) {}
+        }
+        if (mgr != null) {
+          Method setSvc = reg.getMethod("setServiceLookupContext", new Class[]{Object.class, Class.class});
+          setSvc.invoke(null, new Object[]{mgr, Bundle.class});
+        }
+      } catch (Throwable t) {
+        System.out.println("[palettekit-bootstrap] service wiring: " + t);
+      }
+
+      Field sf = reg.getDeclaredField("singletonRegistry");
+      sf.setAccessible(true);
+      singleton = sf.get(null);
+      singletonMap = (Map) singleton;
+
+      int total = 0;
+      Bundle[] bundles = ctx.getBundles();
+      for (int i = 0; i < bundles.length; i++) {
+        total += registerBundle(bundles[i]);
+      }
+      System.out.println("[palettekit-bootstrap] EMF singleton registry seeded: " + total + " packages from " + bundles.length + " bundles");
+
+      // Also inject into per-bundle full registries (module thread-local uses these)
+      try {
+        Object mgr = null;
+        ServiceReference[] refs2 = ctx.getServiceReferences("com.tibco.neo.component.osgi.OSGiEMFPackageRegistryManager", null);
+        if (refs2 != null && refs2.length > 0) mgr = ctx.getService(refs2[0]);
+        if (mgr == null) {
+          try { Class mgrClass = Class.forName("com.tibco.neo.component.osgi.OSGiEMFPackageRegistryManager");
+            ServiceReference ref2 = ctx.getServiceReference(mgrClass);
+            if (ref2 != null) mgr = ctx.getService(ref2);
+          } catch (Throwable t) {}
+        }
+        if (mgr != null) {
+          Field ff = mgr.getClass().getDeclaredField("bundleFullPackageRegistryMap");
+          ff.setAccessible(true);
+          Map fullMap = (Map) ff.get(mgr);
+          synchronized (fullMap) {
+            for (Object v : fullMap.values()) {
+              if (v instanceof Map) {
+                Map breg = (Map) v;
+                for (Object e : singletonMap.entrySet()) {
+                  Map.Entry me = (Map.Entry) e;
+                  if (!breg.containsKey(me.getKey())) breg.put(me.getKey(), me.getValue());
+                }
+              }
+            }
+          }
+          System.out.println("[palettekit-bootstrap] injected packages into " + fullMap.size() + " per-bundle registries");
+        } else {
+          System.out.println("[palettekit-bootstrap] no OSGiEMFPackageRegistryManager service found for per-bundle injection");
+        }
+      } catch (Throwable t) {
+        System.out.println("[palettekit-bootstrap] per-bundle inject: " + t);
+      }
+
+      ctx.addBundleListener(this);
+    } catch (Throwable t) {
+      System.out.println("[palettekit-bootstrap] ERROR: " + t);
+      t.printStackTrace(System.out);
+    }
+  }
+
+  public void stop(BundleContext ctx) throws Exception {
+    try { ctx.removeBundleListener(this); } catch (Throwable t) {}
+  }
+
+  public synchronized void bundleChanged(BundleEvent ev) {
+    if (ev.getType() == BundleEvent.RESOLVED || ev.getType() == BundleEvent.STARTED) {
+      try { registerBundle(ev.getBundle()); injectIntoPerBundleRegistries(); } catch (Throwable t) {}
+    }
+  }
+
+  private void injectIntoPerBundleRegistries() {
+    try {
+      Object mgr = null;
+      ServiceReference[] refs2 = ctx.getServiceReferences("com.tibco.neo.component.osgi.OSGiEMFPackageRegistryManager", null);
+      if (refs2 != null && refs2.length > 0) mgr = ctx.getService(refs2[0]);
+      if (mgr == null) return;
+      Field ff = mgr.getClass().getDeclaredField("bundleFullPackageRegistryMap");
+      ff.setAccessible(true);
+      Map fullMap = (Map) ff.get(mgr);
+      synchronized (fullMap) {
+        for (Object v : fullMap.values()) {
+          if (v instanceof Map) {
+            Map reg = (Map) v;
+            for (Object e : singletonMap.entrySet()) {
+              Map.Entry me = (Map.Entry) e;
+              if (!reg.containsKey(me.getKey())) reg.put(me.getKey(), me.getValue());
+            }
+          }
+        }
+      }
+    } catch (Throwable t) {}
+  }
+
+  private int registerBundle(final Bundle b) {
+    try {
+      // avoid touching ourself
+      java.net.URL url = b.getEntry("plugin.xml");
+      if (url == null) return 0;
+      InputStream in = url.openStream();
+      byte[] bytes = readAll(in);
+      in.close();
+      String xml = new String(bytes, "UTF-8");
+      if (xml.indexOf("generated_package") < 0) return 0;
+      DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+      dbf.setNamespaceAware(false);
+      // disable DTD/network
+      try { dbf.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false); } catch (Throwable t) {}
+      try { dbf.setFeature("http://xml.org/sax/features/external-general-entities", false); } catch (Throwable t) {}
+      try { dbf.setFeature("http://xml.org/sax/features/external-parameter-entities", false); } catch (Throwable t) {}
+      Document doc = dbf.newDocumentBuilder().parse(new ByteArrayInputStream(bytes));
+      NodeList exts = doc.getElementsByTagName("extension");
+      int added = 0;
+      for (int i = 0; i < exts.getLength(); i++) {
+        Element ext = (Element) exts.item(i);
+        String point = ext.getAttribute("point");
+        if (!"org.eclipse.emf.ecore.generated_package".equals(point)) continue;
+        NodeList pkgs = ext.getElementsByTagName("package");
+        for (int j = 0; j < pkgs.getLength(); j++) {
+          Element p = (Element) pkgs.item(j);
+          final String uri = p.getAttribute("uri");
+          final String className = p.getAttribute("class");
+          if (uri == null || uri.length() == 0 || className == null || className.length() == 0) continue;
+          if (singletonMap.containsKey(uri)) continue;
+          // register lazy descriptor - do NOT eagerly initialize package
+          EPackage.Descriptor desc = new EPackage.Descriptor() {
+            public EFactory getEFactory() {
+              EPackage pkg = getEPackage();
+              return pkg == null ? null : pkg.getEFactoryInstance();
+            }
+            public EPackage getEPackage() {
+              try {
+                Class c = b.loadClass(className);
+                Field f = c.getField("eINSTANCE");
+                return (EPackage) f.get(null);
+              } catch (Throwable t) {
+                System.out.println("[palettekit-bootstrap] failed to load EPackage " + uri + " -> " + className + ": " + t);
+                return null;
+              }
+            }
+          };
+          singletonMap.put(uri, desc);
+          added++;
+          // alias base URI (e.g. .../palette/graphql/Query -> .../palette/graphql) for BWP configs that use base ns
+          int slash = uri.lastIndexOf('/');
+          if (slash > "http://".length()) {
+            String base = uri.substring(0, slash);
+            if (!singletonMap.containsKey(base) || uri.endsWith("/Query")) {
+              boolean wasNew = !singletonMap.containsKey(base);
+              singletonMap.put(base, desc);
+              if (wasNew) added++;
+            }
+          }
+        }
+      }
+      return added;
+    } catch (Throwable t) {
+      return 0;
+    }
+  }
+
+  private static byte[] readAll(InputStream in) throws IOException {
+    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+    byte[] buf = new byte[8192];
+    int n;
+    while ((n = in.read(buf)) >= 0) bos.write(buf, 0, n);
+    return bos.toByteArray();
+  }
+}
+"""
+    (src_dir / "Activator.java").write_text(java_src, encoding="utf-8")
+
+    # compile
+    bw = Path(str(tibco_home) + os.sep + bw_home.lstrip('/'))
+    osgi_jar = None
+    for p in sorted((bw / "system" / "lib" / "common").glob("org.eclipse.osgi_*.jar")):
+        osgi_jar = p
+    emf_jars = list((bw / "system" / "shared").glob("com.tibco.tpcl.org.eclipse.emf_*/org.eclipse.emf.ecore_*.jar"))
+    emf_common = list((bw / "system" / "shared").glob("com.tibco.tpcl.org.eclipse.emf_*/org.eclipse.emf.common_*.jar"))
+    cp_parts = [str(p) for p in ([osgi_jar] if osgi_jar else []) + emf_jars + emf_common]
+    if not osgi_jar or not emf_jars:
+        eprint("[palettekit] WARN: cannot build EMF bootstrap bundle (missing osgi/emf jars)")
+        return None
+    classes_dir = config_dir / "_bootstrap_classes"
+    classes_dir.mkdir(parents=True, exist_ok=True)
+    javac = "javac"
+    cmd = [javac, "-source", "1.8", "-target", "1.8", "-classpath", os.pathsep.join(cp_parts),
+           "-d", str(classes_dir), str(src_dir / "Activator.java")]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        # retry without -source/-target 1.8 (newer javac)
+        cmd2 = [javac, "-classpath", os.pathsep.join(cp_parts), "-d", str(classes_dir), str(src_dir / "Activator.java")]
+        r = subprocess.run(cmd2, capture_output=True, text=True)
+        if r.returncode != 0:
+            eprint("[palettekit] WARN: EMF bootstrap compile failed: " + (r.stderr or r.stdout)[-800:])
+            return None
+
+    manifest = config_dir / "_bootstrap_MANIFEST.MF"
+    manifest.write_text(
+        "Manifest-Version: 1.0\n"
+        "Bundle-ManifestVersion: 2\n"
+        "Bundle-Name: PaletteKit Engine EMF Bootstrap\n"
+        "Bundle-SymbolicName: com.palettekit.engine.bootstrap\n"
+        "Bundle-Version: 1.0.0.qualifier\n"
+        "Bundle-Activator: com.palettekit.engine.bootstrap.Activator\n"
+        "Bundle-RequiredExecutionEnvironment: JavaSE-1.8\n"
+        "Import-Package: org.osgi.framework;version=\"1.3.0\",org.eclipse.emf.ecore,org.eclipse.emf.ecore.impl,org.eclipse.emf.common.util,javax.xml.parsers,org.w3c.dom\n"
+        "DynamicImport-Package: *\n"
+        "\n", encoding="utf-8")
+    jar_path = config_dir / "com.palettekit.engine.bootstrap_1.0.0.jar"
+    jar_cmd = ["jar", "cfm", str(jar_path), str(manifest), "-C", str(classes_dir), "."]
+    r = subprocess.run(jar_cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        eprint("[palettekit] WARN: EMF bootstrap jar failed: " + (r.stderr or r.stdout)[-400:])
+        return None
+    # cleanup src/classes
+    import shutil
+    shutil.rmtree(config_dir / "_bootstrap_src", ignore_errors=True)
+    shutil.rmtree(config_dir / "_bootstrap_classes", ignore_errors=True)
+    try: manifest.unlink()
+    except Exception: pass
+    return jar_path
+
+def generate_config(config_dir: Path, tibco_home: Path, bw_home: str, module_dirs: list[str], session_projects: list[Path] | None = None):
+    """Mirrors ConfigFileGenerator.generateConfig().
+
+    session_projects: optional list of all project dirs in the reactor/session (bwmodule+bwear+others);
+                      used to include module dirs and dev.properties like the plugin does.
+    module_dirs: module dirs passed explicitly (--module-dir). Also included.
+    """
+    config_dir.mkdir(parents=True, exist_ok=True)
+
+    config_ini = config_dir / "config.ini"
+    bw_home_str = str(tibco_home) + os.sep + bw_home.lstrip('/')
+
+    builder = []  # list of string fragments
+    bundle_names = []
+
+    # 1) target platform bundles (same order as plugin)
+    targets = get_target_platform(tibco_home, bw_home)
+    for target in targets:
+        add_plugins_from_dir(target, builder, bundle_names)
+
+    # 1b) installed palette bundles (spec 3.3)
+    _add_palette_link_bundles(tibco_home, bw_home, builder, bundle_names)
+
+    # 1c) EMF bootstrap (fixes headless WSDL/GraphQL package-registry issue)
+    boot = ensure_emf_bootstrap_bundle(config_dir, tibco_home, bw_home)
+    if boot:
+        builder.append(",reference:file:" + boot.resolve().as_posix() + "@4:start")
+        bundle_names.append("com.palettekit.engine.bootstrap")
+
+    # 2) collect module projects (bwmodule/bwear analogue: we treat provided dirs as modules)
+    # The plugin inspects session projects for packaging bwmodule/bwear and also resolves deps.
+    # Here we include explicitly provided module dirs; for full automation callers pass all session projects.
+    all_projects = []
+    seen = set()
+    for p in (session_projects or []):
+        pp = Path(p).resolve()
+        if pp not in seen:
+            seen.add(pp); all_projects.append(pp)
+    for p in collect_module_dirs(module_dirs):
+        if p not in seen:
+            seen.add(p); all_projects.append(p)
+
+    required_dev_properties_projects = []
+
+    # 3) add dependencies from module projects (best-effort: look for lib/*.jar and .jar deps)
+    # The real plugin resolves Maven deps. Without Maven we do a practical equivalent:
+    # - include jars under the module's lib/ folder
+    # - include any referenced jars in .classpath (common in BW projects)
+    for project in all_projects:
+        if _is_java_project(project):
+            required_dev_properties_projects.append(project)
+        # include lib jars
+        lib = project / 'lib'
+        if lib.is_dir():
+            for jar in sorted(lib.glob('*.jar')):
+                name = jar.name.split('_')[0]
+                if name in ('com.tibco.bw.palette.shared', 'com.tibco.xml.cxf.common') or name.startswith('tempbw'):
+                    continue
+                if len(builder) > 0:
+                    builder.append(',')
+                _add_reference(builder, jar, name)
+
+    # 4) add module project dirs themselves as references
+    for project in all_projects:
+        if len(builder) > 0:
+            builder.append(',')
+        _add_reference(builder, project, project.name)
+
+    # 5) write config.ini
+    osgi_bundles = ''.join(builder)
+    framework = discover_osgi_framework(tibco_home, bw_home)
+    framework_ref = f"file:{framework.as_posix()}" if framework else f"file:{bw_home_str}/system/lib/common/org.eclipse.osgi_3.18.600.v20231110-1900.jar"
+
+    props = {
+        "osgi.bundles": osgi_bundles,
+        "osgi.bundles.defaultStartLevel": "5",
+        "osgi.install.area": f"file:{(Path(bw_home_str) / 'system/hotfix/lib/common').as_posix()}",
+        "osgi.framework": framework_ref,
+        "osgi.configuration.cascaded": "false",
+    }
+    lines = ["# Generated config (bwtestctl - mirrors ConfigFileGenerator)", ""]
+    for k, v in props.items():
+        val = str(v).replace("\\", "\\\\")
+        lines.append(f"{k}={val}")
+    config_ini.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    # 6) dev.properties
+    dev = config_dir / "dev.properties"
+    dlines = ["# dev properties (palettekit - mirrors ConfigFileGenerator)", "@ignoredot@=true"]
+    # include java projects and (best-effort) any module that looks like it needs dev props
+    dev_projects = list(required_dev_properties_projects)
+    # also include modules that have target/classes or bin (common BW java modules)
+    for project in all_projects:
+        if project not in dev_projects:
+            if (project / 'target' / 'classes').exists() or (project / 'bin').exists():
+                dev_projects.append(project)
+    for req in dev_projects:
+        bundle_classpath = _read_bundle_classpath(req)
+        path_string = ""
+        if bundle_classpath:
+            for entry in bundle_classpath.split(','):
+                entry = entry.strip()
+                if entry and entry != '.':
+                    path_string += ',' + entry
+        path_string = 'bin,target/classes' + path_string
+        name = _read_manifest_symbolic_name(req)
+        dlines.append(f"{name}={path_string}")
+    dev.write_text("\n".join(dlines) + "\n", encoding="utf-8")
+
+    return config_ini, dev, {
+        'target_platform_dirs': [str(p) for p in targets],
+        'bundle_count': osgi_bundles.count('reference:'),
+        'module_count': len(all_projects),
+        'dev_projects': [p.name for p in dev_projects],
+    }
+
+def _extend_base_config(base_config: Path, config_dir: Path, app_projects: list[Path], tibco_home: Path, bw_home: str):
+    """Extend an existing Studio/AppNode config.ini with palette bundles + app projects."""
+    config_dir.mkdir(parents=True, exist_ok=True)
+    lines = base_config.read_text().splitlines()
+    base = next((l.split('=', 1)[1] for l in lines if l.startswith('osgi.bundles=')), '')
+    existing = []
+    for entry in base.split(','):
+        if not entry:
+            continue
+        existing.append(entry)
+    # keep existing entries, but remove ones that point to workspace app projects we are replacing
+    kept = []
+    for entry in existing:
+        raw = entry.split('@')[0].replace('reference:file:', '')
+        # drop workspace app project refs if we are supplying apps
+        if app_projects:
+            p = Path(raw)
+            if any(p.resolve() == ap.resolve() for ap in app_projects):
+                continue
+        kept.append(entry)
+    names = {_name_from_reference(e) for e in kept}
+
+    # add palette bundles from links
+    bw = Path(str(tibco_home) + os.sep + bw_home.lstrip('/'))
+    links = bw / 'ext' / 'palettes'
+    palette_added = 0
+    if links.is_dir():
+        for link in sorted(links.glob('*.link')):
+            props = {}
+            for line in link.read_text().splitlines():
+                if '=' in line:
+                    k, v = line.split('=', 1)
+                    props[k.strip()] = v.strip()
+            location = Path(props.get('location', '').replace('file:', ''))
+            plugins = location / 'runtime' / 'plugins'
+            if plugins.is_dir():
+                for item in sorted(plugins.iterdir()):
+                    if item.name.startswith('.'):
+                        continue
+                    name = _bundle_name_for_path(item)
+                    if name in names:
+                        continue
+                    names.add(name)
+                    kept.append(_ref_for_path(item))
+                    palette_added += 1
+
+    # add the EMF bootstrap bundle (same as the scan path)
+    boot = ensure_emf_bootstrap_bundle(config_dir, tibco_home, bw_home)
+    if boot and "com.palettekit.engine.bootstrap" not in names:
+        names.add("com.palettekit.engine.bootstrap")
+        kept.append("reference:file:" + boot.resolve().as_posix() + "@4:start")
+
+    # add app projects
+    for p in app_projects:
+        name = _manifest_name(p)
+        if name in names:
+            continue
+        names.add(name)
+        kept.append('reference:file:' + p.resolve().as_posix() + _get_start_value(name))
+
+    ini = ('osgi.bundles=' + ','.join(kept) + '\n' +
+           '\n'.join(l for l in lines if not l.startswith('osgi.bundles=')) + '\n')
+    (config_dir / 'config.ini').write_text(ini)
+
+    dev_lines = ['@ignoredot@=true']
+    for p in app_projects:
+        dev_lines.append(f"{_manifest_name(p)}={p.resolve().as_posix()}")
+    (config_dir / 'dev.properties').write_text('\n'.join(dev_lines) + '\n')
+    return config_dir / 'config.ini', config_dir / 'dev.properties', {'palette_added': palette_added, 'bundles': len(kept)}
+
+def _bundle_name_for_path(path: Path) -> str:
+    return manifestlib.symbolic_name(path) or path.name.split('_')[0]
+
+def _ref_for_path(path: Path) -> str:
+    name = _bundle_name_for_path(path)
+    return 'reference:file:' + path.resolve().as_posix() + _get_start_value(name)
+
+def _name_from_reference(entry: str) -> str:
+    raw = entry.split('@')[0].replace('reference:file:', '')
+    return _bundle_name_for_path(Path(raw))
+
+
+_read_manifest = manifestlib.headers
+_merge_header = manifestlib.merge
+_fold_header = manifestlib.fold
+
+def stage_app_projects(app_projects, target_root: Path):
+    """Copy BW app projects and add WSDL/core-model wiring for headless BPEL init."""
+    target_root.mkdir(parents=True, exist_ok=True)
+    staged = []
+    for project in app_projects:
+        target = target_root / project.name
+        if target.exists():
+            shutil.rmtree(target)
+        shutil.copytree(project, target)
+        manifest = target / 'META-INF' / 'MANIFEST.MF'
+        if manifest.is_file():
+            headers = _read_manifest(manifest)
+            if any(h[0].lower() == 'tibco-bw-applicationmodule' for h in headers):
+                _merge_header(headers, 'Import-Package', 'org.eclipse.wst.wsdl')
+                _merge_header(headers, 'Require-Bundle', 'com.tibco.bw.core.model')
+                manifest.write_text('\n'.join(_fold_header(n, v) for n, v in headers) + '\n')
+        staged.append(target)
+    return staged
+
+def _read_manifest_symbolic_name(project_dir: Path) -> str:
+    return manifestlib.symbolic_name(project_dir) or project_dir.name
+
+def _read_bundle_classpath(project_dir: Path):
+    return manifestlib.get(manifestlib.headers(project_dir), 'Bundle-ClassPath')
+
+def _manifest_name(project_dir: Path) -> str:
+    return manifestlib.symbolic_name(project_dir) or project_dir.name
+

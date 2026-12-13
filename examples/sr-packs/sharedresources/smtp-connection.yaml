@@ -1,0 +1,8 @@
+name: SMTPConnection
+displayName: SMTP Connection
+fields:
+  - { name: host, type: string, label: Host, default: "localhost" }
+  - { name: port, type: int, label: Port, default: "587" }
+  - { name: username, type: string, label: Username, optional: true }
+  - { name: password, type: password, label: Password, optional: true }
+  - { name: startTls, type: boolean, label: STARTTLS, default: "true" }

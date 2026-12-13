@@ -1,0 +1,46 @@
+# Demo: multiple shared resources in one palette (client + listener)
+palette:
+  name: MessagingDemo
+  displayName: Messaging Demo
+  package: com.example.bw.messaging
+  namespace: http://ns.example.com/bw/messaging
+  version: 1.0.0
+  provider: Example
+
+sharedResources:
+  - name: ClientConnection
+    displayName: Client Connection
+    fields:
+      - { name: host, type: string, label: Host, default: localhost, section: Connection }
+      - { name: port, type: int, label: Port, default: "5672", section: Connection }
+      - { name: username, type: string, label: Username, default: "", optional: true, section: Authentication }
+      - { name: password, type: password, label: Password, default: "", optional: true, section: Authentication }
+
+  - name: ListenerConnection
+    displayName: Listener Connection
+    fields:
+      - { name: host, type: string, label: Host, default: 0.0.0.0, section: Connection }
+      - { name: port, type: int, label: Port, default: "8080", section: Connection }
+      - { name: useSsl, type: boolean, label: Use SSL, default: "false", section: SSL/TLS }
+      - { name: sslClient, type: string, label: SSL Client, optional: true, section: SSL/TLS, resourceType: "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/sslclient}SSLClientConfiguration", visibleWhen: { field: useSsl, equals: "true" } }
+
+activities:
+  - name: SendMessage
+    kind: sync
+    resource: ClientConnection
+    properties:
+      - { name: clientConnection, label: Client Connection, moduleProperty: true }
+      - { name: destination, label: Destination, default: "" }
+    input:
+      - { name: payload, type: string }
+    output:
+      - { name: status, type: string }
+
+  - name: ReceiveMessage
+    kind: starter
+    resource: ListenerConnection
+    properties:
+      - { name: listenerConnection, label: Listener Connection, moduleProperty: true }
+      - { name: destination, label: Destination, default: "" }
+    output:
+      - { name: payload, type: string }

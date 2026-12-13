@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="@@PALETTE_LOWER@@" nsURI="@@NS_URI@@" nsPrefix="@@PALETTE_LOWER@@">
+  <eClassifiers xsi:type="ecore:EClass" name="@@ACTIVITY_NAME@@">
+    <eAnnotations source="dkactivityconfig">
+      <details key="activitytype" value="@@ACTIVITY_TYPE_ECORE@@"/>
+      <details key="schemaType" value="XSD Editor"/>
+      <details key="schemaFile" value="@@ACTIVITY_NAME@@Schema.xsd"/>
+      <details key="inputelementname" value="@@ACTIVITY_NAME@@Input"/>
+      <details key="outputelementname" value="@@ACTIVITY_NAME@@Output"/>
+      <details key="faultelementname" value="@@ACTIVITY_NAME@@Fault"/>
+      <details key="helpdocuuid" value="49c77885-49cb-400b-8456-55dfbad697b7"/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="@@PROPERTY_NAME_CAMEL@@" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="dkcontrolconfig">
+        <details key="sectionName" value="General"/>
+        <details key="isRequired" value="false"/>
+        <details key="label" value="@@PROPERTY_LABEL@@"/>
+        <details key="isModelProperty" value="true"/>
+        <details key="control" value="Text"/>
+        <details key="value" value="@@PROPERTY_DEFAULT@@"/>
+        <details key="tooltip" value="@@PROPERTY_TOOLTIP@@"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="AdvancedConfig" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="OutputElementQName"
+        eType="ecore:EDataType platform:/plugin/org.eclipse.emf.ecore/model/XMLType.ecore#//QName"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="InputElementQName"
+        eType="ecore:EDataType platform:/plugin/org.eclipse.emf.ecore/model/XMLType.ecore#//QName"/>
+  </eClassifiers>
+</ecore:EPackage>

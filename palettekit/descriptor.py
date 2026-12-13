@@ -1,0 +1,409 @@
+"""Descriptor model for palette.yaml (SDK mode)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+import re
+
+import yaml
+
+ACTIVITY_KINDS = {"starter", "sync", "async"}
+SCHEMA_MODES = {"inline", "dynamic"}
+PROPERTY_TABS = {"general", "advanced"}
+FIELD_TYPES = {
+    "string", "password", "int", "integer", "long", "short", "boolean", "bool",
+    "decimal", "double", "float", "date", "datetime", "time", "anyuri",
+    "object", "array", "file",
+}
+
+_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_SEGMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$")
+
+
+@dataclass
+class VisibilityRule:
+    field: str
+    equals: str | None = None
+    not_equals: str | None = None
+    in_values: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Property:
+    name: str
+    label: str
+    type: str = "string"
+    default: str = ""
+    tooltip: str = ""
+    tab: str = "general"          # general | advanced
+    module_property: bool = True  # allow BW module property substitution
+    resource: str | None = None   # shared resource name for resourceRef properties
+    resource_type: str | None = None  # external BW SR QName, e.g. {http://...}TypeName
+    control: str | None = None    # text|password|combo|checkbox|radio (auto when None)
+    enum: list[str] = field(default_factory=list)  # options for combo/radio
+    visible_when: VisibilityRule | None = None
+
+
+@dataclass
+class Field:
+    name: str
+    type: str = "string"
+    optional: bool = False
+    fields: list["Field"] = field(default_factory=list)
+    item_name: str | None = None
+    item_type: str = "string"
+    enum: list[str] = field(default_factory=list)
+    module_property: bool = True
+    default: str = ""
+    label: str = ""
+    tooltip: str = ""
+    section: str = "General"      # SR UI section/group name
+    control: str | None = None    # text|password|combo|checkbox|radio|spinner (auto when None)
+    resource_type: str | None = None  # external BW SR QName for SR reference fields
+    visible_when: VisibilityRule | None = None
+
+
+@dataclass
+class Activity:
+    name: str
+    description: str = ""
+    kind: str = "sync"            # starter | sync | async
+    schema: str = "inline"       # inline | dynamic
+    resource: str | None = None   # optional shared resource name
+    runtime_template: str | None = None  # optional custom runtime template
+    properties: list[Property] = field(default_factory=list)
+    input: list[Field] = field(default_factory=list)
+    output: list[Field] = field(default_factory=list)
+    fault: list[Field] = field(default_factory=list)
+
+    @property
+    def general_properties(self) -> list[Property]:
+        return [p for p in self.properties if p.tab == "general"]
+
+    @property
+    def advanced_properties(self) -> list[Property]:
+        return [p for p in self.properties if p.tab == "advanced"]
+
+    @property
+    def property(self) -> Property:
+        general = self.general_properties
+        if general:
+            return general[0]
+        if self.properties:
+            return self.properties[0]
+        return Property(name="property", label="Property")
+
+
+@dataclass
+class SharedResource:
+    name: str
+    display_name: str
+    fields: list[Field] = field(default_factory=list)
+
+
+@dataclass
+class Palette:
+    name: str
+    display_name: str
+    package: str
+    namespace: str
+    version: str
+    provider: str
+
+
+@dataclass
+class Descriptor:
+    palette: Palette
+    activities: list[Activity]
+    shared_resources: list[SharedResource] = field(default_factory=list)
+    source: Path | None = None
+    demo_app_dir: Path | None = None
+
+    @property
+    def activity(self) -> Activity:
+        """Backward-compatible accessor for the single-activity generator."""
+        if not self.activities:
+            raise ValueError("descriptor has no activities")
+        return self.activities[0]
+
+
+def _require_identifier(value: str, label: str) -> str:
+    if not isinstance(value, str) or not _IDENTIFIER.match(value):
+        raise ValueError(f"{label} must be a valid identifier (letters/digits/underscore, no leading digit): {value!r}")
+    return value
+
+
+def _require_segment(value: str, label: str) -> str:
+    if not isinstance(value, str) or not _SEGMENT.match(value):
+        raise ValueError(f"{label} must be a dot-separated identifier: {value!r}")
+    return value
+
+
+def _parse_visible_when(item: dict, owner: str) -> VisibilityRule | None:
+    raw = item.get('visibleWhen') or item.get('visible_when') or item.get('showWhen') or item.get('show_when')
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ValueError(f"{owner}: visibleWhen must be a mapping")
+    field = raw.get('field') or raw.get('name')
+    if not isinstance(field, str) or not field:
+        raise ValueError(f"{owner}: visibleWhen.field is required")
+    in_values = raw.get('in') or raw.get('inValues') or raw.get('values') or []
+    if isinstance(in_values, str):
+        in_values = [in_values]
+    return VisibilityRule(
+        field=field,
+        equals=str(raw['equals']) if 'equals' in raw and raw['equals'] is not None else None,
+        not_equals=str(raw['notEquals']) if 'notEquals' in raw and raw['notEquals'] is not None else (str(raw['not_equals']) if 'not_equals' in raw and raw['not_equals'] is not None else None),
+        in_values=[str(v) for v in in_values],
+    )
+
+
+def _parse_fields(raw: list | None) -> list[Field]:
+    out: list[Field] = []
+    seen: set[str] = set()
+    for item in raw or []:
+        name = _require_identifier(item.get("name"), "field name")
+        if name in seen:
+            raise ValueError(f"duplicate field name '{name}'")
+        seen.add(name)
+        ftype = item.get("type", "string")
+        if ftype not in FIELD_TYPES:
+            raise ValueError(f"field {name}: unsupported type '{ftype}'")
+        if item.get("enum") and ftype != "string":
+            raise ValueError(f"field {name}: enum is only supported for string fields")
+        item_name = item.get("itemName")
+        if item_name is not None:
+            item_name = _require_identifier(item_name, f"field {name} itemName")
+        item_type = item.get("itemType", "string")
+        if item_type not in FIELD_TYPES or item_type in {"object", "array"}:
+            if item.get("itemType") is not None:
+                raise ValueError(f"field {name}: unsupported itemType '{item_type}'")
+        nested = _parse_fields(item.get("fields"))
+        if ftype == "object" and not nested:
+            pass  # allow empty object; generator/schema will emit empty sequence
+        if ftype == "array" and nested and item.get("itemType"):
+            raise ValueError(f"field {name}: array with nested fields cannot also set itemType")
+        out.append(
+            Field(
+                name=name,
+                type=ftype,
+                optional=bool(item.get("optional", False)),
+                fields=nested,
+                item_name=item_name,
+                item_type=item_type,
+                enum=list(item.get("enum") or []),
+                module_property=bool(item.get("moduleProperty", item.get("module_property", True))),
+                default=str(item.get("default", "")),
+                label=str(item.get("label", name)),
+                tooltip=str(item.get("tooltip", "")),
+                section=str(item.get("section", item.get("group", "General"))),
+                control=(str(item.get("control")).lower().strip() if item.get("control") else None),
+                resource_type=str(item.get("resourceType") or item.get("resource_type") or item.get("qname")) if (item.get("resourceType") or item.get("resource_type") or item.get("qname")) else None,
+                visible_when=_parse_visible_when(item, f"field {name}"),
+            )
+        )
+    return out
+
+
+def _parse_properties(raw: dict | list | None) -> list[Property]:
+    if not raw:
+        return []
+    items = [raw] if isinstance(raw, dict) else list(raw)
+    out = []
+    seen: set[str] = set()
+    for item in items:
+        name = _require_identifier(item.get("name", "property"), "property name")
+        if name in seen:
+            raise ValueError(f"duplicate property name '{name}'")
+        seen.add(name)
+        tab = item.get("tab", "general")
+        if tab not in PROPERTY_TABS:
+            raise ValueError(f"property {name}: tab must be one of {sorted(PROPERTY_TABS)}")
+        ptype = str(item.get("type", "string")).lower()
+        module_property = bool(item.get("moduleProperty", item.get("module_property", True)))
+        resource_ref = item.get("resource") or item.get("resourceRef")
+        resource_type = item.get("resourceType") or item.get("resource_type") or item.get("qname")
+        control = str(item.get("control", "")).lower().strip() or None
+        enum = list(item.get("enum") or item.get("options") or [])
+        if ptype in ("resourceref", "resource", "sharedresource"):
+            ptype = "string"
+        allowed = {"string", "password", "int", "integer", "long", "short", "boolean", "bool", "double", "float", "decimal"}
+        if ptype not in allowed:
+            raise ValueError(f"property {name}: unsupported type {ptype!r}")
+        if enum and ptype not in ("string",):
+            raise ValueError(f"property {name}: enum/options are supported only for string type")
+        if control and control not in {"text", "password", "combo", "checkbox", "radio"}:
+            raise ValueError(f"property {name}: unsupported control {control!r}")
+        out.append(
+            Property(
+                name=name,
+                label=str(item.get("label", name)),
+                type=ptype,
+                default=str(item.get("default", "")),
+                tooltip=str(item.get("tooltip", "")),
+                tab=tab,
+                module_property=module_property,
+                resource=str(resource_ref) if resource_ref else None,
+                resource_type=str(resource_type) if resource_type else None,
+                control=control,
+                enum=[str(x) for x in enum],
+                visible_when=_parse_visible_when(item, f"property {name}"),
+            )
+        )
+    return out
+
+
+def _parse_activity(raw: dict) -> Activity:
+    name = _require_identifier(raw.get("name"), "activity name")
+    kind = raw.get("kind", "sync")
+    schema = raw.get("schema", "inline")
+    if kind not in ACTIVITY_KINDS:
+        raise ValueError(f"activity {name}: kind must be one of {sorted(ACTIVITY_KINDS)}")
+    if schema not in SCHEMA_MODES:
+        raise ValueError(f"activity {name}: schema must be one of {sorted(SCHEMA_MODES)}")
+    resource = raw.get("resource")
+    if resource is not None:
+        resource = _require_identifier(resource, f"activity {name} resource")
+    return Activity(
+        name=name,
+        description=str(raw.get("description", name)),
+        kind=kind,
+        schema=schema,
+        resource=resource,
+        runtime_template=raw.get("runtimeTemplate"),
+        properties=_parse_properties(raw.get("properties") or raw.get("property")),
+        input=_parse_fields(raw.get("input")),
+        output=_parse_fields(raw.get("output")),
+        fault=_parse_fields(raw.get("fault")),
+    )
+
+
+def _load_yaml_file(path: Path) -> dict:
+    try:
+        data = yaml.safe_load(path.read_text()) or {}
+    except Exception as e:
+        raise ValueError(f"{path}: failed to parse YAML: {e}") from e
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: YAML root must be a mapping")
+    return data
+
+
+def _resolve_ref(item: dict, base_dir: Path, label: str) -> dict:
+    ref = item.get("ref")
+    if not ref:
+        return item
+    ref_path = (base_dir / str(ref)).resolve()
+    if not ref_path.exists():
+        raise ValueError(f"{label} ref not found: {ref} ({ref_path})")
+    data = _load_yaml_file(ref_path)
+    # allow wrapped form
+    if label == "activity" and isinstance(data.get("activity"), dict):
+        data = data["activity"]
+    if label == "sharedResource" and isinstance(data.get("sharedResource"), dict):
+        data = data["sharedResource"]
+    merged = dict(data)
+    merged.pop("ref", None)
+    return merged
+
+
+def _resolve_items(raw: list | None, base_dir: Path, label: str) -> list[dict]:
+    out = []
+    for item in raw or []:
+        if not isinstance(item, dict):
+            raise ValueError(f"{label} entry must be a mapping: {item!r}")
+        out.append(_resolve_ref(item, base_dir, label))
+    return out
+
+
+def _parse_shared_resources(raw: list | None, base_dir: Path | None = None) -> list[SharedResource]:
+    out = []
+    seen: set[str] = set()
+    for item in _resolve_items(raw, base_dir or Path('.'), "sharedResource"):
+        name = _require_identifier(item.get("name"), "shared resource name")
+        if name in seen:
+            raise ValueError(f"duplicate shared resource name '{name}'")
+        seen.add(name)
+        out.append(
+            SharedResource(
+                name=name,
+                display_name=str(item.get("displayName", name)),
+                fields=_parse_fields(item.get("fields")),
+            )
+        )
+    return out
+
+
+SUPPORTED_SCHEMA_VERSIONS = {1, "1", "1.0"}
+
+
+def load(path: str | Path) -> Descriptor:
+    path = Path(path)
+    try:
+        data = yaml.safe_load(path.read_text()) or {}
+    except Exception as e:
+        raise ValueError(f"{path}: failed to parse YAML: {e}") from e
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: descriptor root must be a mapping")
+    schema_version = data.get("schemaVersion", 1)
+    if schema_version not in SUPPORTED_SCHEMA_VERSIONS:
+        raise ValueError(f"{path}: unsupported schemaVersion '{schema_version}' (supported: 1)")
+
+    base_dir = path.parent
+    p = data.get("palette") or {}
+    activity_items = _resolve_items(data.get("activities") or [], base_dir, "activity")
+    activities = [_parse_activity(a) for a in activity_items]
+    if not activities:
+        raise ValueError(f"{path}: descriptor must declare at least one activity")
+
+    names = [a.name for a in activities]
+    if len(names) != len(set(names)):
+        raise ValueError(f"activity names must be unique: {names}")
+
+    shared = _parse_shared_resources(data.get("sharedResources") or data.get("shared_resources"), base_dir=base_dir)
+    # Multiple shared resources are supported (e.g. client + server/listener).
+    # Each SR generates its own model/design/runtime feature set.
+    shared_names = {r.name for r in shared}
+    for a in activities:
+        if a.resource and a.resource not in shared_names:
+            raise ValueError(
+                f"{path}: activity {a.name}: resource '{a.resource}' is not declared under sharedResources"
+            )
+        # validate per-property resource refs
+        for prop in a.properties:
+            if prop.resource and prop.resource not in shared_names:
+                raise ValueError(
+                    f"{path}: activity {a.name}.property '{prop.name}': resource '{prop.resource}' is not declared under sharedResources"
+                )
+
+    name = _require_identifier(p.get("name"), "palette.name")
+    package = _require_segment(p.get("package"), "palette.package")
+    namespace = str(p.get("namespace", f"http://ns.example.com/bw/palette/{name.lower()}"))
+    if not namespace.strip():
+        raise ValueError("palette.namespace must not be empty")
+    version = str(p.get("version", "1.0.0"))
+    if not version.strip():
+        raise ValueError("palette.version must not be empty")
+
+    palette = Palette(
+        name=name,
+        display_name=str(p.get("displayName", name)),
+        package=package,
+        namespace=namespace,
+        version=version,
+        provider=str(p.get("provider", "Example Corp")),
+    )
+
+    demo_app_dir = None
+    demo = data.get("demo") or {}
+    if demo.get("appDir"):
+        demo_app_dir = (path.parent / demo["appDir"]).resolve()
+
+    return Descriptor(
+        palette=palette,
+        activities=activities,
+        shared_resources=shared,
+        source=path,
+        demo_app_dir=demo_app_dir,
+    )

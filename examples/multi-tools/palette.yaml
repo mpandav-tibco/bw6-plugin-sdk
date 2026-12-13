@@ -1,0 +1,28 @@
+# Two-activity palette used to validate multi-activity SDK generation.
+# `palettekit build -d examples/multi-tools/palette.yaml ...` generates one
+# palette containing both activities.
+
+palette:
+  name: MultiTools
+  displayName: Multi Tools
+  package: com.acme.bw.multitools
+  namespace: http://ns.acme.com/bw/palette/multitools
+  version: 1.0.0
+  provider: ACME Corp
+
+activities:
+  - name: Alpha
+    kind: sync
+    schema: inline
+    description: First activity, inline schema.
+    property: { name: mode, label: Mode, default: "a" }
+    input: [{ name: text, type: string }]
+    output: [{ name: result, type: string }]
+
+  - name: Beta
+    kind: sync
+    schema: dynamic
+    description: Second activity, dynamic schema.
+    property: { name: factor, label: Factor, default: "2" }
+    input: [{ name: value, type: int }]
+    output: [{ name: doubled, type: int }]

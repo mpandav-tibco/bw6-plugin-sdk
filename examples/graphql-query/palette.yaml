@@ -1,0 +1,37 @@
+# Working GraphQL Query activity for BW6.
+# Build:   palettekit build   -d examples/graphql-query/palette.yaml -o examples/graphql-query/build --bw-home <BW_HOME>
+# Install: palettekit install -d examples/graphql-query/palette.yaml -o examples/graphql-query/build --bw-home <BW_HOME>
+
+palette:
+  name: GraphQL
+  displayName: GraphQL
+  package: com.acme.bw.graphql
+  namespace: http://ns.acme.com/bw/palette/graphql
+  version: 1.0.0
+  provider: ACME Corp
+
+demo:
+  appDir: bwapp
+
+activities:
+  - name: Query
+    kind: sync
+    schema: inline
+    runtimeTemplate: graphql-query
+    description: Executes a GraphQL query over HTTP.
+    property:
+      name: endpoint
+      label: Endpoint
+      default: http://127.0.0.1:8080/graphql
+      tooltip: GraphQL HTTP endpoint (can be overridden by the input field).
+    input:
+      - { name: query, type: string }
+      - { name: variables, type: string, optional: true }
+      - { name: operationName, type: string, optional: true }
+      - { name: endpoint, type: string, optional: true }
+    output:
+      - { name: status, type: int }
+      - { name: response, type: string }
+    fault:
+      - { name: errorCode, type: string, optional: true }
+      - { name: errorMsg, type: string, optional: true }

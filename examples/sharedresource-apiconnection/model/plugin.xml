@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+<plugin>
+   <extension point="org.eclipse.emf.ecore.generated_package">
+      <package uri="http://ns.acme.com/bw/sharedresource/apiconnection"
+               class="com.acme.bw.sharedresource.apiconnection.apiconnection.ApiconnectionPackage"
+               genModel="model/apiconnection.sharedresource.genmodel"/>
+   </extension>
+   <extension point="org.eclipse.emf.ecore.extension_parser">
+      <parser class="com.tibco.amf.model.sharedresource.jndi.util.JndiResourceFactoryImpl"
+              type="apiconnectionResource"/>
+   </extension>
+</plugin>

@@ -1,0 +1,66 @@
+palette:
+  name: DemoTools
+  displayName: Demo Tools
+  package: com.acme.bw.demotools
+  namespace: http://ns.acme.com/bw/palette/demotools
+  version: 1.0.0
+  provider: ACME Corp
+
+demo:
+  appDir: bwapp
+
+activities:
+  - name: PriceOrder
+    description: Prices an order with line items, discounts, tax and shipping.
+    property:
+      name: taxRate
+      label: Tax Rate (%)
+      type: string
+      default: "8.25"
+      tooltip: Sales tax percentage applied to the discounted subtotal.
+
+    input:
+      - { name: orderId, type: string }
+      - name: customer
+        type: object
+        fields:
+          - { name: customerId, type: string }
+          - { name: name, type: string }
+          - { name: segment, type: string, enum: [GOLD, SILVER, BRONZE] }
+      - name: items
+        type: array
+        itemName: item
+        fields:
+          - { name: sku, type: string }
+          - { name: quantity, type: int }
+          - { name: unitPrice, type: decimal }
+      - { name: discountCode, type: string, optional: true }
+      - name: shipping
+        type: object
+        fields:
+          - { name: country, type: string }
+          - { name: zip, type: string }
+          - { name: express, type: boolean, optional: true }
+
+    output:
+      - { name: orderId, type: string }
+      - { name: customerSegment, type: string }
+      - name: lineItems
+        type: array
+        itemName: lineItem
+        fields:
+          - { name: sku, type: string }
+          - { name: quantity, type: int }
+          - { name: unitPrice, type: decimal }
+          - { name: extendedPrice, type: decimal }
+      - { name: subtotal, type: decimal }
+      - { name: discount, type: decimal }
+      - { name: tax, type: decimal }
+      - { name: shipping, type: decimal }
+      - { name: total, type: decimal }
+      - { name: currency, type: string }
+
+    fault:
+      - { name: errorCode, type: string, optional: true }
+      - { name: errorMsg, type: string, optional: true }
+      - { name: sku, type: string, optional: true }

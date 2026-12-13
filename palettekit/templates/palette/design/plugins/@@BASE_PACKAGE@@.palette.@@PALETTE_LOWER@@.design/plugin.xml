@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+
+   <extension
+         point="com.tibco.bw.design.Palette">
+      <paletteDrawer
+            expanded="false"
+            largeIcon="icons/obj32/@@PALETTE_LOWER@@_32x32.png"
+            name="%@@PALETTE_LOWER@@.palette.name"
+            paletteID="bw.@@PALETTE_LOWER@@"
+            priority="500"
+            productID="bw.@@PALETTE_LOWER@@.product"
+            smallIcon="icons/obj16/@@PALETTE_LOWER@@_16x16.png"
+            tooltip="%@@PALETTE_LOWER@@.palette.tooltip">
+      </paletteDrawer>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.@@PALETTE_LOWER@@.@@ACTIVITY_LOWER@@"
+            name="%@@PALETTE_LOWER@@.activity.@@ACTIVITY_LOWER@@.name"
+            @@EVENT_SOURCE_ATTRS@@
+            type="@@ACTIVITY_TYPE@@"
+            priority="100"
+            tooltip="%@@PALETTE_LOWER@@.activity.@@ACTIVITY_LOWER@@.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.@@PALETTE_LOWER@@">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.@@PALETTE_LOWER@@.@@ACTIVITY_LOWER@@"
+            signatureClass="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.design.@@ACTIVITY_LOWER@@.@@ACTIVITY_NAME@@Signature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.@@PALETTE_LOWER@@.@@ACTIVITY_LOWER@@"
+            eClassName="@@ACTIVITY_NAME@@"
+            ePackageNSURI="@@NS_URI@@"
+            instanceName="%@@PALETTE_LOWER@@.activity.default.@@ACTIVITY_LOWER@@.name"
+            modelHelperClass="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.design.@@ACTIVITY_LOWER@@.@@ACTIVITY_NAME@@ModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.design.@@ACTIVITY_LOWER@@.@@ACTIVITY_NAME@@GeneralSection"
+               filter="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.design.@@ACTIVITY_LOWER@@.@@ACTIVITY_NAME@@GeneralSection"
+               id="bw.@@PALETTE_LOWER@@.@@ACTIVITY_LOWER@@.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+         <propertySection
+               class="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.design.@@ACTIVITY_LOWER@@.@@ACTIVITY_NAME@@AdvancedSection"
+               filter="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.design.@@ACTIVITY_LOWER@@.@@ACTIVITY_NAME@@AdvancedSection"
+               id="bw.@@PALETTE_LOWER@@.@@ACTIVITY_LOWER@@.advanced"
+               tab="tibco.bw.activity.property.tab.advanced">
+         </propertySection>
+         <propertySection
+               class="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.design.@@ACTIVITY_LOWER@@.@@ACTIVITY_NAME@@InputEditorSection"
+               filter="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.design.@@ACTIVITY_LOWER@@.@@ACTIVITY_NAME@@InputEditorSection"
+               id="bw.@@PALETTE_LOWER@@.@@ACTIVITY_LOWER@@.inputEditor"
+               tab="tibco.bw.activity.property.tab.inputEditor">
+         </propertySection>
+         <propertySection
+               class="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.design.@@ACTIVITY_LOWER@@.@@ACTIVITY_NAME@@OutputEditorSection"
+               filter="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.design.@@ACTIVITY_LOWER@@.@@ACTIVITY_NAME@@OutputEditorSection"
+               id="bw.@@PALETTE_LOWER@@.@@ACTIVITY_LOWER@@.outputEditor"
+               tab="tibco.bw.activity.property.tab.outputEditor">
+         </propertySection>
+      </propertySections>
+   </extension>
+   
+</plugin>

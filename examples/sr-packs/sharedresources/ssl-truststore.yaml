@@ -1,0 +1,7 @@
+name: SSLTruststore
+displayName: SSL Truststore
+fields:
+  - { name: truststorePath, type: string, label: Truststore Path }
+  - { name: truststorePassword, type: password, label: Truststore Password }
+  - { name: truststoreType, type: string, label: Truststore Type, default: "JKS", enum: [JKS, PKCS12] }
+  - { name: verifyHostname, type: boolean, label: Verify Hostname, default: "true" }

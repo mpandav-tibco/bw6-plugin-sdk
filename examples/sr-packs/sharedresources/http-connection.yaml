@@ -1,0 +1,8 @@
+name: HTTPConnection
+displayName: HTTP Connection
+fields:
+  - { name: host, type: string, label: Host, default: "localhost", tooltip: "Target host name" }
+  - { name: port, type: int, label: Port, default: "443", tooltip: "Target port" }
+  - { name: basePath, type: string, label: Base Path, default: "/", tooltip: "Base path" }
+  - { name: useTLS, type: boolean, label: Use TLS, default: "true" }
+  - { name: timeoutMs, type: int, label: Timeout (ms), default: "30000" }

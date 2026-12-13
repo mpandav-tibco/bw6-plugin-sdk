@@ -1,0 +1,9 @@
+name: JDBCConnection
+displayName: JDBC Connection
+fields:
+  - { name: jdbcUrl, type: string, label: JDBC URL, default: "jdbc:postgresql://localhost:5432/db" }
+  - { name: username, type: string, label: Username }
+  - { name: password, type: password, label: Password }
+  - { name: driverClass, type: string, label: Driver Class, default: "org.postgresql.Driver" }
+  - { name: maxPoolSize, type: int, label: Max Pool Size, default: "10" }
+  - { name: loginTimeoutSec, type: int, label: Login Timeout (sec), default: "30" }

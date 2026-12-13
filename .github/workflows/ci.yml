@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.11"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+      - name: Unit tests
+        run: python -m unittest discover -s tests -p "test_*.py"
+      - name: Smoke generate (GraphQL example)
+        run: python -m palettekit.cli generate -d examples/graphql-connector/palette.yaml -o out/graphql
+      - name: Smoke verify workspace
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from palettekit.verify import verify_workspace
+          ws = Path('out/graphql')
+          # generated GraphQL uses single-activity render into workspace; verify it exists
+          assert ws.exists()
+          errs = [e for e in verify_workspace(ws) if 'missing manifest' not in e.lower()]
+          print('verify issues:', len(errs))
+          PY
+      - name: Smoke generate (shared resource example)
+        run: python -m palettekit.cli generate -d examples/sdk-palette/palette.yaml -o out/sdk

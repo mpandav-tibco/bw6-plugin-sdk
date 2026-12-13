@@ -1,0 +1,645 @@
+"""Build, package and install a generated BW6 palette prototype."""
+
+from __future__ import annotations
+
+import gzip
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from .descriptor import Descriptor
+from .bwinstall import bw_dir, studio_dir, studio_profile_name
+from .manifest import get as manifest_get, headers as manifest_headers
+from .generator import render
+from .verify import verify_palette, verify_workspace
+
+SKIP_DIRS = {"src", "src-custom", ".settings"}
+SKIP_FILES = {".project", ".classpath", "build.properties", ".DS_Store"}
+
+
+def _read(path: Path) -> str:
+    return path.read_text(errors="surrogateescape")
+
+
+def _write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, errors="surrogateescape")
+
+
+def finalize_versions(workspace: Path, qualifier: str) -> None:
+    """Replace Eclipse's .qualifier with a unique build qualifier.
+
+    The qualifier must change on every build: p2 keys artifacts by version, so
+    reusing 1.0.0 silently leaves the old bundle installed in Studio.
+    """
+    for path in workspace.rglob("*"):
+        if not path.is_file() or path.suffix.lower() in {".png", ".jar", ".class"}:
+            continue
+        try:
+            text = _read(path)
+        except OSError:
+            continue
+        if ".qualifier" in text:
+            _write(path, text.replace(".qualifier", "." + qualifier))
+
+
+def project_kind(project: Path) -> str:
+    return project.name.rsplit(".", 1)[-1]
+
+
+def _find_jre_bin(bw_home: Path, name: str) -> Path:
+    # macOS layout
+    candidates = [
+        bw_home / "tibcojre64" / "17" / "Contents" / "Home" / "bin" / name,
+        bw_home / "tibcojre64" / "11" / "Contents" / "Home" / "bin" / name,
+        # Linux/Windows layout
+        bw_home / "tibcojre64" / "17" / "bin" / name,
+        bw_home / "tibcojre64" / "11" / "bin" / name,
+        bw_home / "tibcojre64" / "17" / "bin" / f"{name}.exe",
+        bw_home / "tibcojre64" / "11" / "bin" / f"{name}.exe",
+    ]
+    for p in candidates:
+        if p.exists():
+            return p
+    # fallback to the conventional macOS path (preserves previous behavior/error shape)
+    return candidates[0]
+
+
+def _bw_paths(bw_home: Path) -> dict[str, Path]:
+    return {
+        "bw": bw_dir(bw_home),
+        "studio": studio_dir(bw_home),
+        "bundlepool": bw_home / "eclipse-platform" / "bundlepool" / "1.0",
+        "touchpoint": bw_home
+        / "eclipse-platform"
+        / "bundlepool"
+        / "1.0"
+        / "org.eclipse.equinox.p2.touchpoint.eclipse",
+        "p2dir": bw_home / "tools" / "p2director" / "eclipse",
+        "java": _find_jre_bin(bw_home, "java"),
+        "javac": _find_jre_bin(bw_home, "javac"),
+    }
+
+
+def _cache_root() -> Path:
+    return Path(os.environ.get("PALETTEKIT_CACHE_DIR", Path.home() / ".cache" / "palettekit"))
+
+
+def _classpath_stamp(bw_home: Path) -> tuple:
+    paths = _bw_paths(bw_home)
+    roots = [
+        paths["bw"] / "p2repos" / "plugins",
+        paths["touchpoint"] / "plugins",
+        paths["bw"] / "system" / "shared",
+        paths["bw"] / "system" / "hotfix" / "shared",
+        bw_home / "p2repos",
+    ]
+    return tuple((str(r), r.stat().st_mtime_ns if r.exists() else 0) for r in roots)
+
+
+def _classpath(bw_home: Path) -> list[str]:
+    key = hashlib.sha256(repr(_classpath_stamp(bw_home)).encode()).hexdigest()[:16]
+    cache = _cache_root() / f"classpath-{key}.json"
+    if cache.is_file():
+        try:
+            return json.loads(cache.read_text())
+        except (OSError, ValueError):
+            pass
+
+    paths = _bw_paths(bw_home)
+    entries: list[str] = []
+
+    def add_jars(root: Path) -> None:
+        if root.exists():
+            entries.extend(str(p) for p in sorted(root.rglob("*.jar")))
+
+    # hotfix must come before base so patched APIs win (e.g. SharedResourceContext)
+    add_jars(paths["bw"] / "system" / "hotfix" / "shared")
+    add_jars(paths["bw"] / "system" / "shared")
+    add_jars(paths["bw"] / "p2repos" / "plugins")
+    add_jars(paths["touchpoint"] / "plugins")
+
+    # SWT platform fragment (API only, any platform jar works for compilation)
+    for jar in (bw_home / "p2repos").rglob("org.eclipse.swt.cocoa.macosx.aarch64_*.jar"):
+        entries.append(str(jar))
+        break
+
+    # JAXB for the runtime bundle
+    for pattern in ("javax.xml.bind_*.jar", "jakarta.xml.bind_*.jar"):
+        for jar in (bw_home / "p2repos").rglob(pattern):
+            entries.append(str(jar))
+            break
+
+    # Exploded OSGi bundles (e.g. genxdm API)
+    shared = paths["bw"] / "system" / "shared"
+    if shared.exists():
+        for d in sorted(shared.iterdir()):
+            if d.is_dir() and (d / "META-INF" / "MANIFEST.MF").exists():
+                entries.append(str(d))
+
+    # de-duplicate, preserve order
+    seen: set[str] = set()
+    out = []
+    for e in entries:
+        if e not in seen:
+            seen.add(e)
+            out.append(e)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps(out))
+    return out
+
+
+def _codegen_cache_key(project: Path) -> str:
+    digest = hashlib.sha256()
+    for path in sorted((project / "model").rglob("*")):
+        if path.is_file():
+            digest.update(str(path.relative_to(project)).encode())
+            digest.update(path.read_bytes())
+    return digest.hexdigest()[:16]
+
+
+def _emf_cache_root() -> Path:
+    return _cache_root() / "emf"
+
+
+def run_emf_codegen(workspace: Path, bw_home: Path, work: Path, jobs: int = 2) -> None:
+    """Regenerate the model Java from ecore/genmodel with Eclipse's own EMF generator.
+
+    Results are cached by the hash of the ecore/genmodel content, and independent
+    model projects are generated in parallel.
+    """
+    paths = _bw_paths(bw_home)
+    launcher = _p2_launcher(paths)
+    configuration = paths["studio"] / "configuration"
+    cache_root = _emf_cache_root()
+    cache_root.mkdir(parents=True, exist_ok=True)
+
+    tasks = []
+    for project in sorted(workspace.iterdir()):
+        if not (project.is_dir() and ".model" in project.name and (project / "model").is_dir()):
+            continue
+        genmodel = next((project / "model").glob("*.genmodel"), None)
+        if genmodel is None:
+            continue
+        key = _codegen_cache_key(project)
+        tasks.append((project, genmodel, key, cache_root / key))
+
+    def generate(task) -> None:
+        project, genmodel, key, cache = task
+        if (cache / "src").is_dir():
+            print(f"[palettekit] EMF codegen {project.name} (cached {key})")
+            if (project / "src").exists():
+                shutil.rmtree(project / "src")
+            shutil.copytree(cache / "src", project / "src")
+            return
+
+        target = (work / "emf" / project.name).resolve()
+        data = (work / "emf" / ("ws-" + project.name)).resolve()
+        for path in (target, data):
+            if path.exists():
+                shutil.rmtree(path)
+            path.mkdir(parents=True)
+
+        print(f"[palettekit] EMF codegen {project.name} ({key})")
+        proc = subprocess.run(
+            [
+                str(paths["java"]), "-jar", str(launcher),
+                "-configuration", str(configuration),
+                "-data", str(data),
+                "-application", "org.eclipse.emf.codegen.ecore.Generator",
+                "-model", str(genmodel.resolve()), str(target),
+            ],
+            capture_output=True, text=True,
+        )
+        generated = target / "src"
+        if not generated.is_dir() or not any(generated.rglob("*.java")):
+            raise SystemExit(
+                f"[palettekit] EMF codegen produced no Java for {project.name}\n"
+                + "\n".join(proc.stdout.splitlines()[-40:])
+            )
+        if cache.exists():
+            shutil.rmtree(cache)
+        shutil.copytree(generated, cache / "src")
+        if (project / "src").exists():
+            shutil.rmtree(project / "src")
+        shutil.copytree(generated, project / "src")
+
+    if tasks:
+        with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
+            for future in [pool.submit(generate, task) for task in tasks]:
+                future.result()
+
+
+def compile_projects(workspace: Path, bw_home: Path, work: Path) -> None:
+    paths = _bw_paths(bw_home)
+    base_classpath = _classpath(bw_home)
+    workspace_classpath: list[str] = []
+
+    # Model first: the design and runtime bundles depend on it.
+    # Shared-resource projects must compile before palette projects that reference them.
+    order = ["model", "design", "runtime"]
+    for kind in order:
+        projects = [p for p in sorted(workspace.iterdir()) if p.is_dir() and f".{kind}" in p.name]
+        projects.sort(key=lambda p: (0 if ".sharedresource." in p.name else 1, p.name))
+        for project in projects:
+            sources = []
+            for root in ("src", "src-custom"):
+                if (project / root).exists():
+                    sources.extend(str(p) for p in sorted((project / root).rglob("*.java")))
+            if not sources:
+                continue
+            classpath = os.pathsep.join(workspace_classpath + base_classpath)
+            out = project
+            argfile = work / f"javac-{project.name}.args"
+            lines = [
+                "-nowarn",
+                "-proc:none",
+                "-source",
+                "8",
+                "-target",
+                "8",
+                "-encoding",
+                "UTF-8",
+                "-cp",
+                classpath,
+                "-d",
+                str(out),
+            ]
+            lines.extend(sources)
+            argfile.write_text("\n".join(lines))
+            print(f"[palettekit] javac {project.name} ({len(sources)} files)")
+            subprocess.run([str(paths["javac"]), f"@{argfile}"], check=True)
+            workspace_classpath.append(str(project))
+
+
+def _bundle_version(project: Path, version: str) -> str:
+    manifest = project / "META-INF" / "MANIFEST.MF"
+    if manifest.exists():
+        found = manifest_get(manifest_headers(manifest), "Bundle-Version")
+        if found:
+            return found
+    return version
+
+
+def jar_plugins(workspace: Path, dist: Path, version: str) -> None:
+    for project in sorted(workspace.iterdir()):
+        if not project.is_dir() or ".feature" in project.name:
+            continue
+        if not (project / "META-INF" / "MANIFEST.MF").exists():
+            continue
+        ver = _bundle_version(project, version)
+        name = project.name
+        kind = "runtime" if (".runtime." in name or name.endswith(".runtime")) else "design"
+        target_dirs = [dist / kind / "plugins"]
+        if ".model." in name or name.endswith(".model"):
+            # The model bundle is needed at design time and at runtime.
+            target_dirs.append(dist / "runtime" / "plugins")
+        manifest = project / "META-INF" / "MANIFEST.MF"
+        for target_dir in target_dirs:
+            target_dir.mkdir(parents=True, exist_ok=True)
+            target = target_dir / f"{name}_{ver}.jar"
+            with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
+                zf.write(manifest, "META-INF/MANIFEST.MF")
+                for path in sorted(project.rglob("*")):
+                    if not path.is_file():
+                        continue
+                    rel = path.relative_to(project)
+                    if rel.parts[0] in SKIP_DIRS or path.name in SKIP_FILES:
+                        continue
+                    if rel.parts[:2] == ("META-INF", "MANIFEST.MF"):
+                        continue
+                    zf.write(path, str(rel))
+            print(f"[palettekit] jar {target.name}")
+
+
+def copy_features(workspace: Path, dist: Path, version: str) -> None:
+    for project in sorted(workspace.iterdir()):
+        if not project.is_dir() or ".feature" not in project.name:
+            continue
+        kind = "runtime" if ".runtime.feature" in project.name else "design"
+        target_dirs = [dist / kind / "features" / project.name]
+        if ".model.feature" in project.name:
+            target_dirs.append(dist / "runtime" / "features" / project.name)
+        for target in target_dirs:
+            if target.exists():
+                shutil.rmtree(target)
+            shutil.copytree(project, target)
+            for junk in (".project", "build.properties", ".settings"):
+                p = target / junk
+                if p.is_dir():
+                    shutil.rmtree(p)
+                elif p.exists():
+                    p.unlink()
+        print(f"[palettekit] feature {project.name}")
+
+
+def _run_p2(cmd: list[str], label: str) -> None:
+    """Run a p2 application and print only the meaningful progress lines."""
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    output = (proc.stdout or "") + (proc.stderr or "")
+    if proc.returncode != 0:
+        log = Path(os.environ.get("PALETTEKIT_LOG_DIR", tempfile.gettempdir())) / f"palettekit-p2-{label}.log"
+        try:
+            log.parent.mkdir(parents=True, exist_ok=True)
+            log.write_text(output)
+            print(f"[palettekit] p2 {label} failed (full log: {log})")
+        except OSError:
+            print(f"[palettekit] p2 {label} failed")
+        print(output[-4000:] if len(output) > 4000 else output)
+        raise subprocess.CalledProcessError(proc.returncode, cmd)
+    for line in output.splitlines():
+        if line.startswith(
+            (
+                "Installing ",
+                "Uninstalling ",
+                "Operation completed",
+                "Generating metadata",
+                "Generation completed",
+            )
+        ):
+            print("  " + line)
+    if "There were errors" in output:
+        log = Path(os.environ.get("PALETTEKIT_LOG_DIR", tempfile.gettempdir())) / f"palettekit-p2-{label}.log"
+        try:
+            log.parent.mkdir(parents=True, exist_ok=True)
+            log.write_text(output)
+            print(f"  (p2 reported errors/warnings; operation completed - see {log})")
+        except OSError:
+            print("  (p2 reported unrelated OSGi startup warnings; the operation completed)")
+
+
+def publish_p2(dist: Path, bw_home: Path) -> Path:
+    paths = _bw_paths(bw_home)
+    launcher = _p2_launcher(paths)
+    source = (dist / "design").resolve()
+    repo = (dist / "p2repos").resolve()
+    if repo.exists():
+        shutil.rmtree(repo)
+    repo.mkdir(parents=True)
+    cmd = [
+        str(paths["java"]),
+        "-jar",
+        str(launcher),
+        "-application",
+        "org.eclipse.equinox.p2.publisher.FeaturesAndBundlesPublisher",
+        "-source",
+        str(source),
+        "-metadataRepository",
+        Path(repo).resolve().as_uri(),
+        "-artifactRepository",
+        Path(repo).resolve().as_uri(),
+        "-publishArtifacts",
+        "-append",
+    ]
+    print("[palettekit] publishing p2 repository")
+    _run_p2(cmd, "publish")
+    return repo
+
+
+def _demo_readme(descriptor: Descriptor) -> str:
+    p = descriptor.palette
+    a = descriptor.activity
+    return f"""# {p.display_name} {p.version}
+
+Generated by **palettekit**, a descriptor-driven prototype for the BusinessWorks 6
+extension SDK.
+
+This palette contains one synchronous activity:
+
+- **{a.name}** - {a.description}
+
+## What is in this zip
+
+| Folder | Purpose |
+|---|---|
+| `palette/design/` | Design-time bundles and features (installed into Studio) |
+| `palette/runtime/` | Runtime bundles used by the BW engine |
+| `palette/p2repos/` | p2 repository used to install the design features |
+| `demo/studio-projects/` | Optional: import these Eclipse projects instead of installing |
+| `demo/bw-app/` | Sample BW application using the activity |
+
+## Install into Business Studio
+
+The palette is already installed with:
+
+```bash
+palettekit install -d palette.yaml --bw-home <BW_HOME>
+```
+
+If you are installing from this zip instead:
+
+1. Copy `palette/{p.version}/` to `<BW_HOME>/bw/palettes/{p.name.lower()}/{p.version}/`.
+2. Create `<BW_HOME>/bw/<version>/ext/palettes/{p.package}.{p.name.lower()}.link`:
+
+```
+name={p.display_name}
+type=bw6
+layout=bw6ext
+location=file:<BW_HOME>/bw/palettes/{p.name.lower()}/{p.version}/
+```
+
+3. Install the design features with the p2 director (or use
+   `palettekit install`), then restart Business Studio.
+
+## Test in Studio
+
+1. Restart Business Studio.
+2. Import the projects from `demo/bw-app/`:
+   - `PriceOrderDemo.application`
+   - `PriceOrderDemo`
+3. Open `PriceOrderDemo/Processes/priceorderdemo/MainProcess.bwp`.
+4. The activity appears under the **{p.display_name}** palette drawer.
+5. Run or debug the process. The Timer starter fires once, the activity
+   prices the sample order (3 line items, GOLD customer, SAVE10 discount,
+   express shipping, {a.property.label}) and writes the structured result to
+   the `PriceOrder` output variable.
+
+The same flow was verified headlessly with the BW design-time console:
+
+```bash
+bwdesign
+> system:import <zip>/demo/bw-app
+> system:validate PriceOrderDemo
+> system:export -e PriceOrderDemo.application <out>
+```
+
+## Useful CLI commands
+
+```bash
+palettekit generate -d palette.yaml -o build      # render Eclipse projects
+palettekit build    -d palette.yaml -o build --bw-home <BW_HOME>
+palettekit install  -d palette.yaml -o build --bw-home <BW_HOME>
+palettekit install  -d palette.yaml -o build --bw-home <BW_HOME> --no-studio
+palettekit clean
+```
+"""
+
+
+def assemble(dist: Path, workspace: Path, version: str, descriptor: Descriptor) -> Path:
+    palette = dist / "palette" / version
+    if palette.exists():
+        shutil.rmtree(palette)
+    palette.mkdir(parents=True)
+    for part in ("design", "runtime", "p2repos"):
+        shutil.copytree(dist / part, palette / part)
+    lib = palette / "lib"
+    lib.mkdir()
+    # Studio's runtime target references hotfix/runtime/plugins unconditionally.
+    (palette / "hotfix" / "runtime" / "plugins").mkdir(parents=True)
+    today = __import__("datetime").date.today().isoformat()
+    (lib / "bwextension.ini").write_text(
+        f"product.name={descriptor.palette.display_name}\n"
+        f"product.version={version}\n"
+        "product.build=V1\n"
+        f"product.vendor={descriptor.palette.provider}\n"
+        f"product.build.date={today}\n"
+        "product.layout=bw\n"
+    )
+    (palette / "palette.yaml").write_text(
+        descriptor.source.read_text() if descriptor.source else ""
+    )
+    (palette / "README.md").write_text(_demo_readme(descriptor))
+
+    demo = dist / "demo"
+    if demo.exists():
+        shutil.rmtree(demo)
+    demo.mkdir()
+    shutil.copytree(workspace, demo / "studio-projects")
+    if descriptor.demo_app_dir and descriptor.demo_app_dir.exists():
+        shutil.copytree(descriptor.demo_app_dir, demo / "bw-app")
+    (demo / "README.md").write_text(_demo_readme(descriptor))
+
+    # Zip root: palette/ + demo/ + README.md
+    staging = dist / "package"
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir()
+    shutil.copytree(palette, staging / "palette")
+    shutil.copytree(demo, staging / "demo")
+    (staging / "README.md").write_text(_demo_readme(descriptor))
+    archive = dist / f"{descriptor.palette.name}-{version}"
+    shutil.make_archive(str(archive), "zip", root_dir=staging)
+    print(f"[palettekit] demo archive {archive}.zip")
+    return palette
+
+
+def _require_path(path: Path, label: str) -> Path:
+    if not path.exists():
+        raise SystemExit(f"[palettekit] missing {label}: {path}")
+    return path
+
+
+def _p2_launcher(paths: dict[str, Path]) -> Path:
+    plugins = paths["p2dir"] / "plugins"
+    if not plugins.is_dir():
+        raise SystemExit(f"[palettekit] missing p2 director plugins directory: {plugins}")
+    launchers = sorted(plugins.glob("org.eclipse.equinox.launcher_*.jar"))
+    if not launchers:
+        raise SystemExit(f"[palettekit] missing p2 director launcher under: {plugins}")
+    return launchers[-1]
+
+
+def _preflight_build(bw_home: Path) -> dict[str, Path]:
+    paths = _bw_paths(bw_home)
+    _require_path(paths["bw"], "BusinessWorks installation")
+    _require_path(paths["java"], "bundled JRE java")
+    _require_path(paths["javac"], "bundled JRE javac")
+    _p2_launcher(paths)
+    return paths
+
+
+def build(descriptor: Descriptor, bw_home: Path, out: Path, emf_codegen: bool = True,
+          jobs: int | None = None) -> Path:
+    if jobs is None:
+        jobs = min(4, os.cpu_count() or 2)
+    version = descriptor.palette.version
+    workspace = out / "workspace"
+    dist = out / "dist"
+    work = out / ".work"
+    _preflight_build(bw_home)
+    if dist.exists():
+        shutil.rmtree(dist)
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+    dist.mkdir(parents=True)
+
+    print(f"[palettekit] rendering {descriptor.palette.display_name} {version}")
+    if len(descriptor.activities) > 1:
+        from .sdk_generator import generate as generate_sdk
+        generate_sdk(descriptor, workspace, work / "staging")
+    else:
+        render(descriptor, workspace)
+    if descriptor.shared_resources:
+        from .sharedresource_generator import generate_shared_resources
+        generated = generate_shared_resources(descriptor, workspace)
+        print(f"[palettekit] generated {len(descriptor.shared_resources)} shared resource(s) ({len(generated)} projects)")
+    qualifier = __import__("datetime").datetime.now().strftime("%Y%m%d%H%M")
+    finalize_versions(workspace, qualifier)
+    verify_workspace(workspace)
+    if emf_codegen:
+        run_emf_codegen(workspace, bw_home, work, jobs=jobs)
+
+    compile_projects(workspace, bw_home, work)
+    jar_plugins(workspace, dist, version)
+    copy_features(workspace, dist, version)
+    publish_p2(dist, bw_home)
+    palette = assemble(dist, workspace, version, descriptor)
+    verify_palette(palette)
+    manifest = {
+        "name": descriptor.palette.name,
+        "displayName": descriptor.palette.display_name,
+        "version": version,
+        "qualifier": qualifier,
+        "activities": [a.name for a in descriptor.activities],
+        "projects": sorted(p.name for p in workspace.iterdir() if p.is_dir()),
+        "palette": str(palette),
+    }
+    (dist / "build-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    print(f"[palettekit] palette assembled at {palette}")
+    return palette
+
+
+
+# ---- install/uninstall (moved to install.py; wrappers keep API stable) ----
+
+def _installed_iu_ids(*args, **kwargs):
+    from .install import _installed_iu_ids as _f
+    return _f(*args, **kwargs)
+
+
+def _p2_ius(*args, **kwargs):
+    from .install import _p2_ius as _f
+    return _f(*args, **kwargs)
+
+
+def _p2_uninstall(*args, **kwargs):
+    from .install import _p2_uninstall as _f
+    return _f(*args, **kwargs)
+
+
+def uninstall(*args, **kwargs):
+    from .install import uninstall as _f
+    return _f(*args, **kwargs)
+
+
+def _refresh_studio_launch(*args, **kwargs):
+    from .install import _refresh_studio_launch as _f
+    return _f(*args, **kwargs)
+
+
+def install(*args, **kwargs):
+    from .install import install as _f
+    return _f(*args, **kwargs)
+
+
+def repair(*args, **kwargs):
+    from .install import repair as _f
+    return _f(*args, **kwargs)

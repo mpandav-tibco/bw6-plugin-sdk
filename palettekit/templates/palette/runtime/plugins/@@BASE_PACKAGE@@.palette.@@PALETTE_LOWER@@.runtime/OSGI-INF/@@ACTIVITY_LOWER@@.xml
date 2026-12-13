@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Overridable true -->
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.1.0" factory="com.tibco.bw.palette.@@PALETTE_LOWER@@.@@ACTIVITY_NAME@@" name="bw.@@PALETTE_LOWER@@.@@ACTIVITY_LOWER@@">
+   <implementation class="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.runtime.@@RUNTIME_CLASS_NAME@@"/>
+   <property name="activityTypeID" type="String" value="bw.@@PALETTE_LOWER@@.@@ACTIVITY_LOWER@@"/>
+   <property name="modelPackageClass" type="String" value="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.model.@@PALETTE_LOWER@@.@@PALETTE_NAME@@Package"/>
+   <property name="runtimeClass" type="String" value="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.runtime.@@RUNTIME_CLASS_NAME@@"/>
+</scr:component>
