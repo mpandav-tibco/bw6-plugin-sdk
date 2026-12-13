@@ -795,6 +795,16 @@
         <span class="name">${esc(t.name)}</span></div>`).join('');
   }
 
+  function showTemplateDrawer(i) {
+    const t = S.templates?.[i];
+    if (!t) return;
+    $('tpl-drawer').innerHTML = `<div class="drawer-head"><span>${esc(t.name)}</span>
+        <button data-use-template="${i}">Use template</button></div>
+      <div class="hint drawer-path">${esc(t.path)}</div>
+      <pre class="drawer-body">${esc(t.yaml)}</pre>`;
+    $('tpl-drawer').classList.remove('hidden');
+  }
+
   async function useTemplate(i) {
     const t = S.templates?.[i];
     if (!t) return;
@@ -900,7 +910,11 @@
 
   $('tpl-list').addEventListener('click', (e) => {
     const item = e.target.closest('[data-tpl]');
-    if (item) useTemplate(Number(item.dataset.tpl));
+    if (item) showTemplateDrawer(Number(item.dataset.tpl));
+  });
+  $('tpl-drawer').addEventListener('click', (e) => {
+    const use = e.target.closest('[data-use-template]');
+    if (use) useTemplate(Number(use.dataset.useTemplate));
   });
 
   $('btn-reference').addEventListener('click', openReference);
