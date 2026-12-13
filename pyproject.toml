@@ -18,7 +18,7 @@ packages = ["palettekit"]
 include-package-data = true
 
 [tool.setuptools.package-data]
-palettekit = ["templates/palette/**/*", "ui/static/*"]
+palettekit = ["templates/**/*", "ui/static/*", "ui/static/vendor/*"]
 
 [project.optional-dependencies]
 dev = ["ruff>=0.5", "mypy>=1.8"]

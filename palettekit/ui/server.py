@@ -75,11 +75,27 @@ def plan_text(model: dict) -> str:
         return format_plan(load(desc))
 
 
+def sdk_root() -> Path | None:
+    """Locate the SDK checkout for examples/docs, if it is available.
+
+    Works from a source checkout; installed wheels fall back to the built-in
+    starter and the offline reference summary.
+    """
+    env = os.environ.get("PALETTEKIT_SDK_ROOT")
+    candidates = [Path(env)] if env else []
+    candidates += list(Path(__file__).resolve().parents)
+    candidates.append(Path.cwd())
+    for candidate in candidates:
+        if (candidate / "examples").is_dir() or (candidate / "docs" / "DESCRIPTOR.md").is_file():
+            return candidate
+    return None
+
+
 def template_catalog() -> list[dict]:
-    root = Path(__file__).resolve().parents[2] / "examples"
     items = [{"name": "starter", "path": "(built in)", "yaml": dump_model(STARTER)}]
-    if root.is_dir():
-        for path in sorted(root.glob("*/palette.yaml")):
+    root = sdk_root()
+    if root is not None:
+        for path in sorted((root / "examples").glob("*/palette.yaml")):
             try:
                 load(path)  # only offer valid examples
                 text = path.read_text(encoding="utf-8")
@@ -104,8 +120,9 @@ def detected_bw_home() -> str:
 
 
 def reference_markdown() -> str:
-    path = Path(__file__).resolve().parents[2] / "docs" / "DESCRIPTOR.md"
-    if path.is_file():
+    root = sdk_root()
+    path = root / "docs" / "DESCRIPTOR.md" if root is not None else None
+    if path is not None and path.is_file():
         return path.read_text(encoding="utf-8")
     return (
         "Descriptor reference (offline summary)\n\n"

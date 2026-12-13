@@ -36,15 +36,7 @@ public class @@ACTIVITY_NAME@@Validator implements ActivityConfigurationValidato
 	public void validateBWActivityConfiguration(ActivityValidationContext context) {
 	    @@ACTIVITY_NAME@@ model = (@@ACTIVITY_NAME@@) context.getActivityConfigurationModel();    	
 		
-	    String @@PROPERTY_NAME_CAMEL@@Modul = context.getAttributeBindingPropertyName("@@PROPERTY_NAME_CAMEL@@");
-		if(@@PROPERTY_NAME_CAMEL@@Modul == null || "".equals(@@PROPERTY_NAME_CAMEL@@Modul)){
-		    String @@PROPERTY_NAME_CAMEL@@ = model.get@@PROPERTY_NAME_CAMEL@@(); 
-		    if(@@PROPERTY_NAME_CAMEL@@ == null || "".equals(@@PROPERTY_NAME_CAMEL@@)) {
-		        String message = ""; //$NON-NLS-1$
-		        message = NLS.bind(Messages.PALETTE_PARAMETER_VALUE_INVALID, new String[] {"Label"});
-		        context.createError(message, null, MessageCode.PARAMETER_NOT_SPECIFIED, @@PALETTE_NAME@@Package.eINSTANCE.get@@ACTIVITY_NAME@@_@@PROPERTY_NAME_CAMEL@@());
-		    }
-		}	
+	    @@VALIDATOR_PROPERTY_BLOCK@@
 		// begin-custom-code
 		// add your own business code here
 		// end-custom-code

@@ -344,8 +344,11 @@ def _model_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
     def _esc(s):
         return str(s).replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace('"',"&quot;")
     flat = _flatten_fields(r.fields)
+    array_object_names = {f.name for f in r.fields if f.type == "array" and f.fields}
     features = []
     for fname, f in flat:
+        if fname in array_object_names:
+            continue  # emitted as a containment reference below
         default = f.default if hasattr(f, "default") else ""
         if default == "" and f.type not in ("string", "password"):
             default = DEFAULT_LITERAL.get(f.type, "")
@@ -396,6 +399,8 @@ def _model_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
     # genmodel
     gen_features = []
     for fname, f in _flatten_fields(r.fields):
+        if fname in array_object_names:
+            continue  # the containment reference genFeatures below replace it
         gen_features.append(
             f'      <genFeatures createChild="false" ecoreFeature="ecore:EAttribute {lower}.sharedresource.ecore#//{name}/{fname}"/>')
     for f in r.fields:
@@ -486,7 +491,10 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
 
     # wizard
     setters = []
+    array_object_names = {f.name for f in r.fields if f.type == "array" and f.fields}
     for fname, f in _flatten_fields(r.fields):
+        if fname in array_object_names:
+            continue  # containment lists have no scalar setter
         setter = "set" + _cap(fname)
         dval = (f.default if getattr(f, "default", "") else "")
         if f.type in ("string", "password"):
@@ -591,7 +599,7 @@ public class {name}Wizard extends SharedResourceWizard {{
                     group_prefix.append(f'''        org.eclipse.ui.forms.widgets.Section {_gvar}Section = toolkit.createSection(parent, org.eclipse.ui.forms.widgets.Section.TWISTIE | org.eclipse.ui.forms.widgets.Section.TITLE_BAR{_expanded});
         {_gvar}Section.setText("{_jesc(_glabel)}");
         {_gvar}Section.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.FILL, org.eclipse.swt.SWT.FILL, true, false, 2, 1));
-        {_gvar}Composite = toolkit.createComposite({_gvar}Section);
+        org.eclipse.swt.widgets.Composite {_gvar}Composite = toolkit.createComposite({_gvar}Section);
         {_gvar}Composite.setLayout(new org.eclipse.swt.layout.GridLayout(2, false));
         {_gvar}Section.setClient({_gvar}Composite);''')
                 create_parent = _gvar + 'Composite'
@@ -990,10 +998,7 @@ public class {class_name} extends AbstractBWSharedResourceSection {{
     for af in array_fields:
         ts_name = f"{name}{_cap(af.name)}Section"
         table_section_classes.append(ts_name)
-        item_name = af.name[:1].upper() + af.name[1:]
-        if item_name.endswith("s"):
-            item_name = item_name[:-1]
-        item_class = name + item_name
+        item_class = name + _cap(af.name) + "Entry"
         cols = af.fields
         col_meta = {str(c.get('name')): c for c in (getattr(af, 'columns', None) or []) if isinstance(c, dict)}
         col_consts = []
@@ -1011,12 +1016,17 @@ public class {class_name} extends AbstractBWSharedResourceSection {{
             col_creates.append(f'''        org.eclipse.swt.widgets.TableColumn c{i} = new org.eclipse.swt.widgets.TableColumn(table, org.eclipse.swt.SWT.LEFT);
         c{i}.setText(COL_{_literal(cf.name)});
         c{i}.setWidth({col_width});''')
-            getter = "get" + _cap(cf.name)
+            getter = ("is" if cf.type in ("boolean", "bool") else "get") + _cap(cf.name)
             setter = "set" + _cap(cf.name)
-            col_label_cases.append(f'''                    if (columnIndex == {i}) return item.{getter}() == null ? "" : String.valueOf(item.{getter}());''')
+            if cf.type in ("boolean", "bool"):
+                col_label_cases.append(f'''                    if (columnIndex == {i}) return String.valueOf(item.{getter}());''')
+            else:
+                col_label_cases.append(f'''                    if (columnIndex == {i}) return item.{getter}() == null ? "" : String.valueOf(item.{getter}());''')
             if editor == 'checkbox':
                 col_value_cases.append(f'''                    if (columnIndex == {i}) return Boolean.valueOf(item.{getter}());''')
                 editor_creates.append(f'        editors[{i}] = new org.eclipse.jface.viewers.CheckboxCellEditor(table);')
+            elif cf.type in ("boolean", "bool"):
+                col_value_cases.append(f'''                    if (columnIndex == {i}) return Boolean.valueOf(item.{getter}());''')
             else:
                 col_value_cases.append(f'''                    if (columnIndex == {i}) return item.{getter}() == null ? "" : String.valueOf(item.{getter}());''')
                 editor_creates.append(f'        editors[{i}] = new org.eclipse.jface.viewers.TextCellEditor(table);')

@@ -58,6 +58,9 @@ def context_for(rm: RenderModel | Descriptor) -> dict[str, str]:
         "HAS_INPUT": "false" if a.kind == "starter" else "true",
         "HAS_OUTPUT": "true",
         "ADVANCED_DEFAULTS": _advanced_defaults(a),
+        "VALIDATOR_PROPERTY_BLOCK": _validator_property_block(a),
+        "MODEL_HELPER_DEFAULTS": _model_helper_defaults(a),
+        "RUNTIME_PROPERTY_GETTER": _runtime_property_getter(a),
         "ACTIVITY_LITERAL": _literal(a.name),
         "PROPERTY_LITERAL": f"{_literal(a.name)}__{_literal(prop.name)}",
     }
@@ -111,6 +114,42 @@ def _advanced_defaults(a) -> str:
     if not lines:
         return "null"
     return _java_string("\n".join(lines))
+
+
+def _model_helper_defaults(a) -> str:
+    props = a.general_properties
+    if not props:
+        return "// no properties declared"
+    return "\n".join(f'activity.set{p.name[:1].upper() + p.name[1:]}("{p.default}");' for p in props)
+
+
+def _runtime_property_getter(a) -> str:
+    props = a.general_properties
+    if not props:
+        return "null"
+    return "activityConfig.get" + props[0].name[:1].upper() + props[0].name[1:] + "()"
+
+
+def _validator_property_block(a) -> str:
+    """Required-property checks for the validator; a TODO when none exist."""
+    props = a.general_properties
+    if not props:
+        return "\t// no general properties declared - add validation in begin-custom-code"
+    blocks = []
+    for prop in props:
+        camel = prop.name[:1].upper() + prop.name[1:]
+        blocks.append(
+            f'\t\tString {camel}Modul = context.getAttributeBindingPropertyName("{camel}");\n'
+            f'\t\tif ({camel}Modul == null || "".equals({camel}Modul)) {{\n'
+            f'\t\t    String {camel} = model.get{camel}();\n'
+            f'\t\t    if ({camel} == null || "".equals({camel})) {{\n'
+            f'\t\t        String message = ""; //$NON-NLS-1$\n'
+            f'\t\t        message = NLS.bind(Messages.PALETTE_PARAMETER_VALUE_INVALID, new String[] {{"{prop.label}"}});\n'
+            f'\t\t        context.createError(message, null, MessageCode.PARAMETER_NOT_SPECIFIED, @@PALETTE_NAME@@Package.eINSTANCE.get@@ACTIVITY_NAME@@_{camel}());\n'
+            f'\t\t    }}\n'
+            f'\t\t}}'
+        )
+    return "\n".join(blocks)
 
 
 

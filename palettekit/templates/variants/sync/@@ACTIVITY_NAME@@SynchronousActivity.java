@@ -96,7 +96,7 @@ public class @@ACTIVITY_NAME@@SynchronousActivity<N> extends SyncActivity<N> imp
 
             final BigDecimal taxable = subtotal.subtract(discount);
             final BigDecimal taxRate = new BigDecimal(
-                    emptyToZero(activityConfig == null ? null : activityConfig.get@@PROPERTY_NAME_CAMEL@@()));
+                    emptyToZero(activityConfig == null ? null : @@RUNTIME_PROPERTY_GETTER@@));
             final BigDecimal tax = taxable.multiply(taxRate).divide(HUNDRED, 2, RoundingMode.HALF_UP);
 
             BigDecimal shippingCost = express ? EXPRESS_SHIPPING : STANDARD_SHIPPING;
