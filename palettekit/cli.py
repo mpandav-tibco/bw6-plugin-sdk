@@ -94,6 +94,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_ui.add_argument("--port", type=int, default=8765)
     p_ui.add_argument("--no-browser", action="store_true", help="do not open a browser window")
 
+    p_mcp = sub.add_parser("mcp", help="run the MCP server for AI clients (stdio)")
+    p_mcp.add_argument("-d", "--descriptor", default="palette.yaml", help="path to palette.yaml")
+    p_mcp.add_argument("--root",
+                       help="sandbox root for path tools (default: the descriptor's parent)")
+
     p_build = sub.add_parser("build", help="generate, compile, jar and publish a p2 repo")
     common(p_build)
     p_build.add_argument("--bw-home")
@@ -325,6 +330,11 @@ def main(argv: list[str] | None = None) -> int:
         from .ui.server import serve
         serve(args.descriptor, host=args.host, port=args.port,
               open_browser=not args.no_browser)
+        return 0
+
+    if args.command == "mcp":
+        from .mcp_server import serve
+        serve(args.descriptor, args.root)
         return 0
 
     descriptor = load(args.descriptor)
