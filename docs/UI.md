@@ -15,7 +15,7 @@ Real startup transcript for the showcase descriptor (Ctrl-C stops the server):
 
 ```console
 $ ./bin/palettekit ui -d examples/ui-showcase/palette.yaml --port 8899 --no-browser
-[palettekit] designer: http://127.0.0.1:8899/  (editing /Users/milindpandav/git/tibco-platform/palettekit/examples/ui-showcase/palette.yaml)
+[palettekit] designer: http://127.0.0.1:8899/  (editing <repo>/examples/ui-showcase/palette.yaml)
 ^C
 [palettekit] designer stopped
 ```

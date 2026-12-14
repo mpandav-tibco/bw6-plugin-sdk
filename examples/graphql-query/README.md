@@ -33,7 +33,8 @@ repository root.
 
 1. Start the mock endpoint: `python3 examples/graphql-query/mock_server.py 8080`
 2. Restart Studio and import `GraphQLDemo` and `GraphQLDemo.application` from
-   the demo zip (`/tmp/graphql-query/dist/.../demo/bw-app/`).
+   the demo zip (`/tmp/graphql-query/dist/.../demo/bw-app/`). Import only these two,
+   not `demo/studio-projects/`.
 3. Open `GraphQLDemo/Processes/graphqldemo/MainProcess.bwp`.
 
 ## 5. What to see and try

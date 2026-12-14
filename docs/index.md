@@ -22,22 +22,39 @@ No Eclipse plugin project has to be written by hand.
 
 ## Install
 
-PaletteKit is a command-line tool:
+PaletteKit is a command-line tool. It is not on PyPI yet, so install it
+straight from the repository (Python 3.10+):
 
 ```bash
-pip install palettekit
+pip install git+https://github.com/mpandav-tibco/bw6-plugin-sdk.git
 ```
 
-!!! note "From the repository until a release is published"
-    `palettekit` is not on PyPI yet. Install it from the repository for now:
-    `pip install /path/to/palettekit`, or `pip install -e .` in a checkout.
-    From a checkout you can also run `./bin/palettekit` without installing.
+Or from a local checkout:
+
+```bash
+git clone https://github.com/mpandav-tibco/bw6-plugin-sdk.git
+cd bw6-plugin-sdk
+pip install -e .
+```
 
 Then check the installation:
 
 ```bash
 palettekit --help
 ```
+
+!!! tip "Without installing"
+    From a checkout you can run the tool in place: `./bin/palettekit` on
+    macOS/Linux, or `python bin/palettekit` on Windows. Every command in this
+    site works the same way; replace `palettekit` with that.
+
+!!! note "Windows"
+    Everything except the headless engine is verified on Windows 11 (see the
+    [support matrix](support-matrix.md#platforms)). Examples use bash syntax;
+    set `BW_HOME` with `$env:BW_HOME = "C:\tibco\bw6\6.12"` in PowerShell or
+    `set BW_HOME=C:\tibco\bw6\6.12` in cmd. Put multi-line commands on one
+    line, or continue them with a backtick (PowerShell) or `^` (cmd) instead
+    of `\`.
 
 ## Quick start
 

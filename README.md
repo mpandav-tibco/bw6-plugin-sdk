@@ -94,6 +94,14 @@ The documentation lives in [`docs/`](docs/) and is published as a MkDocs site
 Engineering material (architecture, lessons, validation) is in the same
 folder for contributors.
 
+To preview the site locally (run from the repository root):
+
+```bash
+pip install -r requirements-docs.txt
+mkdocs serve              # http://127.0.0.1:8000
+mkdocs build --strict     # same check CI runs; fails on broken links
+```
+
 ## Requirements
 
 - **TIBCO BusinessWorks 6 / Business Studio with `BW_HOME` set** - required

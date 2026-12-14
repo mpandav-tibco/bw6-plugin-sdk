@@ -1,0 +1,8 @@
+# Tools to build the documentation site (see mkdocs.yml).
+#   pip install -r requirements-docs.txt
+#   mkdocs serve            # live preview at http://127.0.0.1:8000
+#   mkdocs build --strict   # what CI runs; fails on broken links
+# Run mkdocs from the repository root: the Examples pages include
+# examples/*/README.md relative to it.
+mkdocs==1.6.1
+mkdocs-material==9.8.2

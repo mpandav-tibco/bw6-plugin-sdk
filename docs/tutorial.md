@@ -21,9 +21,19 @@ are ready to see the palette in Studio.
 
 Point it at your BW installation:
 
-```bash
-export BW_HOME=/path/to/tibco_home/bw6/6.12    # your TIBCO installation
-```
+=== "macOS / Linux"
+
+    ```bash
+    export BW_HOME=/path/to/tibco_home/bw6/6.12    # your TIBCO installation
+    ```
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    $env:BW_HOME = "C:\tibco\bw6\6.12"             # your TIBCO installation
+    ```
+
+    Use `"$env:BW_HOME"` where the commands below say `"$BW_HOME"`.
 
 `BW_HOME` is the TIBCO home that contains `bw/<version>` and `studio/`.
 `palettekit doctor --bw-home "$BW_HOME"` checks it later.
@@ -207,11 +217,49 @@ Two files are worth opening right away:
   and never overwritten
 
 The schema, model, palette wiring, typed input/output classes and BW plumbing
-are generated. The **business logic is yours**: implement `execute()` in
-`logic/<Activity>SynchronousActivity.java` so it reads the typed input and
-returns the typed output. [Demo Tools](examples/demo-tools.md) is a complete
-activity whose logic matches its schema; [Writing activity logic](ACTIVITY-LOGIC.md)
-explains the boundary.
+are generated. The **business logic is yours**.
+
+### Write the activity logic
+
+`init` created `logic/HelloSynchronousActivity.java` for the starter `Hello`
+activity. You renamed that activity to `Greet`, so PaletteKit created a fresh
+`logic/GreetSynchronousActivity.java` and the `Hello` file is now unused.
+Delete it, then open the `Greet` file:
+
+```bash
+rm logic/HelloSynchronousActivity.java        # PowerShell: Remove-Item logic\HelloSynchronousActivity.java
+```
+
+The new file is a stub that returns an empty output. Because `message` is a
+required output field, **an unedited stub makes the activity fault at run
+time** ("Required output field 'message' is not set"). Replace the body of
+`execute()` with:
+
+```java
+    @Override
+    protected GreetOutput execute(final GreetInput input) throws Exception {
+        final String salutation = activityConfig == null || activityConfig.getSalutation() == null
+                ? "Hello" : activityConfig.getSalutation();
+        if (input.getName() == null || input.getName().isEmpty()) {
+            throw new IllegalArgumentException("name must not be empty");
+        }
+        final GreetOutput output = new GreetOutput();
+        output.setMessage(salutation + ", " + input.getName() + "!");
+        return output;
+    }
+```
+
+- `input.getName()` reads the typed input; there is no XML to handle.
+- `activityConfig.getSalutation()` is the **Salutation** property from the
+  General tab, named after the `property` you declared.
+- `output.setMessage(...)` fills the typed output; required fields must be set.
+- Any exception you throw becomes an activity fault.
+
+Keep the generated `package` and `import` lines as they are. Save the file; the
+next `build` compiles it, and later builds never overwrite it.
+[Demo Tools](examples/demo-tools.md) is a larger activity with nested and
+repeating fields, and [Writing activity logic](ACTIVITY-LOGIC.md) explains
+the boundary in full.
 
 ## 6. Build the palette
 
@@ -255,8 +303,21 @@ and refreshes the launch configuration. Then:
 1. Restart Business Studio.
 2. Create (or open) a BW application and a process.
 3. Expand the **My Tools** drawer in the palette view - `Greet` is there.
-4. Drag `Greet` into the process, set **Salutation** in the General tab, map an
-   input string, and run or debug the process.
+4. Drag `Greet` into the process, set **Salutation** in the General tab and
+   map a string such as `"World"` to the **name** input (Input tab).
+5. Run it: right-click the application project and choose **Run As > BW
+   Application** (or **Debug As**). With the logic from step 5, the activity's
+   `message` output should be `Hello, World!`; change **Salutation** and run again to
+   see it change.
+
+!!! warning "Do not import the generated palette projects"
+    The palette is already installed in Studio and BW, so your workspace needs
+    only your own application projects. Do **not** import
+    `build/workspace/*` or the `demo/studio-projects/` folder from the zip into
+    the workspace you run from. Their `design` project is a Studio-only plugin;
+    in a *BW Application* launch it cannot resolve and Studio reports
+    `Missing Constraint: Require-Bundle: com.tibco.bw.design`. See
+    [Studio run reports unresolved bundles](faq.md#studio-run-reports-unresolved-bundles).
 
 If the drawer does not appear, [FAQ: palette not visible](faq.md#palette-not-visible-in-studio-after-install)
 has the checklist.

@@ -43,9 +43,45 @@ Where the artifacts land:
 ```
 build/workspace/                 generated Eclipse projects
 build/dist/palette/<version>/    installable palette (design, runtime, p2 repo)
-build/dist/demo/                Studio projects + demo application
-build/dist/<Name>-<version>.zip shareable package
+build/dist/demo/studio-projects/ the generated palette projects (design, model, runtime)
+build/dist/demo/bw-app/          the sample BW application (only if the descriptor sets demo.appDir)
+build/dist/<Name>-<version>.zip shareable package (palette/ + demo/)
 ```
+
+## Run the demo application in Studio
+
+The most direct way to see your activity run is in Business Studio. Install the
+palette first (`palettekit install`, then restart Studio), then:
+
+1. **Import only the BW application.** From the built zip (or `build/dist/demo/bw-app/`)
+   import the two application projects, for example `PriceOrderDemo` and
+   `PriceOrderDemo.application` (*File > Import > General > Existing Projects
+   into Workspace*). A palette without `demo.appDir` has no `bw-app/`; create
+   your own application and process instead, as in the
+   [tutorial](tutorial.md#7-install-it-and-see-it-in-studio).
+2. Open the process (for the demo, `Processes/.../MainProcess.bwp`) and check the
+   activity is in the **<Palette name>** drawer.
+3. Right-click the **`.application`** project and choose **Run As > BW
+   Application** (or **Debug As**). Watch the Console for
+   `Started BW Application`.
+
+!!! warning "Keep the generated palette projects out of the workspace you run from"
+    The zip also contains `demo/studio-projects/` and `build/workspace/` holds
+    the same projects. They are the *source* of the installed palette, not
+    something to run. Importing them next to your application makes Studio add
+    their `design` bundle (a Studio-only plugin that needs `com.tibco.bw.design`)
+    to the **BW Application** launch, which then fails validation with
+    `Missing Constraint: Require-Bundle: com.tibco.bw.design`. Import them only
+    if you want to work on the generated Eclipse projects instead of installing
+    the palette, and then untick the `...design` project on the launch
+    configuration's **Bundles** tab. Details and the other messages you may see
+    are in the [FAQ](faq.md#studio-run-reports-unresolved-bundles).
+
+!!! note "Windows"
+    On Windows 11 the *headless* engine (`palettekit engine` / `palettekit test`
+    without a Studio launch configuration) does not complete deploying the
+    application yet; see the [support matrix](support-matrix.md#limitations).
+    Run the demo from Studio.
 
 ## `palettekit test`
 
@@ -75,14 +111,14 @@ Real output for an example without `.bwt` files:
 
 ```console
 $ palettekit test -d examples/demo-tools/palette.yaml -o build --dry-run
-[palettekit] demo module: /Users/milindpandav/git/tibco-platform/palettekit/examples/demo-tools/bwapp/PriceOrderDemo
-[palettekit] demo application: /Users/milindpandav/git/tibco-platform/palettekit/examples/demo-tools/bwapp/PriceOrderDemo.application
+[palettekit] demo module: <repo>/examples/demo-tools/bwapp/PriceOrderDemo
+[palettekit] demo application: <repo>/examples/demo-tools/bwapp/PriceOrderDemo.application
 [palettekit] headless engine is not available (no BW installation detected).
 The demo test suite was still prepared:
   suite: (no .bwt tests found)
 
 Run it with one of:
-  palettekit engine --bw-home /Users/milindpandav/tibco_home/bw6/6.12 --workspace <studio-workspace> --studio-launch \
+  palettekit engine --bw-home <BW_HOME> --workspace <studio-workspace> --studio-launch \
       --app <demo-app-dir>/<Module> --app <demo-app-dir>/<Application> --suite-xml (no .bwt tests found)
 
   Maven (from the demo application parent project):
@@ -90,7 +126,7 @@ Run it with one of:
 
   Business Studio: import the demo projects, right-click the .bwt test,
   'Run As > BW Unit Test'.
-  descriptor: /Users/milindpandav/git/tibco-platform/palettekit/examples/demo-tools/palette.yaml
+  descriptor: <repo>/examples/demo-tools/palette.yaml
 ```
 
 `--dry-run` always prints the instructions, even when BW is installed. A

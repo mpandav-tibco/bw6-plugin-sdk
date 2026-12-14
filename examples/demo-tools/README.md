@@ -38,7 +38,8 @@ The build compiles the Eclipse projects, publishes a p2 repository and writes
 
 1. Restart Business Studio.
 2. Import `PriceOrderDemo` and `PriceOrderDemo.application` from the demo zip
-   (`/tmp/demo-tools/dist/.../demo/bw-app/`).
+   (`/tmp/demo-tools/dist/.../demo/bw-app/`). Import only these two: not
+   `demo/studio-projects/`, which would add the Studio-only `design` bundle to the run.
 3. Open `PriceOrderDemo/Processes/priceorderdemo/MainProcess.bwp`.
 
 ## 5. What to see and try

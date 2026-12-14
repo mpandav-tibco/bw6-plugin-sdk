@@ -28,7 +28,7 @@ build, install); the walkthrough below shows each step with real output.
 
 Your activity code lives in `logic/` next to `palette.yaml`. It is created once and never overwritten, so rebuilding keeps your changes ([Writing activity logic](ACTIVITY-LOGIC.md)). Do not edit `build/`.
 
-Then restart Business Studio and import the sample BW application from `build/dist/*.zip` (`demo/bw-app/`).
+Then restart Business Studio and import the sample BW application from `build/dist/*.zip` (`demo/bw-app/`). Import only the application projects found there; do not import `demo/studio-projects/` or `build/workspace/` (see [Run the demo application in Studio](running-and-testing.md#run-the-demo-application-in-studio)).
 
 ## Walkthrough: validate, generate, build, install
 
@@ -40,7 +40,7 @@ points at the BW installation; from a checkout without an install, run
 ### Validate
 
 ```console
-$ export BW_HOME=/Users/milindpandav/tibco_home/bw6/6.12
+$ export BW_HOME=/path/to/tibco_home/bw6/6.12
 $ palettekit validate -d examples/ui-showcase/palette.yaml
 [palettekit] VALID: UIShowcase 1.0.0 (1 activities, 1 shared resources)
 ```
@@ -109,8 +109,8 @@ the assembled palette and demo archive land under `build/dist/`. The `javac`
 
 ```console
 $ palettekit install -d examples/ui-showcase/palette.yaml -o build --no-studio --bw-home "$BW_HOME"
-[palettekit] palette copied to /Users/milindpandav/tibco_home/bw6/6.12/bw/palettes/uishowcase/1.0.0
-[palettekit] link file /Users/milindpandav/tibco_home/bw6/6.12/bw/6.12/ext/palettes/com.acme.bw.uishowcase.uishowcase.link
+[palettekit] palette copied to <BW_HOME>/bw/palettes/uishowcase/1.0.0
+[palettekit] link file <BW_HOME>/bw/6.12/ext/palettes/com.acme.bw.uishowcase.uishowcase.link
 [palettekit] skipped Studio p2 installation (--no-studio)
 ```
 
@@ -172,7 +172,7 @@ A palette can contain several activities and shared resources; each activity bec
 
 1. `palettekit install ...`
 2. Restart Business Studio.
-3. Import the sample application from the generated zip.
+3. Import the sample application's projects from `demo/bw-app/` in the generated zip (only those; not `demo/studio-projects/`).
 4. Drag the activity from the palette drawer into a process.
 5. Run or debug the process.
 
