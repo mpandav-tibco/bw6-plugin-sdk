@@ -52,9 +52,10 @@ These are the current limits; open work is in the [SDK roadmap](SDK.md#roadmap).
   are only covered by a mocked test (`ruamel.yaml`) or not at all
   (`jsonschema`).
 - **No release packaging.** PaletteKit is installed from the checkout; no
-  wheel/sdist is published. A locally built wheel is incomplete: it ships the
-  top-level `palettekit` package (templates and UI static assets) but not the
-  `palettekit.ui` server modules, examples or docs.
+  wheel/sdist is published. A locally built wheel now ships the `palettekit`
+  package including `palettekit.ui`, its static/vendor assets and the palette
+  templates, but it does not ship the SDK examples or docs (resolved at runtime
+  only from a checkout).
 - **Native TIBCO shared resources** (JMS/JDBC/HTTP/SSL/Identity etc.) are not
   reimplemented; custom SR template packs follow the BW6 SR patterns instead.
 - **Designer preview is approximate** - it shows the structural Studio UI, not
