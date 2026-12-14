@@ -78,18 +78,7 @@
                id="bw.demotools.priceorder.advanced"
                tab="tibco.bw.activity.property.tab.advanced">
          </propertySection>
-         <propertySection
-               class="com.acme.bw.demotools.palette.demotools.design.priceorder.PriceOrderInputEditorSection"
-               filter="com.acme.bw.demotools.palette.demotools.design.priceorder.PriceOrderInputEditorSection"
-               id="bw.demotools.priceorder.inputEditor"
-               tab="tibco.bw.activity.property.tab.inputEditor">
-         </propertySection>
-         <propertySection
-               class="com.acme.bw.demotools.palette.demotools.design.priceorder.PriceOrderOutputEditorSection"
-               filter="com.acme.bw.demotools.palette.demotools.design.priceorder.PriceOrderOutputEditorSection"
-               id="bw.demotools.priceorder.outputEditor"
-               tab="tibco.bw.activity.property.tab.outputEditor">
-         </propertySection>
+
       </propertySections>
    </extension>
    

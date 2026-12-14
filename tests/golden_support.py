@@ -40,7 +40,10 @@ LARGE = {"multi-sr-demo", "graphql-connector", "sdk-palette"}
 def _normalise(path: Path) -> bytes:
     data = path.read_bytes()
     if path.suffix.lower() in BINARY_SUFFIXES:
-        return data
+        # Rendered images differ byte for byte between platforms (the PNG encoder and zlib
+        # are not the same on Windows and Linux), so only their presence is part of the
+        # golden. Everything else is hashed.
+        return b""
     # Generated text uses the platform's line ending; goldens are LF only.
     return data.replace(b"\r\n", b"\n")
 

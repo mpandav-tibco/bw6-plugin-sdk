@@ -1,7 +1,10 @@
 package com.tibco.bw.palette.graphql.sharedresource.graphqlclient.runtime;
 
+import com.tibco.bw.sharedresource.runtime.ResourceDependencyDescriptor;
 import com.tibco.bw.sharedresource.runtime.ResourceDependencyHandler;
+import com.tibco.bw.sharedresource.runtime.ResourceReference;
 import com.tibco.bw.sharedresource.runtime.ResourceReferenceDescriptor;
+import com.tibco.bw.sharedresource.runtime.builder.ResourceDependencyBuilder;
 import com.tibco.bw.sharedresource.runtime.builder.ResourceReferenceDescriptorBuilder;
 import com.tibco.bw.sharedresource.runtime.configuration.SharedResourceContext;
 import com.tibco.bw.sharedresource.runtime.configuration.SharedResourceFactory;
@@ -38,7 +41,21 @@ public class GraphQLClientResourceFactory implements SharedResourceFactory {
 
     private ResourceDependencyHandler buildHandler(SharedResourceContext context, Object resource) {
         try {
-            ResourceReferenceDescriptor descriptor = ResourceReferenceDescriptorBuilder.builder().withName(context.getSharedResourceName()).withType(RESOURCE_TYPE).withResource(resource).withConfiguration((Map<String, Object>) context.getSharedResourceConfiguration()).withBusinessInterface(GraphQLClientResource.class.getName()).build();
+            Map<String, Object> config = (Map<String, Object>) context.getSharedResourceConfiguration();
+            ResourceReferenceDescriptorBuilder builder = ResourceReferenceDescriptorBuilder.builder().withName(context.getSharedResourceName()).withType(RESOURCE_TYPE).withResource(resource).withConfiguration(config).withBusinessInterface(GraphQLClientResource.class.getName());
+            final String sslClientName = GraphQLClientResourceImpl.referenceName(config, "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/sslclient}SSLClientConfiguration", "sslClient");
+            if (!sslClientName.isEmpty()) {
+                builder.withReference(ResourceDependencyBuilder.builder()
+                        .withName("sslClient")
+                        .withInterface(ResourceReference.class)
+                        .withTargetFilter("(.name=" + sslClientName + ")")
+                        .withBindMethod("bindSslClientReference")
+                        .withUnbindMethod("unbindSslClientReference")
+                        .withCardinality(ResourceDependencyDescriptor.Cardinality.OPTIONAL_SINGULAR)
+                        .withUpdatePolicy(ResourceDependencyDescriptor.UpdatePolicy.DYNAMIC)
+                        .build());
+            }
+            ResourceReferenceDescriptor descriptor = builder.build();
             return new ResourceDependencyHandler(descriptor);
         } catch (ResourceException e) {
             throw new IllegalStateException(e);

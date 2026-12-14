@@ -1,5 +1,6 @@
 package com.tibco.bw.palette.graphql.sharedresource.graphqlclient.runtime;
 
+import com.tibco.bw.sharedresource.runtime.ResourceReference;
 import com.tibco.bw.sharedresource.runtime.configuration.SharedResourceContext;
 import java.math.BigDecimal;
 import java.util.Map;
@@ -7,7 +8,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 public class GraphQLClientResourceImpl implements GraphQLClientResource {
-    private final String scheme;
     private final String host;
     private final int port;
     private final String basePath;
@@ -17,6 +17,9 @@ public class GraphQLClientResourceImpl implements GraphQLClientResource {
     private final boolean followRedirects;
     private final boolean useWebSocket;
     private final String wsPath;
+    private final String operations;
+    private final boolean useTls;
+    private final String sslClient;
     private final boolean validateServerCertificate;
     private final String trustStorePath;
     private final String trustStorePassword;
@@ -38,10 +41,23 @@ public class GraphQLClientResourceImpl implements GraphQLClientResource {
     private final String proxyHost;
     private final int proxyPort;
     private final ConcurrentMap<String, Object> sharedState = new ConcurrentHashMap<String, Object>();
+    private volatile ResourceReference sslClientReference;
+
+    public void bindSslClientReference(ResourceReference reference) {
+        this.sslClientReference = reference;
+    }
+
+    public void unbindSslClientReference() {
+        this.sslClientReference = null;
+    }
+
+    @Override
+    public ResourceReference getSslClientReference() {
+        return sslClientReference;
+    }
 
     public GraphQLClientResourceImpl(SharedResourceContext context) {
         Map<String, ?> config = context.getSharedResourceConfiguration();
-        this.scheme = string(config, "scheme", "HTTPS");
         this.host = string(config, "host", "localhost");
         this.port = integer(config, "port", 443);
         this.basePath = string(config, "basePath", "");
@@ -51,6 +67,9 @@ public class GraphQLClientResourceImpl implements GraphQLClientResource {
         this.followRedirects = bool(config, "followRedirects", true);
         this.useWebSocket = bool(config, "useWebSocket", false);
         this.wsPath = string(config, "wsPath", "/graphql");
+        this.operations = string(config, "operations", "");
+        this.useTls = bool(config, "useTls", true);
+        this.sslClient = referenceName(config, "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/sslclient}SSLClientConfiguration", "sslClient");
         this.validateServerCertificate = bool(config, "validateServerCertificate", true);
         this.trustStorePath = string(config, "trustStorePath", "");
         this.trustStorePassword = context.getDecryptedPasswordValue(string(config, "trustStorePassword", ""));
@@ -110,9 +129,26 @@ public class GraphQLClientResourceImpl implements GraphQLClientResource {
         }
     }
 
-    @Override
-    public String getScheme() {
-        return scheme;
+    static String referenceName(Map<String, ?> config, String type, String attribute) {
+        final Object identities = config.get(".identityReferences");
+                if (identities instanceof Iterable) {
+                    for (Object entry : (Iterable<?>) identities) {
+                        if (entry instanceof String[]) {
+                            final String[] pair = (String[]) entry;
+                            if (pair.length > 1 && type.equals(pair[0]) && pair[1] != null && !pair[1].isEmpty()) {
+                                return pair[1];
+                            }
+                        }
+                    }
+                }
+                final String capital = Character.toUpperCase(attribute.charAt(0)) + attribute.substring(1);
+                for (String key : new String[] {".resourceref." + attribute + ".value", ".resourceref." + capital + ".value"}) {
+                    final Object value = config.get(key);
+                    if (value instanceof String && !((String) value).isEmpty()) {
+                        return (String) value;
+                    }
+                }
+                return "";
     }
 
     @Override
@@ -158,6 +194,21 @@ public class GraphQLClientResourceImpl implements GraphQLClientResource {
     @Override
     public String getWsPath() {
         return wsPath;
+    }
+
+    @Override
+    public String getOperations() {
+        return operations;
+    }
+
+    @Override
+    public boolean getUseTls() {
+        return useTls;
+    }
+
+    @Override
+    public String getSslClient() {
+        return sslClient;
     }
 
     @Override
@@ -267,6 +318,6 @@ public class GraphQLClientResourceImpl implements GraphQLClientResource {
 
     @Override
     public String toString() {
-        return "GraphQLClient [" + "scheme=" + scheme + ", " + "host=" + host + ", " + "port=" + port + ", " + "basePath=" + basePath + ", " + "endpointPath=" + endpointPath + ", " + "connectionTimeoutMs=" + connectionTimeoutMs + ", " + "requestTimeoutMs=" + requestTimeoutMs + ", " + "followRedirects=" + followRedirects + ", " + "useWebSocket=" + useWebSocket + ", " + "wsPath=" + wsPath + ", " + "validateServerCertificate=" + validateServerCertificate + ", " + "trustStorePath=" + trustStorePath + ", " + "keyStorePath=" + keyStorePath + ", " + "authType=" + authType + ", " + "username=" + username + ", " + "apiKeyHeaderName=" + apiKeyHeaderName + ", " + "oauthTokenUrl=" + oauthTokenUrl + ", " + "oauthClientId=" + oauthClientId + ", " + "oauthScope=" + oauthScope + ", " + "defaultHeadersJson=" + defaultHeadersJson + ", " + "maxRetries=" + maxRetries + ", " + "retryBackoffMs=" + retryBackoffMs + ", " + "proxyHost=" + proxyHost + ", " + "proxyPort=" + proxyPort + "]";
+        return "GraphQLClient [" + "host=" + host + ", " + "port=" + port + ", " + "basePath=" + basePath + ", " + "endpointPath=" + endpointPath + ", " + "connectionTimeoutMs=" + connectionTimeoutMs + ", " + "requestTimeoutMs=" + requestTimeoutMs + ", " + "followRedirects=" + followRedirects + ", " + "useWebSocket=" + useWebSocket + ", " + "wsPath=" + wsPath + ", " + "operations=" + operations + ", " + "useTls=" + useTls + ", " + "sslClient=" + sslClient + ", " + "validateServerCertificate=" + validateServerCertificate + ", " + "trustStorePath=" + trustStorePath + ", " + "keyStorePath=" + keyStorePath + ", " + "authType=" + authType + ", " + "username=" + username + ", " + "apiKeyHeaderName=" + apiKeyHeaderName + ", " + "oauthTokenUrl=" + oauthTokenUrl + ", " + "oauthClientId=" + oauthClientId + ", " + "oauthScope=" + oauthScope + ", " + "defaultHeadersJson=" + defaultHeadersJson + ", " + "maxRetries=" + maxRetries + ", " + "retryBackoffMs=" + retryBackoffMs + ", " + "proxyHost=" + proxyHost + ", " + "proxyPort=" + proxyPort + "]";
     }
 }

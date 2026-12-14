@@ -1,7 +1,10 @@
 package com.acme.bw.connect.sharedresource.apiconnection.runtime;
 
+import com.tibco.bw.sharedresource.runtime.ResourceDependencyDescriptor;
 import com.tibco.bw.sharedresource.runtime.ResourceDependencyHandler;
+import com.tibco.bw.sharedresource.runtime.ResourceReference;
 import com.tibco.bw.sharedresource.runtime.ResourceReferenceDescriptor;
+import com.tibco.bw.sharedresource.runtime.builder.ResourceDependencyBuilder;
 import com.tibco.bw.sharedresource.runtime.builder.ResourceReferenceDescriptorBuilder;
 import com.tibco.bw.sharedresource.runtime.configuration.SharedResourceContext;
 import com.tibco.bw.sharedresource.runtime.configuration.SharedResourceFactory;
@@ -38,7 +41,9 @@ public class ApiConnectionResourceFactory implements SharedResourceFactory {
 
     private ResourceDependencyHandler buildHandler(SharedResourceContext context, Object resource) {
         try {
-            ResourceReferenceDescriptor descriptor = ResourceReferenceDescriptorBuilder.builder().withName(context.getSharedResourceName()).withType(RESOURCE_TYPE).withResource(resource).withConfiguration((Map<String, Object>) context.getSharedResourceConfiguration()).withBusinessInterface(ApiConnectionResource.class.getName()).build();
+            Map<String, Object> config = (Map<String, Object>) context.getSharedResourceConfiguration();
+            ResourceReferenceDescriptorBuilder builder = ResourceReferenceDescriptorBuilder.builder().withName(context.getSharedResourceName()).withType(RESOURCE_TYPE).withResource(resource).withConfiguration(config).withBusinessInterface(ApiConnectionResource.class.getName());
+            ResourceReferenceDescriptor descriptor = builder.build();
             return new ResourceDependencyHandler(descriptor);
         } catch (ResourceException e) {
             throw new IllegalStateException(e);

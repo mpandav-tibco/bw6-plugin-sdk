@@ -1,10 +1,9 @@
 package com.tibco.bw.palette.graphql.sharedresource.graphqlclient.runtime;
 
+import com.tibco.bw.sharedresource.runtime.ResourceReference;
 import java.util.concurrent.ConcurrentMap;
 
 public interface GraphQLClientResource {
-    String getScheme();
-
     String getHost();
 
     int getPort();
@@ -22,6 +21,12 @@ public interface GraphQLClientResource {
     boolean getUseWebSocket();
 
     String getWsPath();
+
+    String getOperations();
+
+    boolean getUseTls();
+
+    String getSslClient();
 
     boolean getValidateServerCertificate();
 
@@ -62,6 +67,8 @@ public interface GraphQLClientResource {
     String getProxyHost();
 
     int getProxyPort();
+
+    ResourceReference getSslClientReference();
 
     ConcurrentMap<String, Object> getSharedState();
 }

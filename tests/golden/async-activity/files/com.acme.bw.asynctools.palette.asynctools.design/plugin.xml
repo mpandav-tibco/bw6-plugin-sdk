@@ -78,18 +78,7 @@
                id="bw.asynctools.submitjob.advanced"
                tab="tibco.bw.activity.property.tab.advanced">
          </propertySection>
-         <propertySection
-               class="com.acme.bw.asynctools.palette.asynctools.design.submitjob.SubmitJobInputEditorSection"
-               filter="com.acme.bw.asynctools.palette.asynctools.design.submitjob.SubmitJobInputEditorSection"
-               id="bw.asynctools.submitjob.inputEditor"
-               tab="tibco.bw.activity.property.tab.inputEditor">
-         </propertySection>
-         <propertySection
-               class="com.acme.bw.asynctools.palette.asynctools.design.submitjob.SubmitJobOutputEditorSection"
-               filter="com.acme.bw.asynctools.palette.asynctools.design.submitjob.SubmitJobOutputEditorSection"
-               id="bw.asynctools.submitjob.outputEditor"
-               tab="tibco.bw.activity.property.tab.outputEditor">
-         </propertySection>
+
       </propertySections>
    </extension>
    

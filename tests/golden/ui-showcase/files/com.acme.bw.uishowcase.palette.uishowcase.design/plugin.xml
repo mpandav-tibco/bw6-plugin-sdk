@@ -78,18 +78,7 @@
                id="bw.uishowcase.runshowcase.advanced"
                tab="tibco.bw.activity.property.tab.advanced">
          </propertySection>
-         <propertySection
-               class="com.acme.bw.uishowcase.palette.uishowcase.design.runshowcase.RunShowcaseInputEditorSection"
-               filter="com.acme.bw.uishowcase.palette.uishowcase.design.runshowcase.RunShowcaseInputEditorSection"
-               id="bw.uishowcase.runshowcase.inputEditor"
-               tab="tibco.bw.activity.property.tab.inputEditor">
-         </propertySection>
-         <propertySection
-               class="com.acme.bw.uishowcase.palette.uishowcase.design.runshowcase.RunShowcaseOutputEditorSection"
-               filter="com.acme.bw.uishowcase.palette.uishowcase.design.runshowcase.RunShowcaseOutputEditorSection"
-               id="bw.uishowcase.runshowcase.outputEditor"
-               tab="tibco.bw.activity.property.tab.outputEditor">
-         </propertySection>
+
       </propertySections>
    </extension>
    

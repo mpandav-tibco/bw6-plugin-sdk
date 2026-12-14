@@ -78,18 +78,7 @@
                id="bw.multitools.alpha.advanced"
                tab="tibco.bw.activity.property.tab.advanced">
          </propertySection>
-         <propertySection
-               class="com.acme.bw.multitools.palette.multitools.design.alpha.AlphaInputEditorSection"
-               filter="com.acme.bw.multitools.palette.multitools.design.alpha.AlphaInputEditorSection"
-               id="bw.multitools.alpha.inputEditor"
-               tab="tibco.bw.activity.property.tab.inputEditor">
-         </propertySection>
-         <propertySection
-               class="com.acme.bw.multitools.palette.multitools.design.alpha.AlphaOutputEditorSection"
-               filter="com.acme.bw.multitools.palette.multitools.design.alpha.AlphaOutputEditorSection"
-               id="bw.multitools.alpha.outputEditor"
-               tab="tibco.bw.activity.property.tab.outputEditor">
-         </propertySection>
+
       </propertySections>
    </extension>
    

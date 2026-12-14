@@ -111,12 +111,17 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   package including `palettekit.ui`, its static/vendor assets and the palette
   templates, but it does not ship the SDK examples or docs (resolved at runtime
   only from a checkout).
-- **Shared resources cannot reference other shared resources at runtime.** A
-  field with `resourceType` (SSL client, Identity, OAuth, HTTP client) is
-  stored and shown in Studio, but the generated resource does not implement
-  `ResourceDependencyDescriptor`, so the connector never receives the
-  referenced resource. Connectors that need TLS or credentials declare plain
-  fields instead (the GraphQL example has trust/key store and OAuth fields).
+- **Referencing BW shared resources.** A shared-resource field with
+  `resourceType` now reaches the runtime: the generated resource declares a BW
+  dependency on the picked resource and exposes it as
+  `get<Field>Reference()` (a `ResourceReference`; `getResource()` is BW's own
+  object). Verified end to end on 6.13 for **SSL Client** (through a Keystore
+  Provider): the GraphQL example takes its `SSLContext` from it. The other BW
+  types (Identity, OAuth Configuration, HTTP Proxy, HTTP Client, Thread Pool)
+  use the same mechanism but have not been exercised yet, and the connector must
+  read each type's own object (BW-internal API, not a stable contract). The
+  `identity` viewer's storage (`.identityReferences`) is handled but untested at
+  runtime.
 - **Advanced-tab defaults reach the runtime only once edited.** A fresh activity
   keeps defaults of advanced properties in the `AdvancedConfig` string; the typed
   getter (`activityConfig.getX()`) returns `null` until the property is edited in

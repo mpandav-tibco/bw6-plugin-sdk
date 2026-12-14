@@ -1,0 +1,210 @@
+"""Activity property control generation: spinner, combo value sources, module property."""
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from palettekit.descriptor import load
+from palettekit.descriptor_schema import descriptor_schema
+from palettekit.generator import render
+
+DESCRIPTOR = """
+palette:
+  name: ControlTest
+  package: com.acme.bw.controltest
+  namespace: http://ns.acme.com/bw/palette/controltest
+  version: 1.0.0
+  provider: ACME
+
+sharedResources:
+  - name: Client
+    displayName: Client
+    fields:
+      - { name: operations, type: string, label: Operations }
+
+activities:
+  - name: Run
+    kind: sync
+    resource: Client
+    properties:
+      - { name: client, label: Client, resource: Client }
+      - { name: operationName, label: Operation Name, control: combo,
+          valuesFrom: { resource: Client, field: operations } }
+      - { name: timeoutMs, label: Timeout, type: int, control: spinner,
+          default: "0", validation: { min: 0, max: 60000 } }
+      - { name: plainCount, label: Plain Count, type: int, moduleProperty: false }
+      - { name: mode, label: Mode, enum: [Fast, Safe] }
+      - { name: endpoint, label: Endpoint }
+    input:
+      - { name: request, type: string }
+    output:
+      - { name: response, type: string }
+"""
+
+
+class PropertyControlParseTest(unittest.TestCase):
+    def _load(self, text: str):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "palette.yaml"
+            path.write_text(text)
+            return load(path)
+
+    def test_spinner_and_value_source_are_parsed(self):
+        d = self._load(DESCRIPTOR)
+        props = {p.name: p for p in d.activities[0].properties}
+        self.assertEqual(props["timeoutMs"].control, "spinner")
+        self.assertEqual(props["timeoutMs"].validation, {"min": 0, "max": 60000})
+        self.assertEqual(props["operationName"].values_from.resource, "Client")
+        self.assertEqual(props["operationName"].values_from.field, "operations")
+
+    def test_property_backed_value_source(self):
+        d = self._load(DESCRIPTOR.replace(
+            "valuesFrom: { resource: Client, field: operations }",
+            "valuesFrom: { property: mode }"))
+        props = {p.name: p for p in d.activities[0].properties}
+        self.assertEqual(props["operationName"].values_from.property, "mode")
+
+    def test_spinner_rejects_non_integer_type(self):
+        with self.assertRaises(ValueError) as ctx:
+            self._load(DESCRIPTOR.replace(
+                'type: int, control: spinner', 'type: string, control: spinner'))
+        self.assertIn("spinner", str(ctx.exception))
+
+    def test_enum_and_values_from_are_mutually_exclusive(self):
+        with self.assertRaises(ValueError) as ctx:
+            self._load(DESCRIPTOR.replace(
+                "control: combo,\n          valuesFrom: { resource: Client, field: operations }",
+                "control: combo, enum: [A, B],\n          valuesFrom: { resource: Client, field: operations }"))
+        self.assertIn("enum or valuesFrom", str(ctx.exception))
+
+    def test_values_from_unknown_shared_resource(self):
+        with self.assertRaises(ValueError) as ctx:
+            self._load(DESCRIPTOR.replace("resource: Client, field: operations",
+                                          "resource: Nope, field: operations"))
+        self.assertIn("not declared", str(ctx.exception))
+
+    def test_values_from_unknown_shared_resource_field(self):
+        with self.assertRaises(ValueError) as ctx:
+            self._load(DESCRIPTOR.replace("field: operations", "field: missing"))
+        self.assertIn("not declared", str(ctx.exception))
+
+    def test_values_from_unknown_property(self):
+        with self.assertRaises(ValueError) as ctx:
+            self._load(DESCRIPTOR.replace(
+                "valuesFrom: { resource: Client, field: operations }",
+                "valuesFrom: { property: missing }"))
+        self.assertIn("not declared", str(ctx.exception))
+
+
+class PropertyControlGenerationTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        root = Path(cls.tmp.name)
+        desc = root / "palette.yaml"
+        desc.write_text(DESCRIPTOR)
+        cls.out = root / "ws"
+        render(load(desc), cls.out)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    @classmethod
+    def section(cls) -> str:
+        path = next(cls.out.glob("**/RunGeneralSection.java"))
+        return path.read_text()
+
+    def test_spinner_uses_native_spinner_and_module_property_binding(self):
+        text = self.section()
+        self.assertIn("private Spinner timeoutMs;", text)
+        self.assertIn("timeoutMs = BWFieldFactory.getInstance().createSpinner(parent, 0, org.eclipse.swt.SWT.BORDER);", text)
+        self.assertIn("timeoutMs.setMinimum(0);", text)
+        self.assertIn("timeoutMs.setMaximum(60000);", text)
+        self.assertIn("timeoutMsField = BWFieldFactory.getInstance().createAttributeBindingField("
+                      "parent, AttributeBindingField.getAllModes(), timeoutMs, "
+                      "PropertyTypeQnameConstants.INTEGER_PRIMITIVE, false);", text)
+        self.assertIn("getBindingManager().bind(timeoutMsField, getInput(),", text)
+
+    def test_plain_integer_is_a_directly_bound_spinner(self):
+        text = self.section()
+        self.assertIn("private Spinner plainCount;", text)
+        self.assertNotIn("plainCountField", text)
+        self.assertIn("getBindingManager().bind(plainCount, getInput(),", text)
+
+    def test_text_property_is_a_text_with_attribute_binding(self):
+        text = self.section()
+        self.assertIn("private Text endpoint;", text)
+        self.assertIn("endpoint = BWFieldFactory.getInstance().createTextBox(parent);", text)
+        self.assertIn("endpointField = BWFieldFactory.getInstance().createAttributeBindingField("
+                      "parent, AttributeBindingField.getAllModes(), endpoint, "
+                      "PropertyTypeQnameConstants.STRING_PRIMITIVE, false);", text)
+        # A scalar property must not become the module/property combo.
+        self.assertIn("getBindingManager().bind(endpointField, getInput(),", text)
+        self.assertNotIn("PropertyField endpoint", text)
+
+    def test_resource_property_still_uses_property_field(self):
+        text = self.section()
+        self.assertIn("private PropertyField client;", text)
+        self.assertIn("createPropertyField(parent, BWDesignConstants.PROPERTY, CLIENT_QNAME)", text)
+
+    def test_combo_uses_attribute_binding_and_shared_resource_values(self):
+        text = self.section()
+        self.assertIn("private CCombo operationName;", text)
+        self.assertIn("operationNameField = BWFieldFactory.getInstance().createAttributeBindingField("
+                      "parent, AttributeBindingField.getAllModes(), operationName, "
+                      "PropertyTypeQnameConstants.STRING_PRIMITIVE, false);", text)
+        self.assertIn('BWResourceUtil.getSharedResourceEObject(getInput(), "Client")', text)
+        self.assertIn('getEStructuralFeature("operations")', text)
+        self.assertIn("populateOperationNameValues();", text)
+        self.assertIn("private void populateOperationNameValues()", text)
+
+    def test_static_enum_combo_still_populates_options(self):
+        text = self.section()
+        self.assertIn("mode.add(\"Fast\");", text)
+        self.assertIn("mode.add(\"Safe\");", text)
+        self.assertIn("modeField = BWFieldFactory.getInstance().createAttributeBindingField(", text)
+
+
+class SchemaModeGenerationTest(unittest.TestCase):
+    def _render(self, schema: str) -> Path:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        desc = root / "palette.yaml"
+        desc.write_text(DESCRIPTOR.replace("    kind: sync", f"    kind: sync\n    schema: {schema}"))
+        out = root / "ws"
+        render(load(desc), out)
+        return out
+
+    def test_inline_mode_skips_input_output_editor_tabs(self):
+        out = self._render("inline")
+        self.assertEqual([], list(out.glob("**/*EditorSection.java")))
+        self.assertEqual([], list(out.glob("**/*SchemaEditorTree.java")))
+        plugin = next(out.glob("**/*.design/plugin.xml")).read_text()
+        self.assertNotIn("inputEditor", plugin)
+        self.assertNotIn("outputEditor", plugin)
+
+    def test_dynamic_mode_generates_input_output_editor_tabs(self):
+        out = self._render("dynamic")
+        self.assertEqual(2, len(list(out.glob("**/*EditorSection.java"))))
+        self.assertEqual(1, len(list(out.glob("**/*SchemaEditorTree.java"))))
+        self.assertEqual(1, len(list(out.glob("**/*SchemaCreationStrategy.java"))))
+        plugin = next(out.glob("**/*.design/plugin.xml")).read_text()
+        self.assertIn("inputEditor", plugin)
+        self.assertIn("outputEditor", plugin)
+
+
+class PropertyControlSchemaTest(unittest.TestCase):
+    def test_schema_lists_spinner_and_value_source(self):
+        schema = descriptor_schema()
+        self.assertIn("spinner", schema["$defs"]["property"]["properties"]["control"]["enum"])
+        self.assertIn("valueSource", schema["$defs"])
+        self.assertEqual(
+            set(schema["$defs"]["valueSource"]["properties"]),
+            {"property", "resource", "field"},
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

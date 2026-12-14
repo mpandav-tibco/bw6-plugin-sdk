@@ -79,18 +79,7 @@
                id="bw.eventwatcher.watchevents.advanced"
                tab="tibco.bw.activity.property.tab.advanced">
          </propertySection>
-         <propertySection
-               class="com.acme.bw.eventwatcher.palette.eventwatcher.design.watchevents.WatchEventsInputEditorSection"
-               filter="com.acme.bw.eventwatcher.palette.eventwatcher.design.watchevents.WatchEventsInputEditorSection"
-               id="bw.eventwatcher.watchevents.inputEditor"
-               tab="tibco.bw.activity.property.tab.inputEditor">
-         </propertySection>
-         <propertySection
-               class="com.acme.bw.eventwatcher.palette.eventwatcher.design.watchevents.WatchEventsOutputEditorSection"
-               filter="com.acme.bw.eventwatcher.palette.eventwatcher.design.watchevents.WatchEventsOutputEditorSection"
-               id="bw.eventwatcher.watchevents.outputEditor"
-               tab="tibco.bw.activity.property.tab.outputEditor">
-         </propertySection>
+
       </propertySections>
    </extension>
    

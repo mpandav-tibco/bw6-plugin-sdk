@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from .descriptor import Descriptor
 from .java_emitter import (
-    Access, Assign, BinOp, Call, CallStmt, Comment, Field as JavaField, Lit, New, Raw, Ref,
+    Assign, BinOp, Call, CallStmt, Comment, Field as JavaField, Lit, New, Raw, Ref,
     java_string, render_member, render_statements,
 )
 from .render_model import RenderModel, as_render_model
+
+_SPINNER_TYPES = {"int", "integer", "short"}
 
 
 def _qname_const_name(prop_name: str) -> str:
@@ -24,12 +26,23 @@ def _resource_qname(rm: RenderModel, resource_name: str | None) -> tuple[str, st
     return "http://ns.tibco.com/bw/palette/javasharedresource", "JavaGlobalInstanceResource", "javasharedresource"
 
 
+def _looks_like_plain_property(prop) -> bool:
+    """True when a property declares its own control instead of a resource ref."""
+    return bool(getattr(prop, "control", None)
+                or getattr(prop, "enum", None)
+                or getattr(prop, "values_from", None))
+
+
 def _prop_is_resource_ref(rm: RenderModel, prop) -> bool:
     a = rm.activity
-    # explicit per-property resource/resourceType wins; else activity-level resource applies to first general property
+    # Explicit per-property resource/resourceType always wins.
     if getattr(prop, 'resource', None) or getattr(prop, 'resource_type', None):
         return True
-    if a.resource and prop == (a.general_properties[0] if a.general_properties else a.property):
+    # Activity-level resource applies to the first general property only when
+    # that property does not declare a control of its own (a combo, spinner,
+    # enum, ... must never silently become a resource chooser).
+    if a.resource and not _looks_like_plain_property(prop) \
+            and prop == (a.general_properties[0] if a.general_properties else a.property):
         return True
     return False
 
@@ -38,9 +51,88 @@ def _prop_resource_name(rm: RenderModel, prop) -> str | None:
     a = rm.activity
     if getattr(prop, 'resource', None):
         return prop.resource
-    if a.resource and prop == (a.general_properties[0] if a.general_properties else a.property):
+    if a.resource and not _looks_like_plain_property(prop) \
+            and prop == (a.general_properties[0] if a.general_properties else a.property):
         return a.resource
     return None
+
+
+def _property_kind(prop) -> str:
+    """Pick the native SWT control for a property (before module wrapping)."""
+    ptype = getattr(prop, "type", "string")
+    control = (getattr(prop, "control", None) or "").lower()
+    enum = list(getattr(prop, "enum", []) or [])
+    values_from = getattr(prop, "values_from", None)
+    if ptype in ("boolean", "bool") or control == "checkbox":
+        return "checkbox"
+    if control == "radio":
+        return "radio"
+    if control == "spinner" or (ptype in _SPINNER_TYPES and not control):
+        return "spinner"
+    if control == "combo" or enum or values_from:
+        return "combo"
+    if control == "password" or ptype == "password":
+        return "password"
+    return "text"
+
+
+def _primitive_qname(prop, kind: str) -> str:
+    ptype = getattr(prop, "type", "string")
+    if kind == "checkbox":
+        return "BOOLEAN_PRIMITIVE"
+    if kind == "spinner":
+        return "INTEGER_PRIMITIVE"
+    if kind == "password":
+        return "PASSWORD_PRIMITIVE"
+    if ptype in ("double", "float", "decimal"):
+        return "DOUBLE_PRIMITIVE"
+    return "STRING_PRIMITIVE"
+
+
+def _populate_method(control: str, camel: str, prop, literal: str, activity_name: str) -> str:
+    """Java helper that fills a combo from a property or shared-resource field."""
+    source = prop.values_from
+    lines = [
+        f"    private void populate{camel}Values() {{",
+        f"        {control}.removeAll();",
+        "        Object _value = null;",
+    ]
+    if source.resource:
+        lines += [
+            '        org.eclipse.emf.ecore.EObject _resource = '
+            'com.tibco.bw.design.util.BWResourceUtil.getSharedResourceEObject('
+            f'getInput(), "{source.resource}");',
+            "        if (_resource != null) {",
+            "            org.eclipse.emf.ecore.EStructuralFeature _feature = "
+            f'_resource.eClass().getEStructuralFeature("{source.field}");',
+            "            if (_feature != null) {",
+            "                _value = _resource.eGet(_feature);",
+            "            }",
+            "        }",
+        ]
+    else:
+        lines.append(f"        _value = getInput().eGet({literal});")
+    lines += [
+        "        if (_value instanceof java.util.Collection<?>) {",
+        "            for (Object _item : (java.util.Collection<?>) _value) {",
+        "                if (_item != null) {",
+        f"                    {control}.add(String.valueOf(_item));",
+        "                }",
+        "            }",
+        "        } else if (_value != null) {",
+        '            for (String _item : String.valueOf(_value).split("[,;\\\\n]")) {',
+        "                if (!_item.trim().isEmpty()) {",
+        f"                    {control}.add(_item.trim());",
+        "                }",
+        "            }",
+        "        }",
+        f"        String _current = (({activity_name}) getInput()).get{camel}();",
+        f"        if (_current != null && !_current.isEmpty() && {control}.indexOf(_current) < 0) {{",
+        f"            {control}.add(_current);",
+        "        }",
+        "    }",
+    ]
+    return "\n".join(lines)
 
 
 def section_code(rm: RenderModel, props: list) -> dict[str, str]:
@@ -50,6 +142,7 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
     decls = []
     binds = []
     creates = []
+    helpers = []
     qnames = []
     seen_qnames = set()
 
@@ -66,13 +159,18 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
     def bind(prop, *args):
         return stmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(prop.name), *args])))
 
+    def tooltip(control, prop):
+        if not prop.tooltip:
+            return None
+        return stmt(CallStmt(Call(Ref(control), "setToolTipText", [Lit(prop.tooltip)])))
+
     for prop in props:
         camel = prop.name[:1].upper() + prop.name[1:]
         literal = f"{descriptor.palette.name}Package.eINSTANCE.get{a.name}_{camel}()"
-        ptype = getattr(prop, "type", "string")
-        control = getattr(prop, "control", None)
         enum_vals = list(getattr(prop, "enum", []) or [])
         module_prop = bool(getattr(prop, "module_property", True))
+        values_from = getattr(prop, "values_from", None)
+        validation = getattr(prop, "validation", None) or {}
 
         if _prop_is_resource_ref(rm, prop):
             rname = _prop_resource_name(rm, prop)
@@ -102,73 +200,23 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
                 Ref("BWFieldFactory.getInstance()"), "createPropertyField",
                 [Ref("parent"), Ref("BWDesignConstants.PROPERTY"), Ref(qn)]))))
             creates.append(stmt(CallStmt(Call(Ref(prop.name), "setDefaultPropertyPrefix", [Lit(camel)]))))
-            if prop.tooltip:
-                creates.append(stmt(CallStmt(Call(
-                    Call(Call(Ref(prop.name), "getViewer", []), "getControl", []),
-                    "setToolTipText", [Lit(prop.tooltip)]))))
+            tip = tooltip(f"{prop.name}.getViewer().getControl()", prop)
+            if tip:
+                creates.append(tip)
             continue
 
-        # Boolean -> checkbox (or module-property boolean field)
-        if ptype in ("boolean", "bool") or control == "checkbox":
-            if module_prop and control != "checkbox":
-                qn = _qname_const_name(prop.name)
-                if qn not in seen_qnames:
-                    qnames.append(field("QName", qn,
-                                        init=Ref("PropertyTypeQnameConstants.BOOLEAN_PRIMITIVE"),
-                                        modifiers=("protected", "static", "final")))
-                    seen_qnames.add(qn)
-                decls.append(field("PropertyField", prop.name))
-                binds.append(bind(prop, Ref(literal), Ref("getInput()"),
-                                  Call(Ref("BWFieldFactory.getInstance()"),
-                                       "getPropertyTargetToModelUpdateValueStrategy", []),
-                                  Lit(None)))
-                creates.append(label_create(prop, True))
-                creates.append(stmt(Assign(Ref(prop.name), Call(
-                    Ref("BWFieldFactory.getInstance()"), "createPropertyField",
-                    [Ref("parent"), Ref("BWDesignConstants.PROPERTY"), Ref(qn)]))))
-                creates.append(stmt(CallStmt(Call(Ref(prop.name), "setDefaultPropertyPrefix", [Lit(camel)]))))
-                if prop.tooltip:
-                    creates.append(stmt(CallStmt(Call(
-                        Call(Call(Ref(prop.name), "getViewer", []), "getControl", []),
-                        "setToolTipText", [Lit(prop.tooltip)]))))
-            else:
-                decls.append(field("Button", prop.name))
-                binds.append(bind(prop, Ref(literal), Ref("getInput()"), Lit(None), Lit(None)))
-                creates.append(label_create(prop, False))
-                creates.append(stmt(Assign(Ref(prop.name), Call(
-                    Ref("BWFieldFactory.getInstance()"), "createCheckBox", [Ref("parent")]))))
-                if prop.tooltip:
-                    creates.append(stmt(CallStmt(Call(Ref(prop.name), "setToolTipText",
-                                                     [Lit(prop.tooltip)]))))
-            continue
+        kind = _property_kind(prop)
+        # BW has no module-property radio primitive: keep the values but show
+        # them as a combo when a module property must be bindable.
+        if kind == "radio" and module_prop:
+            kind = "combo"
 
-        # Enum/combo
-        if enum_vals and (control in (None, "", "combo")):
-            decls.append(field("CCombo", prop.name))
-            binds.append(bind(prop, Ref("getInput()"), Ref(literal)))
-            creates.append(label_create(prop, True))
-            creates.append(stmt(Assign(Ref(prop.name), New(
-                "org.eclipse.swt.custom.CCombo",
-                [Ref("parent"), BinOp(Ref("org.eclipse.swt.SWT.BORDER"), "|",
-                                      Ref("org.eclipse.swt.SWT.READ_ONLY"))]))))
-            creates.append(stmt(CallStmt(Call(Ref(prop.name), "setLayoutData", [New(
-                "org.eclipse.swt.layout.GridData",
-                [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"),
-                 Lit(True), Lit(False)])]))))
-            for ev in enum_vals:
-                creates.append(stmt(CallStmt(Call(Ref(prop.name), "add", [Lit(ev)]))))
-            if prop.tooltip:
-                creates.append(stmt(CallStmt(Call(Ref(prop.name), "setToolTipText",
-                                                 [Lit(prop.tooltip)]))))
-            continue
-
-        # Radio (enum + control=radio)
-        if enum_vals and control == "radio":
+        if kind == "radio":
             group_name = prop.name + "Group"
             decls.append(field("org.eclipse.swt.widgets.Composite", group_name))
             for i, ev in enumerate(enum_vals):
                 decls.append(field("org.eclipse.swt.widgets.Button", f"{prop.name}Radio{i}"))
-            creates.append(label_create(prop, True))
+            creates.append(label_create(prop, False))
             creates.append(stmt(Assign(Ref(group_name), New(
                 "org.eclipse.swt.widgets.Composite",
                 [Ref("parent"), Ref("org.eclipse.swt.SWT.NONE")]))))
@@ -204,44 +252,77 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
                 )], level=2))
             continue
 
-        # Password/string with module property (default)
-        if module_prop:
-            qn = _qname_const_name(prop.name)
-            qname_type = ("PropertyTypeQnameConstants.PASSWORD_PRIMITIVE"
-                          if ptype == "password" else "PropertyTypeQnameConstants.STRING_PRIMITIVE")
-            if qn not in seen_qnames:
-                qnames.append(field("QName", qn, init=Ref(qname_type),
-                                    modifiers=("protected", "static", "final")))
-                seen_qnames.add(qn)
-            decls.append(field("PropertyField", prop.name))
-            binds.append(bind(prop, Ref(literal), Ref("getInput()"),
-                              Call(Ref("BWFieldFactory.getInstance()"),
-                                   "getPropertyTargetToModelUpdateValueStrategy", []),
-                              Lit(None)))
-            creates.append(label_create(prop, True))
+        creates.append(label_create(prop, module_prop))
+
+        if kind == "checkbox":
+            decls.append(field("Button", prop.name))
             creates.append(stmt(Assign(Ref(prop.name), Call(
-                Ref("BWFieldFactory.getInstance()"), "createPropertyField",
-                [Ref("parent"), Ref("BWDesignConstants.PROPERTY"), Ref(qn)]))))
-            creates.append(stmt(CallStmt(Call(Ref(prop.name), "setDefaultPropertyPrefix", [Lit(camel)]))))
-            if prop.tooltip:
-                creates.append(stmt(CallStmt(Call(
-                    Call(Call(Ref(prop.name), "getViewer", []), "getControl", []),
-                    "setToolTipText", [Lit(prop.tooltip)]))))
+                Ref("BWFieldFactory.getInstance()"), "createCheckBox", [Ref("parent")]))))
+        elif kind == "spinner":
+            decls.append(field("Spinner", prop.name))
+            min_v = int(validation.get("min", 0) or 0)
+            max_v = int(validation.get("max", 2147483647) or 2147483647)
+            creates.append(stmt(Assign(Ref(prop.name), Call(
+                Ref("BWFieldFactory.getInstance()"), "createSpinner",
+                [Ref("parent"), Lit(0), Ref("org.eclipse.swt.SWT.BORDER")]))))
+            creates.append(stmt(CallStmt(Call(Ref(prop.name), "setMinimum", [Lit(min_v)]))))
+            creates.append(stmt(CallStmt(Call(Ref(prop.name), "setMaximum", [Lit(max_v)]))))
+            creates.append(stmt(CallStmt(Call(Ref(prop.name), "setTextLimit", [Lit(12)]))))
+        elif kind == "combo":
+            decls.append(field("CCombo", prop.name))
+            creates.append(stmt(Assign(Ref(prop.name), New(
+                "org.eclipse.swt.custom.CCombo",
+                [Ref("parent"), BinOp(Ref("org.eclipse.swt.SWT.BORDER"), "|",
+                                      Ref("org.eclipse.swt.SWT.READ_ONLY"))]))))
+            creates.append(stmt(CallStmt(Call(Ref(prop.name), "setLayoutData", [New(
+                "org.eclipse.swt.layout.GridData",
+                [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"),
+                 Lit(True), Lit(False)])]))))
+            for ev in enum_vals:
+                creates.append(stmt(CallStmt(Call(Ref(prop.name), "add", [Lit(ev)]))))
+            if values_from:
+                helper = f"populate{camel}Values"
+                creates.append(stmt(CallStmt(Call(None, helper))))
+                helpers.append(_populate_method(prop.name, camel, prop, literal, a.name))
+        elif kind == "password":
+            if module_prop:
+                decls.append(field("PasswordField", prop.name))
+                creates.append(stmt(Assign(Ref(prop.name), Call(
+                    Ref("BWFieldFactory.getInstance()"), "createPasswordField", [Ref("parent")]))))
+            else:
+                decls.append(field("Text", prop.name))
+                creates.append(stmt(Assign(Ref(prop.name), Call(
+                    Ref("BWFieldFactory.getInstance()"), "createTextBox", [Ref("parent")]))))
+                creates.append(stmt(CallStmt(Call(Ref(prop.name), "setEchoChar", [Raw("'*'")]))))
         else:
             decls.append(field("Text", prop.name))
-            binds.append(bind(prop, Ref(literal), Ref("getInput()"), Lit(None), Lit(None)))
-            creates.append(label_create(prop, True))
-            method = "createPasswordField" if ptype == "password" else "createTextBox"
             creates.append(stmt(Assign(Ref(prop.name), Call(
-                Ref("BWFieldFactory.getInstance()"), method, [Ref("parent")]))))
-            if prop.tooltip:
-                creates.append(stmt(CallStmt(Call(Ref(prop.name), "setToolTipText",
-                                                 [Lit(prop.tooltip)]))))
+                Ref("BWFieldFactory.getInstance()"), "createTextBox", [Ref("parent")]))))
+
+        tip = tooltip(prop.name, prop)
+        if tip:
+            creates.append(tip)
+
+        if module_prop:
+            wrapper = prop.name + "Field"
+            decls.append(field("AttributeBindingField", wrapper))
+            creates.append(stmt(Assign(Ref(wrapper), Call(
+                Ref("BWFieldFactory.getInstance()"), "createAttributeBindingField",
+                [Ref("parent"), Ref("AttributeBindingField.getAllModes()"), Ref(prop.name),
+                 Ref(f"PropertyTypeQnameConstants.{_primitive_qname(prop, kind)}"), Lit(False)]))))
+            creates.append(stmt(CallStmt(Call(Ref(wrapper), "setDefaultPropertyPrefix", [Lit(camel)]))))
+            binds.append(stmt(CallStmt(Call(Ref("getBindingManager()"), "bind",
+                                           [Ref(wrapper), Ref("getInput()"), Ref(literal)]))))
+        else:
+            binds.append(stmt(CallStmt(Call(Ref("getBindingManager()"), "bind",
+                                           [Ref(prop.name), Ref("getInput()"), Ref(literal)]))))
+
     return {
         "qnames": "\n".join(qnames),
         "decl": "\n".join(decls) if decls else "    // no properties",
         "bind": "\n".join(binds) if binds else "        // no properties",
         "create": "\n".join(creates) if creates else "        // no properties",
+        "helpers": "\n\n".join(helpers),
     }
 
 
@@ -283,11 +364,23 @@ def resource_runtime_ctx(rm: RenderModel | Descriptor) -> dict[str, str]:
     if ref_prop is None and a.properties:
         ref_prop = a.properties[0]
     getter = "get" + (ref_prop.name[:1].upper() + ref_prop.name[1:]) if ref_prop else "getProperty"
+    # A resource that lets the user pick other BW shared resources hands them to the activity as
+    # com.tibco.bw.sharedresource.runtime.ResourceReference, so the activity bundle must see that package.
+    shared = next((r for r in getattr(descriptor, "shared_resources", []) or [] if r.name == rname), None)
+    picks_resources = shared is not None and any(getattr(f, "resource_type", None) for f in _all_fields(shared.fields))
+    sr_runtime_import = ',\n com.tibco.bw.sharedresource.runtime;version="[6.0.0,7.0.0)"' if picks_resources else ""
     return {
         "RESOURCE_CLASS": cls,
         "RESOURCE_PACKAGE": pkg,
         "RESOURCE_IMPORT": f"import {pkg}.{cls};" if pkg and cls else "",
-        "RESOURCE_RUNTIME_IMPORT": f',\n {pkg};version="[{descriptor.palette.version},2.0.0)"' if pkg else "",
+        "RESOURCE_RUNTIME_IMPORT": (f',\n {pkg};version="[{descriptor.palette.version},2.0.0)"' if pkg else "") + sr_runtime_import,
         "RESOURCE_PROPERTY_GETTER": getter,
         "RESOURCE_NAME": rname,
     }
+
+
+def _all_fields(fields):
+    """Fields of a shared resource including those nested in object fields."""
+    for f in fields:
+        yield f
+        yield from _all_fields(getattr(f, "fields", None) or [])

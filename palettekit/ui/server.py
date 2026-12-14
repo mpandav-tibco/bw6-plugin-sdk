@@ -734,6 +734,10 @@ def preview_structure(model: dict) -> dict:
                 "label": str(x.get("label") or x.get("name") or ""),
                 "type": str(x.get("type") or "string"),
                 "tab": str(x.get("tab") or "general"),
+                "control": str(x.get("control") or ""),
+                "enum": [str(v) for v in x.get("enum") or []],
+                "valuesFrom": x.get("valuesFrom"),
+                "validation": x.get("validation"),
                 "moduleProperty": bool(x.get("moduleProperty", True)),
             })
         preview["activities"].append({

@@ -65,18 +65,7 @@
                id="bw.messagingdemo.receivemessage.advanced"
                tab="tibco.bw.activity.property.tab.advanced">
          </propertySection>
-         <propertySection
-               class="com.example.bw.messaging.palette.messagingdemo.design.receivemessage.ReceiveMessageInputEditorSection"
-               filter="com.example.bw.messaging.palette.messagingdemo.design.receivemessage.ReceiveMessageInputEditorSection"
-               id="bw.messagingdemo.receivemessage.inputEditor"
-               tab="tibco.bw.activity.property.tab.inputEditor">
-         </propertySection>
-         <propertySection
-               class="com.example.bw.messaging.palette.messagingdemo.design.receivemessage.ReceiveMessageOutputEditorSection"
-               filter="com.example.bw.messaging.palette.messagingdemo.design.receivemessage.ReceiveMessageOutputEditorSection"
-               id="bw.messagingdemo.receivemessage.outputEditor"
-               tab="tibco.bw.activity.property.tab.outputEditor">
-         </propertySection>
+
       </propertySections>
    </extension>
    
