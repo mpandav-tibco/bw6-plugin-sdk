@@ -85,6 +85,33 @@ def _activity_config(rm: RenderModel) -> Field:
                  annotations=("Property",))
 
 
+def _shared_resource(rm: RenderModel) -> tuple[str, str, str] | None:
+    """``(runtime class, model attribute, field name)`` of the shared resource the activity uses.
+
+    BW injects the resource object into a field annotated ``@Property(name = <attribute>)``,
+    where the attribute is the activity property that holds the resource reference.
+    """
+    ctx = _resource_ctx(rm)
+    if not ctx["RESOURCE_CLASS"]:
+        return None
+    attribute = ctx["RESOURCE_PROPERTY_GETTER"][len("get"):]
+    return (f"{ctx['RESOURCE_PACKAGE']}.{ctx['RESOURCE_CLASS']}", attribute,
+            attribute[:1].lower() + attribute[1:])
+
+
+def _shared_resource_imports(rm: RenderModel) -> tuple[str, ...]:
+    bound = _shared_resource(rm)
+    return (bound[0],) if bound else ()
+
+
+def _shared_resource_field(rm: RenderModel) -> tuple[Field, ...]:
+    bound = _shared_resource(rm)
+    if bound is None:
+        return ()
+    return (Field(bound[0].rsplit(".", 1)[-1], bound[2], modifiers=("public",),
+                  annotations=(f'Property(name = "{bound[1]}")',)),)
+
+
 def _lifecycle_members(rm: RenderModel) -> tuple[Method, ...]:
     return (
         Method("void", "init", body=(Raw("super.init();"),), modifiers=("public",),
@@ -116,6 +143,8 @@ def _sync_sources(rm: RenderModel, stub_body: str | None = None) -> tuple[Runtim
         model_type=_model_type(rm), runtime_class=_runtime_class_name(rm),
         input_fields=rm.activity.input, output_fields=rm.activity.output,
         property_getters=_property_getters(rm), stub_body=stub_body,
+        shared_resource=_shared_resource(rm),
+        fault_fields=list(rm.activity.fault or []),
     )
     sources = [RuntimeSource(name, text=text) for name, text in sorted(logic.generated.items())]
     sources.append(RuntimeSource(logic.stub_name, text=logic.stub, user_owned=True))
@@ -132,7 +161,7 @@ def _async_activity(rm: RenderModel) -> JavaFile:
         "com.tibco.bw.runtime.AsyncActivityController",
         "com.tibco.bw.runtime.ProcessContext",
         "com.tibco.bw.runtime.annotation.Property",
-        "com.tibco.bw.sharedresource.java.runtime.JavaGlobalInstanceResource",
+        *_shared_resource_imports(rm),
         _model_type(rm),
     )
     execute = Method(
@@ -172,7 +201,8 @@ def _async_activity(rm: RenderModel) -> JavaFile:
         doc=(f"{rm.activity.name} asynchronous activity scaffold.\n\n"
              "Implement the asynchronous work in execute(), store the result for the job\n"
              "and return it from postExecute()."),
-        members=(_activity_config(rm), *_lifecycle_members(rm), execute, post_execute, cancel),
+        members=(_activity_config(rm), *_shared_resource_field(rm), *_lifecycle_members(rm),
+                 execute, post_execute, cancel),
     )
     return JavaFile(package=_pkg(rm), imports=imports, types=(activity,), auto_imports=False)
 
@@ -182,7 +212,7 @@ def _event_source(rm: RenderModel) -> JavaFile:
         "com.tibco.bw.runtime.ActivityLifecycleFault",
         "com.tibco.bw.runtime.EventSource",
         "com.tibco.bw.runtime.annotation.Property",
-        "com.tibco.bw.sharedresource.java.runtime.JavaGlobalInstanceResource",
+        *_shared_resource_imports(rm),
         _model_type(rm),
     )
     init = Method(
@@ -217,6 +247,7 @@ def _event_source(rm: RenderModel) -> JavaFile:
              "eventSourceContext.newEvent(...)."),
         members=(
             _activity_config(rm),
+            *_shared_resource_field(rm),
             Field("boolean", "started", modifiers=("private", "volatile")),
             init, start, stop, destroy, is_started,
         ),

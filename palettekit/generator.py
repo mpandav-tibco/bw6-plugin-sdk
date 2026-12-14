@@ -333,7 +333,7 @@ def _normalise_user_text(text: str, rm: RenderModel, runtime_pkg: str, helper_pk
     EMF config type and the ``<PALETTE>Constants`` name, which all derive from
     the descriptor and which the author is told not to maintain.
     """
-    from .runtime_templates import _constants, _model_type
+    from .runtime_templates import _constants, _model_type, _shared_resource
 
     pkg = helper_pkg or runtime_pkg
     if _PACKAGE_LINE.search(text):
@@ -343,6 +343,11 @@ def _normalise_user_text(text: str, rm: RenderModel, runtime_pkg: str, helper_pk
     act = re.escape(rm.activity.name)
     text = re.sub(rf"^(\s*)import\s+[\w.]+\.model\.[\w.]+\.{act}\s*;",
                   lambda m: f"{m.group(1)}import {_model_type(rm)};", text, flags=re.MULTILINE)
+    bound = _shared_resource(rm)
+    if bound is not None:
+        cls = re.escape(bound[0].rsplit(".", 1)[-1])
+        text = re.sub(rf"^(\s*)import\s+[\w.]+\.sharedresource\.\w+\.runtime\.{cls}\s*;",
+                      lambda m: f"{m.group(1)}import {bound[0]};", text, flags=re.MULTILINE)
     return re.sub(r"(\bimplements\s+)[A-Z0-9_]+Constants\b", lambda m: m.group(1) + _constants(rm), text)
 
 

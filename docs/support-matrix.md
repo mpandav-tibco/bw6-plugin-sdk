@@ -58,8 +58,10 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
 - **BW 6.13.** Descriptor-driven palettes, including shared resources, build and
   compile against BW 6.13 as well as 6.12 (checked on Windows 11). Generated
   shared-resource code avoids `SharedResourceContext.getDependencyHandler()`,
-  which 6.13 removed. A shared resource has not been run inside the 6.13 engine:
-  no bundled demo application uses one.
+  which 6.13 removed. A shared resource runs in the 6.13 engine: the GraphQL
+  connector example was exercised end to end (HTTP and HTTPS, every auth mode,
+  retries, typed faults, polling and WebSocket subscriptions) in a headless
+  engine against mock servers, using applications created with `bwdesign`.
 - **Headless engine on Windows.** Verified on a fresh BW 6.13 / Windows 11
   install: `palettekit engine` starts a stock application and applications that
   use a PaletteKit palette, and timer-started processes run the palette's
@@ -91,6 +93,16 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   package including `palettekit.ui`, its static/vendor assets and the palette
   templates, but it does not ship the SDK examples or docs (resolved at runtime
   only from a checkout).
+- **Shared resources cannot reference other shared resources at runtime.** A
+  field with `resourceType` (SSL client, Identity, OAuth, HTTP client) is
+  stored and shown in Studio, but the generated resource does not implement
+  `ResourceDependencyDescriptor`, so the connector never receives the
+  referenced resource. Connectors that need TLS or credentials declare plain
+  fields instead (the GraphQL example has trust/key store and OAuth fields).
+- **Advanced-tab defaults reach the runtime only once edited.** A fresh activity
+  keeps defaults of advanced properties in the `AdvancedConfig` string; the typed
+  getter (`activityConfig.getX()`) returns `null` until the property is edited in
+  Studio, so connector code must treat `null` as the default.
 - **Native TIBCO shared resources** (JMS/JDBC/HTTP/SSL/Identity etc.) are not
   reimplemented; custom SR template packs follow the BW6 SR patterns instead.
 - **Designer preview is approximate** - it shows the structural Studio UI, not

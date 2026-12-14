@@ -413,11 +413,12 @@ class UserOwnedSkeletonTest(unittest.TestCase):
         self.assertTrue(all(kinds["async"]))
         self.assertTrue(all(kinds["starter"]))
 
-    def test_graphql_variants_stay_fully_generated(self):
+    def test_graphql_connector_logic_is_user_owned(self):
         d = load(ROOT / "examples" / "graphql-connector" / "palette.yaml")
+        self.assertFalse(any(a.runtime_template for a in d.activities))
         for activity in d.activities:
             rm = build_render_model(d, activity=activity)
-            self.assertFalse(any(s.user_owned for s in build_runtime_sources(rm)))
+            self.assertTrue(any(s.user_owned for s in build_runtime_sources(rm)), activity.name)
 
 
 class ScaffoldTest(unittest.TestCase):

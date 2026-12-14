@@ -26,8 +26,9 @@ class GraphQLGoldenTest(unittest.TestCase):
             # runtime should reference GraphQLClientResource (generic placeholder resolved)
             runtime = next(out.glob("**/GraphQLQuerySynchronousActivity.java"))
             text = runtime.read_text()
+            # the engine injects the resource the activity is bound to (official PDK pattern)
             self.assertIn("GraphQLClientResource", text)
-            self.assertIn("getGraphqlClient()", text)
+            self.assertIn('@Property(name = "GraphqlClient")', text)
             self.assertNotIn("@@RESOURCE_", text)
 
             manifest = next(out.glob("com.tibco.bw.palette.graphql.palette.graphql.runtime/META-INF/MANIFEST.MF")).read_text()

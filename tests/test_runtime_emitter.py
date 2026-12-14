@@ -82,15 +82,15 @@ class RuntimeEmitterTest(unittest.TestCase):
             workspace = Path(td) / "ws"
             generate_sdk(descriptor, workspace, Path(td) / "staging")
             query = next(workspace.rglob("GraphQLQuerySynchronousActivity.java")).read_text()
-            self.assertIn("GraphQLClientResource conn = resolveConnection();", query)
-            self.assertIn("activityConfig.getGraphqlClient()", query)
-            self.assertIn('b.startElement(ns, "GraphQLQueryOutput", "ns0");', query)
-            support = next(workspace.rglob("GraphQLSupport.java")).read_text()
-            self.assertIn("class GraphQLSupport", support)
-            self.assertIn("public static final class Config", support)
+            # the example's logic/ files are the connector; nothing connector-specific is generated
+            self.assertIn("class GraphQLQuerySynchronousActivity<N>", query)
+            self.assertIn("throw new GraphQLQueryFaultException(", query)
+            base = next(workspace.rglob("GraphQLQueryActivityBase.java")).read_text()
+            self.assertIn('b.startElement(ns, "GraphQLQueryOutput", "ns0");', base)
+            self.assertFalse(list(workspace.rglob("GraphQLSupport.java")))
             subscription = next(workspace.rglob("GraphQLSubscriptionEventSource.java")).read_text()
             self.assertIn("class GraphQLSubscriptionEventSource<N> extends EventSource<N>", subscription)
-            self.assertIn("runWebSocket(cfg, support.wsEndpointUrl()", subscription)
+            self.assertIn("GraphQLClientResource", subscription)
 
     def test_no_text_substituted_variant_templates_remain(self):
         self.assertFalse((ROOT / "palettekit" / "templates" / "variants").exists())
