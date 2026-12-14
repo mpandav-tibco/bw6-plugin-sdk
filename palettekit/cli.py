@@ -3,13 +3,15 @@ from __future__ import annotations
 import argparse
 import os
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
 
 from . import build as buildmod
 from .descriptor import load
-from .generator import render
+from .errors import PaletteKitError
+from .generator import render, warn_orphan_logic
 from .plan import format_plan
 from . import engine as engine_module
 from .bwinstall import bw_dir
@@ -206,6 +208,20 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the CLI; failures the user can act on print one line instead of a traceback."""
+    try:
+        return _main(argv)
+    except PaletteKitError as exc:
+        print(f"[palettekit] ERROR: {exc}", file=sys.stderr)
+        return 1
+    except subprocess.CalledProcessError as exc:
+        command = exc.cmd[0] if isinstance(exc.cmd, (list, tuple)) and exc.cmd else exc.cmd
+        print(f"[palettekit] ERROR: {command} exited with status {exc.returncode}; its output is above",
+              file=sys.stderr)
+        return 1
+
+
+def _main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
@@ -365,6 +381,7 @@ def main(argv: list[str] | None = None) -> int:
             from .sharedresource_generator import generate_shared_resources
             generated = generate_shared_resources(descriptor, out / "workspace")
             print(f"[palettekit] generated {len(descriptor.shared_resources)} shared resource(s) ({len(generated)} projects)")
+        warn_orphan_logic(descriptor)
         print(f"[palettekit] projects rendered at {out / 'workspace'}")
         return 0
 

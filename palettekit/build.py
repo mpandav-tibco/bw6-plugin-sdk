@@ -20,7 +20,8 @@ from . import javac_classpath
 from .descriptor import Descriptor
 from .bwinstall import bw_dir, studio_dir, studio_profile_name
 from .manifest import get as manifest_get, headers as manifest_headers
-from .generator import render
+from .errors import BuildError
+from .generator import render, warn_orphan_logic
 from .verify import verify_palette, verify_workspace
 
 SKIP_DIRS = {"src", "src-custom", ".settings"}
@@ -391,7 +392,35 @@ def _run_javac(javac: Path, work: Path, project: Path, sources: list[str],
     return subprocess.run([str(javac), f"@{argfile}"], capture_output=True, text=True)
 
 
-def compile_projects(workspace: Path, bw_home: Path, work: Path, jobs: int = 1) -> None:
+_JAVAC_FILE = re.compile(r"^(?P<path>.+?\.java)(?=:\d+: )", re.MULTILINE)
+
+
+def remap_to_logic(output: str, logic_dir: Path | None) -> str:
+    """Show javac errors in a user-owned class with the path of the file the author edits.
+
+    The build compiles a copy under ``build/workspace``; pointing at that copy sends the
+    author to a file they must not edit, because the next build overwrites it. The copy
+    only differs from ``logic/<file>`` in its package line, so line numbers are the same.
+    """
+    if logic_dir is None or not logic_dir.is_dir():
+        return output
+
+    def original(copy: Path) -> Path | None:
+        for candidate in sorted(logic_dir.rglob(copy.name)):
+            parent = candidate.relative_to(logic_dir).parent.parts
+            if not parent or copy.parent.parts[-len(parent):] == parent:
+                return candidate
+        return None
+
+    def replace(match: re.Match) -> str:
+        found = original(Path(match.group("path")))
+        return str(found) if found else match.group("path")
+
+    return _JAVAC_FILE.sub(replace, output)
+
+
+def compile_projects(workspace: Path, bw_home: Path, work: Path, jobs: int = 1,
+                     logic_dir: Path | None = None) -> None:
     """Compile model, design and runtime bundles with the BW jars.
 
     Each project gets a classpath narrowed to what it imports (see
@@ -439,9 +468,10 @@ def compile_projects(workspace: Path, bw_home: Path, work: Path, jobs: int = 1) 
         if proc is None:
             proc = _run_javac(paths["javac"], work, project, sources, upstream + base_classpath)
         if proc.returncode != 0:
-            sys.stdout.write(proc.stdout)
-            sys.stderr.write(proc.stderr)
-            raise subprocess.CalledProcessError(proc.returncode, "javac")
+            sys.stdout.write(remap_to_logic(proc.stdout, logic_dir))
+            sys.stderr.write(remap_to_logic(proc.stderr, logic_dir))
+            raise BuildError(f"javac failed for {project.name}; the errors are listed above"
+                             + (f" (paths under {logic_dir} are your own files)" if logic_dir else ""))
         return found
 
     # Model first: the design and runtime bundles depend on it.
@@ -777,13 +807,15 @@ def build(descriptor: Descriptor, bw_home: Path, out: Path, emf_codegen: bool = 
         from .sharedresource_generator import generate_shared_resources
         generated = generate_shared_resources(descriptor, workspace)
         print(f"[palettekit] generated {len(descriptor.shared_resources)} shared resource(s) ({len(generated)} projects)")
+    warn_orphan_logic(descriptor)
     qualifier = __import__("datetime").datetime.now().strftime("%Y%m%d%H%M")
     finalize_versions(workspace, qualifier)
     verify_workspace(workspace)
     if emf_codegen:
         run_emf_codegen(workspace, bw_home, work, jobs=jobs)
 
-    compile_projects(workspace, bw_home, work, jobs=jobs)
+    compile_projects(workspace, bw_home, work, jobs=jobs,
+                     logic_dir=Path(descriptor.source).resolve().parent / "logic" if descriptor.source else None)
     jar_plugins(workspace, dist, version)
     copy_features(workspace, dist, version)
     publish_p2(dist, bw_home)
