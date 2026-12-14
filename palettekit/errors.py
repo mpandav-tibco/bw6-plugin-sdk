@@ -21,3 +21,7 @@ class EngineStartError(EngineError):
 
 class EngineTestError(EngineError):
     """The engine started but a test suite failed."""
+
+
+class BuildError(PaletteKitError):
+    """A build step failed in a way the user can act on (the details are printed first)."""

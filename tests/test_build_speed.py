@@ -12,6 +12,7 @@ from unittest import mock
 
 from palettekit import build as buildmod
 from palettekit import javac_classpath as jc
+from palettekit.errors import BuildError
 
 
 def _jar(path: Path, *classes: str) -> str:
@@ -193,7 +194,7 @@ class CompileProjectsTest(unittest.TestCase):
         bad = subprocess.CompletedProcess([], 1, "", "X.java:1: error: ';' expected\n")
         with self._fake_javac(lambda p, cp: bad), \
                 mock.patch("sys.stderr") as err:
-            with self.assertRaises(subprocess.CalledProcessError):
+            with self.assertRaises(BuildError):
                 buildmod.compile_projects(self.workspace, Path("bw"), self.work)
         self.assertTrue(err.write.called)
 

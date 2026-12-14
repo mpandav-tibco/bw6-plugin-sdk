@@ -298,6 +298,34 @@ def logic_dir_for(rm: RenderModel) -> Path | None:
 _ACTIVITY_CLASS_FILE = re.compile(r"(SynchronousActivity|AsynchronousActivity|EventSource)\.java$")
 
 
+def orphan_logic_files(descriptor) -> list[Path]:
+    """Activity classes under ``logic/`` that no activity in the descriptor owns.
+
+    Renaming or removing an activity leaves its user-owned file behind (it is never
+    deleted), and that file is silently ignored. The ``init`` scaffold's ``Hello``
+    activity is the usual case.
+    """
+    source = getattr(descriptor, "source", None)
+    if not source:
+        return []
+    logic = Path(source).resolve().parent / "logic"
+    if not logic.is_dir():
+        return []
+    names = {a.name for a in descriptor.activities}
+    orphans = []
+    for path in sorted(logic.glob("*.java")):
+        match = _ACTIVITY_CLASS_FILE.search(path.name)
+        if match and path.name[: match.start()] not in names:
+            orphans.append(path)
+    return orphans
+
+
+def warn_orphan_logic(descriptor) -> None:
+    for path in orphan_logic_files(descriptor):
+        print(f"[palettekit] WARNING: {path} belongs to no activity in palette.yaml; it is ignored "
+              "(delete it if the activity was renamed or removed)")
+
+
 def _normalise_user_text(text: str, rm: RenderModel, runtime_pkg: str, helper_pkg: str | None = None) -> str:
     """Keep a user file compiling after the palette/package was renamed.
 

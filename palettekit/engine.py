@@ -45,6 +45,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--skip-init-main", action="store_true")
     p.add_argument("--skip-init-non-test", action="store_true")
     p.add_argument("--independent-startup", action="store_true")
+    p.add_argument("--test-mode", action="store_true",
+                   help="run in BW test mode (needed for /bwut; stops process starters from firing; implied by --suite-xml)")
     p.add_argument("--custom-args-file", default="")
     p.add_argument("--engine-cmd", default="", help="Override: full engine command to run")
     p.add_argument("--config-dir", default="", help="Config dir (temp if omitted)")
@@ -98,9 +100,10 @@ def _print_application_states(port: int) -> None:
     for line in states:
         eprint(f"  {line}")
     if any("Deploying" in line or "Resolved" in line for line in states):
-        eprint("[palettekit] the application was deployed but never started. If this engine "
-               "was assembled without a Studio launch configuration, retry with --studio-launch "
-               "(see docs/support-matrix.md, 'Headless engine on Windows').")
+        eprint("[palettekit] the application was deployed but never started. If a stock BW "
+               "application that uses no custom palette stalls the same way, suspect the BW "
+               "installation (a fresh install fixed it before). Otherwise retry with "
+               "--studio-launch (see docs/support-matrix.md, 'Headless engine on Windows').")
 
 
 def _print_failure_tail(config_dir: Path, lines: int = 40) -> None:
