@@ -52,6 +52,29 @@ These are encoded in the generator, tests and [LESSONS.md](LESSONS.md):
 - hidden model fields are useful: keep the EMF attribute, drop the UI
 - value maps and key/value tables are generic descriptor features
 
+## Shared-resource reference validation
+
+The BW shared-resource reference fields (`resourceType`, `resourceFileExtension`) and
+their conditional rules are validated when the descriptor loads, so a typo fails
+`palettekit validate`/`plan`/`build` instead of showing up as a runtime warn log.
+
+| Check | Verified by |
+|---|---|
+| `resourceType` is `{namespace}LocalName` with a non-empty namespace and local name | `tests/test_sr_validation.py` |
+| `resourceFileExtension` is required with `resourceType`, rejected without it, and must be a plain file extension | `tests/test_sr_validation.py` |
+| A conditional rule may only reference a visible, readable field in its own section; cross-section, hidden, unknown and unreadable targets are rejected | `tests/test_sr_validation.py` |
+| `optional: true` generates `OPTIONAL_SINGULAR`, the default generates `MANDATORY_SINGULAR` | `tests/test_sharedresource_runtime.py` |
+| Generated resource declares bind/unbind methods and one BW dependency per reference | `tests/test_sharedresource_runtime.py` |
+| Generated resource compiles against the BW jars (gated) | `tests/test_sharedresource_runtime.py` with `BW_HOME` and `javac` |
+
+Still needs a BW 6.13 engine test (not available on the 6.12-only machine):
+
+- the native picker lists only resources of the declared QName/extension and binds the picked one;
+- an optional reference initializes without a pick, while a mandatory one stays unresolved until one is picked and then resolves;
+- the `identity` viewer's `.identityReferences` storage;
+- each BW type's own `getResource()` API (SSL Client is verified end to end; Identity, OAuth Configuration, HTTP Proxy and HTTP Client are not);
+- behavior of the BW-internal shared-resource classes across 6.12 and 6.13.
+
 ## Conclusion
 
 The SDK pipeline is validated end to end through the connector:

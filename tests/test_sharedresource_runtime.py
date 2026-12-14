@@ -138,10 +138,21 @@ class ResourceReferenceTest(unittest.TestCase):
         self.assertIn('.withTargetFilter("(.name=" + sslClientName + ")")', self.factory)
         self.assertIn("ResourceReference.class", self.factory)
 
+    def _cardinality(self, name: str) -> str:
+        for block in self.factory.split("ResourceDependencyBuilder.builder()")[1:]:
+            if f'.withName("{name}")' not in block:
+                continue
+            for cardinality in ("OPTIONAL_SINGULAR", "MANDATORY_SINGULAR"):
+                if f"Cardinality.{cardinality}" in block:
+                    return cardinality
+        self.fail(f"no resource dependency generated for '{name}'")
+
     def test_optional_reference_does_not_block_the_resource(self):
-        before_identity = self.factory.split('.withName("identity")')[0]
-        self.assertIn("Cardinality.OPTIONAL_SINGULAR", before_identity.split('.withName("sslClient")')[1])
-        self.assertIn("Cardinality.MANDATORY_SINGULAR", self.factory.split('.withName("identity")')[1])
+        self.assertEqual(self._cardinality("sslClient"), "OPTIONAL_SINGULAR")
+
+    def test_mandatory_reference_blocks_the_resource_until_picked(self):
+        # optional defaults to false: BW keeps the resource unresolved without a pick
+        self.assertEqual(self._cardinality("identity"), "MANDATORY_SINGULAR")
 
     def test_picked_name_comes_from_the_reference_not_the_plain_field(self):
         # Studio stores it as `.resourceref.<Attribute>.value` (or in the identity references)

@@ -117,7 +117,12 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   use the same mechanism but have not been exercised yet, and the connector must
   read each type's own object (BW-internal API, not a stable contract). The
   `identity` viewer's storage (`.identityReferences`) is handled but untested at
-  runtime.
+  runtime. References are mandatory by default (`MANDATORY_SINGULAR`: BW keeps
+  the resource unresolved until one is picked); `optional: true` generates an
+  `OPTIONAL_SINGULAR` dependency instead. `resourceType` requires an explicit
+  `resourceFileExtension`, and malformed QNames/extensions or conditional rules
+  that cross sections fail descriptor validation (see
+  [SDK-VALIDATION.md](SDK-VALIDATION.md)).
 - **Advanced-tab defaults reach the runtime only once edited.** A fresh activity
   keeps defaults of advanced properties in the `AdvancedConfig` string; the typed
   getter (`activityConfig.getX()`) returns `null` until the property is edited in
