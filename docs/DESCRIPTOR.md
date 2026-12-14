@@ -59,6 +59,8 @@ demo:
 
 `build` copies the application into the demo archive under `demo/bw-app/`; `palettekit test` runs the `.bwt` tests found there through the headless engine.
 
+`appDir` is optional when BW is installed: `palettekit test --generate-demo` drives BW's own headless designer (`bwdesign`) to create the module, the `.application` project, the main process with the palette activity and a `.bwt` test, then validates (and optionally exports) the application. The palette must already be installed in Studio so the activity type can be resolved.
+
 ## `sharedResources[]`
 
 Optional shared resources that activities can bind to. Multiple resources are supported; each generates its own model/design/runtime feature set.

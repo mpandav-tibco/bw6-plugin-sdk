@@ -28,6 +28,7 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 | Descriptors | single-file and multi-file (`ref`) composition, `schemaVersion: 1` |
 | Commands | `init`, `validate`, `plan`, `generate`, `build`, `install`, `uninstall`, `repair`, `dev` (watch/rebuild only), `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference` |
 | Headless engine | sync/starter/async activities, shared resources, `.bwt` suites, OSGi console, clean exit, JUnit 5 extension |
+| Demo app generation | `palettekit test --generate-demo` drives `bwdesign` to create the BW module/application, process, `.bwp` and `.bwt`, validate the app and optionally export an EAR (the palette must be installed in Studio) |
 
 ## Limitations
 
@@ -48,6 +49,13 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   spinner, key/value table and file controls plus
   `visibleWhen`/`enabledWhen`/`requiredWhen` rules. Property-level rules are
   parsed but not generated, and rules cannot cross sections.
+- **Demo app generation.** `bwdesign` creates the demo application only when
+  BW/Studio is installed and the palette is already installed there. Complex
+  or repeating activity input nodes are skipped: the console's
+  `configureActivity` fills one leaf value at a time and sibling leaves of the
+  same repeating parent overwrite each other. Mock inputs and assertions
+  (`addInput`/`addAssertion`) are opt-in because those console commands fail
+  in some BW 6.12 headless workspaces.
 - **Dynamic schema selections are design-time only.** The Input/Output Editor
   stores the selected QName in the activity model; the generated runtime does
   not consume it, so activity logic must honour a custom element itself.

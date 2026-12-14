@@ -163,6 +163,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_test.add_argument("--report-out", help="write the engine test report here")
     p_test.add_argument("--dry-run", action="store_true",
                         help="prepare the suite and print the command without starting the engine")
+    p_test.add_argument("--generate-demo", action="store_true",
+                        help="create the demo BW application with BW's headless designer (bwdesign)")
+    p_test.add_argument("--demo-dir",
+                        help="demo BW application directory (default: demo.appDir, or <out>/demo-bwapp with --generate-demo)")
+    p_test.add_argument("--demo-export", action="store_true",
+                        help="validate and export the generated application as an EAR")
+    p_test.add_argument("--bwdesign-timeout", type=int, default=900,
+                        help="seconds to wait for bwdesign (default 900)")
 
     p_dev = sub.add_parser("dev", help="rebuild and reinstall the palette when files change")
     common(p_dev)
@@ -290,6 +298,10 @@ def main(argv: list[str] | None = None) -> int:
             suite_xml=Path(args.suite_xml).expanduser() if args.suite_xml else None,
             report_out=Path(args.report_out).expanduser() if args.report_out else None,
             dry_run=args.dry_run,
+            generate_demo=args.generate_demo,
+            demo_dir=Path(args.demo_dir).expanduser() if args.demo_dir else None,
+            demo_export=args.demo_export,
+            bwdesign_timeout=args.bwdesign_timeout,
         )
 
     out = Path(getattr(args, "out", "build")).expanduser()
