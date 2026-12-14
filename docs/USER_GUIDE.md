@@ -136,6 +136,23 @@ Without `--studio-launch`, the command assembles its own configuration from the 
 | Install or repair fails | partial p2 state | run `palettekit repair`; see [install-repair-runbook.md](install-repair-runbook.md) |
 | Engine does not start | stale Studio launch config or port in use | rerun the Studio launch, or pass another `--port` |
 
+## Build time
+
+A cold build of the multi-activity example takes about 2 minutes (it took about 7
+before the classpath narrowing); a warm one about 50 seconds. A build with unchanged
+inputs is served from the cache.
+
+- javac gets a classpath narrowed to the bundles each project imports, instead of
+  the roughly 3,300 jars in the BW install. When javac reports a missing package,
+  the classpath is widened and retried; what was learned is remembered in
+  `~/.cache/palettekit/learned-classpath-*.json`. If narrowing does not converge, the
+  build falls back to the full classpath. Output is byte-identical either way.
+  Set `PALETTEKIT_FULL_CLASSPATH=1` to skip narrowing.
+- The package index of the install is cached in `~/.cache/palettekit/pkgindex-*.json`
+  and rebuilt when the install changes.
+- EMF code generation runs on a private Eclipse configuration area, so it writes no
+  log files into the Studio install. `--jobs N` runs projects in parallel.
+
 ## Where things land
 
 ```
