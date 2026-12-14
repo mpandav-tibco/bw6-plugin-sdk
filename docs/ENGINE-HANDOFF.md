@@ -4,13 +4,16 @@
 > `Started BW Application [GraphQLDemo.application:1.0.0]`, and the mock
 > GraphQL server recorded `POST /graphql 200`.
 >
-> Two fixes made the difference:
+> Three fixes made the difference:
 > 1. the EMF bootstrap bundle registers lazy package descriptors into both the
 >    singleton registry and `OSGiEMFPackageRegistryManager.bundleFullPackageRegistryMap`;
 > 2. the engine stages application projects and adds
 >    `Import-Package: org.eclipse.wst.wsdl` and
 >    `Require-Bundle: com.tibco.bw.core.model` to the module manifest, so the
->    module bundle's own EMF registry closure contains the BPEL/WSDL packages.
+>    module bundle's own EMF registry closure contains the BPEL/WSDL packages;
+> 3. the launch template carries the Java 17 `--add-opens`/`--add-exports` flags
+>    from the Studio launch template. Without `--add-opens=java.base/java.lang`
+>    JAXB's `Injector` fails to initialize and `/bwut/tests/runtest` returns 500.
 >
 > The analysis below is kept as the debugging record.
 

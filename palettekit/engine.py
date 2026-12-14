@@ -8,16 +8,17 @@ from __future__ import annotations
 
 import argparse
 import json
-import socket
 import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
 from pathlib import Path
 
 from .engine_config import generate_config, stage_app_projects, _bundle_name_for_path, _extend_base_config
-from .engine_control import READY_TOKEN, READY_TEXT, IMPAIRED_TOKEN, eprint, wait_for_ready
+from .engine_control import (
+    READY_TOKEN, READY_TEXT, IMPAIRED_TOKEN, eprint,
+    run_osgi_command, run_tests_via_rest, wait_for_ready_app,
+)
 from .engine_discovery import (
     auto_detect_bw_home, auto_detect_tibco_home, detect_os,
     discover_java, discover_launcher, discover_bw_projects,
@@ -36,9 +37,9 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--bw-home", default="", help="BW home relative to TIBCO home (e.g. bw/6.x or bw6/6.x/bw/6.x). Auto-detected if omitted.")
     p.add_argument("--workspace", "-w", default="", help="Workspace containing BW application/module projects")
     p.add_argument("--app", action="append", default=[], help="App/module path (repeatable)")
-    p.add_argument("--source", choices=["workspace", "studio"], default="workspace")
+    p.add_argument("--source", choices=["auto", "workspace", "studio"], default="workspace")
     p.add_argument("--port", type=int, default=8090)
-    p.add_argument("--timeout", type=float, default=5, help="Minutes to wait for ready")
+    p.add_argument("--timeout", type=float, default=300, help="Seconds to wait for the application to be ready")
     p.add_argument("--keep", action="store_true")
     p.add_argument("--osgi-command", action="append", default=[])
     p.add_argument("--suite-xml", default="")
@@ -49,20 +50,32 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--custom-args-file", default="")
     p.add_argument("--engine-cmd", default="", help="Override: full engine command to run")
     p.add_argument("--config-dir", default="", help="Config dir (temp if omitted)")
+    p.add_argument("--keep-config", action="store_true", help="Keep the generated config dir/logs")
     p.add_argument("--dry-run", action="store_true")
     return p
 
 
-def _post_suite(port: int, suite_xml: str) -> bytes:
-    data = Path(suite_xml).read_bytes()
-    req = urllib.request.Request(
-        f"http://127.0.0.1:{port}/bwut/tests/runtest",
-        data=data,
-        headers={"Content-Type": "application/xml"},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        return resp.read()
+def _stop_process(proc: subprocess.Popen) -> None:
+    if proc.poll() is not None:
+        return
+    proc.terminate()
+    try:
+        proc.wait(timeout=10)
+    except Exception:
+        proc.kill()
+
+
+def _print_failure_tail(config_dir: Path, lines: int = 40) -> None:
+    log = config_dir / "engine.log"
+    if not log.is_file():
+        return
+    tail = log.read_text(errors="ignore").splitlines()[-lines:]
+    if not tail:
+        return
+    eprint(f"[palettekit] --- last {len(tail)} engine log lines ({log}) ---")
+    for line in tail:
+        eprint(line)
+    eprint("[palettekit] --- end engine log ---")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -82,36 +95,60 @@ def main(argv: list[str] | None = None) -> int:
     args.tibco_home = str(tibco_home_p)
     args.bw_home = bw_home_rel
 
+    auto_config_dir = not args.config_dir
     config_dir = Path(args.config_dir).expanduser().resolve() if args.config_dir else Path(tempfile.mkdtemp(prefix="palettekit-engine-"))
     config_dir.mkdir(parents=True, exist_ok=True)
 
     # Source selection
+    ws = Path(args.workspace).expanduser().resolve() if args.workspace else None
     source_info = {}
+    use_studio = False
     if args.source == "studio":
-        if not args.workspace:
+        if not ws:
             eprint("ERROR: --source studio requires --workspace")
             return 2
-        ws = Path(args.workspace).expanduser().resolve()
-        source_info = {k: str(v) for k, v in find_studio_sources(ws).items()}
-        # Prefer studio config dir if found
-        studio_cfg = find_studio_sources(ws).get("config")
-        if studio_cfg and Path(studio_cfg).exists():
-            config_dir = Path(studio_cfg).parent
-            eprint(f"[palettekit] using studio config: {studio_cfg}")
+        source_info = {k: str(v) for k, v in find_studio_sources(ws).items() if v}
+        use_studio = True
+    elif args.source == "auto" and ws:
+        found = find_studio_sources(ws)
+        if found.get("config"):
+            source_info = {k: str(v) for k, v in found.items() if v}
+            use_studio = True
+    if use_studio:
+        if not source_info.get("config"):
+            eprint(f"ERROR: no Studio launch config found under {ws} "
+                   "(expected .metadata/.plugins/org.eclipse.pde.core/BWApplication/config.ini)")
+            return 2
+        eprint(f"[palettekit] using studio config: {source_info['config']}")
 
-    # Collect app/module dirs
-    module_dirs = list(args.app)
-    if args.workspace:
-        ws = Path(args.workspace).expanduser().resolve()
-        if not module_dirs:
-            for p in sorted(ws.iterdir()):
-                if p.is_dir() and ((p / "META-INF" / "MANIFEST.MF").exists() or (p / ".project").exists()):
-                    module_dirs.append(str(p))
-    module_dirs = [str(Path(m).expanduser().resolve()) for m in module_dirs]
+    # Collect app/module dirs (accept project names relative to --workspace too)
+    module_dirs = []
+    for entry in args.app:
+        candidate = Path(entry).expanduser()
+        if not candidate.exists() and ws is not None and (ws / entry).exists():
+            candidate = ws / entry
+        module_dirs.append(str(candidate.resolve()))
+    if ws and not module_dirs:
+        for p in sorted(ws.iterdir()):
+            if p.is_dir() and ((p / "META-INF" / "MANIFEST.MF").exists() or (p / ".project").exists()):
+                module_dirs.append(str(p))
     session_projects = [Path(m) for m in module_dirs if Path(m).is_dir()]
 
-    if not (config_dir / "config.ini").exists():
-        generate_config(config_dir, tibco_home_p, bw_home_rel, module_dirs, session_projects=session_projects)
+    # Stage application projects so headless BPEL init gets the WSDL/core-model
+    # wiring it needs (a bare Equinox runtime does not have Studio's EMF setup).
+    if session_projects:
+        staged_projects = stage_app_projects(session_projects, config_dir / "apps")
+    else:
+        staged_projects = []
+
+    config_ini = config_dir / "config.ini"
+    if use_studio:
+        _extend_base_config(Path(source_info["config"]), config_dir, staged_projects,
+                            tibco_home_p, bw_home_rel, workspace=ws)
+    else:
+        projects = staged_projects or session_projects
+        generate_config(config_dir, tibco_home_p, bw_home_rel, [str(p) for p in projects],
+                        session_projects=projects)
 
     try:
         argv_cmd, meta = build_launch_config(args, config_dir)
@@ -127,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
         "bw_home": bw_home_rel,
         "port": args.port,
         "config_dir": str(config_dir),
-        "config_ini": str(config_dir / "config.ini"),
+        "config_ini": str(config_ini),
         "dev_properties": str(config_dir / "dev.properties"),
         "launch_argv": argv_cmd,
         "apps": module_dirs,
@@ -142,52 +179,58 @@ def main(argv: list[str] | None = None) -> int:
     eprint(f"[palettekit] starting BW engine (port {args.port})")
     eprint(f"[palettekit] java: {meta.get('java')}")
     eprint(f"[palettekit] launcher: {meta.get('launcher')}")
+    eprint(f"[palettekit] engine log: {config_dir / 'engine.log'}")
     proc = subprocess.Popen(argv_cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, bufsize=1)
+    app_names = [Path(m).name for m in module_dirs]
+    interrupted = False
     try:
-        ready, impaired = wait_for_ready(proc, args.timeout)
+        ready, impaired, ready_line, impaired_line = wait_for_ready_app(
+            proc, args.timeout, app_names, log_path=config_dir / "engine.log")
+        if impaired:
+            eprint(f"[palettekit] IMPAIRED: {impaired_line}")
         if not ready:
             eprint("[palettekit] engine did not become ready")
+            if ready_line:
+                eprint(f"[palettekit] last ready line: {ready_line}")
+            _print_failure_tail(config_dir)
             return 1
-        eprint("[palettekit] engine ready" + (" (impaired)" if impaired else ""))
+        eprint(f"[palettekit] engine ready: {ready_line}")
 
-        # Optional OSGi commands (best-effort: requires console socket; not all modes expose it)
         for cmd in (args.osgi_command or []):
-            eprint(f"[palettekit] osgi-command requested: {cmd} (best-effort; ignored unless console socket is configured)")
+            eprint(f"[palettekit] osgi: {cmd}")
+            run_osgi_command(args.port, cmd)
 
-        # Optional BWUT suite run
         if args.suite_xml:
-            try:
-                report = _post_suite(args.port, args.suite_xml)
+            test_rc, report = run_tests_via_rest(args.port, args.suite_xml)
+            if report:
                 if args.report_out:
-                    Path(args.report_out).write_text(report.decode("utf-8", errors="replace"), encoding="utf-8")
+                    Path(args.report_out).expanduser().write_text(report, encoding="utf-8")
                     eprint(f"[palettekit] report written: {args.report_out}")
                 else:
-                    sys.stdout.write(report.decode("utf-8", errors="replace"))
-            except Exception as ex:
-                eprint(f"[palettekit] suite execution failed: {ex}")
-                if not args.keep:
-                    proc.terminate()
-                return 1
+                    sys.stdout.write(report)
+                    if not report.endswith("\n"):
+                        sys.stdout.write("\n")
+            if test_rc != 0:
+                _print_failure_tail(config_dir)
+                return 2
 
         if args.keep:
-            eprint("[palettekit] --keep set; streaming logs (Ctrl-C to stop)")
+            eprint(f"[palettekit] --keep set; engine left running (pid {proc.pid}, "
+                   f"http://localhost:{args.port}); press Ctrl-C to stop")
             proc.wait()
-            return proc.returncode or 0
-
-        proc.terminate()
-        try:
-            proc.wait(timeout=15)
-        except Exception:
-            proc.kill()
+            return 0
         return 0
     except KeyboardInterrupt:
-        proc.terminate()
-        try:
-            proc.wait(timeout=10)
-        except Exception:
-            proc.kill()
+        interrupted = True
+        eprint("\n[palettekit] stopping engine")
         return 130
+    finally:
+        if not args.keep or interrupted:
+            _stop_process(proc)
+        if auto_config_dir and not args.keep_config and not args.keep:
+            import shutil
+            shutil.rmtree(config_dir, ignore_errors=True)
 
 
 __all__ = [

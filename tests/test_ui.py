@@ -204,6 +204,7 @@ class UiServerTest(unittest.TestCase):
         conn.close()
         self.assertEqual(res.status, 200)
         self.assertIn("PaletteKit Designer", body)
+        self.assertIn('data-run="test"', body)
 
     def test_vendor_asset_served_and_traversal_blocked(self):
         conn = HTTPConnection("127.0.0.1", self.port, timeout=5)
@@ -269,6 +270,20 @@ class UiServerTest(unittest.TestCase):
         status, out = self.request("POST", "/api/run", {"action": "explode"})
         self.assertEqual(status, 200)
         self.assertFalse(out["ok"])
+
+    def test_run_test_action_is_accepted(self):
+        self.desc.write_text(dump_model(STARTER), encoding="utf-8")
+        status, out = self.request("POST", "/api/run", {"action": "test", "out": "build"})
+        self.assertTrue(out["ok"], out.get("error"))
+        for _ in range(300):
+            status, job = self.request("GET", "/api/job")
+            if not job["running"]:
+                break
+            time.sleep(0.1)
+        self.assertFalse(job["running"])
+        # no demo.appDir in the starter descriptor: the command explains itself and fails
+        self.assertFalse(job["ok"])
+        self.assertIn("demo.appDir", job["log"])
 
     def test_run_generate_job(self):
         self.desc.write_text(dump_model(STARTER), encoding="utf-8")

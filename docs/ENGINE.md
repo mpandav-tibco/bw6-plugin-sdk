@@ -342,10 +342,17 @@ A headless engine v1 is accepted when:
 | CLI, config generation, bundle discovery | done |
 | Reuse Studio launch config, app substitution | done |
 | OSGi command + `/bwut` control | done |
-| EMF package bootstrap | race fixed (synchronous level 1), final validation in progress |
-| End-to-end app start | proven with the external `bw-test-cli/bwtestctl` (custom plugin dependency resolved, `Started BW Application`) |
-| `palettekit engine` parity with bwtestctl | in progress |
+| EMF package bootstrap | done (singleton + per-bundle registries seeded; module manifest gets WSDL/core-model wiring) |
+| End-to-end app start | done: `Started BW Application [GraphQLDemo.application:1.0.0]`, deterministic over 3 runs |
+| GraphQL Query against mock endpoint | done: mock server logs `POST /graphql 200`; report shows `Query` activity coverage |
+| `.bwt` suite via `/bwut/tests/runtest` | done: `TestSuiteResultDTO` report written |
+| `palettekit test` command | done (engine-backed, or prints Maven/Studio instructions) |
 | JUnit 5 runtime extension | not started |
+
+The engine launch template now includes the Java 17 `--add-opens`/`--add-exports`
+flags from the BW launch template. Without them JAXB fails to initialize
+(`NoClassDefFoundError: com.sun.xml.bind.v2.runtime.reflect.opt.Injector`) and
+`/bwut/tests/runtest` returns HTTP 500.
 
 Note: `bw-test-cli/bwtestctl` (standalone CLI) has started a BW application that
 depends on a freshly built custom PaletteKit plugin on this BW 6.12 install.

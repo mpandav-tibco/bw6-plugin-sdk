@@ -148,7 +148,7 @@ def start_job(action: str, descriptor: Path, out: str, bw_home: str | None) -> d
     import subprocess
     import sys
 
-    if action not in ("generate", "build", "install"):
+    if action not in ("generate", "build", "install", "test"):
         return {"ok": False, "error": f"unknown action: {action}"}
     if _JOB["running"]:
         return {"ok": False, "error": "a job is already running"}

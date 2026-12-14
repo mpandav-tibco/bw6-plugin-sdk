@@ -136,6 +136,7 @@ Business Studio. The full recipe and its pitfalls are in
 | `palettekit uninstall` | remove the palette from Studio (optionally purge files) |
 | `palettekit dev` | rebuild/reinstall when descriptor or templates change |
 | `palettekit engine` | run a BW application in a local headless engine |
+| `palettekit test` | run the descriptor's demo app `.bwt` tests through the engine (or print Maven/Studio instructions) |
 | `palettekit clean` | delete build output |
 
 Common options: `-d/--descriptor`, `-o/--out`, `--bw-home`.

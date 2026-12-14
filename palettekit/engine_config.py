@@ -545,25 +545,89 @@ def generate_config(config_dir: Path, tibco_home: Path, bw_home: str, module_dir
         'dev_projects': [p.name for p in dev_projects],
     }
 
-def _extend_base_config(base_config: Path, config_dir: Path, app_projects: list[Path], tibco_home: Path, bw_home: str):
-    """Extend an existing Studio/AppNode config.ini with palette bundles + app projects."""
+_PROPERTY_ESCAPES = {"t": "\t", "n": "\n", "r": "\r", "f": "\f"}
+
+
+def unescape_osgi_entry(entry: str) -> str:
+    """Decode a Java-properties escaped ``osgi.bundles`` entry.
+
+    Studio writes ``reference\\:file\\:/path``; framework-generated configs use
+    plain ``reference:file:/path``. Both mean the same thing.
+    """
+    out = []
+    i = 0
+    while i < len(entry):
+        char = entry[i]
+        if char == "\\" and i + 1 < len(entry):
+            nxt = entry[i + 1]
+            if nxt == "u" and i + 5 < len(entry):
+                try:
+                    out.append(chr(int(entry[i + 2:i + 6], 16)))
+                    i += 6
+                    continue
+                except ValueError:
+                    pass
+            out.append(_PROPERTY_ESCAPES.get(nxt, nxt))
+            i += 2
+            continue
+        out.append(char)
+        i += 1
+    return "".join(out)
+
+
+def _entry_path(entry: str) -> Path:
+    """Return the bundle path referenced by an osgi.bundles entry."""
+    raw = unescape_osgi_entry(entry).split("@")[0]
+    if raw.startswith("reference:file:"):
+        raw = raw[len("reference:file:"):]
+    return Path(raw)
+
+
+def _extend_base_config(base_config: Path, config_dir: Path, app_projects: list[Path],
+                        tibco_home: Path, bw_home: str, workspace: Path | None = None):
+    """Extend an existing Studio/AppNode config.ini with palette bundles + app projects.
+
+    Workspace application bundles (including ones from a previous launch) are
+    removed so only the requested *app_projects* are deployed.
+    """
     config_dir.mkdir(parents=True, exist_ok=True)
     lines = base_config.read_text().splitlines()
     base = next((l.split('=', 1)[1] for l in lines if l.startswith('osgi.bundles=')), '')
-    existing = []
-    for entry in base.split(','):
-        if not entry:
-            continue
-        existing.append(entry)
+    existing = [entry for entry in base.split(',') if entry]
+    app_paths = [p.resolve() for p in app_projects]
+    app_names = {_manifest_name(p) for p in app_projects}
+    ws = workspace.resolve() if workspace else None
     # keep existing entries, but remove ones that point to workspace app projects we are replacing
     kept = []
+    removed = 0
     for entry in existing:
-        raw = entry.split('@')[0].replace('reference:file:', '')
-        # drop workspace app project refs if we are supplying apps
+        raw = _entry_path(entry)
+        drop = False
         if app_projects:
-            p = Path(raw)
-            if any(p.resolve() == ap.resolve() for ap in app_projects):
-                continue
+            try:
+                resolved = raw.resolve()
+            except OSError:
+                resolved = raw
+            if resolved in app_paths:
+                drop = True
+            elif ws is not None:
+                try:
+                    resolved.relative_to(ws)
+                    drop = True
+                except (ValueError, OSError):
+                    pass
+            if not drop and raw.name.split('_')[0] in app_names:
+                drop = True
+            # stale BW application projects from another workspace are not
+            # platform bundles: drop any referenced project directory whose
+            # manifest declares a BW application/module.
+            if not drop and raw.is_dir():
+                mf = raw / "META-INF" / "MANIFEST.MF"
+                if mf.is_file() and "TIBCO-BW-Application" in mf.read_text(errors="ignore"):
+                    drop = True
+        if drop:
+            removed += 1
+            continue
         kept.append(entry)
     names = {_name_from_reference(e) for e in kept}
 
@@ -613,7 +677,8 @@ def _extend_base_config(base_config: Path, config_dir: Path, app_projects: list[
     for p in app_projects:
         dev_lines.append(f"{_manifest_name(p)}={p.resolve().as_posix()}")
     (config_dir / 'dev.properties').write_text('\n'.join(dev_lines) + '\n')
-    return config_dir / 'config.ini', config_dir / 'dev.properties', {'palette_added': palette_added, 'bundles': len(kept)}
+    return config_dir / 'config.ini', config_dir / 'dev.properties', {
+        'palette_added': palette_added, 'bundles': len(kept), 'removed': removed}
 
 def _bundle_name_for_path(path: Path) -> str:
     return manifestlib.symbolic_name(path) or path.name.split('_')[0]
@@ -623,8 +688,7 @@ def _ref_for_path(path: Path) -> str:
     return 'reference:file:' + path.resolve().as_posix() + _get_start_value(name)
 
 def _name_from_reference(entry: str) -> str:
-    raw = entry.split('@')[0].replace('reference:file:', '')
-    return _bundle_name_for_path(Path(raw))
+    return _bundle_name_for_path(_entry_path(entry))
 
 
 _read_manifest = manifestlib.headers

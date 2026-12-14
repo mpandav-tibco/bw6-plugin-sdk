@@ -123,6 +123,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_engine.add_argument("--suite-xml", help="BW test suite XML posted to /bwut/tests/runtest")
     p_engine.add_argument("--report-out", help="write the test report to this file")
     p_engine.add_argument("--keep", action="store_true", help="leave the engine running")
+    p_engine.add_argument("--config-dir",
+                          help="write the generated OSGi config/logs here (default: a temp dir)")
+    p_engine.add_argument("--custom-args-file",
+                          help="extra JVM/engine arguments file (one per line)")
+    p_engine.add_argument("--keep-config", action="store_true",
+                          help="keep the generated OSGi config dir/logs")
+
+    p_test = sub.add_parser("test", help="run the descriptor's demo BW application through the engine")
+    common(p_test)
+    p_test.add_argument("--bw-home")
+    p_test.add_argument("--workspace", "-w",
+                        help="Studio workspace with a BWApplication launch configuration")
+    p_test.add_argument("--port", type=int, default=8090)
+    p_test.add_argument("--timeout", type=int, default=300,
+                        help="seconds to wait for the application to be ready")
+    p_test.add_argument("--suite-xml", help="use this suite XML instead of generating one")
+    p_test.add_argument("--report-out", help="write the engine test report here")
+    p_test.add_argument("--dry-run", action="store_true",
+                        help="prepare the suite and print the command without starting the engine")
 
     p_dev = sub.add_parser("dev", help="rebuild and reinstall the palette when files change")
     common(p_dev)
@@ -230,7 +249,27 @@ def main(argv: list[str] | None = None) -> int:
             argv += ["--report-out", args.report_out]
         if args.keep:
             argv.append("--keep")
+        if args.config_dir:
+            argv += ["--config-dir", args.config_dir]
+        if args.custom_args_file:
+            argv += ["--custom-args-file", args.custom_args_file]
+        if args.keep_config:
+            argv.append("--keep-config")
         return engine_module.main(argv)
+
+    if args.command == "test":
+        from . import engine_test
+        return engine_test.run_test_command(
+            descriptor=Path(args.descriptor).expanduser(),
+            out=Path(args.out).expanduser(),
+            bw_home=_bw_home(args.bw_home) if args.bw_home or os.environ.get("BW_HOME") else None,
+            workspace=Path(args.workspace).expanduser() if args.workspace else None,
+            port=args.port,
+            timeout=args.timeout,
+            suite_xml=Path(args.suite_xml).expanduser() if args.suite_xml else None,
+            report_out=Path(args.report_out).expanduser() if args.report_out else None,
+            dry_run=args.dry_run,
+        )
 
     out = Path(getattr(args, "out", "build")).expanduser()
 

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import queue
 import subprocess
 import sys
+import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -17,29 +20,91 @@ IMPAIRED_TOKEN = "TIBCO-THOR-FRWK-300019"
 def eprint(*a):
     print(*a, file=sys.stderr)
 
-def wait_for_ready(proc: subprocess.Popen, timeout_minutes: float):
-    deadline = time.time() + timeout_minutes * 60
+
+def classify_engine_line(line: str, app_names: list[str] | None = None) -> str | None:
+    """Classify one engine log line.
+
+    Returns ``"ready"`` when the application-ready marker matches (all
+    applications when *app_names* is empty), ``"started-other"`` when another
+    application started, ``"impaired"`` for the impaired marker, else ``None``.
+    """
+    if READY_TOKEN in line and READY_TEXT in line:
+        if not app_names or any(name in line for name in app_names):
+            return "ready"
+        return "started-other"
+    if IMPAIRED_TOKEN in line and "impaired" in line.lower():
+        return "impaired"
+    return None
+
+
+def _pump_output(proc: subprocess.Popen, lines: "queue.Queue[str | None]",
+                 log_path: Path | None) -> None:
+    """Read engine stdout forever, tee it to the log and feed the queue.
+
+    Runs in a daemon thread so the main thread can apply a real timeout while
+    the JVM keeps the pipe open, and keeps draining after readiness so the
+    engine never blocks on a full pipe.
+    """
+    log_f = open(log_path, "w", encoding="utf-8") if log_path else None
+    try:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            if log_f:
+                log_f.write(line)
+                log_f.flush()
+            lines.put(line)
+    except Exception:
+        pass
+    finally:
+        if log_f:
+            log_f.close()
+        lines.put(None)
+
+
+def wait_for_ready_app(proc: subprocess.Popen, timeout_seconds: float,
+                       app_names: list[str] | None = None,
+                       log_path: Path | None = None):
+    """Wait for *app_names* to be ready, streaming output and writing *log_path*.
+
+    Returns ``(ready, impaired, ready_line, impaired_line)``. The timeout is in
+    seconds and is enforced even when the JVM stays alive without printing.
+    """
+    lines: "queue.Queue[str | None]" = queue.Queue()
+    threading.Thread(target=_pump_output, args=(proc, lines, log_path),
+                     name="palettekit-engine-log", daemon=True).start()
+    deadline = time.time() + timeout_seconds
     ready = False
     impaired = False
-    # stream output live, mirroring EngineRunner
-    assert proc.stdout is not None
+    ready_line = ""
+    impaired_line = ""
     while True:
-        line = proc.stdout.readline()
-        if line:
-            sys.stdout.write(line)
-            sys.stdout.flush()
-            if READY_TOKEN in line and READY_TEXT in line:
-                ready = True
-                return ready, impaired
-            if IMPAIRED_TOKEN in line and "impaired" in line.lower():
-                impaired = True
-        else:
-            # no line; check if process exited
-            if proc.poll() is not None:
-                return ready, impaired
-            if time.time() > deadline:
-                return ready, impaired
-            time.sleep(0.1)
+        remaining = deadline - time.time()
+        if remaining <= 0:
+            return ready, impaired, ready_line, impaired_line
+        try:
+            line = lines.get(timeout=min(0.5, remaining))
+        except queue.Empty:
+            if proc.poll() is not None and lines.empty():
+                return ready, impaired, ready_line, impaired_line
+            continue
+        if line is None:
+            return ready, impaired, ready_line, impaired_line
+        sys.stdout.write(line)
+        sys.stdout.flush()
+        kind = classify_engine_line(line, app_names)
+        if kind == "ready":
+            return True, impaired, line.strip(), impaired_line
+        if kind == "impaired":
+            impaired = True
+            impaired_line = line.strip()
+
+
+def wait_for_ready(proc: subprocess.Popen, timeout_minutes: float):
+    """Wait for any BW application to be ready (backwards-compatible wrapper)."""
+    ready, impaired, _ready_line, _impaired_line = wait_for_ready_app(
+        proc, timeout_minutes * 60)
+    return ready, impaired
+
 
 def run_osgi_command(port: int, command: str):
     url = f"http://localhost:{port}/bw/framework.json/osgi?command={urllib.parse.quote(command)}"
@@ -52,6 +117,7 @@ def run_osgi_command(port: int, command: str):
     except Exception as e:
         eprint(f"OSGi command '{command}' failed: {e}")
         return 1, str(e)
+
 
 def run_tests_via_rest(port: int, suite_file: str | None):
     base = f"http://localhost:{port}/bwut"
@@ -71,7 +137,10 @@ def run_tests_via_rest(port: int, suite_file: str | None):
         with urllib.request.urlopen(req, timeout=300) as resp:
             body = resp.read().decode("utf-8", errors="ignore")
             return 0, body
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", errors="ignore")
+        eprint(f"runtest failed: HTTP {e.code}: {body[:4000]}")
+        return 2, body
     except Exception as e:
         eprint(f"runtest failed: {e}")
         return 2, str(e)
-
