@@ -1,8 +1,6 @@
 """The logic boundary: typed generated code plus a user-owned activity class."""
 
-import os
 import shutil
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,7 +12,7 @@ from palettekit.render_model import build_render_model
 from palettekit.runtime_templates import build_runtime_sources
 from palettekit.scaffold import init as scaffold_init
 from palettekit.sdk_generator import generate as generate_sdk
-from tests.bwenv import bw_home, require_classes
+from tests.bwenv import bw_home, javac_run, require_classes
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -380,10 +378,7 @@ class CollidingNamesTest(unittest.TestCase):
                 (src / name).write_text(text, encoding="utf-8")
             out = tmp / "out"
             out.mkdir()
-            cp = os.pathsep.join(classpath)
-            proc = subprocess.run(
-                ["javac", "-d", str(out), "-cp", cp, *map(str, sorted(src.glob("*.java")))],
-                capture_output=True, text=True)
+            proc = javac_run(out, classpath, sorted(src.glob("*.java")))
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
 

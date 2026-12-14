@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
+import tempfile
 import unittest
 import zipfile
 from contextlib import contextmanager
@@ -128,3 +130,21 @@ def require_classes(test: unittest.TestCase, names, home: Path | None = None) ->
     if missing:
         test.skipTest(f"BW install at {home} lacks {', '.join(missing)}")
     return classpath
+
+
+def javac_run(out: Path, classpath, sources) -> subprocess.CompletedProcess:
+    """Run javac through an ``@argfile``.
+
+    The BW build classpath has thousands of entries; passed on the command line
+    it exceeds the Windows limit (``WinError 206``). Argument files have no such
+    limit, and quoted values take backslash escapes.
+    """
+    def quote(value) -> str:
+        return '"' + str(value).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+    lines = ["-d", quote(out), "-cp", quote(os.pathsep.join(classpath))]
+    lines += [quote(source) for source in sources]
+    with tempfile.TemporaryDirectory() as td:
+        argfile = Path(td) / "javac.args"
+        argfile.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return subprocess.run(["javac", f"@{argfile}"], capture_output=True, text=True)

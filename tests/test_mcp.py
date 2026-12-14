@@ -384,7 +384,8 @@ class McpDispatcherTest(unittest.TestCase):
         self.assertFalse(response["result"].get("isError"), response)
         argv = run.call_args[0][0]
         self.assertIn("--bw-home", argv)
-        self.assertEqual(argv[argv.index("--bw-home") + 1], "/opt/bw")
+        # the CLI argument is normalised to the platform path style
+        self.assertEqual(Path(argv[argv.index("--bw-home") + 1]), Path("/opt/bw"))
 
     def test_unknown_method_is_jsonrpc_error(self):
         response = self.request("resources/list")

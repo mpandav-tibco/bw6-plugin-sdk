@@ -1,7 +1,5 @@
 """Shared-resource injection and typed faults in the generated activity code."""
 
-import os
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,7 +8,7 @@ from palettekit.descriptor import load
 from palettekit.generator import _normalise_user_text
 from palettekit.render_model import build_render_model
 from palettekit.runtime_templates import build_runtime_sources
-from tests.bwenv import bw_home, require_classes
+from tests.bwenv import bw_home, javac_run, require_classes
 
 DESCRIPTOR = """palette:
   name: Conn
@@ -171,9 +169,7 @@ class TypedFaultTest(unittest.TestCase):
                 "package com.example.conn.palette.conn.runtime;\npublic interface CONNConstants { }\n")
             out = tmp / "out"
             out.mkdir()
-            proc = subprocess.run(
-                ["javac", "-d", str(out), "-cp", os.pathsep.join(classpath),
-                 *map(str, sorted(src.glob("*.java")))], capture_output=True, text=True)
+            proc = javac_run(out, classpath, sorted(src.glob("*.java")))
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
 
