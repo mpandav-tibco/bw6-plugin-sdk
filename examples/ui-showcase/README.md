@@ -7,7 +7,7 @@ generated Studio UI can be inspected field by field.
 |---|---|
 | Layout | `section`, `priority`, `group` (collapsible), `hidden` |
 | Controls | `control: spinner`, `control: keyvalue`, `control: file`, `enum`, `password`, `boolean`, `moduleProperty: false` |
-| Rules | `visibleWhen` (`notEquals`), `enabledWhen`, `requiredWhen` |
+| Rules | `visibleWhen` (`notEquals`), `enabledWhen`, `requiredWhen`, combined on one field |
 | Validation | `validation: { regex, message }` and `{ min, max }` |
 | Native BW | `resourceType`, `resourceFileExtension`, `resourceViewer: resource` and `identity` |
 | Behaviour | `valueMap`, `readOnly`, `placeholder` |
@@ -49,8 +49,9 @@ activity.
   start with `http` (validation tooltip); `Port` is bounded 1-65535.
 - `Region` is read-only; `Retries` is a spinner; `Certificate File` opens a file
   chooser; `Default Headers` is a name/value table.
-- `Mode` controls the rest: `Token` gains a ` *` in `TOKEN` mode, `Manual Hint`
-  appears when mode is not `NONE`, and `Notes` is only editable in `TOKEN` mode.
+- `Mode` controls the rest: `Token` appears (and gains a ` *`) in `TOKEN` mode,
+  `Manual Hint` appears when mode is not `NONE`, and `Notes` is only editable in
+  `TOKEN` mode. A field may declare several rules; they all apply at once.
 - `Tenant` has no module-property marker; `Legacy Host` is hidden entirely.
 - Sections are ordered by `priority` (Scheme first), and the **Audit Trail**
   group in Advanced starts collapsed.

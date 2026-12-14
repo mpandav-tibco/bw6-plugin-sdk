@@ -52,6 +52,7 @@ sharedResources:
         label: Token
         section: Connection
         priority: 50
+        visibleWhen: { field: mode, equals: TOKEN }
         requiredWhen: { field: mode, equals: TOKEN }
       - name: manualHint
         type: string

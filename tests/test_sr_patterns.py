@@ -191,5 +191,86 @@ activities:
         self.assertIn('setMessage("NONE or TOKEN")', text)
 
 
+class CombinedRulePatternTest(unittest.TestCase):
+    """visibleWhen/enabledWhen/requiredWhen on one field all apply independently."""
+
+    DESCRIPTOR = """
+palette:
+  name: RuleTest
+  package: com.acme.bw.ruletest
+  namespace: http://ns.acme.com/bw/palette/ruletest
+  version: 1.0.0
+  provider: ACME
+
+sharedResources:
+  - name: RuleClient
+    displayName: Rule Client
+    fields:
+      - { name: mode, type: string, label: Mode, default: NONE, enum: [NONE, TOKEN], section: Rules }
+      - { name: useTls, type: boolean, label: Use TLS, default: "false", section: Rules }
+      - name: token
+        type: string
+        label: Token
+        section: Rules
+        visibleWhen: { field: mode, equals: TOKEN }
+        enabledWhen: { field: useTls, equals: true }
+        requiredWhen: { field: mode, equals: TOKEN }
+      - name: hint
+        type: string
+        label: Hint
+        section: Rules
+        visibleWhen: { field: mode, equals: TOKEN }
+        requiredWhen: { field: mode, equals: TOKEN }
+
+activities:
+  - name: Run
+    kind: sync
+    schema: inline
+    input:
+      - { name: request, type: string }
+    output:
+      - { name: response, type: string }
+"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        root = Path(cls.tmp.name)
+        desc = root / "palette.yaml"
+        desc.write_text(cls.DESCRIPTOR)
+        out = root / "ws"
+        descriptor = load(desc)
+        render(descriptor, out)
+        generate_shared_resources(descriptor, out)
+        cls.out = out
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def section(self, name: str) -> str:
+        path = next(self.out.glob(f"**/sections/{name}.java"))
+        return path.read_text()
+
+    def test_all_three_rules_emit_all_updates_with_distinct_locals(self):
+        text = self.section("RuleClientRulesSection")
+        self.assertIn("boolean _vis =", text)
+        self.assertIn("boolean _en =", text)
+        self.assertIn("boolean _req =", text)
+        self.assertNotIn("boolean _v =", text)
+        self.assertIn("tokenBindingField.getFieldLabel().setVisible(_vis);", text)
+        self.assertIn("setEnabledRecursive(tokenRow, _en);", text)
+        self.assertIn('_req ? "Token *" : "Token"', text)
+
+    def test_visible_and_required_rules_both_apply(self):
+        text = self.section("RuleClientRulesSection")
+        self.assertIn('_req ? "Hint *" : "Hint"', text)
+        self.assertIn("hintRow).setVisible(_vis);", text)
+        # mode drives four rules (token visible/required, hint visible/required)
+        # but still gets a single pair of listeners.
+        self.assertEqual(1, text.count("modeCombo.addModifyListener"))
+        self.assertEqual(1, text.count("modeCombo.addSelectionListener"))
+
+
 if __name__ == "__main__":
     unittest.main()

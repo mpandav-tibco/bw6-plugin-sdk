@@ -1063,18 +1063,33 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                 for _i in range(create_start + len(group_prefix), len(field_creates)):
                     field_creates[_i] = re.sub(r'\bparent\b', create_parent, field_creates[_i])
 
-        # visibility/enablement rules
+        # visibility/enablement rules: every declared rule applies independently.
+        # visibleWhen toggles visibility + layout exclusion, enabledWhen toggles
+        # enablement recursively and requiredWhen toggles the " *" label marker.
+        # A hidden field still gets its enabled/required updates: they are
+        # harmless while invisible and the state is already correct when the
+        # field becomes visible again.
         vis_updates = []
         controller_widgets = set()
+        rules_to_apply = []
         for f in fields_in_group:
-            vw = getattr(f, 'visible_when', None)
-            ew = getattr(f, 'enabled_when', None)
-            rw = getattr(f, 'required_when', None)
-            mode = 'visible' if vw else 'enabled' if ew else 'required' if rw else None
-            vw = vw or ew or rw
-            if not vw:
-                continue
-            ctrl = vw.field
+            declared = []
+            for mode, attr in (
+                ('visible', 'visible_when'),
+                ('enabled', 'enabled_when'),
+                ('required', 'required_when'),
+            ):
+                rule = getattr(f, attr, None)
+                if rule:
+                    declared.append((mode, rule))
+            for mode, rule in declared:
+                # Single-rule fields keep the original `_v` local; combined
+                # rules get distinct names so no block can shadow another.
+                local = '_v' if len(declared) == 1 else {
+                    'visible': '_vis', 'enabled': '_en', 'required': '_req'}[mode]
+                rules_to_apply.append((f, mode, rule, local))
+        for f, mode, rule, local in rules_to_apply:
+            ctrl = rule.field
             read_expr = None
             listen_expr = None
             listen_kind = None  # selection | modify
@@ -1123,18 +1138,18 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                 target = f.name + 'Row'
             conds = []
             if listen_kind == 'selection':
-                if vw.equals is not None:
-                    conds.append(read_expr if str(vw.equals).lower() == 'true' else Not(read_expr))
-                if vw.not_equals is not None:
-                    conds.append(Not(read_expr) if str(vw.not_equals).lower() == 'true' else read_expr)
+                if rule.equals is not None:
+                    conds.append(read_expr if str(rule.equals).lower() == 'true' else Not(read_expr))
+                if rule.not_equals is not None:
+                    conds.append(Not(read_expr) if str(rule.not_equals).lower() == 'true' else read_expr)
             else:
-                if vw.equals is not None:
-                    conds.append(Call(Lit(vw.equals), 'equals', [read_expr]))
-                if vw.not_equals is not None:
-                    conds.append(Not(Call(Lit(vw.not_equals), 'equals', [read_expr])))
-                if vw.in_values:
+                if rule.equals is not None:
+                    conds.append(Call(Lit(rule.equals), 'equals', [read_expr]))
+                if rule.not_equals is not None:
+                    conds.append(Not(Call(Lit(rule.not_equals), 'equals', [read_expr])))
+                if rule.in_values:
                     conds.append(Call(Call(Ref('java.util.Arrays'), 'asList',
-                                           [Lit(v) for v in vw.in_values]),
+                                           [Lit(v) for v in rule.in_values]),
                                       'contains', [read_expr]))
             if not conds:
                 continue
@@ -1164,44 +1179,44 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                               else f.name + 'Link' if getattr(f, 'resource_type', None)
                               else f.name + 'Label')
                 vis_updates.append(Block((
-                    Decl("boolean", "_v", cond),
+                    Decl("boolean", local, cond),
                     If(BinOp(Ref(label_expr), "!=", Lit(None)),
                        then=(CallStmt(Call(Ref(label_expr), "setText",
-                                          [Ternary(Ref("_v"), Lit(f"{_req_label} *"), Lit(_req_label))])),)),
+                                          [Ternary(Ref(local), Lit(f"{_req_label} *"), Lit(_req_label))])),)),
                 )))
             elif mode == 'enabled':
                 vis_updates.append(Block((
-                    Decl("boolean", "_v", cond),
+                    Decl("boolean", local, cond),
                     If(BinOp(Ref(ctrl_to_hide), "!=", Lit(None)),
                        then=(CallStmt(Call(None, "setEnabledRecursive",
-                                          [Ref(ctrl_to_hide), Ref("_v")])),)),
+                                          [Ref(ctrl_to_hide), Ref(local)])),)),
                 )))
             else:
                 _label_ctrl = (f.name + 'BindingField.getFieldLabel()' if is_helper
                                else f.name + 'Label')
                 _target_ctrl = Cast("org.eclipse.swt.widgets.Control", Ref(ctrl_to_hide))
                 vis_updates.append(Block((
-                    Decl("boolean", "_v", cond),
+                    Decl("boolean", local, cond),
                     If(BinOp(Ref(_label_ctrl), "!=", Lit(None)),
                        then=(
-                           CallStmt(Call(Ref(_label_ctrl), "setVisible", [Ref("_v")])),
+                           CallStmt(Call(Ref(_label_ctrl), "setVisible", [Ref(local)])),
                            If(BinOp(Call(Ref(_label_ctrl), "getLayoutData", []), "instanceof",
                                     Ref("org.eclipse.swt.layout.GridData")),
                               then=(Assign(Access(Cast("org.eclipse.swt.layout.GridData",
                                                        Call(Ref(_label_ctrl), "getLayoutData", [])),
                                                   "exclude"),
-                                           Not(Ref("_v"))),)),
+                                           Not(Ref(local))),)),
                        )),
                     If(BinOp(Ref(ctrl_to_hide), "!=", Lit(None)),
                        then=(
-                           CallStmt(Call(_target_ctrl, "setVisible", [Ref("_v")])),
-                           CallStmt(Call(_target_ctrl, "setEnabled", [Ref("_v")])),
+                           CallStmt(Call(_target_ctrl, "setVisible", [Ref(local)])),
+                           CallStmt(Call(_target_ctrl, "setEnabled", [Ref(local)])),
                            If(BinOp(Call(_target_ctrl, "getLayoutData", []), "instanceof",
                                     Ref("org.eclipse.swt.layout.GridData")),
                               then=(Assign(Access(Cast("org.eclipse.swt.layout.GridData",
                                                        Call(_target_ctrl, "getLayoutData", [])),
                                                   "exclude"),
-                                           Not(Ref("_v"))),)),
+                                           Not(Ref(local))),)),
                        )),
                 )))
 
