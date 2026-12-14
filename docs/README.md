@@ -18,13 +18,13 @@ repository.
 |---|---|
 | [SDK design](SDK.md) | product and architecture, activity matrix, roadmap |
 | [Architecture](ARCHITECTURE.md) | how the generate/build/install pipeline is put together |
-| [Headless engine](ENGINE.md) | engine architecture, assembly sources, acceptance status |
-| [Engine hand-off](ENGINE-HANDOFF.md) | resolved root causes and known engine risks |
+| [Headless engine](ENGINE.md) | engine architecture, assembly sources, usage pointer, acceptance status, risks and operations |
 | [SDK validation](SDK-VALIDATION.md) | what the GraphQL connector proved about the SDK |
 | [Lessons](LESSONS.md) | BW6 integration gotchas and how the generators handle them |
 | [BW6 native integration](bw6-native-integration.md) | connector design notes for BW-native resources and SSL |
 | [BW shared-resource references plan](BW-SR-REFERENCES-PLAN.md) | hand-off plan for reusing BW resources (SSL Client prototype done; Identity, OAuth, Proxy next) |
-| [Demo script](DEMO.md) | presenting the prototype |
+| [Install validation](INSTALL-VALIDATION.md) | maintainer failure-injection QA for install/repair |
+| [Demo script](DEMO.md) | presenting PaletteKit |
 
 Related code-level docs: the
 [JUnit 5 extension](../extensions/junit5) and the

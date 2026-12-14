@@ -68,7 +68,7 @@ exclude_docs: |
   ARCHITECTURE.md
   LESSONS.md
   SDK-VALIDATION.md
-  ENGINE-HANDOFF.md
+  INSTALL-VALIDATION.md
   DEMO.md
   ENGINE.md
   bw6-native-integration.md

@@ -66,10 +66,9 @@ palette first (`palettekit install`, then restart Studio), then:
    `Started BW Application`.
 
 !!! note "Windows"
-    On Windows 11 the *headless* engine (`palettekit engine` / `palettekit test`
-    without a Studio launch configuration) does not complete deploying the
-    application yet; see the [support matrix](support-matrix.md#limitations).
-    Run the demo from Studio.
+    The CLI pipeline and the headless engine both run on Windows 11; see the
+    [support matrix](support-matrix.md#platforms) for the BW versions verified
+    there. Run the demo from Studio if the engine cannot start.
 
 ## `palettekit test`
 
@@ -193,6 +192,7 @@ palettekit engine --bw-home "$BW_HOME" \
 | `--osgi-command` | OSGi command to run after startup (repeatable) |
 | `--suite-xml` / `--report-out` | suite posted to `/bwut/tests/runtest` and where the report is written |
 | `--keep` | leave the engine running |
+| `--test-mode` | run in BW test mode (implied by `--suite-xml`); timers and listeners do not fire |
 | `--config-dir`, `--custom-args-file`, `--keep-config` | where config/logs go, extra JVM arguments, keep them after exit |
 
 Exit codes: `0` started (and tests passed), `1` application did not start,
@@ -202,7 +202,9 @@ Ctrl+C.
 Notes:
 
 - The first run in a workspace should be a Studio **BW Application** launch, so
-  Studio writes the launch configuration and `config.ini`. Without
+  Studio writes the launch configuration and `config.ini`
+  (`.com.tibco.bw.rad/BWApplication.launch` and
+  `.metadata/.plugins/org.eclipse.pde.core/BWApplication/config.ini`). Without
   `--studio-launch` the engine assembles its own configuration.
 - The engine log is written under the config directory (a temp dir by default);
   pass `--config-dir` or `--keep-config` to keep it.

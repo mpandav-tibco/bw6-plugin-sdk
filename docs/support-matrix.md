@@ -1,13 +1,13 @@
 # PaletteKit support matrix
 
-What the prototype supports today, and where validation stops. The target is a descriptor-driven SDK for building BW6 custom palettes/plugins as a simplification of the PDK.
+What PaletteKit supports today, and where validation stops. The target is a descriptor-driven SDK for building BW6 custom palettes/plugins as a simplification of the PDK.
 
 ## Platforms
 
 | Platform | What is verified |
 |---|---|
 | macOS (aarch64) | BW 6.12 / Business Studio 4.0 end to end: build, install, Studio and the headless engine |
-| Windows 11 | The CLI pipeline against BW 6.12 hotfix 4: `validate`, `plan`, `generate`, `build`, `install`, `repair`, `uninstall`, `dev` (rebuild/reinstall only). The headless engine is not working yet, see Limitations |
+| Windows 11 | The CLI pipeline against BW 6.12 hotfix 4: `validate`, `plan`, `generate`, `build`, `install`, `repair`, `uninstall`, `dev` (rebuild/reinstall only); the headless engine against BW 6.13 (see Limitations) |
 | Linux | Unit tests in CI |
 
 Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
@@ -70,9 +70,9 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   stores the selected QName in the activity model; the generated runtime does
   not consume it, so activity logic must honour a custom element itself.
 - **Platform validation.** Verified on macOS aarch64 with BW6 6.12 / Business
-  Studio 4.0 and, for the build/install pipeline, on Windows 11 with BW 6.12
-  hotfix 4. Linux runs unit tests in CI. Real BW Studio install E2E validation is environment-dependent
-  (on-prem/gated).
+  Studio 4.0 and on Windows 11 (CLI pipeline with BW 6.12 hotfix 4, headless
+  engine with BW 6.13). Linux runs unit tests in CI. Real BW Studio install E2E
+  validation is environment-dependent (on-prem/gated).
 - **BW 6.13.** Descriptor-driven palettes, including shared resources, build and
   compile against BW 6.13 as well as 6.12 (checked on Windows 11). Generated
   shared-resource code avoids `SharedResourceContext.getDependencyHandler()`,
@@ -83,12 +83,8 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
 - **Headless engine on Windows.** Verified on a fresh BW 6.13 / Windows 11
   install: `palettekit engine` starts a stock application and applications that
   use a PaletteKit palette, and timer-started processes run the palette's
-  activities. On the BW 6.12 hotfix 4 install used earlier, the application
-  stayed in `Deploying: creating bw-application` and never started, and
-  Studio's own *Run As > BW Application* stalled the same way. A stock
-  application with no custom palette stalled identically, so that install, not
-  the palette or the engine harness, was the cause. `palettekit engine` prints
-  the application state when a start times out, which makes this recognisable.
+  activities. `palettekit engine` prints the application state when a start
+  times out.
 - **`.bwt` suites on BW 6.13.** The `/bwut` service needs test mode, which also
   stops process starters from firing (`--test-mode`, implied by `--suite-xml`).
   With test mode on, the BW 6.13 runner answers `this.system is null` and no

@@ -1,10 +1,10 @@
-# BW6 extension SDK prototype - team demo
+# PaletteKit demo - presenter script
 
 ## The pitch
 
 Today a BW6 custom plugin means: install the PDK into Studio, run a wizard, generate six Eclipse bundles, manage a target platform, launch a child Studio, import design/model there, import runtime/model again, and only then test.
 
-The prototype turns that into:
+PaletteKit turns that into:
 
 ```bash
 palettekit build   -d palette.yaml --bw-home "$BW_HOME"
@@ -80,11 +80,3 @@ Show the same application running without Studio:
 ```
 
 The engine prints `Started BW Application [...]`; [ENGINE.md](ENGINE.md) covers the options and acceptance status.
-
-## BW6 integration gotchas
-
-The non-obvious requirements a "simpler SDK" has to hide - `lib/bwextension.ini`, launch-config refresh, SCR factory PID, model bundle at runtime, duplicate XSD elements, p2 versioning, typed XPath mappings, stale activity models - are documented with their fixes in [LESSONS.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/LESSONS.md).
-
-## Next milestones
-
-See [SDK.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/SDK.md#roadmap) for the current roadmap.

@@ -75,6 +75,17 @@ Work through this list in order:
 7. **Activity missing at runtime only?** Check `lib/bwextension.ini` exists in
    the installed palette (`doctor` checks it), then reinstall.
 
+## Build and runtime errors
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `No ComponentFactory found for activity type ...` | SCR factory PID does not use the TIBCO prefix | keep `com.tibco.bw.palette.<palette>.<Activity>` as the factory PID |
+| Launch configuration misses the palette's bundles | Studio runtime target is stale | run `palettekit install` again (it refreshes the target and launch configuration) |
+| `Duplicate definition of element {...}` | duplicate XSD element | the schema generator emits one definition per descriptor element; check custom XSD edits |
+| `prefix cannot be "null" when creating a QName` | genxdm element built with a null prefix | pass `""` for unqualified elements |
+| Invalid conversion from string to int/decimal/boolean | literal text mapped to typed XSD elements | use `xs:int()`, `xs:decimal()`, `xs:boolean()` in the mapping |
+| `NullPointerException: ... "eAttributes" is null` during activity init | the process was saved against an older activity model | delete and re-import a fresh sample application |
+
 ## Shared resource configuration
 
 - **Create the resource first.** In a BW project: *Shared Resources -> New*,
@@ -112,7 +123,7 @@ See [UI Showcase](examples/ui-showcase.md) for every field key and
   the engine assembles its own configuration.
 - **Timeout.** Cold start takes tens of seconds; raise `--timeout`.
 - **Use BW's bundled JRE.** Do not point the engine at an unrelated JDK - the
-  Java 17 `--add-opens` flags from the BW launch template matter.
+  module-access settings from the BW launch template matter.
 - **Read the log.** It is under the config directory (a temp dir by default);
   use `--config-dir` or `--keep-config` to keep it.
 - Exit codes: `0` started, `1` application did not start, `2` configuration or
@@ -124,10 +135,10 @@ the full option list.
 ## Windows path issues
 
 Windows 11 is validated for the CLI pipeline (`validate`, `plan`, `generate`,
-`build`, `install`, `repair`, `uninstall`, `dev`) against BW 6.12 hotfix 4, but
-the headless engine does not run there yet; macOS aarch64 is the fully
-validated platform and Linux runs the unit tests in CI
-([support matrix](support-matrix.md#platforms)). If you are on Windows:
+`build`, `install`, `repair`, `uninstall`, `dev`) against BW 6.12 hotfix 4 and
+for the headless engine against BW 6.13; see the
+[support matrix](support-matrix.md#platforms) for what is verified where. If
+you are on Windows:
 
 - Quote every path that contains spaces:
   `--bw-home "C:\Program Files\tibco\..."`.
