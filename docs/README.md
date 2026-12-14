@@ -1,25 +1,49 @@
 # PaletteKit documentation
 
-Start with the [user guide](USER_GUIDE.md) if you are building or installing a palette, or the [architecture](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/ARCHITECTURE.md) if you are working on PaletteKit itself. Every document below is current for the prototype; generated CLI output is the only file that should be regenerated rather than edited.
+Two audiences, two homes:
 
-| Document | Audience |
+- **Using PaletteKit to build a palette** - read the published site:
+  **<https://mpandav-tibco.github.io/bw6-plugin-sdk/>** (concepts, tutorial,
+  descriptor reference, examples, CLI, MCP, FAQ, support matrix).
+- **Working on PaletteKit itself** - read the engineering notes in this folder.
+
+The site is built from the user-facing files below with MkDocs (`mkdocs.yml`;
+preview with `mkdocs serve`, CI runs `mkdocs build --strict`). The
+engineering notes are deliberately **not** published; they stay in the
+repository.
+
+## Engineering notes (repository only)
+
+| Document | What it covers |
 |---|---|
-| [User guide](USER_GUIDE.md) | anyone building/installing a palette |
-| [CLI reference](CLI.md) | generated command/option reference |
-| [Descriptor reference](DESCRIPTOR.md) | palette authors |
-| [Writing activity logic](ACTIVITY-LOGIC.md) | palette authors: where your Java lives and what survives a rebuild |
-| [Local designer UI](UI.md) | editing descriptors in the browser |
-| [SDK design](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/SDK.md) | product/architecture, activity matrix and roadmap |
-| [SDK validation](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/SDK-VALIDATION.md) | what the GraphQL connector proved about the SDK |
-| [Headless engine](ENGINE.md) | engine usage, architecture and acceptance status |
-| [Engine hand-off](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/ENGINE-HANDOFF.md) | resolved root causes and known engine risks |
-| [Architecture](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/ARCHITECTURE.md) | contributors to PaletteKit itself |
-| [Lessons](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/LESSONS.md) | BW6 integration gotchas and how they are handled |
-| [Demo script](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/DEMO.md) | presenting the prototype |
-| [Support matrix](support-matrix.md) | supported BW/OS/descriptor/command combinations |
-| [Install/repair runbook](install-repair-runbook.md) | operators recovering a partial p2 install |
+| [SDK design](SDK.md) | product and architecture, activity matrix, roadmap |
+| [Architecture](ARCHITECTURE.md) | how the generate/build/install pipeline is put together |
+| [Headless engine](ENGINE.md) | engine architecture, assembly sources, acceptance status |
+| [Engine hand-off](ENGINE-HANDOFF.md) | resolved root causes and known engine risks |
+| [SDK validation](SDK-VALIDATION.md) | what the GraphQL connector proved about the SDK |
+| [Lessons](LESSONS.md) | BW6 integration gotchas and how the generators handle them |
 | [BW6 native integration](bw6-native-integration.md) | connector design notes for BW-native resources and SSL |
-| [JUnit 5 extension](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/extensions/junit5) | design-time and engine tests |
-| [GraphQL example](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/examples/graphql-query) | a working connector example |
-| [Shared resource example](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/examples/sharedresource-apiconnection) | custom shared-resource palette |
-| [SR template packs](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/examples/sr-packs) | reusable shared-resource descriptor snippets |
+| [Demo script](DEMO.md) | presenting the prototype |
+
+Related code-level docs: the
+[JUnit 5 extension](../extensions/junit5) and the
+[examples](../examples) (each has its own README, also included on the
+site's Examples pages).
+
+## User-facing pages (published)
+
+These live in this folder as the source of the site. Edit them here; link to
+the published page when pointing a user at them.
+
+| Source file | Published page |
+|---|---|
+| `index.md`, `concepts.md`, `tutorial.md` | Home, Concepts, Tutorial |
+| [`USER_GUIDE.md`](USER_GUIDE.md), [`DESCRIPTOR.md`](DESCRIPTOR.md), [`UI.md`](UI.md), [`ACTIVITY-LOGIC.md`](ACTIVITY-LOGIC.md) | User guide, Descriptor reference, Designer UI, Writing activity logic |
+| `running-and-testing.md`, [`CLI.md`](CLI.md), [`MCP.md`](MCP.md) | Running and testing, CLI reference, MCP server |
+| `faq.md`, [`install-repair-runbook.md`](install-repair-runbook.md), [`support-matrix.md`](support-matrix.md) | FAQ, Troubleshooting, Support matrix |
+
+[`CLI.md`](CLI.md) is generated (`palettekit reference`); regenerate it rather
+than editing it by hand. [`palette.schema.json`](palette.schema.json) is the
+generated descriptor JSON Schema.
+
+Contribution workflow and conventions are in [`../AGENTS.md`](../AGENTS.md).
