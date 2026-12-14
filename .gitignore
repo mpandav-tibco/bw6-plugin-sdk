@@ -1,11 +1,12 @@
 __pycache__/
 *.pyc
 .DS_Store
-examples/*/build/
+examples/*build/
 extensions/junit5/out/
 pid_*/
 node_modules/
 extensions/junit5/out-test/
-/build/
+build/
 *.egg-info/
 site/
+bin/examples/

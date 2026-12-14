@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import platform
+import re
 import shlex
 import subprocess
 import sys
@@ -24,6 +25,32 @@ from .engine_discovery import (auto_detect_bw_home, auto_detect_tibco_home,
                                detect_os, discover_java, discover_launcher,
                                discover_bw_projects, find_appnode_config,
                                find_studio_sources, select_source)
+
+
+_LOG_LOGGER = re.compile(
+    r'(<logger\s+name="com\.tibco\.bw\.palette\.generalactivities\.Log")(\s*>.*?)'
+    r'<appender-ref\s+ref="APPLICATION-FILE"\s*/>', re.S)
+
+
+def write_console_logback(config_dir: Path, tibco_home: Path, bw_home: str) -> Path | None:
+    """Copy BW's logback.xml with the Log activity sent to the console.
+
+    BW's own file routes the Log activity to a per-application log file, so a
+    headless run would otherwise show nothing for it. Returns None when the BW
+    file is missing or has an unexpected shape (the engine then keeps BW's).
+    """
+    source = Path(str(tibco_home) + os.sep + bw_home.lstrip("/")) / "config" / "design" / "logback" / "logback.xml"
+    try:
+        text = source.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    patched, count = _LOG_LOGGER.subn(
+        r'\1 additivity="false"\2<appender-ref ref="STDOUT"/>', text, count=1)
+    if not count:
+        return None
+    target = Path(config_dir) / "logback.xml"
+    target.write_text(patched, encoding="utf-8")
+    return target
 
 
 def default_template(os_name: str):
@@ -46,7 +73,6 @@ def default_template(os_name: str):
         "-Declipse.ignoreApp=true",
         "-Dosgi.noShutdown=true",
         "-Dorg.osgi.service.http.port=%%ENGINE_DEBUG_PORT%%",
-        "-Dengine.test.mode=true",
         "-Djava.locale.providers=COMPAT,CLDR,SPI",
         "-Dbw.engine.enable.audit.events=true",
         "-Dtest.target.path=/target/site",
@@ -134,6 +160,19 @@ def build_launch_config(args, config_dir: Path):
         return s
 
     argv = [subst(x) for x in argv]
+
+    # Test mode makes the engine run processes only on request from the /bwut
+    # test runner, so process starters (timers, listeners) never fire. Turn it
+    # on only for runs that execute a .bwt suite.
+    mode = []
+    if getattr(args, "test_mode", False) or getattr(args, "suite_xml", None):
+        mode = ["-Dengine.test.mode=true", "-Dbw.mavenTesting.enabled=true"]
+    logback = write_console_logback(config_dir, tibco_home, bw_home)
+    if logback is not None:
+        mode.append("-Dlogback.configurationFile=" + str(logback).replace("\\", "/"))
+    if mode:
+        idx = argv.index("-classpath")
+        argv[idx:idx] = mode
 
     # allow custom jvm/engine args file (like customArgEngine), appended before -classpath
     if args.custom_args_file:

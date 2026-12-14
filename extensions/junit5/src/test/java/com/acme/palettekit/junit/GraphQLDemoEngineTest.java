@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
  * -Dpalettekit.bin=&lt;repo&gt;/bin/palettekit
  * </pre>
  */
-@BWEngineTest
+@BWEngineTest(testMode = true)
 class GraphQLDemoEngineTest {
 
     @Test

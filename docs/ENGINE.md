@@ -53,7 +53,10 @@ palettekit engine --bw-home "$BW_HOME" \
 | `--osgi-command` | OSGi command to run after startup (repeatable) |
 | `--suite-xml` / `--report-out` | `.bwt` suite XML posted to `/bwut/tests/runtest` and where to write the report |
 | `--keep` | leave the engine running |
+| `--test-mode` | run in BW test mode (implied by `--suite-xml`); see below |
 | `--config-dir`, `--custom-args-file`, `--keep-config` | generated config/log location, extra JVM arguments, retain config after exit |
+
+**Test mode and process starters.** BW's test mode (`engine.test.mode`) makes the engine run processes only when the `/bwut` test runner asks for them, so timers and listeners never fire. A plain `palettekit engine` run therefore leaves it off and process starters work; `--suite-xml` and `--test-mode` turn it on together with `bw.mavenTesting.enabled`, which is what registers `/bwut`. On BW 6.13 the runner then answers `Cannot invoke "com.tibco.bx.api.BxSystem.getContext()" because "this.system" is null`, so `.bwt` suites do not run there yet (see [support-matrix.md](support-matrix.md)).
 
 `palettekit test` wraps the same engine for a descriptor's `demo.appDir`: it finds the BW module/application, generates a suite from the module's `Tests/*.bwt` files (or accepts `--suite-xml`), and either runs it or prints Maven/Studio instructions (`--dry-run`, or no BW installation). `extensions/junit5` starts and stops the engine around a JUnit 5 test class.
 
