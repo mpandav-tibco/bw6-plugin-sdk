@@ -1,8 +1,8 @@
-# Lessons encoded in the prototype
+# BW6 integration gotchas
 
-Every issue found while building the first palette, and where it is handled now. Engine-specific debugging conclusions live in [ENGINE-HANDOFF.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/ENGINE-HANDOFF.md).
+Every issue found while building palettes, and where it is handled now. Engine-specific debugging conclusions live in [ENGINE.md](ENGINE.md).
 
-| # | Symptom | Root cause | Fix in prototype | Guard |
+| # | Symptom | Root cause | Fix in PaletteKit | Guard |
 |---|---|---|---|---|
 | 1 | Palette works in Studio but runtime bundles are never loaded | Palette dir had no `lib/bwextension.ini`; Studio does not treat it as a BW extension | `assemble()` writes the ini | `verify_palette()` |
 | 2 | Launch configuration lacks the palette's runtime bundles | `runtime.target` / `BWApplication.launch` are baked into the Studio bundle at install time | `palettekit install` re-runs BW's `setup-bwthor-launch` Ant target | automatic on install |
@@ -11,11 +11,11 @@ Every issue found while building the first palette, and where it is handled now.
 | 5 | `Duplicate definition of element {...}EchoOutput` | Activity XSD defined the element twice | XSD is generated from one descriptor definition | `verify_workspace()` duplicate check |
 | 6 | Rebuild has no effect in Studio | p2 keys artifacts by version; `.qualifier` was stripped to the same `1.0.0` | timestamp qualifier + uninstall old version before install | automatic on build/install |
 | 7 | `prefix cannot be "null" when creating a QName` | genxdm Txdm rejects `null` prefixes, even for unqualified elements | runtime template passes `""` | template code |
-| 8 | `NullPointerException: ... "eAttributes" is null` during activity init | Process saved against an older model lost its `<value ...>` activity config | regenerate/re-import a fresh sample app | documented in `DEMO.md` |
+| 8 | `NullPointerException: ... "eAttributes" is null` during activity init | Process saved against an older model lost its `<value ...>` activity config | regenerate/re-import a fresh sample app | documented in the [FAQ](faq.md#build-and-runtime-errors) |
 | 9 | `Invalid conversion from string to int/decimal/boolean` | Studio mapping used literal text for typed XSD elements | sample app uses `xs:int()`, `xs:decimal()`, `xs:boolean()` | sample app |
 | 10 | Design bundle compiles against an old model | Installed palette jar was earlier on the javac classpath | workspace bundles are placed first on the classpath | `build.py` compile order |
 | 11 | EMF model annotations drift from the ecore | Generated model Java was adapted by substitution instead of regenerated | EMF codegen now generates the model Java from ecore/genmodel (`--no-emf-codegen` reuses the template) | build default |
-| 12 | Interactive Studio testing is slow | UI-only workflow | `bwdesign` console (import, listActivityTypes, validate, export) | `docs/DEMO.md` |
+| 12 | Interactive Studio testing is slow | UI-only workflow | `bwdesign` console (import, listActivityTypes, validate, export) | [DEMO.md](DEMO.md#5-studio) |
 
 ## Automated by `palettekit build`
 
@@ -113,8 +113,3 @@ These are the connector UI rules we learned the hard way:
     not just the section body. The scrolled form only reflows (and dependent
     rows only appear) when the outer container is laid out - collapsing or
     expanding a section works for the same reason.
-
-## Still manual / next
-
-See the [support matrix](support-matrix.md) for current limitations and
-[SDK.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/SDK.md#roadmap) for open work.
