@@ -116,6 +116,6 @@ one). Rules:
 
 - Connector palettes that use a `runtimeTemplate` (for example the GraphQL
   variants) keep their runtime class fully generated; connector-specific logic
-  belongs in the connector (see [SDK validation](SDK-VALIDATION.md)).
+  belongs in the connector (see [SDK validation](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/SDK-VALIDATION.md)).
 - Descriptors that are not loaded from a file (embedded use of the Python API)
   have no `logic/` folder; the stub is rendered into the build only.

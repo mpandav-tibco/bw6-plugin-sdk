@@ -83,8 +83,8 @@ The engine prints `Started BW Application [...]`; [ENGINE.md](ENGINE.md) covers 
 
 ## BW6 integration gotchas
 
-The non-obvious requirements a "simpler SDK" has to hide - `lib/bwextension.ini`, launch-config refresh, SCR factory PID, model bundle at runtime, duplicate XSD elements, p2 versioning, typed XPath mappings, stale activity models - are documented with their fixes in [LESSONS.md](LESSONS.md).
+The non-obvious requirements a "simpler SDK" has to hide - `lib/bwextension.ini`, launch-config refresh, SCR factory PID, model bundle at runtime, duplicate XSD elements, p2 versioning, typed XPath mappings, stale activity models - are documented with their fixes in [LESSONS.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/LESSONS.md).
 
 ## Next milestones
 
-See [SDK.md](SDK.md#roadmap) for the current roadmap.
+See [SDK.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/SDK.md#roadmap) for the current roadmap.

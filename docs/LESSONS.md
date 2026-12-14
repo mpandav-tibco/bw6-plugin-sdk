@@ -1,6 +1,6 @@
 # Lessons encoded in the prototype
 
-Every issue found while building the first palette, and where it is handled now. Engine-specific debugging conclusions live in [ENGINE-HANDOFF.md](ENGINE-HANDOFF.md).
+Every issue found while building the first palette, and where it is handled now. Engine-specific debugging conclusions live in [ENGINE-HANDOFF.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/ENGINE-HANDOFF.md).
 
 | # | Symptom | Root cause | Fix in prototype | Guard |
 |---|---|---|---|---|
@@ -117,4 +117,4 @@ These are the connector UI rules we learned the hard way:
 ## Still manual / next
 
 See the [support matrix](support-matrix.md) for current limitations and
-[SDK.md](SDK.md#roadmap) for open work.
+[SDK.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/SDK.md#roadmap) for open work.

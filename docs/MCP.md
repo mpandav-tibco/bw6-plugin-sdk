@@ -76,6 +76,23 @@ Spawn the process and speak JSON-RPC over its stdin/stdout:
 {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"validate","arguments":{}}}
 ```
 
+### Try it from the terminal
+
+The transport is plain newline-delimited JSON, so you can drive the server by
+hand. This session initializes, completes the handshake and lists the tools
+(the `tools/list` reply is piped through `jq` to keep it readable):
+
+```console
+$ printf '%s\n' \
+    '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"demo","version":"1.0"}}}' \
+    '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+    '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+    | palettekit mcp -d examples/ui-showcase/palette.yaml \
+    | jq -c 'if .id == 2 then .result.tools |= map(.name) else . end'
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"palettekit","version":"0.1.0"}}}
+{"jsonrpc":"2.0","id":2,"result":{"tools":["descriptor_read","descriptor_write","validate","plan","preview","schema","generate","build","install","test","files_list","file_read","file_write"]}}
+```
+
 ## Tools
 
 All tools take an optional `path` for the descriptor: it defaults to the

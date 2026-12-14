@@ -1,0 +1,108 @@
+site_name: PaletteKit - TIBCO BW6 Plugin SDK
+site_description: Descriptor-driven SDK for building TIBCO BusinessWorks 6 palettes, shared resources, activities and starters.
+site_url: https://mpandav-tibco.github.io/bw6-plugin-sdk/
+docs_dir: docs
+site_dir: site
+use_directory_urls: true
+hooks:
+  - scripts/mkdocs_hooks.py
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.suggest
+    - search.highlight
+  icon:
+    repo: fontawesome/brands/github
+
+repo_url: https://github.com/mpandav-tibco/bw6-plugin-sdk
+repo_name: mpandav-tibco/bw6-plugin-sdk
+edit_uri: ""
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.snippets:
+      # examples/ lives outside docs_dir: resolve snippet paths from the repo
+      # root (run mkdocs from there) and allow paths outside docs_dir.
+      base_path: ["."]
+      check_paths: false
+
+exclude_docs: |
+  README.md
+  SDK.md
+  ARCHITECTURE.md
+  LESSONS.md
+  SDK-VALIDATION.md
+  ENGINE-HANDOFF.md
+  DEMO.md
+  ENGINE.md
+  bw6-native-integration.md
+
+nav:
+  - Home: index.md
+  - Get started:
+      - Concepts: concepts.md
+      - Tutorial: tutorial.md
+      - Examples:
+          - Overview: examples/index.md
+          - Starter Only: examples/starter-only.md
+          - Demo Tools: examples/demo-tools.md
+          - Multi Tools: examples/multi-tools.md
+          - Multi-file Descriptor: examples/multifile-descriptor.md
+          - Dynamic Schema: examples/dynamic-schema.md
+          - Async Activity: examples/async-activity.md
+          - SDK Palette: examples/sdk-palette.md
+          - UI Showcase: examples/ui-showcase.md
+          - GraphQL Query: examples/graphql-query.md
+          - GraphQL Connector: examples/graphql-connector.md
+          - Multi Shared Resource Demo: examples/multi-sr-demo.md
+          - API Connection Shared Resource: examples/sharedresource-apiconnection.md
+          - SR Template Packs: examples/sr-packs.md
+      - User guide: USER_GUIDE.md
+  - Guide:
+      - Descriptor reference: DESCRIPTOR.md
+      - Designer UI: UI.md
+      - Writing activity logic: ACTIVITY-LOGIC.md
+  - Tools:
+      - Running and testing: running-and-testing.md
+      - CLI reference: CLI.md
+      - MCP server: MCP.md
+  - Help:
+      - FAQ: faq.md
+      - Troubleshooting: install-repair-runbook.md
+      - Support matrix: support-matrix.md

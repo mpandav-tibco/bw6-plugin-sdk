@@ -11,6 +11,15 @@ palettekit ui -d palette.yaml --port 9000 --no-browser
 
 `--host` changes the bind address (default `127.0.0.1`).
 
+Real startup transcript for the showcase descriptor (Ctrl-C stops the server):
+
+```console
+$ ./bin/palettekit ui -d examples/ui-showcase/palette.yaml --port 8899 --no-browser
+[palettekit] designer: http://127.0.0.1:8899/  (editing <repo>/examples/ui-showcase/palette.yaml)
+^C
+[palettekit] designer stopped
+```
+
 If the descriptor does not exist yet, the designer starts from a small valid
 starter descriptor and lets you save it.
 
@@ -26,6 +35,62 @@ starter descriptor and lets you save it.
 | Pipeline | Runs Validate / Plan / Generate / Build / Install / Test against the saved descriptor. Generate/Build/Install/Test run as a background CLI job with streamed log output; BW home and output dir are configurable (BW home remembered). |
 | Templates | Sample descriptors from the SDK examples (plus the built-in starter), previewed and loadable into the editor. |
 | Reference | The descriptor reference (`docs/DESCRIPTOR.md`) with the supported keys and constraints, available offline in the UI. |
+
+## Screenshots
+
+Captured from `palettekit ui -d examples/ui-showcase/palette.yaml` at 1440x900.
+
+**Palette tree with a shared-resource field selected.** Shared-resource fields
+are grouped by their `section`, each with a type badge (`pwd` for the selected
+Token field); activities and starters sit below.
+
+![Palette tree with the Token field selected](assets/designer-tree-shared-resource.png)
+
+**Field form.** Selecting Port in the tree shows its editor: type, label,
+section, priority, the min/max validation and the `valueMap` that derives the
+port from the scheme.
+
+![Field form for the Port field](assets/designer-field-form.png)
+
+**Preview modal.** The approximate Studio rendering: shared-resource sections
+with rule-evaluated fields (hidden fields are dimmed and counted), and the
+activity tabs (General / Advanced / Input Editor / Output Editor).
+
+![Preview modal showing the approximate Studio UI](assets/designer-preview-modal.png)
+
+**Files tab.** The palette project directory; clicking a file previews it in
+the editor pane (the descriptor keeps the form on the left, other files switch
+the pane to plain text).
+
+![Files tab listing the palette project](assets/designer-files-tab.png)
+
+**Pipeline bar.** Validate / Plan / Generate / Build / Install / Test run
+against the saved descriptor; here a Validate run finished and its result is in
+the log. Generate/Build/Install/Test stream a background CLI job into the same
+log.
+
+![Pipeline bar after a Validate run](assets/designer-pipeline-bar.png)
+
+### In Studio
+
+The screenshots above are the browser designer, and its **Preview** is
+approximate. These are the real Studio screens for similar descriptors - compare
+the structure with the actual SWT rendering.
+
+![GraphQL Client shared-resource editor in Studio](assets/studio-sr-editor.png)
+
+*The real Studio shared-resource editor for a GraphQL Client: the same sections,
+fields and rules the preview sketches, with native SWT controls.*
+
+![GraphQLQuery Input Editor in Studio](assets/studio-activity-input.png)
+
+*The real Studio Input Editor for GraphQLQuery - the preview shows the same tab
+structure approximately.*
+
+![GraphQLQuery General tab in Studio](assets/studio-activity-general.png)
+
+*The real Studio General tab for GraphQLQuery - compare field order and controls
+with the approximate preview.*
 
 ## Round-trip rules
 

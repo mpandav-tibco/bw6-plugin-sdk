@@ -8,3 +8,4 @@ node_modules/
 extensions/junit5/out-test/
 /build/
 *.egg-info/
+site/

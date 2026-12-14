@@ -71,7 +71,7 @@ PaletteKit generates one EClass per activity as an independent bundle set and me
 
 ## Dynamic schema mode
 
-Dynamic activities add Input/Output Editor tabs backed by QName `EAttribute`s and the compiled editor schema. The full recipe - `AbstractInputEditorSection`, `SimpleSchemaTreeField`, `XSDUtility.createSchema`, explicit select/add/remove actions and signature resolution through `ModelHelper.getXSDElementByQName` - is in [LESSONS.md](LESSONS.md).
+Dynamic activities add Input/Output Editor tabs backed by QName `EAttribute`s and the compiled editor schema. The full recipe - `AbstractInputEditorSection`, `SimpleSchemaTreeField`, `XSDUtility.createSchema`, explicit select/add/remove actions and signature resolution through `ModelHelper.getXSDElementByQName` - is in [LESSONS.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/LESSONS.md).
 
 ## Runtime SPI
 
