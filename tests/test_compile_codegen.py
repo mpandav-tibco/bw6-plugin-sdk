@@ -1,10 +1,10 @@
-import os
 import tempfile
 import unittest
 from pathlib import Path
 
 from palettekit import build as buildmod
 from palettekit.descriptor import load
+from tests.bwenv import bw_home
 
 DESCRIPTOR = """
 palette:
@@ -53,19 +53,7 @@ activities:
 """
 
 
-def _bw_home() -> Path | None:
-    env = os.environ.get("BW_HOME")
-    if env:
-        return Path(env)
-    root = Path.home() / "tibco_home" / "bw6"
-    if root.is_dir():
-        versions = sorted(p for p in root.iterdir() if p.is_dir())
-        if versions:
-            return versions[-1]
-    return None
-
-
-BW_HOME = _bw_home()
+BW_HOME = bw_home()
 
 
 @unittest.skipUnless(BW_HOME, "BW6 installation not available")

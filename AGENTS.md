@@ -20,6 +20,10 @@ Conventions every contributor (human or agent) must follow in this repo.
 ## Before opening a PR
 
 - `python3 -m unittest discover -s tests` passes.
+- BW-dependent tests take `BW_HOME` when it names a real installation (else the
+  newest under `~/tibco_home/bw6`) and skip with a reason when BW or `javac` is
+  missing. Run the suite once with `BW_HOME` set and once unset: a test must
+  never fail because of the environment (use `tests/bwenv.py` for isolation).
 - `npm test` passes when frontend files changed.
 - `ruff check palettekit tests --select E9,F63,F7,F82` is clean.
 - Generated output changed by a codegen fix is rebuilt and compiled
