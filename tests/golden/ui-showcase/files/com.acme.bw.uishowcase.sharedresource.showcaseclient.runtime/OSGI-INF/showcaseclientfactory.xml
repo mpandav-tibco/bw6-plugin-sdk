@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.1.0"
+      name="bw.sharedresource.showcaseclient" configuration-policy="optional">
+   <implementation class="com.acme.bw.uishowcase.sharedresource.showcaseclient.runtime.ShowcaseClientResourceFactory"/>
+   <service>
+      <provide interface="com.tibco.bw.sharedresource.runtime.configuration.SharedResourceFactory"/>
+   </service>
+   <property name="resource.type" type="String" value="{http://ns.acme.com/bw/palette/uishowcase/sharedresource/showcaseclient}ShowcaseClient"/>
+</scr:component>

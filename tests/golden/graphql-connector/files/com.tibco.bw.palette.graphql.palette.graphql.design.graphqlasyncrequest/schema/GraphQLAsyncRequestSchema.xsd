@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<xsd:schema xmlns:tns="http://ns.tibco.com/bw/palette/graphql/GraphQLAsyncRequest" xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+            targetNamespace="http://ns.tibco.com/bw/palette/graphql/GraphQLAsyncRequest">
+
+  <xsd:element name="GraphQLAsyncRequestInput">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="query" type="xsd:string"/>
+        <xsd:element name="variablesJson" minOccurs="0" type="xsd:string"/>
+        <xsd:element name="operationName" minOccurs="0" type="xsd:string"/>
+        <xsd:element name="headersJson" minOccurs="0" type="xsd:string"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+
+  <xsd:element name="GraphQLAsyncRequestOutput">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="statusCode" type="xsd:int"/>
+        <xsd:element name="dataJson" type="xsd:string"/>
+        <xsd:element name="errorsJson" minOccurs="0" type="xsd:string"/>
+        <xsd:element name="extensionsJson" minOccurs="0" type="xsd:string"/>
+        <xsd:element name="responseJson" type="xsd:string"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+
+  <xsd:element name="GraphQLAsyncRequestFault">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="errorCode" minOccurs="0" type="xsd:string"/>
+        <xsd:element name="errorMessage" minOccurs="0" type="xsd:string"/>
+        <xsd:element name="details" minOccurs="0" type="xsd:string"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+</xsd:schema>

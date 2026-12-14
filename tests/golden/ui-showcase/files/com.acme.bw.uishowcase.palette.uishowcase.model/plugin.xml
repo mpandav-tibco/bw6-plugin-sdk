@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+
+   <extension point="org.eclipse.emf.ecore.generated_package">
+      <package
+            uri="http://ns.acme.com/bw/palette/uishowcase"
+            class="com.acme.bw.uishowcase.palette.uishowcase.model.uishowcase.UIShowcasePackage"
+            genModel="model/uishowcase.activity.genmodel"/>
+   </extension>
+   <extension
+         point="com.tibco.bw.model.ActivityIcon">
+    <activityIcon
+            activityTypeID="bw.uishowcase.runshowcase"
+            diagramIcon="icons/obj48/uishowcase_runshowcase_48x48.png"
+            largeIcon="icons/obj32/uishowcase_runshowcase_32x32.png"
+            smallIcon="icons/obj16/uishowcase_runshowcase_16x16.png">
+      </activityIcon>
+    </extension>
+</plugin>

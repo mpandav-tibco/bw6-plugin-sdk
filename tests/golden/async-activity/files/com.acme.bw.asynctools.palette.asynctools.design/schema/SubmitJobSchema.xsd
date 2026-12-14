@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<xsd:schema xmlns:tns="http://ns.acme.com/bw/palette/asynctools/SubmitJob" xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+            targetNamespace="http://ns.acme.com/bw/palette/asynctools/SubmitJob">
+
+  <xsd:element name="SubmitJobInput">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="jobPayload" type="xsd:string"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+
+  <xsd:element name="SubmitJobOutput">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="jobId" type="xsd:string"/>
+        <xsd:element name="result" type="xsd:string"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+
+  <xsd:element name="SubmitJobFault">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="errorCode" minOccurs="0" type="xsd:string"/>
+        <xsd:element name="errorMessage" minOccurs="0" type="xsd:string"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+</xsd:schema>

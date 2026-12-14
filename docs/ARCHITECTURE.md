@@ -113,3 +113,20 @@ The model bundle is installed both at design time and at runtime; the runtime bu
 - engine behaviour -> `engine*.py` + `tests/test_engine*.py`
 - shared-resource shapes -> `sharedresource_generator.py`
 - project scaffolding -> `palettekit/templates/palette/`
+
+## Golden tests
+
+`tests/test_snapshots.py` generates every example in a temporary copy and compares it with `tests/golden` (harness in `tests/golden_support.py`). Two tiers:
+
+1. a manifest of `sha256  relative/path` for every generated file, so any change anywhere is caught;
+2. full-text snapshots of the high-signal files (manifests, `plugin.xml`, XSDs, typed input/output/activity classes and the runtime activity class; for the large examples one representative file per kind), so a failure is a readable unified diff.
+
+Text is compared after normalising CRLF to LF, PNGs are hashed only, and `.gitattributes` keeps the goldens LF on every checkout. `generate` writes logic stubs next to the descriptor, which is why the tests always work on a copy: `examples/` is never modified.
+
+After an intentional generator change:
+
+```bash
+UPDATE_GOLDEN=1 python3 -m unittest tests.test_snapshots
+```
+
+Then review the golden diff like any other code change.

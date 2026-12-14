@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+
+   <extension point="org.eclipse.emf.ecore.generated_package">
+      <package
+            uri="http://ns.acme.com/bw/palette/demotools"
+            class="com.acme.bw.demotools.palette.demotools.model.demotools.DemoToolsPackage"
+            genModel="model/demotools.activity.genmodel"/>
+   </extension>
+   <extension
+         point="com.tibco.bw.model.ActivityIcon">
+    <activityIcon
+            activityTypeID="bw.demotools.priceorder"
+            diagramIcon="icons/obj48/demotools_priceorder_48x48.png"
+            largeIcon="icons/obj32/demotools_priceorder_32x32.png"
+            smallIcon="icons/obj16/demotools_priceorder_16x16.png">
+      </activityIcon>
+    </extension>
+</plugin>

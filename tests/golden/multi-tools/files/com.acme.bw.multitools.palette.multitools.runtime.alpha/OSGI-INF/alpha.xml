@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Overridable true -->
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.1.0" factory="com.tibco.bw.palette.multitools.Alpha" name="bw.multitools.alpha">
+   <implementation class="com.acme.bw.multitools.palette.multitools.runtime.alpha.AlphaSynchronousActivity"/>
+   <property name="activityTypeID" type="String" value="bw.multitools.alpha"/>
+   <property name="modelPackageClass" type="String" value="com.acme.bw.multitools.palette.multitools.model.alpha.multitools.MultiToolsPackage"/>
+   <property name="runtimeClass" type="String" value="com.acme.bw.multitools.palette.multitools.runtime.alpha.AlphaSynchronousActivity"/>
+</scr:component>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+
+   <extension point="org.eclipse.emf.ecore.generated_package">
+      <package
+            uri="http://ns.acme.com/bw/palette/asynctools"
+            class="com.acme.bw.asynctools.palette.asynctools.model.asynctools.AsyncToolsPackage"
+            genModel="model/asynctools.activity.genmodel"/>
+   </extension>
+   <extension
+         point="com.tibco.bw.model.ActivityIcon">
+    <activityIcon
+            activityTypeID="bw.asynctools.submitjob"
+            diagramIcon="icons/obj48/asynctools_submitjob_48x48.png"
+            largeIcon="icons/obj32/asynctools_submitjob_32x32.png"
+            smallIcon="icons/obj16/asynctools_submitjob_16x16.png">
+      </activityIcon>
+    </extension>
+</plugin>

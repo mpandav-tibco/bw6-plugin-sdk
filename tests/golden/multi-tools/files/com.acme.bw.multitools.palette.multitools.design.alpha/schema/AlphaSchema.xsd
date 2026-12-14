@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<xsd:schema xmlns:tns="http://ns.acme.com/bw/palette/multitools/Alpha" xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+            targetNamespace="http://ns.acme.com/bw/palette/multitools/Alpha">
+
+  <xsd:element name="AlphaInput">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="text" type="xsd:string"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+
+  <xsd:element name="AlphaOutput">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="result" type="xsd:string"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+
+</xsd:schema>

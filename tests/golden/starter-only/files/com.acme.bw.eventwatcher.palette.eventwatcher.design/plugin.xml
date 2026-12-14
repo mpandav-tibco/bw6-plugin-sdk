@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+
+   <extension
+         point="com.tibco.bw.design.Palette">
+      <paletteDrawer
+            expanded="false"
+            largeIcon="icons/obj32/eventwatcher_32x32.png"
+            name="%eventwatcher.palette.name"
+            paletteID="bw.eventwatcher"
+            priority="500"
+            productID="bw.eventwatcher.product"
+            smallIcon="icons/obj16/eventwatcher_16x16.png"
+            tooltip="%eventwatcher.palette.tooltip">
+      </paletteDrawer>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.eventwatcher.watchevents"
+            name="%eventwatcher.activity.watchevents.name"
+            isEventSource="true"
+            canCreateInstance="true"
+            type="Starter"
+            priority="100"
+            tooltip="%eventwatcher.activity.watchevents.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.eventwatcher">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.eventwatcher.watchevents"
+            signatureClass="com.acme.bw.eventwatcher.palette.eventwatcher.design.watchevents.WatchEventsSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.eventwatcher.watchevents"
+            eClassName="WatchEvents"
+            ePackageNSURI="http://ns.acme.com/bw/palette/eventwatcher"
+            instanceName="%eventwatcher.activity.default.watchevents.name"
+            modelHelperClass="com.acme.bw.eventwatcher.palette.eventwatcher.design.watchevents.WatchEventsModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.acme.bw.eventwatcher.palette.eventwatcher.design.watchevents.WatchEventsGeneralSection"
+               filter="com.acme.bw.eventwatcher.palette.eventwatcher.design.watchevents.WatchEventsGeneralSection"
+               id="bw.eventwatcher.watchevents.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.eventwatcher.palette.eventwatcher.design.watchevents.WatchEventsAdvancedSection"
+               filter="com.acme.bw.eventwatcher.palette.eventwatcher.design.watchevents.WatchEventsAdvancedSection"
+               id="bw.eventwatcher.watchevents.advanced"
+               tab="tibco.bw.activity.property.tab.advanced">
+         </propertySection>
+
+      </propertySections>
+   </extension>
+   
+</plugin>

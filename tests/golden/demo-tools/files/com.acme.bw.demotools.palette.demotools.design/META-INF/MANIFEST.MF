@@ -1,0 +1,16 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: %pluginName
+Bundle-SymbolicName: com.acme.bw.demotools.palette.demotools.design;singleton:=true
+Bundle-Version: 1.0.0.qualifier
+Bundle-Localization: plugin
+Bundle-Activator: com.acme.bw.demotools.palette.demotools.design.DemoToolsActivator
+Bundle-Vendor: %providerName
+Require-Bundle: com.acme.bw.demotools.palette.demotools.model;bundle-version="1.0.0",
+ com.tibco.bw.design;bundle-version="[6.0.0,7.0.0)",
+ com.tibco.bw.model.eclipse;bundle-version="[6.0.0,7.0.0)",
+ com.tibco.amf.sca.model.validation;bundle-version="[3.901.0,4.0.0)"
+Bundle-RequiredExecutionEnvironment: JavaSE-1.8
+Bundle-ActivationPolicy: lazy
+Export-Package: com.acme.bw.demotools.palette.demotools.design;version="1.0.0",
+ com.acme.bw.demotools.palette.demotools.design.priceorder;version="1.0.0"

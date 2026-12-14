@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+
+   <extension
+         point="com.tibco.bw.design.Palette">
+      <paletteDrawer
+            expanded="false"
+            largeIcon="icons/obj32/asynctools_32x32.png"
+            name="%asynctools.palette.name"
+            paletteID="bw.asynctools"
+            priority="500"
+            productID="bw.asynctools.product"
+            smallIcon="icons/obj16/asynctools_16x16.png"
+            tooltip="%asynctools.palette.tooltip">
+      </paletteDrawer>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.asynctools.submitjob"
+            name="%asynctools.activity.submitjob.name"
+            
+            type="Standard"
+            priority="100"
+            tooltip="%asynctools.activity.submitjob.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.asynctools">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.asynctools.submitjob"
+            signatureClass="com.acme.bw.asynctools.palette.asynctools.design.submitjob.SubmitJobSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.asynctools.submitjob"
+            eClassName="SubmitJob"
+            ePackageNSURI="http://ns.acme.com/bw/palette/asynctools"
+            instanceName="%asynctools.activity.default.submitjob.name"
+            modelHelperClass="com.acme.bw.asynctools.palette.asynctools.design.submitjob.SubmitJobModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.acme.bw.asynctools.palette.asynctools.design.submitjob.SubmitJobGeneralSection"
+               filter="com.acme.bw.asynctools.palette.asynctools.design.submitjob.SubmitJobGeneralSection"
+               id="bw.asynctools.submitjob.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.asynctools.palette.asynctools.design.submitjob.SubmitJobAdvancedSection"
+               filter="com.acme.bw.asynctools.palette.asynctools.design.submitjob.SubmitJobAdvancedSection"
+               id="bw.asynctools.submitjob.advanced"
+               tab="tibco.bw.activity.property.tab.advanced">
+         </propertySection>
+
+      </propertySections>
+   </extension>
+   
+</plugin>

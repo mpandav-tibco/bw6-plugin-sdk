@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+
+   <extension
+         point="com.tibco.bw.design.Palette">
+      <paletteDrawer
+            expanded="false"
+            largeIcon="icons/obj32/dynamictools_32x32.png"
+            name="%dynamictools.palette.name"
+            paletteID="bw.dynamictools"
+            priority="500"
+            productID="bw.dynamictools.product"
+            smallIcon="icons/obj16/dynamictools_16x16.png"
+            tooltip="%dynamictools.palette.tooltip">
+      </paletteDrawer>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.dynamictools.routemessage"
+            name="%dynamictools.activity.routemessage.name"
+            
+            type="Standard"
+            priority="100"
+            tooltip="%dynamictools.activity.routemessage.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.dynamictools">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.dynamictools.routemessage"
+            signatureClass="com.acme.bw.dynamictools.palette.dynamictools.design.routemessage.RouteMessageSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.dynamictools.routemessage"
+            eClassName="RouteMessage"
+            ePackageNSURI="http://ns.acme.com/bw/palette/dynamictools"
+            instanceName="%dynamictools.activity.default.routemessage.name"
+            modelHelperClass="com.acme.bw.dynamictools.palette.dynamictools.design.routemessage.RouteMessageModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.acme.bw.dynamictools.palette.dynamictools.design.routemessage.RouteMessageGeneralSection"
+               filter="com.acme.bw.dynamictools.palette.dynamictools.design.routemessage.RouteMessageGeneralSection"
+               id="bw.dynamictools.routemessage.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.dynamictools.palette.dynamictools.design.routemessage.RouteMessageAdvancedSection"
+               filter="com.acme.bw.dynamictools.palette.dynamictools.design.routemessage.RouteMessageAdvancedSection"
+               id="bw.dynamictools.routemessage.advanced"
+               tab="tibco.bw.activity.property.tab.advanced">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.dynamictools.palette.dynamictools.design.routemessage.RouteMessageInputEditorSection"
+               filter="com.acme.bw.dynamictools.palette.dynamictools.design.routemessage.RouteMessageInputEditorSection"
+               id="bw.dynamictools.routemessage.inputEditor"
+               tab="tibco.bw.activity.property.tab.inputEditor">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.dynamictools.palette.dynamictools.design.routemessage.RouteMessageOutputEditorSection"
+               filter="com.acme.bw.dynamictools.palette.dynamictools.design.routemessage.RouteMessageOutputEditorSection"
+               id="bw.dynamictools.routemessage.outputEditor"
+               tab="tibco.bw.activity.property.tab.outputEditor">
+         </propertySection>
+      </propertySections>
+   </extension>
+   
+</plugin>

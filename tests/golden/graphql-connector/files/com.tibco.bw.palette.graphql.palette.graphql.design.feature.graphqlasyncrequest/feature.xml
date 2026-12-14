@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Overridable true -->
+<feature
+      id="com.tibco.bw.palette.graphql.palette.graphql.design.feature.graphqlasyncrequest"
+      label="%featureName"
+      version="1.0.0.qualifier"
+      provider-name="%providerName">
+
+   <description>
+      %description
+   </description>
+
+   <copyright>
+      %copyright
+   </copyright>
+
+   <license url="%licenseURL">
+      %license
+   </license>
+
+   <includes
+         id="com.tibco.bw.palette.graphql.palette.graphql.model.feature.graphqlasyncrequest"
+         version="1.0.0.qualifier"/>
+
+   <plugin
+         id="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest"
+         download-size="0"
+         install-size="0"
+         version="1.0.0.qualifier"
+         unpack="false"/>
+
+</feature>

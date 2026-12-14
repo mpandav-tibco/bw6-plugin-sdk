@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+<plugin>
+   <extension point="org.eclipse.emf.ecore.generated_package">
+      <package uri="http://ns.acme.com/bw/palette/uishowcase/sharedresource/showcaseclient"
+               class="com.acme.bw.uishowcase.sharedresource.showcaseclient.showcaseclient.ShowcaseclientPackage"
+               genModel="model/showcaseclient.sharedresource.genmodel"/>
+   </extension>
+   <extension point="org.eclipse.emf.ecore.extension_parser">
+      <parser class="com.tibco.amf.model.sharedresource.jndi.util.JndiResourceFactoryImpl"
+              type="showcaseclientResource"/>
+   </extension>
+</plugin>

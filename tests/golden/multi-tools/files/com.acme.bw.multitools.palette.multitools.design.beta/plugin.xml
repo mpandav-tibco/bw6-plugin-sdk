@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.multitools.beta"
+            name="%multitools.activity.beta.name"
+            
+            type="Standard"
+            priority="100"
+            tooltip="%multitools.activity.beta.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.multitools">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.multitools.beta"
+            signatureClass="com.acme.bw.multitools.palette.multitools.design.beta.BetaSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.multitools.beta"
+            eClassName="Beta"
+            ePackageNSURI="http://ns.acme.com/bw/palette/multitools/Beta"
+            instanceName="%multitools.activity.default.beta.name"
+            modelHelperClass="com.acme.bw.multitools.palette.multitools.design.beta.BetaModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.acme.bw.multitools.palette.multitools.design.beta.BetaGeneralSection"
+               filter="com.acme.bw.multitools.palette.multitools.design.beta.BetaGeneralSection"
+               id="bw.multitools.beta.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.multitools.palette.multitools.design.beta.BetaAdvancedSection"
+               filter="com.acme.bw.multitools.palette.multitools.design.beta.BetaAdvancedSection"
+               id="bw.multitools.beta.advanced"
+               tab="tibco.bw.activity.property.tab.advanced">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.multitools.palette.multitools.design.beta.BetaInputEditorSection"
+               filter="com.acme.bw.multitools.palette.multitools.design.beta.BetaInputEditorSection"
+               id="bw.multitools.beta.inputEditor"
+               tab="tibco.bw.activity.property.tab.inputEditor">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.multitools.palette.multitools.design.beta.BetaOutputEditorSection"
+               filter="com.acme.bw.multitools.palette.multitools.design.beta.BetaOutputEditorSection"
+               id="bw.multitools.beta.outputEditor"
+               tab="tibco.bw.activity.property.tab.outputEditor">
+         </propertySection>
+      </propertySections>
+   </extension>
+   
+</plugin>

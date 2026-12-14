@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Overridable true -->
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.1.0" factory="com.tibco.bw.palette.uishowcase.RunShowcase" name="bw.uishowcase.runshowcase">
+   <implementation class="com.acme.bw.uishowcase.palette.uishowcase.runtime.RunShowcaseSynchronousActivity"/>
+   <property name="activityTypeID" type="String" value="bw.uishowcase.runshowcase"/>
+   <property name="modelPackageClass" type="String" value="com.acme.bw.uishowcase.palette.uishowcase.model.uishowcase.UIShowcasePackage"/>
+   <property name="runtimeClass" type="String" value="com.acme.bw.uishowcase.palette.uishowcase.runtime.RunShowcaseSynchronousActivity"/>
+</scr:component>

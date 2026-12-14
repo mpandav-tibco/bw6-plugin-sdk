@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+
+   <extension point="org.eclipse.emf.ecore.generated_package">
+      <package
+            uri="http://ns.acme.com/bw/palette/dynamictools"
+            class="com.acme.bw.dynamictools.palette.dynamictools.model.dynamictools.DynamicToolsPackage"
+            genModel="model/dynamictools.activity.genmodel"/>
+   </extension>
+   <extension
+         point="com.tibco.bw.model.ActivityIcon">
+    <activityIcon
+            activityTypeID="bw.dynamictools.routemessage"
+            diagramIcon="icons/obj48/dynamictools_routemessage_48x48.png"
+            largeIcon="icons/obj32/dynamictools_routemessage_32x32.png"
+            smallIcon="icons/obj16/dynamictools_routemessage_16x16.png">
+      </activityIcon>
+    </extension>
+</plugin>
