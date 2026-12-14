@@ -274,7 +274,10 @@ activities:
 - `valuesFrom` fills a combo at design time from another activity property or from a shared-resource field:
   `valuesFrom: { property: operations }` or
   `valuesFrom: { resource: GraphQLClient, field: operations }`.
-  The referenced property must be declared in the same activity; the resource and its field must be declared in `sharedResources`. A scalar field (or a collection) is read; string values are split on commas, semicolons and newlines. Values are computed when the section is created.
+  `field` may be a dotted path into a nested object (`advanced.operations`);
+  nested object fields are flattened in the shared-resource model, so the path
+  resolves to the flattened EMF attribute (`advancedOperations`).
+  The referenced property must be declared in the same activity; the resource and its field path must be declared in `sharedResources`. A scalar field (or a collection) is read; string values are split on commas, semicolons and newlines. The combo keeps its current value selected, is repopulated when the section is refreshed, and watches the source property (or the shared-resource reference) in the activity model so picking a different resource updates the list immediately.
 - `resource`/`resourceRef` binds the property to a declared shared resource; `resourceType` references an external BW resource QName. An explicit control (`combo`, `spinner`, ...) always wins over the activity-level `resource` shorthand.
 - `visibleWhen` is accepted on properties, but conditional rules are currently generated for shared-resource fields only.
 
@@ -336,11 +339,14 @@ For `sync` activities the same fields become the typed `Input`/`Output` Java cla
   `moduleProperty: true` it is rendered as a combo because BW has no
   module-property radio primitive. Shared-resource fields additionally support
   the key/value table and file controls.
-- `valuesFrom` reads a shared-resource field by name with
-  `BWResourceUtil.getSharedResourceEObject`; it does not resolve nested fields,
-  and it does not refresh while a shared-resource editor is open. It lists
-  scalars (or a collection of scalars); an object-valued field renders its
-  `toString`.
+- `valuesFrom` reads a shared-resource field with
+  `BWResourceUtil.getSharedResourceEObject`; a dotted path resolves through
+  nested object fields to their flattened EMF attribute. It lists scalars (or a
+  collection of scalars); an object-valued field renders its `toString`. The
+  combo refreshes when the section refreshes and when the source property or
+  shared-resource reference changes in the activity model; edits to a shared
+  resource's own field values are picked up on the next section refresh, not
+  live while its editor is open.
 - The Input/Output Editor selection is design-time only: the runtime activity
   must honour a custom element itself.
 - Runtime Java logic comes from templates; the schema, wiring and project layout

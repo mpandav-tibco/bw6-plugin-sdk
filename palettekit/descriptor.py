@@ -54,7 +54,8 @@ class ValueSource:
 
     Exactly one form is used: ``property`` (another activity property holding
     the values) or ``resource`` + ``field`` (a field of a shared resource the
-    activity references).
+    activity references). ``field`` is a dot-separated path so a nested
+    configuration object can be addressed (``advanced.operations``).
     """
     property: str | None = None
     resource: str | None = None
@@ -313,8 +314,11 @@ def _parse_value_source(raw, owner: str) -> ValueSource | None:
     if resource is not None or field_name is not None:
         if resource is None or field_name is None:
             raise ValueError(f"{owner}: valuesFrom needs both 'resource' and 'field'")
+        field_path = str(field_name)
+        for segment in field_path.split("."):
+            _require_identifier(segment, f"{owner} valuesFrom field")
         return ValueSource(resource=_require_identifier(str(resource), f"{owner} valuesFrom resource"),
-                           field=_require_identifier(str(field_name), f"{owner} valuesFrom field"))
+                           field=field_path)
     raise ValueError(f"{owner}: valuesFrom needs 'property' or 'resource' + 'field'")
 
 
@@ -472,6 +476,39 @@ def _parse_shared_resources(raw: list | None, base_dir: Path | None = None) -> l
     return out
 
 
+def _flattened_feature_name(fields: list[Field], path: str) -> str | None:
+    """Resolve a declared field path to the flattened EMF attribute name.
+
+    Nested ``object`` fields become scalar EMF attributes whose names are the
+    path segments joined in camel case (``advanced.operations`` ->
+    ``advancedOperations``), mirroring the shared-resource model generator.
+    """
+    segments = path.split(".")
+    field = next((f for f in fields if f.name == segments[0]), None)
+    if field is None:
+        return None
+    name = segments[0]
+    for segment in segments[1:]:
+        if field.type != "object":
+            return None
+        field = next((f for f in field.fields if f.name == segment), None)
+        if field is None:
+            return None
+        name += segment[:1].upper() + segment[1:]
+    return name
+
+
+def _flattened_names(fields: list[Field], prefix: str = "") -> set[str]:
+    names: set[str] = set()
+    for f in fields:
+        name = f"{prefix}{f.name}" if not prefix else f"{prefix}{f.name[:1].upper() + f.name[1:]}"
+        if f.type == "object" and f.fields:
+            names |= _flattened_names(f.fields, name)
+        else:
+            names.add(name)
+    return names
+
+
 SUPPORTED_SCHEMA_VERSIONS = {1, "1", "1.0"}
 
 
@@ -502,7 +539,7 @@ def load(path: str | Path) -> Descriptor:
     # Multiple shared resources are supported (e.g. client + server/listener).
     # Each SR generates its own model/design/runtime feature set.
     shared_names = {r.name for r in shared}
-    shared_fields = {r.name: {f.name for f in r.fields} for r in shared}
+    shared_by_name = {r.name: r for r in shared}
     for a in activities:
         if a.resource and a.resource not in shared_names:
             raise ValueError(
@@ -520,10 +557,17 @@ def load(path: str | Path) -> Descriptor:
                     raise ValueError(
                         f"{path}: activity {a.name}.property '{prop.name}': valuesFrom resource "
                         f"'{source.resource}' is not declared under sharedResources")
-                if source.field not in shared_fields[source.resource]:
+                resource = shared_by_name[source.resource]
+                feature = _flattened_feature_name(resource.fields, source.field)
+                if feature is None and source.field in _flattened_names(resource.fields):
+                    feature = source.field
+                if feature is None:
                     raise ValueError(
                         f"{path}: activity {a.name}.property '{prop.name}': valuesFrom field "
-                        f"'{source.field}' is not declared on shared resource '{source.resource}'")
+                        f"'{source.field}' is not declared on shared resource '{source.resource}' "
+                        "(nested paths may only descend through object fields)")
+                # Store the EMF attribute the design section reads.
+                source.field = feature
 
     name = _require_identifier(p.get("name"), "palette.name", lowercased=True)
     package = _require_segment(p.get("package"), "palette.package")
