@@ -221,7 +221,7 @@ If the engine cannot start, see [Engine problems](faq.md#engine-does-not-start).
 
 ```java
 @BWEngineTest
-class GraphQLDemoEngineTest {
+class DemoAppEngineTest {
     @Test
     void suiteRuns() throws Exception {
         String xml = BWEngineExtension.runSuite(Path.of("Tests/MyTestSuite.xml"),

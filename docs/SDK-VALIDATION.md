@@ -35,9 +35,9 @@ Can the SDK support complete HTTP Client reuse? Partially:
 
 - it can generate a resource-reference field and model attribute for any BW shared-resource QName (already does);
 - it can generate the activity-side resource lookup scaffold;
-- it cannot decide how a connector uses the HTTP client's transport API - that is connector code (`GraphQLSupport` in this fixture).
+- it cannot decide how a connector uses the HTTP client's transport API - that is connector code (the `logic/` folder of the GraphQL example).
 
-So **do not change the SDK to force transport reuse**. If complete reuse is wanted, implement it in the GraphQL runtime template with the existing `HTTPClientTransportDriver` API, test it, and keep the fallback. If that is disproportionate, leave configuration reuse as-is and record it as a connector limitation.
+So **do not change the SDK to force transport reuse**. If complete reuse is wanted, implement it in the connector's `logic/` with the existing `HTTPClientTransportDriver` API, test it, and keep the fallback. If that is disproportionate, leave configuration reuse as-is and record it as a connector limitation.
 
 ## Lessons folded back into the SDK
 

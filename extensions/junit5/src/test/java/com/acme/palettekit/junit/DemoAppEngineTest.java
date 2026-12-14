@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
  * </pre>
  */
 @BWEngineTest(testMode = true)
-class GraphQLDemoEngineTest {
+class DemoAppEngineTest {
 
     @Test
     void suiteRuns() throws Exception {

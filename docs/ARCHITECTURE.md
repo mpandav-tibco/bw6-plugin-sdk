@@ -53,7 +53,7 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 | `palettekit/generator_model.py` | generate EMF model artifacts |
 | `palettekit/render_model.py` | normalized render model shared by the generators |
 | `palettekit/java_emitter.py` | small Java source emitter used by the generators |
-| `palettekit/runtime_templates.py` | runtime activity templates (sync/async/starter/GraphQL variants) |
+| `palettekit/runtime_templates.py` | runtime activity templates (generic sync/async/starter skeletons; no connector-specific code) |
 | `palettekit/sdk_generator.py` | merge per-activity renders into one multi-activity palette workspace |
 | `palettekit/sharedresource_generator.py` | generate shared-resource model/design/runtime bundles and features |
 | `palettekit/build.py` | javac, jar, p2 publish, palette assembly, EMF codegen orchestration |

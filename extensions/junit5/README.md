@@ -4,7 +4,7 @@ Runtime tests for BW applications backed by the headless `palettekit engine`.
 
 ```java
 @BWEngineTest
-class GraphQLDemoEngineTest {
+class DemoAppEngineTest {
     @Test
     void suiteRuns() throws Exception {
         String xml = BWEngineExtension.runSuite(Path.of("Tests/MyTestSuite.xml"),

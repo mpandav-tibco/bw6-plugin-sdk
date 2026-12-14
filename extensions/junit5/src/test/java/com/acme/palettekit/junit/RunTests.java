@@ -13,7 +13,7 @@ import org.junit.platform.launcher.listeners.SummaryGeneratingListener;
 public final class RunTests {
 
     public static void main(String[] args) {
-        final String className = args.length > 0 ? args[0] : GraphQLDemoEngineTest.class.getName();
+        final String className = args.length > 0 ? args[0] : DemoAppEngineTest.class.getName();
         final LauncherDiscoveryRequest request = LauncherDiscoveryRequestBuilder.request()
                 .selectors(DiscoverySelectors.selectClass(className))
                 .build();

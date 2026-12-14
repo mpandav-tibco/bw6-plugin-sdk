@@ -47,21 +47,11 @@ class GeneratorTest(unittest.TestCase):
 
     def test_design_viewer_calls_are_parenthesized(self):
         # PropertyField#getViewer is a method: field.getViewer().getControl()
-        d = load(ROOT / "examples" / "graphql-query" / "palette.yaml")
+        d = load(ROOT / "examples" / "demo-tools" / "palette.yaml")
         with tempfile.TemporaryDirectory() as tmp:
             out = render(d, Path(tmp) / "workspace")
             for java in out.rglob("*.java"):
                 self.assertNotIn("getViewer.getControl", java.read_text(), str(java))
-
-    def test_graphql_support_class_is_generated(self):
-        d = load(ROOT / "examples" / "graphql-query" / "palette.yaml")
-        with tempfile.TemporaryDirectory() as tmp:
-            out = render(d, Path(tmp) / "workspace")
-            runtime = out / "com.acme.bw.graphql.palette.graphql.runtime"
-            support = (runtime / "src" / "com" / "acme" / "bw" / "graphql" / "palette"
-                       / "graphql" / "runtime" / "GraphQLSupport.java")
-            self.assertTrue(support.is_file(), support)
-            self.assertIn("class GraphQLSupport", support.read_text())
 
 
 if __name__ == "__main__":

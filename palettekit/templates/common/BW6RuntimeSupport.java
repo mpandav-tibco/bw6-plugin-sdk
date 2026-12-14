@@ -44,7 +44,7 @@ public final class BW6RuntimeSupport {
     }
 
     public static void applySslClientByName(Object cfg, BundleContext ctx, String sslClientName) {
-        // Expected cfg methods/fields are connector-specific; GraphQLSupport uses direct fields.
+        // Expected cfg methods/fields are connector-specific; connectors expose their own accessors.
         // This helper exists as SDK reference; connector templates may call applyBwSslClient on support class.
     }
 }
