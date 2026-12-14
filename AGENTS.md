@@ -1,0 +1,33 @@
+# AGENTS.md - repository memory
+
+Conventions every contributor (human or agent) must follow in this repo.
+
+## Workflow: pull requests only
+
+1. Never commit directly to `main` and never push directly to it.
+2. Create a branch from the latest `main`:
+   `git checkout -b <type>/<short-topic>` (e.g. `feat/table-columns`, `fix/ci-lint`).
+3. Commit on the branch with a clear message.
+4. Push the branch and open a pull request:
+   `git push -u origin <branch>` then `gh pr create`.
+5. Review the diff (and the CI result) before merging.
+6. Merge the PR into `main` (squash or merge commit), then delete the branch
+   and update the local checkout.
+
+## Before opening a PR
+
+- `python3 -m unittest discover -s tests` passes.
+- `npm test` passes when frontend files changed.
+- `ruff check palettekit tests --select E9,F63,F7,F82` is clean.
+- Generated output changed by a codegen fix is rebuilt and compiled
+  (`./bin/palettekit build ... --no-install`).
+
+## Project conventions
+
+- The YAML descriptor is the source of truth; the designer UI is a view over it.
+- The JSON Schema in `palettekit/descriptor_schema.py` is the single vocabulary;
+  do not hard-code key lists in the UI.
+- SDK changes must be generic. Connector-specific behavior belongs in the
+  connector (see `docs/SDK-VALIDATION.md`).
+- `docs/support-matrix.md` is the authoritative limitations list;
+  `docs/SDK.md` holds the roadmap.
