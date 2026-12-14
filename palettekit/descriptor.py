@@ -17,6 +17,19 @@ FIELD_TYPES = {
     "object", "array", "file",
 }
 
+# Reserved words that cannot be Java identifiers. Descriptor names become Java
+# classes, packages and EMF features, so these would only fail later in javac.
+JAVA_RESERVED = frozenset("""
+abstract assert boolean break byte case catch char class const continue default
+do double else enum extends final finally float for goto if implements import
+instanceof int interface long native new package private protected public
+return short static strictfp super switch synchronized this throw throws
+transient try void volatile while true false null _
+""".split())
+
+# OSGi-style version: major[.minor[.micro[.qualifier]]]
+_VERSION = re.compile(r"^\d+(\.\d+){0,2}(\.[A-Za-z0-9_\-]+)?$")
+
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _SEGMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$")
 
@@ -143,12 +156,17 @@ class Descriptor:
 def _require_identifier(value: str, label: str) -> str:
     if not isinstance(value, str) or not _IDENTIFIER.match(value):
         raise ValueError(f"{label} must be a valid identifier (letters/digits/underscore, no leading digit): {value!r}")
+    if value in JAVA_RESERVED:
+        raise ValueError(f"{label} {value!r} is a reserved Java word; choose another name")
     return value
 
 
 def _require_segment(value: str, label: str) -> str:
     if not isinstance(value, str) or not _SEGMENT.match(value):
         raise ValueError(f"{label} must be a dot-separated identifier: {value!r}")
+    for part in value.split("."):
+        if part in JAVA_RESERVED:
+            raise ValueError(f"{label} segment {part!r} is a reserved Java word: {value!r}")
     return value
 
 
@@ -414,6 +432,10 @@ def load(path: str | Path) -> Descriptor:
     version = str(p.get("version", "1.0.0"))
     if not version.strip():
         raise ValueError("palette.version must not be empty")
+    if not _VERSION.match(version.strip()):
+        raise ValueError(
+            f"palette.version {version!r} is not a valid version "
+            "(expected major.minor.micro, e.g. 1.0.0)")
 
     palette = Palette(
         name=name,

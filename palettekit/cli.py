@@ -288,10 +288,12 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print(f"[palettekit] INVALID: {e}")
             return 1
-        from .descriptor_schema import semantic_errors
+        from .descriptor_schema import semantic_errors, unknown_keys
         import yaml as _yaml
-        schema_errors = semantic_errors(
-            _yaml.safe_load(Path(args.descriptor).expanduser().read_text(encoding="utf-8")) or {})
+        raw_descriptor = _yaml.safe_load(
+            Path(args.descriptor).expanduser().read_text(encoding="utf-8")) or {}
+        schema_errors = semantic_errors(raw_descriptor)
+        warnings = unknown_keys(raw_descriptor)
         if schema_errors:
             if getattr(args, "json", False):
                 import json
@@ -308,12 +310,15 @@ def main(argv: list[str] | None = None) -> int:
             "version": descriptor.palette.version,
             "activities": [a.name for a in descriptor.activities],
             "sharedResources": [s.name for s in descriptor.shared_resources],
+            "warnings": warnings,
         }
         if getattr(args, "json", False):
             import json
             print(json.dumps(result, indent=2))
         else:
             print(f"[palettekit] VALID: {descriptor.palette.name} {descriptor.palette.version} ({len(descriptor.activities)} activities, {len(descriptor.shared_resources)} shared resources)")
+            for warning in warnings:
+                print(f"  warning: {warning}")
         return 0
 
     if args.command == "ui":

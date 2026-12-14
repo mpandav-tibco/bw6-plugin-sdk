@@ -245,3 +245,68 @@ def semantic_errors(data: dict) -> list[str]:
         where = "/".join(str(p) for p in error.absolute_path) or "(root)"
         out.append(f"{where}: {error.message}")
     return out
+
+
+def unknown_keys(data: dict) -> list[str]:
+    """Warn about keys the descriptor schema does not define.
+
+    The schema itself stays permissive (legacy aliases, forward compatibility),
+    so unknown keys are warnings, not errors. They usually mean a typo such as
+    ``optionnal`` that would otherwise be ignored without a trace.
+    """
+    import difflib
+
+    schema = descriptor_schema()
+    defs = schema["$defs"]
+    warnings: list[str] = []
+
+    def resolve(node: dict) -> list[dict]:
+        if "$ref" in node:
+            return resolve(defs[node["$ref"].rsplit("/", 1)[-1]])
+        out = []
+        for key in ("oneOf", "anyOf"):
+            for sub in node.get(key, []):
+                out.extend(resolve(sub))
+        if "properties" in node:
+            out.append(node)
+        return out
+
+    def walk(value, node: dict, path: str) -> None:
+        candidates = resolve(node)
+        if isinstance(value, dict):
+            objects = [c for c in candidates if "properties" in c]
+            if not objects:
+                return
+            known: set[str] = set()
+            for c in objects:
+                known |= set(c["properties"])
+            for key, child in value.items():
+                if key not in known:
+                    hint = difflib.get_close_matches(key, sorted(known), n=1)
+                    suffix = f" (did you mean '{hint[0]}'?)" if hint else ""
+                    warnings.append(f"{path + '/' if path else ''}{key}: unknown key{suffix}")
+                    continue
+                for c in objects:
+                    if key in c["properties"]:
+                        walk(child, c["properties"][key], f"{path + '/' if path else ''}{key}")
+                        break
+        elif isinstance(value, list):
+            items = node.get("items")
+            if items is None:
+                for c in resolve(node):
+                    if "items" in c:
+                        items = c["items"]
+                        break
+            if items is None:
+                # anyOf [object, array-of-object]: descend with the array branch
+                for key in ("anyOf", "oneOf"):
+                    for sub in node.get(key, []):
+                        if sub.get("type") == "array" and "items" in sub:
+                            items = sub["items"]
+            if items is not None:
+                for i, child in enumerate(value):
+                    walk(child, items, f"{path}[{i}]")
+
+    if isinstance(data, dict):
+        walk(data, schema, "")
+    return warnings
