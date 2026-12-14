@@ -11,6 +11,7 @@ import json
 from .descriptor import ACTIVITY_KINDS, FIELD_TYPES, SCHEMA_MODES
 
 _IDENTIFIER = {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"}
+_FIELD_PATH = {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"}
 _SCALAR = {"type": ["string", "number", "boolean"]}
 
 
@@ -62,7 +63,7 @@ def descriptor_schema() -> dict:
         "properties": {
             "property": _IDENTIFIER,
             "resource": _IDENTIFIER,
-            "field": _IDENTIFIER,
+            "field": _FIELD_PATH,
         },
         "oneOf": [
             {"required": ["property"]},

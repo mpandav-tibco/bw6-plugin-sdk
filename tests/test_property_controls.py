@@ -1,5 +1,6 @@
 """Activity property control generation: spinner, combo value sources, module property."""
 
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -21,6 +22,10 @@ sharedResources:
     displayName: Client
     fields:
       - { name: operations, type: string, label: Operations }
+      - name: advanced
+        type: object
+        fields:
+          - { name: operations, type: string, label: Nested Operations }
 
 activities:
   - name: Run
@@ -95,6 +100,31 @@ class PropertyControlParseTest(unittest.TestCase):
                 "valuesFrom: { property: missing }"))
         self.assertIn("not declared", str(ctx.exception))
 
+    def test_nested_shared_resource_field_path_is_parsed(self):
+        d = self._load(DESCRIPTOR.replace("field: operations }",
+                                          "field: advanced.operations }"))
+        props = {p.name: p for p in d.activities[0].properties}
+        # Nested object fields are flattened to one EMF attribute.
+        self.assertEqual(props["operationName"].values_from.field, "advancedOperations")
+
+    def test_flattened_shared_resource_field_name_is_accepted(self):
+        d = self._load(DESCRIPTOR.replace("field: operations }",
+                                          "field: advancedOperations }"))
+        props = {p.name: p for p in d.activities[0].properties}
+        self.assertEqual(props["operationName"].values_from.field, "advancedOperations")
+
+    def test_values_from_unknown_nested_field(self):
+        with self.assertRaises(ValueError) as ctx:
+            self._load(DESCRIPTOR.replace("field: operations }",
+                                          "field: advanced.missing }"))
+        self.assertIn("not declared", str(ctx.exception))
+
+    def test_values_from_field_path_segments_must_be_identifiers(self):
+        with self.assertRaises(ValueError) as ctx:
+            self._load(DESCRIPTOR.replace("field: operations }",
+                                          "field: advanced..operations }"))
+        self.assertIn("valuesFrom field", str(ctx.exception))
+
 
 class PropertyControlGenerationTest(unittest.TestCase):
     @classmethod
@@ -159,6 +189,66 @@ class PropertyControlGenerationTest(unittest.TestCase):
         self.assertIn("populateOperationNameValues();", text)
         self.assertIn("private void populateOperationNameValues()", text)
 
+    def test_combo_values_refresh_when_the_source_changes(self):
+        text = self.section()
+        # a model adapter repopulates the combo when the client reference changes
+        self.assertIn("watchValues();", text)
+        self.assertIn("valuesRefreshAdapter = new org.eclipse.emf.common.notify.Adapter()", text)
+        self.assertIn("_feature == ControlTestPackage.eINSTANCE.getRun_Client()", text)
+        self.assertIn("valuesRefreshInput.eAdapters().add(valuesRefreshAdapter);", text)
+        # refresh() covers shared-resource edits and cross-tab changes
+        self.assertIn("public void refresh() {", text)
+        self.assertIn("refreshValues();", text)
+        # the adapter is removed again
+        self.assertIn("valuesRefreshInput.eAdapters().remove(valuesRefreshAdapter);", text)
+
+    def test_combo_keeps_the_current_value_selected(self):
+        text = self.section()
+        self.assertIn("int _index = operationName.indexOf(_current);", text)
+        self.assertIn("operationName.select(_index);", text)
+
+    def test_nested_shared_resource_values_use_the_flattened_attribute(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        desc = root / "palette.yaml"
+        desc.write_text(DESCRIPTOR.replace("field: operations }",
+                                           "field: advanced.operations }"))
+        out = root / "ws"
+        render(load(desc), out)
+        text = next(out.glob("**/RunGeneralSection.java")).read_text()
+        self.assertIn('getEStructuralFeature("advancedOperations")', text)
+
+    def test_property_backed_combo_watches_the_source_property(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        desc = root / "palette.yaml"
+        desc.write_text(DESCRIPTOR.replace(
+            "valuesFrom: { resource: Client, field: operations }",
+            "valuesFrom: { property: mode }"))
+        out = root / "ws"
+        render(load(desc), out)
+        text = next(out.glob("**/RunGeneralSection.java")).read_text()
+        self.assertIn("_feature == ControlTestPackage.eINSTANCE.getRun_Mode()", text)
+
+    def test_values_from_resource_without_resource_ref_property_defines_watch_values(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        desc = root / "palette.yaml"
+        # Activity-level `resource: Client` shorthand only: no property is a
+        # resource reference, so there are no EMF source features to watch.
+        desc.write_text(DESCRIPTOR.replace(
+            "      - { name: client, label: Client, resource: Client }\n", ""))
+        out = root / "ws"
+        render(load(desc), out)
+        text = next(out.glob("**/RunGeneralSection.java")).read_text()
+        # Every watchValues(); call (in refresh()) must have a definition,
+        # even though there are no source features to watch.
+        self.assertIn("watchValues();", text)
+        self.assertIn("private void watchValues()", text)
+
     def test_static_enum_combo_still_populates_options(self):
         text = self.section()
         self.assertIn("mode.add(\"Fast\");", text)
@@ -204,6 +294,48 @@ class PropertyControlSchemaTest(unittest.TestCase):
             set(schema["$defs"]["valueSource"]["properties"]),
             {"property", "resource", "field"},
         )
+
+    def test_schema_allows_a_nested_value_source_path(self):
+        pattern = descriptor_schema()["$defs"]["valueSource"]["properties"]["field"]["pattern"]
+        self.assertIsNotNone(re.fullmatch(pattern, "advanced.operations"))
+        self.assertIsNone(re.fullmatch(pattern, "advanced..operations"))
+
+
+class GraphQLExampleControlsTest(unittest.TestCase):
+    """The GraphQL example applies the Invoke-style primitives."""
+
+    @classmethod
+    def setUpClass(cls):
+        root = Path(__file__).resolve().parents[1]
+        cls.descriptor = load(root / "examples" / "graphql-connector" / "palette.yaml")
+
+    def activity(self, name: str):
+        return next(a for a in self.descriptor.activities if a.name == name)
+
+    def test_operation_name_is_a_module_property_combo_of_discovered_operations(self):
+        for name in ("GraphQLQuery", "GraphQLMutation", "GraphQLAsyncRequest", "GraphQLSubscription"):
+            props = {p.name: p for p in self.activity(name).properties}
+            op = props["operationName"]
+            self.assertEqual(op.control, "combo", name)
+            self.assertEqual((op.values_from.resource, op.values_from.field),
+                             ("GraphQLClient", "operations"), name)
+            self.assertTrue(op.module_property, name)
+            # No resource picker: the combo carries the module-property affordance.
+            self.assertIsNone(op.resource, name)
+
+    def test_timeout_override_is_an_integer_spinner_with_module_property(self):
+        for name in ("GraphQLQuery", "GraphQLMutation", "GraphQLAsyncRequest"):
+            props = {p.name: p for p in self.activity(name).properties}
+            timeout = props["timeoutMs"]
+            self.assertEqual(timeout.control, "spinner", name)
+            self.assertEqual(timeout.type, "int", name)
+            self.assertTrue(timeout.module_property, name)
+            self.assertEqual(timeout.validation, {"min": 0, "max": 600000}, name)
+
+    def test_the_client_exposes_the_operation_list(self):
+        client = next(r for r in self.descriptor.shared_resources if r.name == "GraphQLClient")
+        operations = next(f for f in client.fields if f.name == "operations")
+        self.assertEqual(operations.type, "string")
 
 
 if __name__ == "__main__":

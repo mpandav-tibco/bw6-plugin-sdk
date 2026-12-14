@@ -94,6 +94,14 @@ def _populate_method(control: str, camel: str, prop, literal: str, activity_name
     source = prop.values_from
     lines = [
         f"    private void populate{camel}Values() {{",
+        f"        if ({control} == null || {control}.isDisposed()) {{",
+        "            return;",
+        "        }",
+        f"        if (!(getInput() instanceof {activity_name})) {{",
+        "            return;",
+        "        }",
+        f"        {activity_name} _model = ({activity_name}) getInput();",
+        f"        String _current = _model.get{camel}();",
         f"        {control}.removeAll();",
         "        Object _value = null;",
     ]
@@ -126,13 +134,136 @@ def _populate_method(control: str, camel: str, prop, literal: str, activity_name
         "                }",
         "            }",
         "        }",
-        f"        String _current = (({activity_name}) getInput()).get{camel}();",
-        f"        if (_current != null && !_current.isEmpty() && {control}.indexOf(_current) < 0) {{",
-        f"            {control}.add(_current);",
+        "        if (_current != null && !_current.isEmpty()) {",
+        f"            int _index = {control}.indexOf(_current);",
+        "            if (_index < 0) {",
+        f"                {control}.add(_current);",
+        f"                _index = {control}.indexOf(_current);",
+        "            }",
+        f"            {control}.select(_index);",
         "        }",
         "    }",
     ]
     return "\n".join(lines)
+
+
+def _source_features(rm: RenderModel, prop) -> list[str]:
+    """EMF feature literals whose change should repopulate a valuesFrom combo."""
+    a = rm.activity
+    descriptor = rm.descriptor
+    source = prop.values_from
+
+    def literal(p) -> str:
+        camel = p.name[:1].upper() + p.name[1:]
+        return f"{descriptor.palette.name}Package.eINSTANCE.get{a.name}_{camel}()"
+
+    if source.property:
+        match = next((p for p in a.properties if p.name == source.property), None)
+        return [literal(match)] if match else []
+    if source.resource:
+        match = next((p for p in a.properties
+                      if _prop_is_resource_ref(rm, p)
+                      and _prop_resource_name(rm, p) == source.resource), None)
+        return [literal(match)] if match else []
+    return []
+
+
+def _values_refresh_code(rm: RenderModel, props: list) -> tuple[str, bool]:
+    """Refresh code for valuesFrom combos: a refresh() hook plus a model adapter.
+
+    Returns the Java helper block and whether the ``watchValues`` call is needed.
+    The adapter repopulates a combo when its source property (or the shared
+    resource reference it reads) changes; refresh() covers everything else,
+    such as a shared-resource editor changing a field value.
+    """
+    dynamic = [p for p in props if getattr(p, "values_from", None)]
+    if not dynamic:
+        return "", False
+    features: list[str] = []
+    for prop in dynamic:
+        for feature in _source_features(rm, prop):
+            if feature not in features:
+                features.append(feature)
+    dispatch = "\n".join(
+        f"        if ({p.name} != null && !{p.name}.isDisposed()) {{\n"
+        f"            populate{p.name[:1].upper() + p.name[1:]}Values();\n"
+        "        }"
+        for p in dynamic
+    )
+    lines = [
+        "    private org.eclipse.emf.common.notify.Adapter valuesRefreshAdapter;",
+        "    private org.eclipse.emf.ecore.EObject valuesRefreshInput;",
+        "",
+        "    private void refreshValues() {",
+        dispatch,
+        "    }",
+        "",
+        "    @Override",
+        "    public void refresh() {",
+        "        super.refresh();",
+        "        watchValues();",
+        "        refreshValues();",
+        "    }",
+    ]
+    if features:
+        condition = "\n                || ".join(f"_feature == {f}" for f in features)
+        lines += [
+            "",
+            "    private void watchValues() {",
+            "        if (valuesRefreshInput == getInput()) {",
+            "            return;",
+            "        }",
+            "        if (valuesRefreshAdapter != null && valuesRefreshInput != null) {",
+            "            valuesRefreshInput.eAdapters().remove(valuesRefreshAdapter);",
+            "            valuesRefreshAdapter = null;",
+            "        }",
+            "        valuesRefreshInput = getInput();",
+            "        if (valuesRefreshInput == null) {",
+            "            return;",
+            "        }",
+            "        valuesRefreshAdapter = new org.eclipse.emf.common.notify.Adapter() {",
+            "            @Override",
+            "            public void notifyChanged(org.eclipse.emf.common.notify.Notification notification) {",
+            "                Object _feature = notification.getFeature();",
+            f"                if ({condition}) {{",
+            "                    refreshValues();",
+            "                }",
+            "            }",
+            "",
+            "            @Override",
+            "            public org.eclipse.emf.common.notify.Notifier getTarget() {",
+            "                return valuesRefreshInput;",
+            "            }",
+            "",
+            "            @Override",
+            "            public void setTarget(org.eclipse.emf.common.notify.Notifier target) {",
+            "            }",
+            "",
+            "            @Override",
+            "            public boolean isAdapterForType(Object type) {",
+            "                return false;",
+            "            }",
+            "        };",
+            "        valuesRefreshInput.eAdapters().add(valuesRefreshAdapter);",
+            "    }",
+            "",
+            "    @Override",
+            "    public void dispose() {",
+            "        if (valuesRefreshAdapter != null && valuesRefreshInput != null) {",
+            "            valuesRefreshInput.eAdapters().remove(valuesRefreshAdapter);",
+            "            valuesRefreshAdapter = null;",
+            "            valuesRefreshInput = null;",
+            "        }",
+            "        super.dispose();",
+            "    }",
+        ]
+    else:
+        lines += [
+            "",
+            "    private void watchValues() {",
+            "    }",
+        ]
+    return "\n".join(lines), bool(features)
 
 
 def section_code(rm: RenderModel, props: list) -> dict[str, str]:
@@ -316,6 +447,12 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
         else:
             binds.append(stmt(CallStmt(Call(Ref("getBindingManager()"), "bind",
                                            [Ref(prop.name), Ref("getInput()"), Ref(literal)]))))
+
+    refresh_code, needs_watch = _values_refresh_code(rm, props)
+    if refresh_code:
+        helpers.append(refresh_code)
+    if needs_watch:
+        creates.append(stmt(CallStmt(Call(None, "watchValues"))))
 
     return {
         "qnames": "\n".join(qnames),
