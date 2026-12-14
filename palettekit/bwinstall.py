@@ -71,16 +71,26 @@ def studio_profile_name(bw_home: Path) -> str:
 def link_location(value: str) -> Path:
     """Turn a ``.link`` ``location=`` value (a file URL) into a local path.
 
-    Handles ``file:/opt/x``, ``file:///opt/x`` and Windows ``file:///C:/x``
-    (where a naive ``replace("file:", "")`` leaves ``///C:/x``).
+    Handles ``file:/opt/x``, ``file:///opt/x``, Windows ``file:///C:/x`` and
+    UNC ``file://server/share``. A naive ``replace("file:", "")`` leaves
+    ``///C:/x`` on Windows. ``#`` and ``?`` are kept as path characters (a
+    ``.link`` value is not a URL with a query or fragment).
     """
-    from urllib.parse import unquote, urlparse
+    from urllib.parse import unquote
 
     value = value.strip()
     if not value.lower().startswith("file:"):
         return Path(value)
-    path = unquote(urlparse(value).path)
+    rest = value[5:]
+    host = ""
+    if rest.startswith("//"):
+        rest = rest[2:]
+        slash = rest.find("/")
+        host, rest = (rest, "") if slash < 0 else (rest[:slash], rest[slash:])
+    path = unquote(rest)
     # "/C:/tibco/x" -> "C:/tibco/x"
     if len(path) >= 3 and path[0] == "/" and path[2] == ":" and path[1].isalpha():
         path = path[1:]
+    if host and host.lower() != "localhost":
+        return Path(f"//{host}{path}")
     return Path(path)

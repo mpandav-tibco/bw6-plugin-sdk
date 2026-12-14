@@ -247,6 +247,15 @@ def semantic_errors(data: dict) -> list[str]:
     return out
 
 
+# Keys the loader reads that are deliberately not part of the JSON Schema (the
+# designer UI renders from the schema, so legacy aliases stay out of it).
+# tests/test_findings_pr1.py checks that every key descriptor.py reads is in
+# the schema or here.
+ACCEPTED_ALIASES = frozenset({
+    "showWhen", "show_when", "visible_when", "enabled_when", "required_when",
+})
+
+
 def unknown_keys(data: dict) -> list[str]:
     """Warn about keys the descriptor schema does not define.
 
@@ -277,7 +286,7 @@ def unknown_keys(data: dict) -> list[str]:
             objects = [c for c in candidates if "properties" in c]
             if not objects:
                 return
-            known: set[str] = set()
+            known: set[str] = set(ACCEPTED_ALIASES)
             for c in objects:
                 known |= set(c["properties"])
             for key, child in value.items():

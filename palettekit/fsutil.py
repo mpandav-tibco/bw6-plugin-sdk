@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import shutil
+import stat
+import sys
 import time
 from pathlib import Path
 
@@ -42,7 +44,12 @@ def rename(src: Path, dst: Path) -> None:
         if not src.is_dir():
             raise
     shutil.copytree(src, dst)
-    _retry(lambda: shutil.rmtree(src))
+    try:
+        rmtree(src)
+    except PermissionError:
+        # Do not leave two copies behind: the caller would see duplicates.
+        rmtree(dst)
+        raise
 
 
 def move(src: Path, dst: Path) -> None:
@@ -50,6 +57,19 @@ def move(src: Path, dst: Path) -> None:
     _retry(lambda: shutil.move(str(src), str(dst)))
 
 
+def _clear_readonly(func, path, _exc_info) -> None:
+    """``rmtree`` error handler: drop the read-only bit and retry once."""
+    try:
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
+    except OSError:
+        raise PermissionError(f"cannot remove {path}") from None
+
+
 def rmtree(path: Path) -> None:
-    """``shutil.rmtree`` that retries transient Windows permission errors."""
-    _retry(lambda: shutil.rmtree(path))
+    """``shutil.rmtree`` that clears read-only files and retries transient
+    Windows permission errors."""
+    if sys.version_info >= (3, 12):
+        _retry(lambda: shutil.rmtree(path, onexc=_clear_readonly))
+    else:
+        _retry(lambda: shutil.rmtree(path, onerror=_clear_readonly))

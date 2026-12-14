@@ -7,7 +7,7 @@ What the prototype supports today, and where validation stops. The target is a d
 | Area | Support |
 |---|---|
 | BW6 | 6.x, version auto-detected from the TIBCO/BW home; validated on BW 6.12 |
-| OS | macOS aarch64 validated; Windows 11 validated for `validate`/`plan`/`generate`/`build`/`install`/`repair`/`uninstall`/`dev` against BW 6.12 hotfix 4 (see Limitations for the engine); Linux unit tests run in CI |
+| OS | macOS aarch64 validated; Windows 11 validated for `validate`/`plan`/`generate`/`build`/`install`/`repair`/`uninstall`/`dev` (rebuild and reinstall only) against BW 6.12 hotfix 4; the headless engine is not yet working there, see Limitations; Linux unit tests run in CI |
 | Activity kinds | `sync`, `async`, `starter` (event source) |
 | Schema modes | `inline` and `dynamic` (Input/Output Editor tabs) |
 | Activities per palette | multiple; each generated as its own bundle set and merged |

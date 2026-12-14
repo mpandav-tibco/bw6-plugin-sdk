@@ -172,15 +172,17 @@ def _classpath(bw_home: Path) -> list[str]:
     add_jars(paths["bw"] / "p2repos" / "plugins")
     add_jars(paths["touchpoint"] / "plugins")
 
-    # SWT platform fragment (API only, but pick the one for this host so the
-    # classpath is not polluted with another platform's native fragment)
+    # SWT platform fragment (API only). Prefer the newest fragment for this
+    # host; other platforms' fragments under p2repos are also on the classpath
+    # via add_jars above, which is harmless for compilation.
     swt_patterns = _SWT_PLATFORMS.get(
         "win32" if sys.platform.startswith("win") else
         "linux" if sys.platform.startswith("linux") else "darwin", ())
     for pattern in swt_patterns:
-        found = next(iter(sorted((bw_home / "p2repos").rglob(pattern))), None)
-        if found is not None:
-            entries.append(str(found))
+        found = sorted((bw_home / "p2repos").rglob(pattern),
+                       key=lambda p: (_jar_identity(p)[1], str(p)), reverse=True)
+        if found:
+            entries.append(str(found[0]))
             break
 
     # JAXB for the runtime bundle
