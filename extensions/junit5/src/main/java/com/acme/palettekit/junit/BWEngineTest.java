@@ -35,6 +35,6 @@ public @interface BWEngineTest {
 
     int timeout() default 300;
 
-    /** PaletteKit executable on PATH. */
-    String palettekit() default "palettekit";
+    /** PaletteKit executable; defaults to {@code $palettekit.bin} or {@code palettekit} on PATH. */
+    String palettekit() default "";
 }

@@ -5,3 +5,4 @@ examples/*/build/
 extensions/junit5/out/
 pid_*/
 node_modules/
+extensions/junit5/out-test/

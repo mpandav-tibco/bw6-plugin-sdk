@@ -347,17 +347,20 @@ A headless engine v1 is accepted when:
 | GraphQL Query against mock endpoint | done: mock server logs `POST /graphql 200`; report shows `Query` activity coverage |
 | `.bwt` suite via `/bwut/tests/runtest` | done: `TestSuiteResultDTO` report written |
 | `palettekit test` command | done (engine-backed, or prints Maven/Studio instructions) |
-| JUnit 5 runtime extension | not started |
+| Non-Studio source (`--source workspace`) | done on this install: 538 bundle refs, `Started BW Application` |
+| JUnit 5 runtime extension | done: `extensions/junit5` (`@BWEngineTest`, starts in `@BeforeAll`, stops in `@AfterAll`, example suite test) |
 
 The engine launch template now includes the Java 17 `--add-opens`/`--add-exports`
 flags from the BW launch template. Without them JAXB fails to initialize
 (`NoClassDefFoundError: com.sun.xml.bind.v2.runtime.reflect.opt.Injector`) and
 `/bwut/tests/runtest` returns HTTP 500.
 
-Note: `bw-test-cli/bwtestctl` (standalone CLI) has started a BW application that
-depends on a freshly built custom PaletteKit plugin on this BW 6.12 install.
-`palettekit engine` implements the same contract and is being aligned with it;
-until parity is verified, `bwtestctl` is the working reference for the engine.
+Known gap: a demo using the GraphQL connector's async activity
+(`GraphQLAsyncRequest`) is deployed and invoked by the engine, but the activity
+faults because the generated palette bundles are missing
+`Import-Package: org.osgi.framework` and the shared-resource factory returns a
+null dependency handler. Both are palette-runtime defects, not engine defects;
+the starter half is verified (`les` lists the instantiated `TimerEventSource`).
 
 ## 15. Implementation notes for the next engineer
 
