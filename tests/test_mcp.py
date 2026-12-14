@@ -1,11 +1,19 @@
+import io
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from palettekit.mcp_server import McpServer, TOOLS
+from palettekit.mcp_server import (
+    DEFAULT_PROTOCOL_VERSION,
+    TOOLS,
+    McpServer,
+    ToolResult,
+    serve,
+)
 
 DESCRIPTOR = """\
 palette:
@@ -72,11 +80,29 @@ class McpDispatcherTest(unittest.TestCase):
 
     def test_initialize_defaults_protocol_version(self):
         result = self.request("initialize", {})["result"]
-        self.assertTrue(result["protocolVersion"])
+        self.assertEqual(result["protocolVersion"], DEFAULT_PROTOCOL_VERSION)
+
+    def test_initialize_negotiates_supported_protocol_versions(self):
+        for version in ("2024-11-05", "2025-03-26", "2025-06-18"):
+            result = self.request("initialize", {"protocolVersion": version})["result"]
+            self.assertEqual(result["protocolVersion"], version)
+        result = self.request("initialize", {"protocolVersion": "1999-01-01"})["result"]
+        self.assertEqual(result["protocolVersion"], DEFAULT_PROTOCOL_VERSION)
+
+    def test_initialize_rejects_non_object_params(self):
+        response = self.request("initialize", ["2025-06-18"])
+        self.assertEqual(response["error"]["code"], -32602)
 
     def test_initialized_notification_has_no_response(self):
         self.assertIsNone(self.server.handle(
             {"jsonrpc": "2.0", "method": "notifications/initialized"}))
+        self.assertIsNone(self.server.handle(
+            {"jsonrpc": "2.0", "method": "notifications/cancelled",
+             "params": {"requestId": 1}}))
+
+    def test_unknown_notification_is_ignored(self):
+        self.assertIsNone(self.server.handle(
+            {"jsonrpc": "2.0", "method": "notifications/something-new"}))
 
     def test_ping(self):
         self.assertEqual(self.request("ping")["result"], {})
@@ -137,6 +163,13 @@ class McpDispatcherTest(unittest.TestCase):
         self.assertTrue(self.payload(good)["ok"])
         self.assertEqual(target.read_text(encoding="utf-8"), DESCRIPTOR)
 
+    def test_descriptor_write_refuses_non_yaml_targets(self):
+        response = self.call("descriptor_write", {"yaml": DESCRIPTOR, "path": "notes.md"})
+        self.assertEqual(response["error"]["code"], -32602)
+        self.assertFalse((self.root / "notes.md").exists())
+        response = self.call("descriptor_write", {"yaml": DESCRIPTOR, "path": "written.yml"})
+        self.assertTrue(self.payload(response)["ok"])
+
     def test_plan_tool(self):
         text = self.call("plan")["result"]["content"][0]["text"]
         self.assertIn("MCP Tools 1.0.0", text)
@@ -164,6 +197,112 @@ class McpDispatcherTest(unittest.TestCase):
         blocked_write = self.call("file_write", {"path": "../escape.md", "content": "x"})
         self.assertTrue(blocked_write["result"].get("isError"))
         self.assertFalse((self.root.parent / "escape.md").exists())
+        blocked_list = self.call("files_list", {"dir": ".."})
+        self.assertTrue(blocked_list["result"].get("isError"))
+        absolute = self.call("file_read", {"path": "/etc/hosts"})
+        self.assertTrue(absolute["result"].get("isError"))
+
+    def test_file_read_rejects_symlink_escape(self):
+        secret = self.root.parent / "mcp_secret.txt"
+        secret.write_text("secret", encoding="utf-8")
+        link = self.root / "link.txt"
+        link.symlink_to(secret)
+        try:
+            response = self.call("file_read", {"path": "link.txt"})
+            self.assertTrue(response["result"].get("isError"))
+            self.assertNotIn("secret", response["result"]["content"][0]["text"])
+        finally:
+            secret.unlink()
+
+    def test_descriptor_paths_are_sandboxed(self):
+        outside = self.root.parent / "outside.yaml"
+        outside.write_text(DESCRIPTOR, encoding="utf-8")
+        try:
+            read = self.call("descriptor_read", {"path": str(outside)})
+            self.assertEqual(read["error"]["code"], -32602)
+            self.assertNotIn("McpTools", json.dumps(read))
+            write = self.call("descriptor_write", {"yaml": DESCRIPTOR, "path": "../escape.yaml"})
+            self.assertEqual(write["error"]["code"], -32602)
+            self.assertFalse((self.root.parent / "escape.yaml").exists())
+        finally:
+            outside.unlink()
+
+    def test_descriptor_path_inside_root_is_allowed(self):
+        inside = self.root / "alternate.yaml"
+        inside.write_text(DESCRIPTOR, encoding="utf-8")
+        out = self.payload(self.call("validate", {"path": str(inside)}))
+        self.assertTrue(out["ok"], out)
+        out = self.payload(self.call("descriptor_read", {"path": "alternate.yaml"}))
+        self.assertTrue(out["ok"], out)
+
+    def test_configured_descriptor_is_allowed_outside_root(self):
+        sandbox = self.root / "sandbox"
+        sandbox.mkdir()
+        server = McpServer(self.desc, root=sandbox)
+        response = server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                  "params": {"name": "descriptor_read", "arguments": {}}})
+        self.assertTrue(json.loads(response["result"]["content"][0]["text"])["ok"])
+        response = server.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                                  "params": {"name": "descriptor_read",
+                                             "arguments": {"path": str(self.desc)}}})
+        self.assertTrue(json.loads(response["result"]["content"][0]["text"])["ok"])
+        response = server.handle({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                                  "params": {"name": "descriptor_read",
+                                             "arguments": {"path": "../other.yaml"}}})
+        self.assertEqual(response["error"]["code"], -32602)
+
+    def test_output_paths_are_sandboxed(self):
+        for name in ("generate", "build", "install", "test"):
+            arguments = {"out": "../generated"}
+            if name in ("build", "install"):
+                arguments["bwHome"] = "/opt/bw"
+            response = self.call(name, arguments)
+            self.assertEqual(response["error"]["code"], -32602, name)
+        response = self.call("test", {"reportOut": "../report.xml"})
+        self.assertEqual(response["error"]["code"], -32602)
+
+    def test_cli_tool_argv_mapping(self):
+        calls = []
+
+        def fake_run_cli(argv, cwd, timeout=None):
+            calls.append((argv, cwd, timeout))
+            return ToolResult("ran")
+
+        self.server._run_cli = fake_run_cli
+        self.call("generate", {"out": "build"})
+        argv, cwd, _ = calls[-1]
+        self.assertEqual(argv[0], "generate")
+        self.assertEqual(argv[argv.index("-d") + 1], str(self.desc.resolve()))
+        self.assertEqual(argv[argv.index("-o") + 1], str((self.root / "build").resolve()))
+        self.assertEqual(cwd, self.desc.resolve().parent)
+        self.call("test", {"out": "build", "port": 8091, "timeout": 60, "dryRun": True})
+        argv, _, timeout = calls[-1]
+        self.assertEqual(argv[argv.index("--port") + 1], "8091")
+        self.assertEqual(argv[argv.index("--timeout") + 1], "60")
+        self.assertIn("--dry-run", argv)
+        self.assertGreaterEqual(timeout, 180)
+
+    def test_cli_subprocess_isolated_from_protocol_stdin(self):
+        def fake_run(command, **kwargs):
+            self.assertEqual(kwargs["stdin"], subprocess.DEVNULL)
+            self.assertIsNotNone(kwargs["timeout"])
+            raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+
+        with mock.patch("palettekit.mcp_server.subprocess.run", side_effect=fake_run):
+            response = self.call("generate", {"out": "build"})
+        self.assertTrue(response["result"].get("isError"))
+        payload = json.loads(response["result"]["content"][0]["text"])
+        self.assertIn("timed out", payload["error"])
+
+    def test_test_tool_argument_ranges(self):
+        for arguments in ({"port": 0}, {"port": 70000}, {"timeout": 0}, {"timeout": -5}):
+            response = self.call("test", arguments)
+            self.assertEqual(response["error"]["code"], -32602, arguments)
+
+    def test_build_requires_bw_home(self):
+        response = self.call("build", {"out": "build"})
+        self.assertTrue(response["result"].get("isError"))
+        self.assertIn("bwHome", json.loads(response["result"]["content"][0]["text"])["error"])
 
     def test_unknown_method_is_jsonrpc_error(self):
         response = self.request("resources/list")
@@ -191,6 +330,24 @@ class McpDispatcherTest(unittest.TestCase):
         self.assertEqual(self.server.handle([])["error"]["code"], -32600)
         self.assertEqual(self.server.handle({"id": 1})["error"]["code"], -32600)
         self.assertEqual(self.server.handle_line("[]")["error"]["code"], -32600)
+
+    def test_invalid_id_is_invalid_request(self):
+        for bad_id in ({"nested": 1}, [1], True):
+            response = self.server.handle({"jsonrpc": "2.0", "id": bad_id, "method": "ping"})
+            self.assertEqual(response["error"]["code"], -32600, bad_id)
+            self.assertIsNone(response["id"])
+
+    def test_batch_is_dispatched_and_notifications_are_dropped(self):
+        response = self.server.handle_line(json.dumps([
+            {"jsonrpc": "2.0", "id": 10, "method": "ping"},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 11, "method": "nope"},
+        ]))
+        self.assertEqual([item["id"] for item in response], [10, 11])
+        self.assertEqual(response[0]["result"], {})
+        self.assertEqual(response[1]["error"]["code"], -32601)
+        self.assertIsNone(self.server.handle_line(json.dumps([
+            {"jsonrpc": "2.0", "method": "notifications/initialized"}])))
 
 
 class McpEndToEndTest(unittest.TestCase):
@@ -233,6 +390,25 @@ class McpEndToEndTest(unittest.TestCase):
             read = json.loads(responses[4]["result"]["content"][0]["text"])
             self.assertTrue(read["ok"], read)
             self.assertIn("McpTools", read["yaml"])
+
+
+class McpStdioTest(unittest.TestCase):
+    def test_tool_output_never_reaches_protocol_stdout(self):
+        class NoisyServer:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def handle_line(self, line):
+                print("noise from a tool")
+                return None
+
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with mock.patch("palettekit.mcp_server.McpServer", NoisyServer), \
+                mock.patch.object(sys, "stderr", stderr):
+            serve(stdin=io.StringIO("{}\n"), stdout=stdout)
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertIn("noise from a tool", stderr.getvalue())
 
 
 if __name__ == "__main__":

@@ -16,6 +16,7 @@ import json
 import os
 import subprocess
 import sys
+from contextlib import redirect_stdout
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, TextIO
@@ -36,8 +37,18 @@ from .ui.server import (
 )
 
 SERVER_NAME = "palettekit"
-DEFAULT_PROTOCOL_VERSION = "2025-06-18"
+SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
+DEFAULT_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[-1]
 MAX_OUTPUT = 200_000
+DEFAULT_TOOL_TIMEOUT = 3600
+
+
+def _tool_timeout() -> int:
+    """Overall per-command timeout; override with PALETTEKIT_MCP_TIMEOUT."""
+    try:
+        return max(1, int(os.environ.get("PALETTEKIT_MCP_TIMEOUT", DEFAULT_TOOL_TIMEOUT)))
+    except ValueError:
+        return DEFAULT_TOOL_TIMEOUT
 
 
 class RpcError(Exception):
@@ -100,16 +111,31 @@ def _validate_arguments(tool: dict, arguments: dict) -> None:
     for key, value in arguments.items():
         if key not in properties:
             raise RpcError(-32602, f"{tool['name']}: unknown argument '{key}'")
-        expected = properties[key].get("type")
+        spec = properties[key]
+        expected = spec.get("type")
         check = _TYPE_CHECKS.get(expected)
         if check is not None and not check(value):
             raise RpcError(-32602, f"{tool['name']}: argument '{key}' must be of type {expected}")
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            minimum = spec.get("minimum")
+            maximum = spec.get("maximum")
+            if minimum is not None and value < minimum:
+                raise RpcError(-32602, f"{tool['name']}: argument '{key}' must be >= {minimum}")
+            if maximum is not None and value > maximum:
+                raise RpcError(-32602, f"{tool['name']}: argument '{key}' must be <= {maximum}")
+
+
+def _valid_id(value: Any) -> bool:
+    """JSON-RPC ids are strings, numbers or null (booleans are not numbers)."""
+    return value is None or isinstance(value, str) or (
+        isinstance(value, (int, float)) and not isinstance(value, bool))
 
 
 _PATH_ARG = {
     "type": "string",
-    "description": "Descriptor path. Absolute, or relative to the palette project directory. "
-                   "Defaults to palette.yaml.",
+    "description": "Descriptor path, absolute or relative to the palette project directory. "
+                   "Defaults to the descriptor the server was started with (palette.yaml). "
+                   "Must resolve inside the project directory.",
 }
 _OUT_ARG = {"type": "string", "description": "Output directory for generated/build artifacts."}
 _BW_ARG = {
@@ -198,8 +224,9 @@ TOOLS = [
             "bwHome": _BW_ARG,
             "workspace": {"type": "string",
                           "description": "Studio workspace with a runtime target (optional)."},
-            "port": {"type": "integer", "description": "Engine HTTP port (default 8090)."},
-            "timeout": {"type": "integer",
+            "port": {"type": "integer", "minimum": 1, "maximum": 65535,
+                     "description": "Engine HTTP port (default 8090)."},
+            "timeout": {"type": "integer", "minimum": 1,
                         "description": "Seconds to wait for the application (default 300)."},
             "suiteXml": {"type": "string",
                          "description": "Use this test-suite XML instead of generating one."},
@@ -241,6 +268,7 @@ class McpServer:
                  root: str | Path | None = None):
         self.descriptor = Path(descriptor).expanduser()
         self.root = Path(root).expanduser() if root is not None else self.descriptor.parent
+        self.timeout = _tool_timeout()
         self._handlers = {
             "descriptor_read": self._tool_descriptor_read,
             "descriptor_write": self._tool_descriptor_write,
@@ -262,16 +290,38 @@ class McpServer:
     def _root(self) -> Path:
         return self.root.resolve()
 
-    def _descriptor_path(self, path: str | None = None) -> Path:
-        if path:
-            candidate = Path(path).expanduser()
-            if not candidate.is_absolute():
-                candidate = self._root() / candidate
-            return candidate.resolve()
+    def _configured_descriptor(self) -> Path:
         descriptor = self.descriptor
         if not descriptor.is_absolute():
             descriptor = Path.cwd() / descriptor
         return descriptor.resolve()
+
+    def _sandboxed_path(self, value: str, label: str) -> str:
+        """Resolve a client-supplied path and require it to stay under the tool root."""
+        root = self._root()
+        path = Path(value).expanduser()
+        if not path.is_absolute():
+            path = root / path
+        path = path.resolve()
+        if not path.is_relative_to(root):
+            raise RpcError(-32602, f"{label} escapes the palette project directory: {value}")
+        return str(path)
+
+    def _descriptor_path(self, path: str | None = None) -> Path:
+        configured = self._configured_descriptor()
+        if not path:
+            return configured
+        root = self._root()
+        candidate = Path(path).expanduser()
+        if not candidate.is_absolute():
+            candidate = root / candidate
+        candidate = candidate.resolve()
+        # The descriptor configured on the command line is trusted even when an
+        # explicit --root points somewhere else; everything else stays in root.
+        if candidate != configured and not candidate.is_relative_to(root):
+            raise RpcError(-32602,
+                           f"descriptor path escapes the palette project directory: {path}")
+        return candidate
 
     def _descriptor_args(self, arguments: dict) -> list[str]:
         return ["-d", str(self._descriptor_path(arguments.get("path")))]
@@ -302,7 +352,8 @@ class McpServer:
         if not isinstance(params, dict):
             raise RpcError(-32602, "initialize params must be an object")
         version = params.get("protocolVersion")
-        if not isinstance(version, str) or not version:
+        if not isinstance(version, str) or version not in SUPPORTED_PROTOCOL_VERSIONS:
+            # MCP: answer with a version we support when the client's is unknown.
             version = DEFAULT_PROTOCOL_VERSION
         return {
             "protocolVersion": version,
@@ -338,14 +389,17 @@ class McpServer:
         """Dispatch one JSON-RPC message. Returns None for notifications."""
         if not isinstance(message, dict):
             return _error_response(None, -32600, "Invalid Request: expected a JSON object")
+        request_id = message.get("id")
+        if "id" in message and not _valid_id(request_id):
+            return _error_response(None, -32600,
+                                   "Invalid Request: id must be a string, number or null")
         if message.get("jsonrpc") != "2.0":
-            return _error_response(message.get("id"), -32600,
+            return _error_response(request_id, -32600,
                                    "Invalid Request: jsonrpc must be '2.0'")
         method = message.get("method")
         if not isinstance(method, str) or not method:
-            return _error_response(message.get("id"), -32600,
+            return _error_response(request_id, -32600,
                                    "Invalid Request: method must be a string")
-        request_id = message.get("id")
         notification = "id" not in message
         params = message.get("params", {})
         try:
@@ -413,6 +467,8 @@ class McpServer:
         if not ok:
             return _json_result({"ok": False, "error": error})
         path = self._descriptor_path(arguments.get("path"))
+        if path != self._configured_descriptor() and path.suffix.lower() not in (".yaml", ".yml"):
+            raise RpcError(-32602, "descriptor_write only writes .yaml/.yml files")
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(path.suffix + ".tmp")
         tmp.write_text(text, encoding="utf-8")
@@ -472,7 +528,7 @@ class McpServer:
     def _tool_schema(self, arguments: dict) -> ToolResult:
         return ToolResult(json.dumps(descriptor_schema(), indent=2), False)
 
-    def _run_cli(self, argv: list[str], cwd: Path) -> ToolResult:
+    def _run_cli(self, argv: list[str], cwd: Path, timeout: int | None = None) -> ToolResult:
         """Run a palettekit CLI command synchronously and capture its output."""
         command = [
             sys.executable, "-c",
@@ -483,9 +539,14 @@ class McpServer:
         package_root = str(Path(__file__).resolve().parent.parent)
         env["PYTHONPATH"] = package_root + (
             os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+        limit = timeout or self.timeout
         try:
             proc = subprocess.run(command, cwd=str(cwd), env=env, capture_output=True,
-                                  text=True, errors="replace")
+                                  text=True, errors="replace", stdin=subprocess.DEVNULL,
+                                  timeout=limit)
+        except subprocess.TimeoutExpired:
+            return _json_result({"ok": False, "command": " ".join(argv),
+                                 "error": f"command timed out after {limit}s"})
         except OSError as e:
             return ToolResult(f"error: {e}", True)
         output = (proc.stdout or "") + (proc.stderr or "")
@@ -497,7 +558,8 @@ class McpServer:
 
     def _tool_generate(self, arguments: dict) -> ToolResult:
         descriptor = self._descriptor_path(arguments.get("path"))
-        argv = ["generate", *self._descriptor_args(arguments), "-o", arguments["out"]]
+        out = self._sandboxed_path(arguments["out"], "output path")
+        argv = ["generate", *self._descriptor_args(arguments), "-o", out]
         bw_home = self._bw_home(arguments)
         if bw_home:
             argv += ["--bw-home", bw_home]
@@ -508,7 +570,8 @@ class McpServer:
         if not bw_home:
             return _json_result({"ok": False, "error": "bwHome is required (or set BW_HOME)"})
         descriptor = self._descriptor_path(arguments.get("path"))
-        argv = ["build", *self._descriptor_args(arguments), "-o", arguments["out"],
+        out = self._sandboxed_path(arguments["out"], "output path")
+        argv = ["build", *self._descriptor_args(arguments), "-o", out,
                 "--bw-home", bw_home, "--no-install"]
         return self._run_cli(argv, descriptor.parent)
 
@@ -517,30 +580,36 @@ class McpServer:
         if not bw_home:
             return _json_result({"ok": False, "error": "bwHome is required (or set BW_HOME)"})
         descriptor = self._descriptor_path(arguments.get("path"))
-        argv = ["install", *self._descriptor_args(arguments), "-o", arguments["out"],
+        out = self._sandboxed_path(arguments["out"], "output path")
+        argv = ["install", *self._descriptor_args(arguments), "-o", out,
                 "--bw-home", bw_home]
         return self._run_cli(argv, descriptor.parent)
 
     def _tool_test(self, arguments: dict) -> ToolResult:
         descriptor = self._descriptor_path(arguments.get("path"))
-        argv = ["test", *self._descriptor_args(arguments),
-                "-o", arguments.get("out") or "build"]
+        out = self._sandboxed_path(arguments.get("out") or "build", "output path")
+        argv = ["test", *self._descriptor_args(arguments), "-o", out]
         bw_home = self._bw_home(arguments)
         if bw_home:
             argv += ["--bw-home", bw_home]
         if arguments.get("workspace"):
-            argv += ["--workspace", arguments["workspace"]]
+            argv += ["--workspace",
+                     self._sandboxed_path(arguments["workspace"], "workspace path")]
         if arguments.get("port") is not None:
             argv += ["--port", str(arguments["port"])]
         if arguments.get("timeout") is not None:
             argv += ["--timeout", str(arguments["timeout"])]
         if arguments.get("suiteXml"):
-            argv += ["--suite-xml", arguments["suiteXml"]]
+            argv += ["--suite-xml",
+                     self._sandboxed_path(arguments["suiteXml"], "suite XML path")]
         if arguments.get("reportOut"):
-            argv += ["--report-out", arguments["reportOut"]]
+            argv += ["--report-out",
+                     self._sandboxed_path(arguments["reportOut"], "report path")]
         if arguments.get("dryRun"):
             argv.append("--dry-run")
-        return self._run_cli(argv, descriptor.parent)
+        # The CLI enforces its own engine timeout; leave it room to clean up.
+        timeout = max(self.timeout, int(arguments.get("timeout") or 0) + 120)
+        return self._run_cli(argv, descriptor.parent, timeout=timeout)
 
     def _tool_files_list(self, arguments: dict) -> ToolResult:
         base = self._root()
@@ -575,7 +644,9 @@ def serve(descriptor: str | Path = "palette.yaml", root: str | Path | None = Non
     sink = stdout or sys.stdout
     try:
         for line in source:
-            response = server.handle_line(line)
+            # Anything a tool prints must not land in the JSON-RPC stream.
+            with redirect_stdout(sys.stderr):
+                response = server.handle_line(line)
             if response is None:
                 continue
             sink.write(json.dumps(response, separators=(",", ":")) + "\n")

@@ -97,7 +97,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_mcp = sub.add_parser("mcp", help="run the MCP server for AI clients (stdio)")
     p_mcp.add_argument("-d", "--descriptor", default="palette.yaml", help="path to palette.yaml")
     p_mcp.add_argument("--root",
-                       help="tool root for file tools (default: the descriptor's parent)")
+                       help="sandbox root for path tools (default: the descriptor's parent)")
 
     p_build = sub.add_parser("build", help="generate, compile, jar and publish a p2 repo")
     common(p_build)
