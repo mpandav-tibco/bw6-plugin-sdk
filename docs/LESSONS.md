@@ -1,6 +1,6 @@
 # Lessons encoded in the prototype
 
-Every issue found while building the first palette, and where it is handled now. Engine-specific debugging conclusions live in [ENGINE-HANDOFF.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/ENGINE-HANDOFF.md).
+Every issue found while building the first palette, and where it is handled now. Engine-specific debugging conclusions live in [ENGINE.md](ENGINE.md).
 
 | # | Symptom | Root cause | Fix in prototype | Guard |
 |---|---|---|---|---|

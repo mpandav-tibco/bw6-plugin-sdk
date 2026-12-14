@@ -112,7 +112,7 @@ See [UI Showcase](examples/ui-showcase.md) for every field key and
   the engine assembles its own configuration.
 - **Timeout.** Cold start takes tens of seconds; raise `--timeout`.
 - **Use BW's bundled JRE.** Do not point the engine at an unrelated JDK - the
-  Java 17 `--add-opens` flags from the BW launch template matter.
+  module-access settings from the BW launch template matter.
 - **Read the log.** It is under the config directory (a temp dir by default);
   use `--config-dir` or `--keep-config` to keep it.
 - Exit codes: `0` started, `1` application did not start, `2` configuration or
@@ -124,10 +124,10 @@ the full option list.
 ## Windows path issues
 
 Windows 11 is validated for the CLI pipeline (`validate`, `plan`, `generate`,
-`build`, `install`, `repair`, `uninstall`, `dev`) against BW 6.12 hotfix 4, but
-the headless engine does not run there yet; macOS aarch64 is the fully
-validated platform and Linux runs the unit tests in CI
-([support matrix](support-matrix.md#platforms)). If you are on Windows:
+`build`, `install`, `repair`, `uninstall`, `dev`) against BW 6.12 hotfix 4 and
+for the headless engine against BW 6.13; see the
+[support matrix](support-matrix.md#platforms) for what is verified where. If
+you are on Windows:
 
 - Quote every path that contains spaces:
   `--bw-home "C:\Program Files\tibco\..."`.
