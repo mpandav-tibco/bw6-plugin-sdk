@@ -23,6 +23,7 @@ sharedResources:
       - { name: followRedirects, type: boolean, label: Follow Redirects, default: "true", section: "Connection", tooltip: "Follow HTTP redirects" }
       - { name: useWebSocket, type: boolean, label: Use WebSocket For Subscriptions, default: "false", section: "Connection", tooltip: "Subscriptions use the graphql-transport-ws protocol instead of polling over HTTP" }
       - { name: wsPath, type: string, label: WebSocket Path, default: "/graphql", optional: true, section: "Connection", tooltip: "WebSocket subscription path", visibleWhen: { field: useWebSocket, equals: true } }
+      - { name: operations, type: string, label: Operations, default: "", optional: true, section: "Advanced", tooltip: "Comma-separated operation names offered by the Operation Name combo of every GraphQL activity" }
 
       # TLS
       - { name: useTls, type: boolean, label: Enable SSL/TLS, default: "true", section: "SSL/TLS", tooltip: "Use HTTPS (and wss for WebSocket subscriptions). Turn off for a plain HTTP endpoint." }
@@ -67,9 +68,9 @@ activities:
     resource: GraphQLClient
     description: Executes a GraphQL query using a shared GraphQL Client resource.
     properties:
-      - { name: graphqlClient, label: GraphQL Client, moduleProperty: true, tooltip: "Shared GraphQL Client resource." }
-      - { name: operationName, label: Operation Name, default: "", moduleProperty: true, tooltip: "Default operation name (overridden by input)." }
-      - { name: timeoutMs, label: Timeout Override (ms), default: "0", moduleProperty: true, tooltip: "Override request timeout (0 uses shared resource)." }
+      - { name: graphqlClient, label: GraphQL Client, moduleProperty: true, resource: GraphQLClient, tooltip: "Shared GraphQL Client resource." }
+      - { name: operationName, label: Operation Name, control: combo, valuesFrom: { resource: GraphQLClient, field: operations }, moduleProperty: true, tooltip: "Operation to execute; values come from the GraphQL Client Operations field (overridden by input)." }
+      - { name: timeoutMs, label: Timeout Override (ms), type: int, control: spinner, default: "0", moduleProperty: true, validation: { min: 0, max: 600000 }, tooltip: "Override request timeout (0 uses shared resource)." }
       - { name: failOnGraphQLErrors, label: Fail On GraphQL Errors, type: boolean, default: "true", tab: advanced, moduleProperty: true, tooltip: "Throw activity fault when GraphQL response contains errors." }
       - { name: logPayload, label: Log Payload, type: boolean, default: "false", tab: advanced, moduleProperty: true, tooltip: "Log request/response payloads." }
     input:
@@ -94,9 +95,9 @@ activities:
     resource: GraphQLClient
     description: Executes a GraphQL mutation using a shared GraphQL Client resource.
     properties:
-      - { name: graphqlClient, label: GraphQL Client, moduleProperty: true, tooltip: "Shared GraphQL Client resource." }
-      - { name: operationName, label: Operation Name, default: "", moduleProperty: true, tooltip: "Default operation name (overridden by input)." }
-      - { name: timeoutMs, label: Timeout Override (ms), default: "0", moduleProperty: true, tooltip: "Override request timeout (0 uses shared resource)." }
+      - { name: graphqlClient, label: GraphQL Client, moduleProperty: true, resource: GraphQLClient, tooltip: "Shared GraphQL Client resource." }
+      - { name: operationName, label: Operation Name, control: combo, valuesFrom: { resource: GraphQLClient, field: operations }, moduleProperty: true, tooltip: "Operation to execute; values come from the GraphQL Client Operations field (overridden by input)." }
+      - { name: timeoutMs, label: Timeout Override (ms), type: int, control: spinner, default: "0", moduleProperty: true, validation: { min: 0, max: 600000 }, tooltip: "Override request timeout (0 uses shared resource)." }
       - { name: failOnGraphQLErrors, label: Fail On GraphQL Errors, type: boolean, default: "true", tab: advanced, moduleProperty: true, tooltip: "Throw activity fault when GraphQL response contains errors." }
       - { name: logPayload, label: Log Payload, type: boolean, default: "false", tab: advanced, moduleProperty: true, tooltip: "Log request/response payloads." }
     input:
@@ -121,9 +122,9 @@ activities:
     resource: GraphQLClient
     description: Executes a GraphQL request asynchronously using a shared GraphQL Client resource.
     properties:
-      - { name: graphqlClient, label: GraphQL Client, moduleProperty: true, tooltip: "Shared GraphQL Client resource." }
-      - { name: operationName, label: Operation Name, default: "", moduleProperty: true, tooltip: "Default operation name (overridden by input)." }
-      - { name: timeoutMs, label: Timeout Override (ms), default: "0", moduleProperty: true, tooltip: "Override request timeout (0 uses shared resource)." }
+      - { name: graphqlClient, label: GraphQL Client, moduleProperty: true, resource: GraphQLClient, tooltip: "Shared GraphQL Client resource." }
+      - { name: operationName, label: Operation Name, control: combo, valuesFrom: { resource: GraphQLClient, field: operations }, moduleProperty: true, tooltip: "Operation to execute; values come from the GraphQL Client Operations field (overridden by input)." }
+      - { name: timeoutMs, label: Timeout Override (ms), type: int, control: spinner, default: "0", moduleProperty: true, validation: { min: 0, max: 600000 }, tooltip: "Override request timeout (0 uses shared resource)." }
       - { name: failOnGraphQLErrors, label: Fail On GraphQL Errors, type: boolean, default: "true", tab: advanced, moduleProperty: true, tooltip: "Throw activity fault when GraphQL response contains errors." }
       - { name: logPayload, label: Log Payload, type: boolean, default: "false", tab: advanced, moduleProperty: true, tooltip: "Log request/response payloads." }
     input:
@@ -148,10 +149,10 @@ activities:
     resource: GraphQLClient
     description: Starts a process for GraphQL subscription events (WebSocket graphql-transport-ws or polling fallback).
     properties:
-      - { name: graphqlClient, label: GraphQL Client, moduleProperty: true, tooltip: "Shared GraphQL Client resource." }
+      - { name: graphqlClient, label: GraphQL Client, moduleProperty: true, resource: GraphQLClient, tooltip: "Shared GraphQL Client resource." }
       - { name: query, label: Subscription Query, default: "", moduleProperty: true, tooltip: "GraphQL subscription query." }
       - { name: variablesJson, label: Variables JSON, default: "{}", moduleProperty: true, tooltip: "Variables JSON object." }
-      - { name: operationName, label: Operation Name, default: "", moduleProperty: true, tooltip: "Optional operation name." }
+      - { name: operationName, label: Operation Name, control: combo, valuesFrom: { resource: GraphQLClient, field: operations }, moduleProperty: true, tooltip: "Optional operation name; values come from the GraphQL Client Operations field." }
       - { name: pollingIntervalMs, label: Polling Interval (ms), default: "5000", tab: advanced, moduleProperty: true, tooltip: "Polling interval when WebSocket is not enabled." }
       - { name: emitOnlyChanges, label: Emit Only Changes, type: boolean, default: "true", tab: advanced, moduleProperty: true, tooltip: "When polling, raise an event only if the data changed since the previous poll." }
       - { name: reconnectDelayMs, label: Reconnect Delay (ms), default: "3000", tab: advanced, moduleProperty: true, tooltip: "Reconnect delay for WebSocket subscriptions." }

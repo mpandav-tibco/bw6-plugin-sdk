@@ -164,6 +164,8 @@ function activityForm(obj, path) {
 function propertyForm(obj, path, schema) {
   return `<h2>Property</h2>
     ${PROPERTY_KEYS.map((key) => autoInput(obj, key, path, 'property', undefined, schema)).join('')}
+    ${objectEditor(obj, 'valuesFrom', path, 'Values from', schema)}
+    ${objectEditor(obj, 'validation', path, 'Validation', schema)}
     <div class="actions"><button data-remove='${esc(JSON.stringify(path))}'>Remove property</button></div>`;
 }
 
