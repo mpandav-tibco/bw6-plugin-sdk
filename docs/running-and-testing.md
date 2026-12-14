@@ -202,7 +202,9 @@ Ctrl+C.
 Notes:
 
 - The first run in a workspace should be a Studio **BW Application** launch, so
-  Studio writes the launch configuration and `config.ini`. Without
+  Studio writes the launch configuration and `config.ini`
+  (`.com.tibco.bw.rad/BWApplication.launch` and
+  `.metadata/.plugins/org.eclipse.pde.core/BWApplication/config.ini`). Without
   `--studio-launch` the engine assembles its own configuration.
 - The engine log is written under the config directory (a temp dir by default);
   pass `--config-dir` or `--keep-config` to keep it.
