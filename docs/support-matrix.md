@@ -23,6 +23,13 @@ What the prototype supports today, and where validation stops. The target is a d
 
 These are the current limits; open work is in the [SDK roadmap](SDK.md#roadmap).
 
+- **Activity logic.** `sync` activities have typed input/output and a user-owned
+  class under `logic/` ([guide](ACTIVITY-LOGIC.md)); `async` and `starter`
+  activities get a user-owned skeleton on the raw BW runtime API. The generated
+  reader/writer is verified on Windows by compiling against BW 6.12 and by
+  running it against the genxdm DOM bridge; running an activity inside the
+  engine is not possible on Windows (see the headless-engine limit below).
+
 - **Studio run coverage.** Sync activities are validated in Studio;
   multi-activity starter/async palettes are verified in the headless engine but
   still need the full Studio run matrix.

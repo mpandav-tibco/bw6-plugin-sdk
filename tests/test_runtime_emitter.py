@@ -37,7 +37,12 @@ class RuntimeEmitterTest(unittest.TestCase):
                     self.assertIsNotNone(sources)
                     self.assertTrue(sources)
                     for source in sources:
-                        self.assertIsInstance(source.java_file, JavaFile)
+                        # GraphQL/async/starter are emitter ASTs; the typed sync
+                        # logic files are rendered text (see logic_codegen).
+                        if source.java_file is not None:
+                            self.assertIsInstance(source.java_file, JavaFile)
+                        else:
+                            self.assertIsNotNone(source.text)
                         self.assertNotIn("@@", source.render())
 
     def test_runtime_sources_are_fully_resolved(self):

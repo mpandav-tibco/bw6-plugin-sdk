@@ -45,7 +45,7 @@ process configuration.
 
 ## 6. Look for in the generated workspace
 
-- `...runtime/SubmitJobAsynchronousActivity.java` (`extends AsyncActivity`)
+- `logic/SubmitJobAsynchronousActivity.java` (`extends AsyncActivity`), created once next to `palette.yaml` and never overwritten
 - `...runtime/OSGI-INF/submitjob.xml` SCR component
 - `...design/SubmitJobGeneralSection.java` and input/output editor sections
 - `...design/schema/SubmitJobSchema.xsd` with `SubmitJobInput`,

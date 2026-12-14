@@ -52,4 +52,4 @@ the chosen QNames.
   `RouteMessageSchemaCreationStrategy.java`
 - QName features in the model plugin (`...model/.../RouteMessage.java` and the
   `.ecore`)
-- `...runtime/RouteMessageSynchronousActivity.java`
+- `logic/RouteMessageSynchronousActivity.java` (your code; the typed base class is generated)

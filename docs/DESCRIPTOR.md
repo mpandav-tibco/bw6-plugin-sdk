@@ -98,7 +98,7 @@ Each activity in the list is generated as its own bundle set and merged into the
 | `kind` | no | `sync` (default), `async` or `starter` (event source) |
 | `schema` | no | `inline` (default) or `dynamic` (Input/Output Editor) |
 | `resource` | no | shared resource name declared in `sharedResources`; valid for every kind |
-| `runtimeTemplate` | no | override the runtime template (built-in variant name such as `graphql-query`, or a template directory) |
+| `runtimeTemplate` | no | override the generated runtime class (your own code goes in `logic/`, see [Writing activity logic](ACTIVITY-LOGIC.md)); built-in variant name such as `graphql-query`, or a template directory |
 | `property` / `properties` | no | activity properties shown in the General and Advanced tabs |
 | `input` | no | input schema fields |
 | `output` | no | output schema fields |

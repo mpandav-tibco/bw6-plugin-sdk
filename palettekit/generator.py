@@ -285,6 +285,82 @@ def _resource_runtime_ctx(rm: RenderModel | Descriptor) -> dict[str, str]:
     return resource_runtime_ctx(rm)
 
 
+_PACKAGE_LINE = re.compile(r"^(\s*)package\s+[\w.]+\s*;", re.MULTILINE)
+
+
+def logic_dir_for(rm: RenderModel) -> Path | None:
+    """The ``logic/`` folder next to the descriptor, or None for in-memory descriptors."""
+    return Path(rm.source).resolve().parent / "logic" if rm.source else None
+
+
+# File names owned by an activity (its own user class); every other .java under
+# logic/ is a helper that is copied into the runtime bundle.
+_ACTIVITY_CLASS_FILE = re.compile(r"(SynchronousActivity|AsynchronousActivity|EventSource)\.java$")
+
+
+def _normalise_user_text(text: str, rm: RenderModel, runtime_pkg: str, helper_pkg: str | None = None) -> str:
+    """Keep a user file compiling after the palette/package was renamed.
+
+    Rewrites the ``package`` line and, for the activity class, the import of the
+    EMF config type and the ``<PALETTE>Constants`` name, which all derive from
+    the descriptor and which the author is told not to maintain.
+    """
+    from .runtime_templates import _constants, _model_type
+
+    pkg = helper_pkg or runtime_pkg
+    if _PACKAGE_LINE.search(text):
+        text = _PACKAGE_LINE.sub(lambda m: f"{m.group(1)}package {pkg};", text, count=1)
+    else:
+        text = f"package {pkg};\n\n{text}"
+    act = re.escape(rm.activity.name)
+    text = re.sub(rf"^(\s*)import\s+[\w.]+\.model\.[\w.]+\.{act}\s*;",
+                  lambda m: f"{m.group(1)}import {_model_type(rm)};", text, flags=re.MULTILINE)
+    return re.sub(r"(\bimplements\s+)[A-Z0-9_]+Constants\b", lambda m: m.group(1) + _constants(rm), text)
+
+
+def _copy_logic_helpers(rm: RenderModel, runtime_pkg: str, source_root: Path) -> None:
+    """Copy helper classes from ``logic/`` (any depth) into the runtime bundle.
+
+    A helper in ``logic/util/`` lands in the ``util`` sub-package. Multi-activity
+    palettes build one runtime bundle per activity, so every helper is copied
+    into each of them; keep helpers independent of activity-specific types.
+    """
+    logic = logic_dir_for(rm)
+    if logic is None or not logic.is_dir():
+        return
+    for path in sorted(logic.rglob("*.java")):
+        if _ACTIVITY_CLASS_FILE.search(path.name):
+            continue
+        pkg = ".".join((runtime_pkg, *path.relative_to(logic).parent.parts))
+        text = _normalise_user_text(path.read_text(encoding="utf-8", errors="surrogateescape"),
+                                    rm, runtime_pkg, helper_pkg=pkg)
+        dest = source_root.joinpath(*pkg.split("."))
+        dest.mkdir(parents=True, exist_ok=True)
+        (dest / path.name).write_text(text, encoding="utf-8", errors="surrogateescape", newline="\n")
+
+
+def _user_owned_text(source, rm: RenderModel, runtime_pkg: str) -> str:
+    """Source text of a user-owned class: the author's file, else a fresh stub.
+
+    The stub is created once under ``logic/`` and never rewritten, so
+    regenerating or rebuilding cannot lose the author's code.  The ``package``
+    line of an existing file is normalised so moving a palette or renaming it
+    does not break the build.
+    """
+    logic = logic_dir_for(rm)
+    if logic is None:
+        return source.render()
+    path = logic / source.filename
+    if path.is_file():
+        text = path.read_text(encoding="utf-8", errors="surrogateescape")
+        return _normalise_user_text(text, rm, runtime_pkg)
+    text = source.render()
+    logic.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", errors="surrogateescape", newline="\n")
+    print(f"[palettekit] created {path} - this file is yours; it is never overwritten")
+    return text
+
+
 def render(d: Descriptor | RenderModel, out_dir: str | Path, template_root: str | Path = TEMPLATE_ROOT) -> Path:
     rm = as_render_model(d)
     ctx = context_for(rm)
@@ -374,7 +450,11 @@ def render(d: Descriptor | RenderModel, out_dir: str | Path, template_root: str 
     emitter_sources = build_runtime_sources(rm)
     if emitter_sources is not None:
         for source in emitter_sources:
-            (target_dir / source.filename).write_text(source.render(), errors="surrogateescape")
+            text = _user_owned_text(source, rm, runtime_pkg) if source.user_owned else source.render()
+            (target_dir / source.filename).write_text(text, encoding="utf-8",
+                                                      errors="surrogateescape", newline="\n")
+        if any(source.user_owned for source in emitter_sources):
+            _copy_logic_helpers(rm, runtime_pkg, runtime_project / "src")
     else:
         variant_dir = TEMPLATE_ROOT.parent / "variants" / rm.activity.kind
         if rm.activity.runtime_template:

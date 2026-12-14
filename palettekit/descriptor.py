@@ -214,6 +214,13 @@ def _parse_fields(raw: list | None, *, xsd_only: bool = False) -> list[Field]:
         name = _require_identifier(item.get("name"), "field name", allow_reserved=xsd_only)
         if name in seen:
             raise ValueError(f"duplicate field name '{name}'")
+        if xsd_only:
+            # Typed activity logic exposes each field as getX()/setX().
+            clash = next((o for o in seen if o[:1].upper() + o[1:] == name[:1].upper() + name[1:]), None)
+            if clash:
+                raise ValueError(f"fields '{clash}' and '{name}' would both become the Java accessor "
+                                 f"get{name[:1].upper() + name[1:]}(); rename one so they differ by "
+                                 "more than the case of the first letter")
         seen.add(name)
         ftype = item.get("type", "string")
         if ftype not in FIELD_TYPES:

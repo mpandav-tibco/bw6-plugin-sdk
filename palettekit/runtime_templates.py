@@ -23,12 +23,22 @@ from .render_model import RenderModel, as_render_model
 
 @dataclass(frozen=True)
 class RuntimeSource:
-    """One generated Java file: its name and the emitter file that renders it."""
+    """One generated Java file: its name and the text/emitter file that renders it.
+
+    ``user_owned`` sources are written once to ``logic/`` next to the
+    descriptor and never overwritten; the generator then compiles the user's
+    copy instead of regenerating it.
+    """
 
     filename: str
-    java_file: JavaFile
+    java_file: JavaFile | None = None
+    text: str | None = None
+    user_owned: bool = False
 
     def render(self) -> str:
+        if self.text is not None:
+            return self.text
+        assert self.java_file is not None
         return self.java_file.render()
 
 
@@ -87,241 +97,29 @@ def _lifecycle_members(rm: RenderModel) -> tuple[Method, ...]:
 # ---------------------------------------------------------------------------
 # generic SDK activities
 # ---------------------------------------------------------------------------
+#
+# A default ``sync`` activity is a typed base class (generated) plus a
+# user-owned subclass (see logic_codegen).  ``async`` and ``starter`` stay
+# single-class skeletons, but they too are user-owned once created.
 
 
-def _sync_activity(rm: RenderModel) -> JavaFile:
-    a = rm.activity
-    imports = (
-        "java.math.BigDecimal",
-        "java.math.RoundingMode",
-        "java.util.ArrayList",
-        "java.util.List",
-        "org.genxdm.Model",
-        "org.genxdm.ProcessingContext",
-        "org.genxdm.io.FragmentBuilder",
-        "com.tibco.bw.runtime.ActivityFault",
-        "com.tibco.bw.runtime.ActivityLifecycleFault",
-        "com.tibco.bw.runtime.ProcessContext",
-        "com.tibco.bw.runtime.SyncActivity",
-        "com.tibco.bw.runtime.annotation.Property",
-        "com.tibco.bw.sharedresource.java.runtime.JavaGlobalInstanceResource",
-        _model_type(rm),
+def _property_getters(rm: RenderModel) -> list[str]:
+    props = [*rm.activity.general_properties, *rm.activity.advanced_properties]
+    return [f"activityConfig.get{_cap(p.name)}()  - {p.label or p.name}" for p in props]
+
+
+def _sync_sources(rm: RenderModel, stub_body: str | None = None) -> tuple[RuntimeSource, ...]:
+    from .logic_codegen import render_sync_logic
+
+    logic = render_sync_logic(
+        package=_pkg(rm), activity=rm.activity.name, constants=_constants(rm),
+        model_type=_model_type(rm), runtime_class=_runtime_class_name(rm),
+        input_fields=rm.activity.input, output_fields=rm.activity.output,
+        property_getters=_property_getters(rm), stub_body=stub_body,
     )
-    constants = (
-        ("HUNDRED", "100"),
-        ("TEN_PERCENT", "0.10"),
-        ("FIVE_PERCENT", "0.05"),
-        ("EXPRESS_SHIPPING", "25.00"),
-        ("STANDARD_SHIPPING", "10.00"),
-        ("FREE_SHIPPING_THRESHOLD", "500.00"),
-    )
-    price_fields = tuple(
-        Field("BigDecimal", name, init=New("BigDecimal", [Lit(value)]),
-              modifiers=("private", "static", "final"))
-        for name, value in constants
-    )
-
-    tax_rate = Decl(
-        "BigDecimal", "taxRate",
-        New("BigDecimal", [Call(None, "emptyToZero", [
-            Ternary(BinOp(Ref("activityConfig"), "==", Lit(None)), Lit(None),
-                    Ref(_runtime_property_getter(rm)))
-        ])]),
-        final=True,
-    )
-
-    execute = Method(
-        "N", "execute",
-        params=(Param("N", "input"), Param("ProcessContext<N>", "processContext")),
-        throws=("ActivityFault",), modifiers=("public",), annotations=("Override",),
-        body=(Try(
-            body=(
-                _raw('''
-                    final ProcessingContext<N> pc = processContext.getXMLProcessingContext();
-                    final Model<N> model = pc.getModel();
-
-                    final String orderId = childText(model, input, "orderId");
-                    final N customer = model.getFirstChildElementByName(input, null, "customer");
-                    final String segment = childText(model, customer, "segment");
-                    final N shipping = model.getFirstChildElementByName(input, null, "shipping");
-                    final boolean express = Boolean.parseBoolean(childText(model, shipping, "express"));
-                    final String discountCode = childText(model, input, "discountCode");
-
-                    final N items = model.getFirstChildElementByName(input, null, "items");
-                    N item = model.getFirstChildElementByName(items, null, "item");
-                    if (item == null) {
-                        throw new ActivityFault(activityContext, "Order [" + orderId + "] contains no items");
-                    }
-
-                    BigDecimal subtotal = BigDecimal.ZERO;
-                    final List<LineItem> lines = new ArrayList<LineItem>();
-                    while (item != null) {
-                        final String sku = childText(model, item, "sku");
-                        final int quantity = Integer.parseInt(childText(model, item, "quantity"));
-                        final BigDecimal unitPrice = new BigDecimal(childText(model, item, "unitPrice"));
-                        if (quantity <= 0) {
-                            throw new ActivityFault(activityContext, "Invalid quantity for SKU [" + sku + "]");
-                        }
-                        final BigDecimal extended = unitPrice.multiply(BigDecimal.valueOf(quantity));
-                        subtotal = subtotal.add(extended);
-                        lines.add(new LineItem(sku, quantity, unitPrice, extended));
-                        item = model.getNextSiblingElementByName(item, null, "item");
-                    }
-
-                    BigDecimal discount = BigDecimal.ZERO;
-                    if (discountCode != null && discountCode.toUpperCase().startsWith("SAVE")) {
-                        discount = discount.add(subtotal.multiply(TEN_PERCENT));
-                    }
-                    if ("GOLD".equals(segment)) {
-                        discount = discount.add(subtotal.multiply(FIVE_PERCENT));
-                    }
-                    if (discount.compareTo(subtotal) > 0) {
-                        discount = subtotal;
-                    }
-
-                    final BigDecimal taxable = subtotal.subtract(discount);
-                '''),
-                tax_rate,
-                _raw('''
-                    final BigDecimal tax = taxable.multiply(taxRate).divide(HUNDRED, 2, RoundingMode.HALF_UP);
-
-                    BigDecimal shippingCost = express ? EXPRESS_SHIPPING : STANDARD_SHIPPING;
-                    if (subtotal.compareTo(FREE_SHIPPING_THRESHOLD) >= 0) {
-                        shippingCost = BigDecimal.ZERO;
-                    }
-
-                    final BigDecimal total = taxable.add(tax).add(shippingCost);
-                    return buildOutput(pc, orderId, segment, lines, subtotal, discount, tax, shippingCost, total);
-                '''),
-            ),
-            catches=(
-                Catch("ActivityFault e", (_raw("throw e;"),)),
-                Catch("Exception e", (_raw('''
-                    throw new ActivityFault(activityContext,
-                            e.getMessage() == null ? e.getClass().getName() : e.getMessage(), e);
-                '''),)),
-            ),
-        ),),
-    )
-
-    build_output = Method(
-        "N", "buildOutput",
-        params=(
-            Param("ProcessingContext<N>", "pc", final=True),
-            Param("String", "orderId", final=True),
-            Param("String", "segment", final=True),
-            Param("List<LineItem>", "lines", final=True),
-            Param("BigDecimal", "subtotal", final=True),
-            Param("BigDecimal", "discount", final=True),
-            Param("BigDecimal", "tax", final=True),
-            Param("BigDecimal", "shipping", final=True),
-            Param("BigDecimal", "total", final=True),
-        ),
-        throws=("Exception",), modifiers=("private",),
-        body=(
-            _raw('''
-                final Model<N> model = pc.getModel();
-                final FragmentBuilder<N> b = pc.newFragmentBuilder();
-                final String ns = activityContext.getActivityOutputType().getTargetNamespace();
-
-                b.startDocument(null, "xml");
-            '''),
-            CallStmt(Call(Ref("b"), "startElement",
-                          [Ref("ns"), Lit(f"{a.name}Output"), Lit("ns0")])),
-            _raw('''
-                element(b, "orderId", orderId);
-                element(b, "customerSegment", segment);
-                b.startElement("", "lineItems", "");
-                for (LineItem line : lines) {
-                    b.startElement("", "lineItem", "");
-                    element(b, "sku", line.sku);
-                    element(b, "quantity", String.valueOf(line.quantity));
-                    element(b, "unitPrice", money(line.unitPrice));
-                    element(b, "extendedPrice", money(line.extended));
-                    b.endElement();
-                }
-                b.endElement();
-                element(b, "subtotal", money(subtotal));
-                element(b, "discount", money(discount));
-                element(b, "tax", money(tax));
-                element(b, "shipping", money(shipping));
-                element(b, "total", money(total));
-                element(b, "currency", "USD");
-                b.endElement();
-                b.endDocument();
-
-                return model.getFirstChildElement(b.getNode());
-            '''),
-        ),
-    )
-
-    element = Method(
-        "void", "element",
-        params=(Param("FragmentBuilder<N>", "b", final=True),
-                Param("String", "name", final=True),
-                Param("String", "value", final=True)),
-        modifiers=("private",),
-        body=(_raw('''
-            b.startElement("", name, "");
-            b.text(value == null ? "" : value);
-            b.endElement();
-        '''),),
-    )
-    child_text = Method(
-        "String", "childText",
-        params=(Param("Model<N>", "model", final=True), Param("N", "parent", final=True),
-                Param("String", "name", final=True)),
-        modifiers=("private",),
-        body=(_raw('''
-            if (parent == null) {
-                return "";
-            }
-            final N child = model.getFirstChildElementByName(parent, null, name);
-            return child == null ? "" : model.getStringValue(child);
-        '''),),
-    )
-    money = Method(
-        "String", "money", params=(Param("BigDecimal", "value", final=True),),
-        modifiers=("private",),
-        body=(_raw('return value.setScale(2, RoundingMode.HALF_UP).toPlainString();'),),
-    )
-    empty_to_zero = Method(
-        "String", "emptyToZero", params=(Param("String", "value", final=True),),
-        modifiers=("private",),
-        body=(_raw('return value == null || value.trim().isEmpty() ? "0" : value.trim();'),),
-    )
-
-    line_item = Class(
-        "LineItem", modifiers=("private", "static", "final"),
-        members=(
-            Field("String", "sku", modifiers=("private", "final")),
-            Field("int", "quantity", modifiers=("private", "final")),
-            Field("BigDecimal", "unitPrice", modifiers=("private", "final")),
-            Field("BigDecimal", "extended", modifiers=("private", "final")),
-            Method(None, "LineItem",
-                   params=(Param("String", "sku"), Param("int", "quantity"),
-                           Param("BigDecimal", "unitPrice"), Param("BigDecimal", "extended")),
-                   modifiers=("private",),
-                   body=(Assign(Ref("this.sku"), Ref("sku")),
-                         Assign(Ref("this.quantity"), Ref("quantity")),
-                         Assign(Ref("this.unitPrice"), Ref("unitPrice")),
-                         Assign(Ref("this.extended"), Ref("extended")))),
-        ),
-    )
-
-    activity = Class(
-        f"{_runtime_class_name(rm)}<N>",
-        modifiers=("public",),
-        extends="SyncActivity<N>",
-        implements=(_constants(rm),),
-        doc=(f"{a.name} activity.\n\n"
-             "Prices an order: validates the line items, applies discounts from the\n"
-             "discount code and the customer segment, adds tax from the activity\n"
-             "configuration and shipping, and returns a structured priced order."),
-        members=(*price_fields, _activity_config(rm), *_lifecycle_members(rm),
-                 execute, build_output, element, child_text, money, empty_to_zero, line_item),
-    )
-    return JavaFile(package=_pkg(rm), imports=imports, types=(activity,), auto_imports=False)
+    sources = [RuntimeSource(name, text=text) for name, text in sorted(logic.generated.items())]
+    sources.append(RuntimeSource(logic.stub_name, text=logic.stub, user_owned=True))
+    return tuple(sources)
 
 
 def _async_activity(rm: RenderModel) -> JavaFile:
@@ -1497,13 +1295,15 @@ def _graphql_support(rm: RenderModel) -> JavaFile:
 # ---------------------------------------------------------------------------
 
 _BUILDERS = {
-    "sync": _sync_activity,
     "async": _async_activity,
     "starter": _event_source,
     "graphql-query": _graphql_query,
     "graphql-async": _graphql_async,
     "graphql-subscription": _graphql_subscription,
 }
+
+# Variants whose runtime class is a skeleton the author fills in.
+_USER_OWNED = {"async", "starter"}
 
 
 def build_runtime_sources(rm: RenderModel) -> tuple[RuntimeSource, ...] | None:
@@ -1514,10 +1314,13 @@ def build_runtime_sources(rm: RenderModel) -> tuple[RuntimeSource, ...] | None:
     """
     rm = as_render_model(rm)
     variant = rm.activity.runtime_template or rm.activity.kind
+    if variant == "sync":
+        return _sync_sources(rm)
     builder = _BUILDERS.get(variant)
     if builder is None:
         return None
-    sources = [RuntimeSource(f"{_runtime_class_name(rm)}.java", builder(rm))]
+    sources = [RuntimeSource(f"{_runtime_class_name(rm)}.java", builder(rm),
+                             user_owned=variant in _USER_OWNED)]
     if variant.startswith("graphql"):
         sources.append(RuntimeSource("GraphQLSupport.java", _graphql_support(rm)))
     return tuple(sources)
