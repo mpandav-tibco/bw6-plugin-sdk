@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlparse
 
 import yaml
 
+from ..cli_process import spawn_cli
 from ..descriptor import load
 
 STATIC = Path(__file__).parent / "static"
@@ -24,6 +25,19 @@ TEXT_EXTENSIONS = {".java", ".xml", ".properties", ".txt", ".md", ".yaml", ".yml
                    ".xsd", ".xslt", ".ecore", ".genmodel", ".MF", ".html", ".js", ".css", ".sh"}
 
 SKIP_DIRS = {".git", "__pycache__", "node_modules", ".idea", ".mvn", "target"}
+
+# Descriptors are YAML documents that are normally a few KB; a cap keeps a
+# pathological file from exhausting memory in the designer or the MCP server.
+MAX_DESCRIPTOR_BYTES = 1_000_000
+
+
+def read_descriptor_text(path: Path) -> str:
+    """Read descriptor YAML with a size cap (raises ``ValueError`` when too big)."""
+    size = path.stat().st_size
+    if size > MAX_DESCRIPTOR_BYTES:
+        raise ValueError(
+            f"descriptor is too large: {size} bytes (limit {MAX_DESCRIPTOR_BYTES})")
+    return path.read_text(encoding="utf-8")
 
 
 def project_tree(root: Path, limit: int = 3000) -> list[dict]:
@@ -145,30 +159,20 @@ def job_state() -> dict:
 
 def start_job(action: str, descriptor: Path, out: str, bw_home: str | None) -> dict:
     """Run a CLI pipeline step in the background, capturing its output."""
-    import subprocess
-    import sys
-
     if action not in ("generate", "build", "install", "test"):
         return {"ok": False, "error": f"unknown action: {action}"}
     if _JOB["running"]:
         return {"ok": False, "error": "a job is already running"}
     if action in ("build", "install") and not bw_home:
         return {"ok": False, "error": "BW home is required for build/install"}
-    argv = [sys.executable, "-c",
-            "import sys; from palettekit.cli import main; sys.exit(main(sys.argv[1:]))",
-            action, "-d", str(descriptor), "-o", out]
+    argv = [action, "-d", str(descriptor), "-o", out]
     if bw_home:
         argv += ["--bw-home", bw_home]
-    env = dict(os.environ)
-    pkg_root = str(Path(__file__).resolve().parents[2])
-    env["PYTHONPATH"] = pkg_root + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
 
     def worker() -> None:
         _JOB.update(running=True, log="", ok=None, action=action)
         try:
-            proc = subprocess.Popen(argv, cwd=str(descriptor.parent), env=env,
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                    text=True, errors="replace")
+            proc = spawn_cli(argv, descriptor.parent)
             assert proc.stdout is not None
             for line in proc.stdout:
                 if len(_JOB["log"]) < 200_000:
@@ -743,18 +747,31 @@ def preview_structure(model: dict) -> dict:
     return preview
 
 
-def _state(root: Path) -> dict:
+def descriptor_state(root: Path, remember: bool = True) -> dict:
+    """Read, remember and validate one descriptor.
+
+    Public shared API used by both the designer UI and the MCP server: returns
+    the raw YAML, the parsed model and the real-parser validation outcome.
+    ``remember`` keeps the text in the designer's round-trip cache (used to
+    preserve comments on form edits); the MCP server passes ``False``.
+    """
     if root.exists():
-        text = root.read_text(encoding="utf-8")
+        try:
+            text = read_descriptor_text(root)
+        except ValueError as e:
+            return {"path": str(root), "yaml": "", "model": {}, "ok": False,
+                    "error": str(e)}
         try:
             model = yaml.safe_load(text) or {}
         except yaml.YAMLError as e:
             return {"path": str(root), "yaml": text, "model": {}, "ok": False, "error": f"YAML error: {e}"}
-        _remember_document(root, text)
+        if remember:
+            _remember_document(root, text)
     else:
         model = json.loads(json.dumps(STARTER))
         text = dump_model(model)
-        _remember_document(root, text)
+        if remember:
+            _remember_document(root, text)
     ok, error = validate_text(text)
     return {"path": str(root), "yaml": text, "model": model, "ok": ok, "error": error}
 
@@ -780,7 +797,7 @@ def make_handler(root: Path):
         def do_GET(self):  # noqa: N802 - http.server API
             path = self.path.split("?")[0]
             if path == "/api/state":
-                return self._json(_state(self.descriptor))
+                return self._json(descriptor_state(self.descriptor))
             if path == "/api/config":
                 return self._json({"ok": True, "bwHome": detected_bw_home()})
             if path == "/api/schema":

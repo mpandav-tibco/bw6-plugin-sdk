@@ -3,12 +3,17 @@ import json
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
+from palettekit.cli_process import ProcessResult
 from palettekit.mcp_server import (
     DEFAULT_PROTOCOL_VERSION,
+    MAX_DESCRIPTOR_BYTES,
+    NOT_INITIALIZED,
     TOOLS,
     McpServer,
     ToolResult,
@@ -49,11 +54,19 @@ class McpDispatcherTest(unittest.TestCase):
         self.desc = self.root / "palette.yaml"
         self.desc.write_text(DESCRIPTOR, encoding="utf-8")
         self.server = McpServer(self.desc)
+        self._initialized = False
 
     def tearDown(self):
         self.tmp.cleanup()
 
+    def initialize(self):
+        self._initialized = True
+        return self.server.handle(
+            {"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {}})
+
     def request(self, method, params=None, request_id=1):
+        if method not in ("initialize", "ping") and not self._initialized:
+            self.initialize()
         message = {"jsonrpc": "2.0", "id": request_id, "method": method}
         if params is not None:
             message["params"] = params
@@ -84,14 +97,44 @@ class McpDispatcherTest(unittest.TestCase):
 
     def test_initialize_negotiates_supported_protocol_versions(self):
         for version in ("2024-11-05", "2025-03-26", "2025-06-18"):
-            result = self.request("initialize", {"protocolVersion": version})["result"]
+            server = McpServer(self.desc)
+            result = server.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                                    "params": {"protocolVersion": version}})["result"]
             self.assertEqual(result["protocolVersion"], version)
-        result = self.request("initialize", {"protocolVersion": "1999-01-01"})["result"]
+        server = McpServer(self.desc)
+        result = server.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                                "params": {"protocolVersion": "1999-01-01"}})["result"]
         self.assertEqual(result["protocolVersion"], DEFAULT_PROTOCOL_VERSION)
 
     def test_initialize_rejects_non_object_params(self):
         response = self.request("initialize", ["2025-06-18"])
         self.assertEqual(response["error"]["code"], -32602)
+
+    def test_requests_before_initialize_are_rejected(self):
+        server = McpServer(self.desc)
+        for message in (
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+             "params": {"name": "schema", "arguments": {}}},
+        ):
+            response = server.handle(message)
+            self.assertEqual(response["error"]["code"], NOT_INITIALIZED, message)
+        # ping is the one request allowed before initialize.
+        self.assertEqual(server.handle({"jsonrpc": "2.0", "id": 3, "method": "ping"})["result"],
+                         {})
+
+    def test_second_initialize_is_rejected(self):
+        self.assertIn("result", self.request("initialize", {}))
+        response = self.request("initialize", {})
+        self.assertEqual(response["error"]["code"], -32600)
+        self.assertIn("already", response["error"]["message"])
+
+    def test_initialize_notification_does_not_initialize(self):
+        server = McpServer(self.desc)
+        self.assertIsNone(server.handle({"jsonrpc": "2.0", "method": "initialize",
+                                         "params": {}}))
+        response = server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        self.assertEqual(response["error"]["code"], NOT_INITIALIZED)
 
     def test_initialized_notification_has_no_response(self):
         self.assertIsNone(self.server.handle(
@@ -239,6 +282,7 @@ class McpDispatcherTest(unittest.TestCase):
         sandbox = self.root / "sandbox"
         sandbox.mkdir()
         server = McpServer(self.desc, root=sandbox)
+        server.handle({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {}})
         response = server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                                   "params": {"name": "descriptor_read", "arguments": {}}})
         self.assertTrue(json.loads(response["result"]["content"][0]["text"])["ok"])
@@ -282,17 +326,36 @@ class McpDispatcherTest(unittest.TestCase):
         self.assertIn("--dry-run", argv)
         self.assertGreaterEqual(timeout, 180)
 
-    def test_cli_subprocess_isolated_from_protocol_stdin(self):
-        def fake_run(command, **kwargs):
-            self.assertEqual(kwargs["stdin"], subprocess.DEVNULL)
-            self.assertIsNotNone(kwargs["timeout"])
-            raise subprocess.TimeoutExpired(command, kwargs["timeout"])
-
-        with mock.patch("palettekit.mcp_server.subprocess.run", side_effect=fake_run):
+    def test_cli_timeout_and_cancellation_are_reported(self):
+        with mock.patch("palettekit.mcp_server.run_cli_process",
+                        return_value=ProcessResult(None, "partial output", timed_out=True)):
             response = self.call("generate", {"out": "build"})
         self.assertTrue(response["result"].get("isError"))
         payload = json.loads(response["result"]["content"][0]["text"])
         self.assertIn("timed out", payload["error"])
+        self.assertEqual(payload["output"], "partial output")
+
+        with mock.patch("palettekit.mcp_server.run_cli_process",
+                        return_value=ProcessResult(None, "", cancelled=True)):
+            response = self.call("generate", {"out": "build"})
+        payload = json.loads(response["result"]["content"][0]["text"])
+        self.assertTrue(payload["cancelled"])
+
+    def test_cli_call_receives_the_cancellation_token(self):
+        token = threading.Event()
+        seen = {}
+
+        def fake_process(argv, cwd, timeout, cancel=None):
+            seen["cancel"] = cancel
+            return ProcessResult(0, "done")
+
+        with mock.patch("palettekit.mcp_server.run_cli_process", side_effect=fake_process):
+            self.initialize()
+            self.server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                "params": {"name": "generate",
+                                           "arguments": {"out": "build"}}},
+                               cancel=token)
+        self.assertIs(seen["cancel"], token)
 
     def test_test_tool_argument_ranges(self):
         for arguments in ({"port": 0}, {"port": 70000}, {"timeout": 0}, {"timeout": -5}):
@@ -330,6 +393,8 @@ class McpDispatcherTest(unittest.TestCase):
         self.assertEqual(self.server.handle([])["error"]["code"], -32600)
         self.assertEqual(self.server.handle({"id": 1})["error"]["code"], -32600)
         self.assertEqual(self.server.handle_line("[]")["error"]["code"], -32600)
+        for scalar in ("42", '"hello"', "null", "true"):
+            self.assertEqual(self.server.handle_line(scalar)["error"]["code"], -32600, scalar)
 
     def test_invalid_id_is_invalid_request(self):
         for bad_id in ({"nested": 1}, [1], True):
@@ -337,17 +402,55 @@ class McpDispatcherTest(unittest.TestCase):
             self.assertEqual(response["error"]["code"], -32600, bad_id)
             self.assertIsNone(response["id"])
 
-    def test_batch_is_dispatched_and_notifications_are_dropped(self):
+    def test_batch_is_rejected_consistently(self):
+        # MCP 2025-06-18 removed JSON-RPC batching; one behavior for all versions.
         response = self.server.handle_line(json.dumps([
             {"jsonrpc": "2.0", "id": 10, "method": "ping"},
-            {"jsonrpc": "2.0", "method": "notifications/initialized"},
-            {"jsonrpc": "2.0", "id": 11, "method": "nope"},
+            {"jsonrpc": "2.0", "id": 11, "method": "ping"},
         ]))
-        self.assertEqual([item["id"] for item in response], [10, 11])
-        self.assertEqual(response[0]["result"], {})
-        self.assertEqual(response[1]["error"]["code"], -32601)
-        self.assertIsNone(self.server.handle_line(json.dumps([
-            {"jsonrpc": "2.0", "method": "notifications/initialized"}])))
+        self.assertEqual(response["error"]["code"], -32600)
+        self.assertIn("batch", response["error"]["message"])
+        self.assertIsNone(response["id"])
+        # Nothing in the batch was executed.
+        self.assertEqual(self.server.handle({"jsonrpc": "2.0", "id": 12,
+                                             "method": "ping"})["result"], {})
+        self.assertIsNone(self.server.handle_line(json.dumps(
+            {"jsonrpc": "2.0", "method": "notifications/initialized"})))
+
+    def test_descriptor_reads_are_size_capped(self):
+        big = self.root / "big.yaml"
+        big.write_text("palette: {}\n" + "#" * (MAX_DESCRIPTOR_BYTES + 1), encoding="utf-8")
+        for tool in ("descriptor_read", "preview", "validate"):
+            response = self.call(tool, {"path": "big.yaml"})
+            self.assertTrue(response["result"].get("isError"), tool)
+            payload = json.loads(response["result"]["content"][0]["text"])
+            self.assertIn("too large", payload["error"], tool)
+
+    def test_inline_yaml_is_size_capped(self):
+        response = self.call("validate", {"yaml": "#" * (MAX_DESCRIPTOR_BYTES + 1)})
+        self.assertTrue(response["result"].get("isError"))
+        payload = json.loads(response["result"]["content"][0]["text"])
+        self.assertIn("too large", payload["error"])
+
+    def test_bw_home_is_intentionally_not_sandboxed(self):
+        calls = []
+
+        def fake_run_cli(argv, cwd, timeout=None):
+            calls.append(argv)
+            return ToolResult("ran")
+
+        self.server._run_cli = fake_run_cli
+        response = self.call("generate", {"out": "build", "bwHome": "/opt/bw6"})
+        self.assertIn("result", response)
+        self.assertIn("/opt/bw6", calls[-1])
+
+    def test_tools_call_notification_never_runs_a_tool(self):
+        called = []
+        self.server._handlers["schema"] = lambda arguments: called.append(arguments)
+        self.assertIsNone(self.server.handle(
+            {"jsonrpc": "2.0", "method": "tools/call",
+             "params": {"name": "schema", "arguments": {}}}))
+        self.assertEqual(called, [])
 
 
 class McpEndToEndTest(unittest.TestCase):
@@ -398,7 +501,7 @@ class McpStdioTest(unittest.TestCase):
             def __init__(self, *args, **kwargs):
                 pass
 
-            def handle_line(self, line):
+            def handle(self, message, cancel=None):
                 print("noise from a tool")
                 return None
 
@@ -409,6 +512,96 @@ class McpStdioTest(unittest.TestCase):
             serve(stdin=io.StringIO("{}\n"), stdout=stdout)
         self.assertEqual(stdout.getvalue(), "")
         self.assertIn("noise from a tool", stderr.getvalue())
+
+    def test_batch_is_rejected_on_the_stdio_transport(self):
+        stdout = io.StringIO()
+        serve(stdin=io.StringIO(json.dumps([
+            {"jsonrpc": "2.0", "id": 1, "method": "ping"},
+        ]) + "\n"), stdout=stdout)
+        response = json.loads(stdout.getvalue())
+        self.assertEqual(response["error"]["code"], -32600)
+
+    def test_non_object_and_malformed_lines_get_error_responses(self):
+        stdout = io.StringIO()
+        serve(stdin=io.StringIO("42\n{}\n{not json\n"), stdout=stdout)
+        responses = [json.loads(line) for line in stdout.getvalue().splitlines()]
+        self.assertEqual(sorted(response["error"]["code"] for response in responses),
+                         [-32700, -32600, -32600])
+        self.assertTrue(all(response["id"] is None for response in responses))
+
+    def test_responses_follow_request_order(self):
+        class OrderedServer:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def handle(self, message, cancel=None):
+                if message.get("method") == "tools/call":
+                    if message["id"] == 1:
+                        time.sleep(0.1)
+                    return {"jsonrpc": "2.0", "id": message["id"], "result": {}}
+                return None
+
+        lines = "".join(
+            json.dumps({"jsonrpc": "2.0", "id": request_id, "method": "tools/call",
+                        "params": {"name": "x"}}) + "\n"
+            for request_id in (1, 2))
+        stdout = io.StringIO()
+        with mock.patch("palettekit.mcp_server.McpServer", OrderedServer):
+            serve(stdin=io.StringIO(lines), stdout=stdout)
+        ids = [json.loads(line)["id"] for line in stdout.getvalue().splitlines()]
+        self.assertEqual(ids, [1, 2])
+
+    def test_cancellation_stops_the_tool_and_drops_the_response(self):
+        started = threading.Event()
+        stopped = threading.Event()
+
+        class BlockingServer:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def handle(self, message, cancel=None):
+                if message.get("method") != "tools/call":
+                    return None
+                started.set()
+                deadline = time.time() + 5
+                while not (cancel and cancel.is_set()) and time.time() < deadline:
+                    time.sleep(0.01)
+                stopped.set()
+                return {"jsonrpc": "2.0", "id": message["id"], "result": {}}
+
+        class GatedInput:
+            """Yield the cancellation only once the tool is actually running."""
+
+            def __init__(self, first, second, gate):
+                self.first = first
+                self.second = second
+                self.gate = gate
+
+            def __iter__(self):
+                yield self.first
+                self.gate.wait(5)
+                yield self.second
+
+        call = json.dumps({"jsonrpc": "2.0", "id": 7, "method": "tools/call",
+                           "params": {"name": "x"}}) + "\n"
+        cancel = json.dumps({"jsonrpc": "2.0", "method": "notifications/cancelled",
+                             "params": {"requestId": 7}}) + "\n"
+        stdout = io.StringIO()
+        with mock.patch("palettekit.mcp_server.McpServer", BlockingServer):
+            serve(stdin=GatedInput(call, cancel, started), stdout=stdout)
+        self.assertTrue(stopped.is_set(), "cancellation never reached the tool")
+        self.assertEqual(stdout.getvalue(), "")
+
+    def test_broken_pipe_on_client_disconnect_is_swallowed(self):
+        class BrokenSink:
+            def write(self, text):
+                raise BrokenPipeError()
+
+            def flush(self):
+                pass
+
+        request = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}) + "\n"
+        serve(stdin=io.StringIO(request), stdout=BrokenSink())  # must not raise
 
 
 if __name__ == "__main__":

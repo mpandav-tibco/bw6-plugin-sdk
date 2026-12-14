@@ -5,17 +5,19 @@
 clients can read/write/validate descriptors, preview the designer structure,
 plan, generate, build, install, test and manage project files.
 
-Standard library only. Long-running pipeline steps are executed synchronously
-through the existing CLI so their output and exit code come back in the tool
-result.
+Standard library only. Requests follow the MCP lifecycle (``initialize`` must
+come first and only once); tool calls run on a worker thread so a running
+command can be cancelled, and all responses are written by the main thread in
+request order. JSON-RPC batches are rejected: MCP 2025-06-18 removed batching.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
-import subprocess
+import queue
 import sys
+import threading
 from contextlib import redirect_stdout
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -24,13 +26,16 @@ from typing import Any, TextIO
 import yaml
 
 from . import __version__
+from .cli_process import run_cli_process
 from .descriptor import load
 from .descriptor_schema import descriptor_schema, semantic_errors
 from .plan import format_plan
 from .ui.server import (
-    _state,  # shared with the designer: YAML + model + validation state
+    MAX_DESCRIPTOR_BYTES,
+    descriptor_state,  # public shared API: YAML + model + validation state
     preview_structure,
     project_tree,
+    read_descriptor_text,
     read_project_file,
     validate_text,
     write_project_file,
@@ -41,6 +46,8 @@ SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
 DEFAULT_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[-1]
 MAX_OUTPUT = 200_000
 DEFAULT_TOOL_TIMEOUT = 3600
+# JSON-RPC error code MCP uses for requests received before initialize.
+NOT_INITIALIZED = -32002
 
 
 def _tool_timeout() -> int:
@@ -92,6 +99,28 @@ def _error_response(request_id, code: int, message: str) -> dict:
     return {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}}
 
 
+def _decode_line(line: str) -> tuple[dict | None, dict | None]:
+    """Return ``(message, error_response)`` for one newline-delimited JSON line.
+
+    Batches are rejected consistently with MCP 2025-06-18, which removed
+    JSON-RPC batching, instead of being silently half-supported.
+    """
+    text = line.strip()
+    if not text:
+        return None, None
+    try:
+        message = json.loads(text)
+    except json.JSONDecodeError as e:
+        return None, _error_response(None, -32700, f"Parse error: {e}")
+    if isinstance(message, list):
+        return None, _error_response(
+            None, -32600, "Invalid Request: batch requests are not supported")
+    if not isinstance(message, dict):
+        return None, _error_response(
+            None, -32600, "Invalid Request: expected a JSON object")
+    return message, None
+
+
 _TYPE_CHECKS = {
     "string": lambda v: isinstance(v, str),
     "integer": lambda v: isinstance(v, int) and not isinstance(v, bool),
@@ -140,7 +169,9 @@ _PATH_ARG = {
 _OUT_ARG = {"type": "string", "description": "Output directory for generated/build artifacts."}
 _BW_ARG = {
     "type": "string",
-    "description": "BW6 installation directory. Falls back to the BW_HOME environment variable.",
+    "description": "BW6 installation directory. Falls back to the BW_HOME environment "
+                   "variable. Intentionally not sandboxed: the installation lives outside "
+                   "the palette project.",
 }
 
 
@@ -269,6 +300,9 @@ class McpServer:
         self.descriptor = Path(descriptor).expanduser()
         self.root = Path(root).expanduser() if root is not None else self.descriptor.parent
         self.timeout = _tool_timeout()
+        self._lifecycle_lock = threading.Lock()
+        self._initialize_received = False
+        self._cancel: threading.Event | None = None
         self._handlers = {
             "descriptor_read": self._tool_descriptor_read,
             "descriptor_write": self._tool_descriptor_write,
@@ -327,6 +361,13 @@ class McpServer:
         return ["-d", str(self._descriptor_path(arguments.get("path")))]
 
     def _bw_home(self, arguments: dict) -> str | None:
+        """Resolve the BW6 installation directory.
+
+        ``bwHome`` is deliberately *not* sandboxed: it names the BusinessWorks
+        installation (with its Maven and engine binaries), which lives outside
+        the palette project by definition. It is only used to build a command
+        line, never to read or write project files on the client's behalf.
+        """
         value = arguments.get("bwHome") or os.environ.get("BW_HOME")
         return str(Path(value).expanduser()) if value else None
 
@@ -335,6 +376,10 @@ class McpServer:
     @staticmethod
     def _check_yaml(text: str) -> tuple[bool, str]:
         """Parse YAML with the real descriptor parser, then check the JSON Schema."""
+        size = len(text.encode("utf-8"))
+        if size > MAX_DESCRIPTOR_BYTES:
+            return False, (f"descriptor is too large: {size} bytes "
+                           f"(limit {MAX_DESCRIPTOR_BYTES})")
         ok, error = validate_text(text)
         if not ok:
             return False, error
@@ -361,7 +406,19 @@ class McpServer:
             "serverInfo": {"name": SERVER_NAME, "version": __version__},
         }
 
-    def _tools_call(self, params) -> dict:
+    # -- lifecycle -------------------------------------------------------
+
+    def _begin_initialize(self) -> None:
+        with self._lifecycle_lock:
+            if self._initialize_received:
+                raise RpcError(-32600, "Invalid Request: 'initialize' was already received")
+            self._initialize_received = True
+
+    def _is_initialized(self) -> bool:
+        with self._lifecycle_lock:
+            return self._initialize_received
+
+    def _tools_call(self, params, cancel: threading.Event | None = None) -> dict:
         if not isinstance(params, dict):
             raise RpcError(-32602, "tools/call params must be an object")
         name = params.get("name")
@@ -377,16 +434,25 @@ class McpServer:
         if not isinstance(arguments, dict):
             raise RpcError(-32602, "tool arguments must be an object")
         _validate_arguments(tool, arguments)
+        previous = self._cancel
+        self._cancel = cancel
         try:
             result = handler(arguments)
         except RpcError:
             raise
         except Exception as e:  # noqa: BLE001 - reported inside the tool result
             result = ToolResult(f"error: {e}", True)
+        finally:
+            self._cancel = previous
         return result.as_content()
 
-    def handle(self, message: Any) -> dict | None:
-        """Dispatch one JSON-RPC message. Returns None for notifications."""
+    def handle(self, message: Any, cancel: threading.Event | None = None) -> dict | None:
+        """Dispatch one JSON-RPC message. Returns None for notifications.
+
+        ``cancel`` is set by the transport when the client sends
+        ``notifications/cancelled`` for this request; running CLI commands
+        poll it and kill their process group when it fires.
+        """
         if not isinstance(message, dict):
             return _error_response(None, -32600, "Invalid Request: expected a JSON object")
         request_id = message.get("id")
@@ -401,18 +467,25 @@ class McpServer:
             return _error_response(request_id, -32600,
                                    "Invalid Request: method must be a string")
         notification = "id" not in message
+        if notification and method in ("initialize", "ping", "tools/list", "tools/call"):
+            # Requests must carry an id; never execute work for a notification.
+            return None
         params = message.get("params", {})
         try:
             if method == "initialize":
+                self._begin_initialize()
                 result = self._initialize(params)
             elif method in ("notifications/initialized", "notifications/cancelled"):
                 return None
             elif method == "ping":
                 result = {}
+            elif not self._is_initialized():
+                raise RpcError(NOT_INITIALIZED,
+                               "Server not initialized: send 'initialize' first")
             elif method == "tools/list":
                 result = {"tools": TOOLS}
             elif method == "tools/call":
-                result = self._tools_call(params)
+                result = self._tools_call(params, cancel)
             else:
                 if notification:
                     return None
@@ -430,19 +503,12 @@ class McpServer:
         return {"jsonrpc": "2.0", "id": request_id, "result": result}
 
     def handle_line(self, line: str):
-        """Parse and dispatch one newline-delimited JSON message."""
-        text = line.strip()
-        if not text:
+        """Parse and dispatch one newline-delimited JSON message (no batches)."""
+        message, error = _decode_line(line)
+        if error is not None:
+            return error
+        if message is None:
             return None
-        try:
-            message = json.loads(text)
-        except json.JSONDecodeError as e:
-            return _error_response(None, -32700, f"Parse error: {e}")
-        if isinstance(message, list):
-            if not message:
-                return _error_response(None, -32600, "Invalid Request: empty batch")
-            responses = [r for r in (self.handle(item) for item in message) if r is not None]
-            return responses or None
         return self.handle(message)
 
     # -- tool implementations -------------------------------------------
@@ -452,7 +518,7 @@ class McpServer:
         if not path.is_file():
             return _json_result({"ok": False, "path": str(path),
                                  "error": "descriptor not found"})
-        state = _state(path)
+        state = descriptor_state(path, remember=False)
         payload = {"ok": state["ok"], "path": str(path), "yaml": state["yaml"],
                    "model": state["model"]}
         if state.get("error"):
@@ -490,7 +556,11 @@ class McpServer:
         if not path.is_file():
             return _json_result({"ok": False, "path": str(path),
                                  "error": "descriptor not found"})
-        ok, error = self._check_yaml(path.read_text(encoding="utf-8"))
+        try:
+            text = read_descriptor_text(path)
+        except ValueError as e:
+            return _json_result({"ok": False, "path": str(path), "error": str(e)})
+        ok, error = self._check_yaml(text)
         payload = {"ok": ok, "path": str(path)}
         if ok:
             descriptor = load(path)
@@ -517,7 +587,7 @@ class McpServer:
         if not path.is_file():
             return _json_result({"ok": False, "path": str(path),
                                  "error": "descriptor not found"})
-        state = _state(path)
+        state = descriptor_state(path, remember=False)
         payload: dict = {"ok": state["ok"], "path": str(path)}
         if state["ok"]:
             payload["preview"] = preview_structure(state["model"])
@@ -530,31 +600,28 @@ class McpServer:
 
     def _run_cli(self, argv: list[str], cwd: Path, timeout: int | None = None) -> ToolResult:
         """Run a palettekit CLI command synchronously and capture its output."""
-        command = [
-            sys.executable, "-c",
-            "import sys; from palettekit.cli import main; sys.exit(main(sys.argv[1:]))",
-            *argv,
-        ]
-        env = dict(os.environ)
-        package_root = str(Path(__file__).resolve().parent.parent)
-        env["PYTHONPATH"] = package_root + (
-            os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
         limit = timeout or self.timeout
         try:
-            proc = subprocess.run(command, cwd=str(cwd), env=env, capture_output=True,
-                                  text=True, errors="replace", stdin=subprocess.DEVNULL,
-                                  timeout=limit)
-        except subprocess.TimeoutExpired:
-            return _json_result({"ok": False, "command": " ".join(argv),
-                                 "error": f"command timed out after {limit}s"})
+            result = run_cli_process(argv, cwd, limit, cancel=self._cancel)
         except OSError as e:
             return ToolResult(f"error: {e}", True)
-        output = (proc.stdout or "") + (proc.stderr or "")
+        output = result.output
         if len(output) > MAX_OUTPUT:
             half = MAX_OUTPUT // 2
             output = output[:half] + "\n... [output truncated] ...\n" + output[-half:]
-        return _json_result({"ok": proc.returncode == 0, "exitCode": proc.returncode,
-                             "command": " ".join(argv), "output": output})
+        payload = {
+            "ok": result.exit_code == 0 and not result.timed_out and not result.cancelled,
+            "command": " ".join(argv),
+            "output": output,
+        }
+        if result.exit_code is not None:
+            payload["exitCode"] = result.exit_code
+        if result.timed_out:
+            payload["error"] = f"command timed out after {limit}s"
+        if result.cancelled:
+            payload["cancelled"] = True
+            payload["error"] = "command cancelled"
+        return _json_result(payload)
 
     def _tool_generate(self, arguments: dict) -> ToolResult:
         descriptor = self._descriptor_path(arguments.get("path"))
@@ -636,23 +703,161 @@ class McpServer:
                                                arguments["content"]))
 
 
+def _write_response(sink: TextIO, response: dict) -> None:
+    sink.write(json.dumps(response, separators=(",", ":")) + "\n")
+    sink.flush()
+
+
+def _silence_stdout() -> None:
+    """Point stdout at devnull after a broken pipe so the interpreter's final
+    flush cannot raise BrokenPipeError again on shutdown."""
+    try:
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, sys.stdout.fileno())
+    except (OSError, ValueError, AttributeError):
+        pass
+
+
 def serve(descriptor: str | Path = "palette.yaml", root: str | Path | None = None,
           stdin: TextIO | None = None, stdout: TextIO | None = None) -> None:
-    """Serve MCP over stdio until EOF. Nothing but protocol JSON goes to stdout."""
+    """Serve MCP over stdio until EOF. Nothing but protocol JSON goes to stdout.
+
+    All messages are dispatched by one worker thread while this thread keeps
+    reading input, so ``notifications/cancelled`` can stop a running tool (the
+    worker kills the CLI process group) without the two threads ever racing on
+    ``sys.stdout`` redirection. The worker is the only producer of responses,
+    which keeps stdout ordered by request. Requests (including ping) queue
+    behind a running tool call; cancellation is the one message handled
+    immediately.
+    """
     server = McpServer(descriptor, root)
     source = stdin or sys.stdin
     sink = stdout or sys.stdout
+
+    events: queue.Queue = queue.Queue()
+    work: queue.Queue = queue.Queue()
+    cancel = threading.Event()
+    stopping = threading.Event()
+    state_lock = threading.Lock()
+    active: dict[str, Any] = {"id": None, "method": None}
+    pending: list = []
+    cancelled: list = []
+
+    def reader() -> None:
+        try:
+            for line in source:
+                events.put(("line", line))
+        except (BrokenPipeError, OSError):
+            pass
+        finally:
+            events.put(("eof", None))
+
+    def worker() -> None:
+        try:
+            while True:
+                item = work.get()
+                if item is None:
+                    break
+                kind, request_id, message = item
+                method = message.get("method")
+                if kind == "notification":
+                    try:
+                        with redirect_stdout(sys.stderr):
+                            response = server.handle(message)
+                    except Exception:  # noqa: BLE001 - notifications never answer
+                        continue
+                    # A malformed "notification" (e.g. {}) still deserves the
+                    # JSON-RPC error response with a null id; real notifications
+                    # return None.
+                    if response is not None:
+                        events.put(("response", response))
+                    continue
+                with state_lock:
+                    active.update(id=request_id, method=method)
+                    cancel.clear()
+                    while request_id in pending:
+                        pending.remove(request_id)
+                    skip = stopping.is_set() or request_id in cancelled
+                    while request_id in cancelled:
+                        cancelled.remove(request_id)
+                if skip:
+                    with state_lock:
+                        active.update(id=None, method=None)
+                    continue
+                token = None if method == "initialize" else cancel
+                try:
+                    with redirect_stdout(sys.stderr):
+                        response = server.handle(message, cancel=token)
+                except Exception as e:  # noqa: BLE001 - never crash the stdio loop
+                    response = _error_response(request_id, -32603, f"Internal error: {e}")
+                with state_lock:
+                    active.update(id=None, method=None)
+                    was_cancelled = request_id in cancelled or (
+                        token is not None and cancel.is_set())
+                    while request_id in cancelled:
+                        cancelled.remove(request_id)
+                if response is not None and not was_cancelled:
+                    events.put(("response", response))
+        finally:
+            events.put(("stopped", None))
+
+    reader_thread = threading.Thread(target=reader, name="mcp-stdin", daemon=True)
+    worker_thread = threading.Thread(target=worker, name="mcp-worker", daemon=True)
+    reader_thread.start()
+    worker_thread.start()
+
+    broken = False
     try:
-        for line in source:
-            # Anything a tool prints must not land in the JSON-RPC stream.
-            with redirect_stdout(sys.stderr):
-                response = server.handle_line(line)
-            if response is None:
-                continue
-            sink.write(json.dumps(response, separators=(",", ":")) + "\n")
-            sink.flush()
+        while True:
+            kind, value = events.get()
+            if kind == "line":
+                message, error = _decode_line(value)
+                if error is not None:
+                    _write_response(sink, error)
+                elif message is not None:
+                    _route_message(message, work, active, pending, cancelled,
+                                   cancel, state_lock)
+            elif kind == "response":
+                _write_response(sink, value)
+            elif kind == "eof":
+                work.put(None)
+            elif kind == "stopped":
+                break
+    except BrokenPipeError:
+        broken = True
+        if sink is sys.stdout:
+            _silence_stdout()
     except KeyboardInterrupt:
-        pass
+        broken = True
+    finally:
+        stopping.set()
+        with state_lock:
+            cancel.set()
+        work.put(None)
+        worker_thread.join(timeout=5 if broken else 10)
+
+
+def _route_message(message: dict, work: queue.Queue, active: dict, pending: list,
+                   cancelled: list, cancel: threading.Event,
+                   state_lock: threading.Lock) -> None:
+    """Queue a decoded message, or record a cancellation for the worker."""
+    method = message.get("method")
+    if method == "notifications/cancelled":
+        params = message.get("params")
+        request_id = params.get("requestId") if isinstance(params, dict) else None
+        with state_lock:
+            if active["id"] == request_id and active["method"] != "initialize":
+                cancel.set()
+            elif request_id in pending:
+                cancelled.append(request_id)
+        return
+    request_id = message.get("id")
+    if "id" not in message:
+        work.put(("notification", None, message))
+        return
+    with state_lock:
+        pending.append(request_id)
+    work.put(("request", request_id, message))
 
 
 def main(argv: list[str] | None = None) -> int:
