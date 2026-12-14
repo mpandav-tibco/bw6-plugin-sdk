@@ -7,7 +7,7 @@ What the prototype supports today, and where validation stops. The target is a d
 | Area | Support |
 |---|---|
 | BW6 | 6.x, version auto-detected from the TIBCO/BW home; validated on BW 6.12 |
-| OS | macOS aarch64 validated; Linux unit tests run in CI; Windows path/JRE handling exists but is not validated |
+| OS | macOS aarch64 validated; Windows 11 validated for `validate`/`plan`/`generate`/`build`/`install`/`repair`/`uninstall`/`dev` (rebuild and reinstall only) against BW 6.12 hotfix 4; the headless engine is not yet working there, see Limitations; Linux unit tests run in CI |
 | Activity kinds | `sync`, `async`, `starter` (event source) |
 | Schema modes | `inline` and `dynamic` (Input/Output Editor tabs) |
 | Activities per palette | multiple; each generated as its own bundle set and merged |
@@ -35,9 +35,17 @@ These are the current limits; open work is in the [SDK roadmap](SDK.md#roadmap).
   stores the selected QName in the activity model; the generated runtime does
   not consume it, so activity logic must honour a custom element itself.
 - **Platform validation.** Verified on macOS aarch64 with BW6 6.12 / Business
-  Studio 4.0. Linux runs unit tests in CI; Windows path/JRE handling exists but
-  is unvalidated. Real BW Studio install E2E validation is environment-dependent
+  Studio 4.0 and, for the build/install pipeline, on Windows 11 with BW 6.12
+  hotfix 4. Linux runs unit tests in CI. Real BW Studio install E2E validation is environment-dependent
   (on-prem/gated).
+- **Headless engine on Windows.** The engine now starts and stays up, and the
+  palette runtime bundles are added to its configuration, but without a Studio
+  launch configuration (`--studio-launch`) the application does not finish
+  deploying: the REST/SOAP binding and governance bundles stay unresolved
+  (`com.tibco.amf.sca.model.componenttype` 1.901.1001 is exported by
+  `com.tibco.amf.sca.model.eclipse`, which the default bundle set omits). Use
+  `--studio-launch` or Studio's *Run As > BW Application* on Windows until the
+  default bundle set is completed.
 - **Engine runs need BW.** End-to-end engine runs require a local BW
   installation, so CI without BW only covers unit-level engine tests and the
   BW6 E2E workflow is gated on a self-hosted runner. `palettekit test` prints

@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -92,6 +93,50 @@ def _cache_root() -> Path:
     return Path(os.environ.get("PALETTEKIT_CACHE_DIR", Path.home() / ".cache" / "palettekit"))
 
 
+# Bump when the ordering/selection logic changes so stale caches are ignored.
+_CLASSPATH_SCHEME = 2
+
+_JAR_NAME = re.compile(r"^(?P<name>.+?)_(?P<ver>\d+(?:\.\d+)*)(?:[.\-_].*)?\.jar$")
+
+
+def _jar_identity(path: Path) -> tuple[str, tuple[int, ...]]:
+    """Return ``(bundle name, numeric version)`` parsed from a jar file name."""
+    m = _JAR_NAME.match(path.name)
+    if not m:
+        return path.name, ()
+    return m.group("name"), tuple(int(x) for x in m.group("ver").split("."))
+
+
+def _ordered_jars(root: Path) -> list[Path]:
+    """Jars under ``root`` grouped by bundle, highest version first.
+
+    A BW installation keeps several versions of one bundle side by side (base
+    plus hotfixes). javac takes the first class it finds, so the newest version
+    must come first or patched APIs (e.g. ``SharedResourceContext``) are hidden.
+    A plain lexicographic sort gets this wrong (``.005`` < ``.028`` but also
+    ``6.9`` > ``6.10``).
+    """
+    jars = list(root.rglob("*.jar"))
+    by_name: dict[str, list[tuple[tuple[int, ...], Path]]] = {}
+    for jar in jars:
+        name, version = _jar_identity(jar)
+        by_name.setdefault(name, []).append((version, jar))
+    ordered: list[Path] = []
+    for name in sorted(by_name):
+        # version descending; the path breaks ties deterministically
+        for _, jar in sorted(by_name[name], key=lambda t: (t[0], str(t[1])), reverse=True):
+            ordered.append(jar)
+    return ordered
+
+
+_SWT_PLATFORMS = {
+    "win32": ("org.eclipse.swt.win32.win32.x86_64_*.jar",),
+    "linux": ("org.eclipse.swt.gtk.linux.x86_64_*.jar",),
+    "darwin": ("org.eclipse.swt.cocoa.macosx.aarch64_*.jar",
+               "org.eclipse.swt.cocoa.macosx.x86_64_*.jar"),
+}
+
+
 def _classpath_stamp(bw_home: Path) -> tuple:
     paths = _bw_paths(bw_home)
     roots = [
@@ -101,7 +146,8 @@ def _classpath_stamp(bw_home: Path) -> tuple:
         paths["bw"] / "system" / "hotfix" / "shared",
         bw_home / "p2repos",
     ]
-    return tuple((str(r), r.stat().st_mtime_ns if r.exists() else 0) for r in roots)
+    return (_CLASSPATH_SCHEME,) + tuple(
+        (str(r), r.stat().st_mtime_ns if r.exists() else 0) for r in roots)
 
 
 def _classpath(bw_home: Path) -> list[str]:
@@ -118,7 +164,7 @@ def _classpath(bw_home: Path) -> list[str]:
 
     def add_jars(root: Path) -> None:
         if root.exists():
-            entries.extend(str(p) for p in sorted(root.rglob("*.jar")))
+            entries.extend(str(p) for p in _ordered_jars(root))
 
     # hotfix must come before base so patched APIs win (e.g. SharedResourceContext)
     add_jars(paths["bw"] / "system" / "hotfix" / "shared")
@@ -126,10 +172,18 @@ def _classpath(bw_home: Path) -> list[str]:
     add_jars(paths["bw"] / "p2repos" / "plugins")
     add_jars(paths["touchpoint"] / "plugins")
 
-    # SWT platform fragment (API only, any platform jar works for compilation)
-    for jar in (bw_home / "p2repos").rglob("org.eclipse.swt.cocoa.macosx.aarch64_*.jar"):
-        entries.append(str(jar))
-        break
+    # SWT platform fragment (API only). Prefer the newest fragment for this
+    # host; other platforms' fragments under p2repos are also on the classpath
+    # via add_jars above, which is harmless for compilation.
+    swt_patterns = _SWT_PLATFORMS.get(
+        "win32" if sys.platform.startswith("win") else
+        "linux" if sys.platform.startswith("linux") else "darwin", ())
+    for pattern in swt_patterns:
+        found = sorted((bw_home / "p2repos").rglob(pattern),
+                       key=lambda p: (_jar_identity(p)[1], str(p)), reverse=True)
+        if found:
+            entries.append(str(found[0]))
+            break
 
     # JAXB for the runtime bundle
     for pattern in ("javax.xml.bind_*.jar", "jakarta.xml.bind_*.jar"):

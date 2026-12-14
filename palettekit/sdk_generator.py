@@ -13,6 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from .descriptor import Activity, Descriptor
+from . import fsutil
 from .generator import render
 from .render_model import build_render_model
 
@@ -56,7 +57,7 @@ def _relocate_java(project: Path) -> None:
             target = src_root.joinpath(*m.group(1).split(".")) / java.name
             if java != target:
                 target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(java), str(target))
+                fsutil.move(java, target)
         for directory in sorted((p for p in src_root.rglob("*") if p.is_dir()), reverse=True):
             if not any(directory.iterdir()):
                 directory.rmdir()
@@ -73,7 +74,7 @@ def _postprocess(staging: Path, descriptor: Descriptor, activity: Activity, firs
     for project in sorted(p for p in staging.iterdir() if p.is_dir()):
         new_name = _replace_ids(project.name, descriptor, activity)
         if new_name != project.name:
-            project.rename(staging / new_name)
+            fsutil.rename(project, staging / new_name)
 
     model_projects = [p for p in staging.iterdir() if p.is_dir() and ".model." in p.name]
 
@@ -118,10 +119,10 @@ def _postprocess(staging: Path, descriptor: Descriptor, activity: Activity, firs
 def generate(descriptor: Descriptor, out_dir: Path, staging_root: Path) -> Path:
     """Render and merge all activities of a palette."""
     if out_dir.exists():
-        shutil.rmtree(out_dir)
+        fsutil.rmtree(out_dir)
     out_dir.mkdir(parents=True)
     if staging_root.exists():
-        shutil.rmtree(staging_root)
+        fsutil.rmtree(staging_root)
     staging_root.mkdir(parents=True)
 
     for i, activity in enumerate(descriptor.activities):

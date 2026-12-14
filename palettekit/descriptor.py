@@ -17,6 +17,19 @@ FIELD_TYPES = {
     "object", "array", "file",
 }
 
+# Reserved words that cannot be Java identifiers. Descriptor names become Java
+# classes, packages and EMF features, so these would only fail later in javac.
+JAVA_RESERVED = frozenset("""
+abstract assert boolean break byte case catch char class const continue default
+do double else enum extends final finally float for goto if implements import
+instanceof int interface long native new package private protected public
+return short static strictfp super switch synchronized this throw throws
+transient try void volatile while true false null _
+""".split())
+
+# OSGi-style version: major[.minor[.micro[.qualifier]]]
+_VERSION = re.compile(r"^\d+(\.\d+(\.\d+(\.[A-Za-z0-9_\-]+)?)?)?$")
+
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _SEGMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$")
 
@@ -140,15 +153,33 @@ class Descriptor:
         return self.activities[0]
 
 
-def _require_identifier(value: str, label: str) -> str:
+def _require_identifier(value: str, label: str, *, lowercased: bool = False,
+                        allow_reserved: bool = False) -> str:
+    """Validate a descriptor name.
+
+    ``lowercased`` marks names the generators lower-case into Java package or
+    bundle segments (palette, activity and shared-resource names), so
+    ``Default`` is rejected just like ``default``. ``allow_reserved`` is for
+    names that only become XSD elements (activity input/output/fault fields):
+    verified against BW 6.12 that ``default``/``package``/``class``/``int``/
+    ``new`` compile there. Property and shared-resource field names become
+    Java fields and getters, where reserved words break javac (and ``class``
+    collides with ``Object.getClass()``).
+    """
     if not isinstance(value, str) or not _IDENTIFIER.match(value):
         raise ValueError(f"{label} must be a valid identifier (letters/digits/underscore, no leading digit): {value!r}")
+    if not allow_reserved and (value in JAVA_RESERVED
+                               or (lowercased and value.lower() in JAVA_RESERVED)):
+        raise ValueError(f"{label} {value!r} is a reserved Java word; choose another name")
     return value
 
 
 def _require_segment(value: str, label: str) -> str:
     if not isinstance(value, str) or not _SEGMENT.match(value):
         raise ValueError(f"{label} must be a dot-separated identifier: {value!r}")
+    for part in value.split("."):
+        if part in JAVA_RESERVED:
+            raise ValueError(f"{label} segment {part!r} is a reserved Java word: {value!r}")
     return value
 
 
@@ -176,11 +207,11 @@ def _parse_visible_when(item: dict, owner: str) -> VisibilityRule | None:
     return _parse_rule(raw, owner)
 
 
-def _parse_fields(raw: list | None) -> list[Field]:
+def _parse_fields(raw: list | None, *, xsd_only: bool = False) -> list[Field]:
     out: list[Field] = []
     seen: set[str] = set()
     for item in raw or []:
-        name = _require_identifier(item.get("name"), "field name")
+        name = _require_identifier(item.get("name"), "field name", allow_reserved=xsd_only)
         if name in seen:
             raise ValueError(f"duplicate field name '{name}'")
         seen.add(name)
@@ -191,12 +222,13 @@ def _parse_fields(raw: list | None) -> list[Field]:
             raise ValueError(f"field {name}: enum is only supported for string fields")
         item_name = item.get("itemName")
         if item_name is not None:
-            item_name = _require_identifier(item_name, f"field {name} itemName")
+            item_name = _require_identifier(item_name, f"field {name} itemName",
+                                            allow_reserved=xsd_only)
         item_type = item.get("itemType", "string")
         if item_type not in FIELD_TYPES or item_type in {"object", "array"}:
             if item.get("itemType") is not None:
                 raise ValueError(f"field {name}: unsupported itemType '{item_type}'")
-        nested = _parse_fields(item.get("fields"))
+        nested = _parse_fields(item.get("fields"), xsd_only=xsd_only)
         if ftype == "object" and not nested:
             pass  # allow empty object; generator/schema will emit empty sequence
         if ftype == "array" and nested and item.get("itemType"):
@@ -285,7 +317,7 @@ def _parse_properties(raw: dict | list | None) -> list[Property]:
 
 
 def _parse_activity(raw: dict) -> Activity:
-    name = _require_identifier(raw.get("name"), "activity name")
+    name = _require_identifier(raw.get("name"), "activity name", lowercased=True)
     kind = raw.get("kind", "sync")
     schema = raw.get("schema", "inline")
     if kind not in ACTIVITY_KINDS:
@@ -303,9 +335,9 @@ def _parse_activity(raw: dict) -> Activity:
         resource=resource,
         runtime_template=raw.get("runtimeTemplate"),
         properties=_parse_properties(raw.get("properties") or raw.get("property")),
-        input=_parse_fields(raw.get("input")),
-        output=_parse_fields(raw.get("output")),
-        fault=_parse_fields(raw.get("fault")),
+        input=_parse_fields(raw.get("input"), xsd_only=True),
+        output=_parse_fields(raw.get("output"), xsd_only=True),
+        fault=_parse_fields(raw.get("fault"), xsd_only=True),
     )
 
 
@@ -350,7 +382,7 @@ def _parse_shared_resources(raw: list | None, base_dir: Path | None = None) -> l
     out = []
     seen: set[str] = set()
     for item in _resolve_items(raw, base_dir or Path('.'), "sharedResource"):
-        name = _require_identifier(item.get("name"), "shared resource name")
+        name = _require_identifier(item.get("name"), "shared resource name", lowercased=True)
         if name in seen:
             raise ValueError(f"duplicate shared resource name '{name}'")
         seen.add(name)
@@ -406,14 +438,18 @@ def load(path: str | Path) -> Descriptor:
                     f"{path}: activity {a.name}.property '{prop.name}': resource '{prop.resource}' is not declared under sharedResources"
                 )
 
-    name = _require_identifier(p.get("name"), "palette.name")
+    name = _require_identifier(p.get("name"), "palette.name", lowercased=True)
     package = _require_segment(p.get("package"), "palette.package")
     namespace = str(p.get("namespace", f"http://ns.example.com/bw/palette/{name.lower()}"))
     if not namespace.strip():
         raise ValueError("palette.namespace must not be empty")
-    version = str(p.get("version", "1.0.0"))
-    if not version.strip():
+    version = str(p.get("version", "1.0.0")).strip()
+    if not version:
         raise ValueError("palette.version must not be empty")
+    if not _VERSION.match(version):
+        raise ValueError(
+            f"palette.version {version!r} is not a valid version "
+            "(expected major.minor.micro, e.g. 1.0.0)")
 
     palette = Palette(
         name=name,

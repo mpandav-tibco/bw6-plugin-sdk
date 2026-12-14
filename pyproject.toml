@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Descriptor-driven TIBCO BusinessWorks 6 extension SDK prototype"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["PyYAML>=6"]
+dependencies = ["PyYAML>=6", "jsonschema>=4"]
 
 [project.scripts]
 palettekit = "palettekit.cli:main"

@@ -52,9 +52,30 @@ def _build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _spawn_engine(argv: list[str], keep: bool = False) -> subprocess.Popen:
+    """Start the engine process.
+
+    The launcher runs Equinox with ``-console`` (gosh). gosh reads stdin and
+    stops its shell on EOF, which ends the engine when this process has no
+    interactive stdin (CI, IDE terminals, ``subprocess``). Hand it an open
+    pipe that is never written to so the shell blocks instead of exiting.
+
+    With ``--keep`` the engine must outlive this process, and a pipe closes
+    when we exit; on an interactive terminal inherit its stdin instead.
+    """
+    stdin = None if keep and sys.stdin is not None and sys.stdin.isatty() else subprocess.PIPE
+    return subprocess.Popen(argv, stdin=stdin, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, bufsize=1)
+
+
 def _stop_process(proc: subprocess.Popen) -> None:
     if proc.poll() is not None:
         return
+    if proc.stdin is not None:
+        try:
+            proc.stdin.close()
+        except OSError:
+            pass
     proc.terminate()
     try:
         proc.wait(timeout=10)
@@ -177,8 +198,7 @@ def main(argv: list[str] | None = None) -> int:
     eprint(f"[palettekit] java: {meta.get('java')}")
     eprint(f"[palettekit] launcher: {meta.get('launcher')}")
     eprint(f"[palettekit] engine log: {config_dir / 'engine.log'}")
-    proc = subprocess.Popen(argv_cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, bufsize=1)
+    proc = _spawn_engine(argv_cmd, keep=bool(args.keep))
     app_names = [Path(m).name for m in module_dirs]
     interrupted = False
     try:
