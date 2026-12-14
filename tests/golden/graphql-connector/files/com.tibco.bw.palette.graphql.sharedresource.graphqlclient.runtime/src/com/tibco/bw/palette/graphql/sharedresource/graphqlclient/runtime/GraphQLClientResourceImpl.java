@@ -28,6 +28,7 @@ public class GraphQLClientResourceImpl implements GraphQLClientResource {
     private final String authType;
     private final String username;
     private final String password;
+    private final String identity;
     private final String bearerToken;
     private final String apiKeyHeaderName;
     private final String apiKeyValue;
@@ -56,6 +57,21 @@ public class GraphQLClientResourceImpl implements GraphQLClientResource {
         return sslClientReference;
     }
 
+    private volatile ResourceReference identityReference;
+
+    public void bindIdentityReference(ResourceReference reference) {
+        this.identityReference = reference;
+    }
+
+    public void unbindIdentityReference() {
+        this.identityReference = null;
+    }
+
+    @Override
+    public ResourceReference getIdentityReference() {
+        return identityReference;
+    }
+
     public GraphQLClientResourceImpl(SharedResourceContext context) {
         Map<String, ?> config = context.getSharedResourceConfiguration();
         this.host = string(config, "host", "localhost");
@@ -78,6 +94,7 @@ public class GraphQLClientResourceImpl implements GraphQLClientResource {
         this.authType = string(config, "authType", "NONE");
         this.username = string(config, "username", "");
         this.password = context.getDecryptedPasswordValue(string(config, "password", ""));
+        this.identity = referenceName(config, "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/identity/subject}SubjectConfiguration", "identity");
         this.bearerToken = context.getDecryptedPasswordValue(string(config, "bearerToken", ""));
         this.apiKeyHeaderName = string(config, "apiKeyHeaderName", "X-API-Key");
         this.apiKeyValue = context.getDecryptedPasswordValue(string(config, "apiKeyValue", ""));
@@ -252,6 +269,11 @@ public class GraphQLClientResourceImpl implements GraphQLClientResource {
     }
 
     @Override
+    public String getIdentity() {
+        return identity;
+    }
+
+    @Override
     public String getBearerToken() {
         return bearerToken;
     }
@@ -318,6 +340,6 @@ public class GraphQLClientResourceImpl implements GraphQLClientResource {
 
     @Override
     public String toString() {
-        return "GraphQLClient [" + "host=" + host + ", " + "port=" + port + ", " + "basePath=" + basePath + ", " + "endpointPath=" + endpointPath + ", " + "connectionTimeoutMs=" + connectionTimeoutMs + ", " + "requestTimeoutMs=" + requestTimeoutMs + ", " + "followRedirects=" + followRedirects + ", " + "useWebSocket=" + useWebSocket + ", " + "wsPath=" + wsPath + ", " + "operations=" + operations + ", " + "useTls=" + useTls + ", " + "sslClient=" + sslClient + ", " + "validateServerCertificate=" + validateServerCertificate + ", " + "trustStorePath=" + trustStorePath + ", " + "keyStorePath=" + keyStorePath + ", " + "authType=" + authType + ", " + "username=" + username + ", " + "apiKeyHeaderName=" + apiKeyHeaderName + ", " + "oauthTokenUrl=" + oauthTokenUrl + ", " + "oauthClientId=" + oauthClientId + ", " + "oauthScope=" + oauthScope + ", " + "defaultHeadersJson=" + defaultHeadersJson + ", " + "maxRetries=" + maxRetries + ", " + "retryBackoffMs=" + retryBackoffMs + ", " + "proxyHost=" + proxyHost + ", " + "proxyPort=" + proxyPort + "]";
+        return "GraphQLClient [" + "host=" + host + ", " + "port=" + port + ", " + "basePath=" + basePath + ", " + "endpointPath=" + endpointPath + ", " + "connectionTimeoutMs=" + connectionTimeoutMs + ", " + "requestTimeoutMs=" + requestTimeoutMs + ", " + "followRedirects=" + followRedirects + ", " + "useWebSocket=" + useWebSocket + ", " + "wsPath=" + wsPath + ", " + "operations=" + operations + ", " + "useTls=" + useTls + ", " + "sslClient=" + sslClient + ", " + "validateServerCertificate=" + validateServerCertificate + ", " + "trustStorePath=" + trustStorePath + ", " + "keyStorePath=" + keyStorePath + ", " + "authType=" + authType + ", " + "username=" + username + ", " + "identity=" + identity + ", " + "apiKeyHeaderName=" + apiKeyHeaderName + ", " + "oauthTokenUrl=" + oauthTokenUrl + ", " + "oauthClientId=" + oauthClientId + ", " + "oauthScope=" + oauthScope + ", " + "defaultHeadersJson=" + defaultHeadersJson + ", " + "maxRetries=" + maxRetries + ", " + "retryBackoffMs=" + retryBackoffMs + ", " + "proxyHost=" + proxyHost + ", " + "proxyPort=" + proxyPort + "]";
     }
 }

@@ -46,6 +46,16 @@ sharedResources:
       - { name: authType, type: string, label: Authentication Type, default: "NONE", enum: [NONE, BASIC, BEARER_TOKEN, API_KEY, OAUTH2_CLIENT_CREDENTIALS], section: "Authentication", tooltip: "How requests authenticate" }
       - { name: username, type: string, label: Username, default: "", optional: true, section: "Authentication", tooltip: "User name for BASIC authentication", visibleWhen: { field: authType, equals: BASIC } }
       - { name: password, type: password, label: Password, default: "", optional: true, section: "Authentication", tooltip: "Password for BASIC authentication", visibleWhen: { field: authType, equals: BASIC } }
+      - name: identity
+        type: string
+        label: Identity Provider
+        optional: true
+        section: "Authentication"
+        tooltip: "A BW Identity Provider shared resource. When selected, its user name and password replace the fields above for BASIC authentication."
+        resourceType: "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/identity/subject}SubjectConfiguration"
+        resourceFileExtension: sipResource
+        resourceViewer: identity
+        visibleWhen: { field: authType, equals: BASIC }
       - { name: bearerToken, type: password, label: Bearer Token, default: "", optional: true, section: "Authentication", tooltip: "Token sent as Authorization: Bearer", visibleWhen: { field: authType, equals: BEARER_TOKEN } }
       - { name: apiKeyHeaderName, type: string, label: API Key Header Name, default: "X-API-Key", optional: true, section: "Authentication", tooltip: "Header that carries the API key", visibleWhen: { field: authType, equals: API_KEY } }
       - { name: apiKeyValue, type: password, label: API Key Value, default: "", optional: true, section: "Authentication", tooltip: "API key value", visibleWhen: { field: authType, equals: API_KEY } }

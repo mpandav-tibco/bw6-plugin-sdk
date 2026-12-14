@@ -22,7 +22,7 @@ sharedResources:
       - { name: host, type: string, label: Host, default: 0.0.0.0, section: Connection }
       - { name: port, type: int, label: Port, default: "8080", section: Connection }
       - { name: useSsl, type: boolean, label: Use SSL, default: "false", section: SSL/TLS }
-      - { name: sslClient, type: string, label: SSL Client, optional: true, section: SSL/TLS, resourceType: "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/sslclient}SSLClientConfiguration", visibleWhen: { field: useSsl, equals: "true" } }
+      - { name: sslClient, type: string, label: SSL Client, optional: true, section: SSL/TLS, resourceType: "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/sslclient}SSLClientConfiguration", resourceFileExtension: sslClientResource, visibleWhen: { field: useSsl, equals: "true" } }
 
 activities:
   - name: SendMessage

@@ -145,8 +145,8 @@ one). Rules:
 
 ## Not covered
 
-- Activities that still name a `runtimeTemplate` (the `graphql-query` example)
-  keep their runtime class fully generated; connector-specific logic belongs in
-  the connector, as `examples/graphql-connector` does (see [SDK validation](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/SDK-VALIDATION.md)).
+- The SDK ships no connector-specific runtime code. Protocol and product
+  behaviour (GraphQL, REST, Kafka, ...) belongs in the connector's own `logic/`
+  folder, as `examples/graphql-connector` does (see [SDK validation](SDK-VALIDATION.md)).
 - Descriptors that are not loaded from a file (embedded use of the Python API)
   have no `logic/` folder; the stub is rendered into the build only.

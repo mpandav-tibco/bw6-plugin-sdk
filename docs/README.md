@@ -22,7 +22,7 @@ repository.
 | [SDK validation](SDK-VALIDATION.md) | what the GraphQL connector proved about the SDK |
 | [Lessons](LESSONS.md) | BW6 integration gotchas and how the generators handle them |
 | [BW6 native integration](bw6-native-integration.md) | connector design notes for BW-native resources and SSL |
-| [BW shared-resource references plan](BW-SR-REFERENCES-PLAN.md) | hand-off plan for reusing BW resources (SSL Client prototype done; Identity, OAuth, Proxy next) |
+| [BW shared-resource references plan](BW-SR-REFERENCES-PLAN.md) | hand-off plan for reusing BW resources (SSL Client done; Identity, OAuth, Proxy next) |
 | [Install validation](INSTALL-VALIDATION.md) | maintainer failure-injection QA for install/repair |
 | [Demo script](DEMO.md) | presenting PaletteKit |
 

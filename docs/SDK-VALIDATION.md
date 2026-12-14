@@ -13,6 +13,7 @@ The GraphQL connector is a **test fixture for the SDK**, not the product. This d
 | Multi-activity palette generation | GraphQL has 4 activities | done |
 | Shared-resource model/design/runtime generation | GraphQL Client SR | done |
 | Native design controls | binding text/password/spinner/check, resource viewers | done |
+| Identity reference fields (`resourceViewer: identity`) | generator tests, BW 6.12 EMF property-bag check | storage verified, engine binding not run |
 | Conditional visibility, hidden fields, value maps | auth sections, scheme/port, hidden transport fields | done |
 | Key/value table control | Default Headers | done |
 | p2 repository + Studio install | every rebuild/install cycle | done |
@@ -35,9 +36,34 @@ Can the SDK support complete HTTP Client reuse? Partially:
 
 - it can generate a resource-reference field and model attribute for any BW shared-resource QName (already does);
 - it can generate the activity-side resource lookup scaffold;
-- it cannot decide how a connector uses the HTTP client's transport API - that is connector code (`GraphQLSupport` in this fixture).
+- it cannot decide how a connector uses the HTTP client's transport API - that is connector code (the `logic/` folder of the GraphQL example).
 
-So **do not change the SDK to force transport reuse**. If complete reuse is wanted, implement it in the GraphQL runtime template with the existing `HTTPClientTransportDriver` API, test it, and keep the fallback. If that is disproportionate, leave configuration reuse as-is and record it as a connector limitation.
+So **do not change the SDK to force transport reuse**. If complete reuse is wanted, implement it in the connector's `logic/` with the existing `HTTPClientTransportDriver` API, test it, and keep the fallback. If that is disproportionate, leave configuration reuse as-is and record it as a connector limitation.
+
+## Identity references
+
+A shared-resource field with `resourceViewer: identity` is stored by Studio in the
+resource's identity set, not under the field name. Verified on BW 6.12 by loading a
+hand-written `.sipResource` and `.graphqlclientResource` with BW's own EMF model and
+running `EMFToPropertyBagConverter` against them: the runtime configuration map
+contains
+
+```
+.identityReferences = [["{...identity/subject}SubjectConfiguration", "Identity1"]]
+```
+
+`referenceName(...)` in the generated resource reads exactly that list (type QName in
+`pair[0]`, picked resource name in `pair[1]`), so the dependency filter
+`(.name=<picked>)` receives the Identity Provider's name. BW's `SubjectResource`
+exposes `getUserName()` / `getUserPassword()`; the latter decrypts a `#!`-prefixed
+value and returns plain text unchanged. The GraphQL connector's `GraphQLIdentity`
+reads both through `getIdentityReference().getResource()`.
+
+Not verified here: BW binding the `SubjectResource` into a running application (the
+headless engine was not run for this change) and the Studio picker. BW's own HTTP
+Proxy editor uses `userIdResource` for the same viewer while this field uses
+`sipResource` (both hold `SubjectConfiguration`); which extension to offer is still
+open.
 
 ## Lessons folded back into the SDK
 
@@ -51,6 +77,29 @@ These are encoded in the generator, tests and [LESSONS.md](LESSONS.md):
 - one resource type per concept - remove legacy bundles
 - hidden model fields are useful: keep the EMF attribute, drop the UI
 - value maps and key/value tables are generic descriptor features
+
+## Shared-resource reference validation
+
+The BW shared-resource reference fields (`resourceType`, `resourceFileExtension`) and
+their conditional rules are validated when the descriptor loads, so a typo fails
+`palettekit validate`/`plan`/`build` instead of showing up as a runtime warn log.
+
+| Check | Verified by |
+|---|---|
+| `resourceType` is `{namespace}LocalName` with a non-empty namespace and local name | `tests/test_sr_validation.py` |
+| `resourceFileExtension` is required with `resourceType`, rejected without it, and must be a plain file extension | `tests/test_sr_validation.py` |
+| A conditional rule may only reference a visible, readable field in its own section; cross-section, hidden, unknown and unreadable targets are rejected | `tests/test_sr_validation.py` |
+| `optional: true` generates `OPTIONAL_SINGULAR`, the default generates `MANDATORY_SINGULAR` | `tests/test_sharedresource_runtime.py` |
+| Generated resource declares bind/unbind methods and one BW dependency per reference | `tests/test_sharedresource_runtime.py` |
+| Generated resource compiles against the BW jars (gated) | `tests/test_sharedresource_runtime.py` with `BW_HOME` and `javac` |
+
+Still needs a BW 6.13 engine test (not available on the 6.12-only machine):
+
+- the native picker lists only resources of the declared QName/extension and binds the picked one;
+- an optional reference initializes without a pick, while a mandatory one stays unresolved until one is picked and then resolves;
+- the `identity` viewer's `.identityReferences` storage;
+- each BW type's own `getResource()` API (SSL Client is verified end to end; Identity, OAuth Configuration, HTTP Proxy and HTTP Client are not);
+- behavior of the BW-internal shared-resource classes across 6.12 and 6.13.
 
 ## Conclusion
 

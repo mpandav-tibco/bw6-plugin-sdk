@@ -112,12 +112,25 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   dependency on the picked resource and exposes it as
   `get<Field>Reference()` (a `ResourceReference`; `getResource()` is BW's own
   object). Verified end to end on 6.13 for **SSL Client** (through a Keystore
-  Provider): the GraphQL example takes its `SSLContext` from it. The other BW
-  types (Identity, OAuth Configuration, HTTP Proxy, HTTP Client, Thread Pool)
-  use the same mechanism but have not been exercised yet, and the connector must
-  read each type's own object (BW-internal API, not a stable contract). The
-  `identity` viewer's storage (`.identityReferences`) is handled but untested at
-  runtime.
+  Provider): the GraphQL example takes its `SSLContext` from it. **Identity** is
+  wired the same way in the GraphQL example and its storage was verified on
+  BW 6.12: an identity reference lands in the configuration map as
+  `.identityReferences = [[SubjectConfiguration QName, resource name]]` (checked
+  with BW's own EMF model and `EMFToPropertyBagConverter`), and
+  `SubjectResource.getUserPassword()` decrypts Studio's `#!`-obfuscated values.
+  What is still unverified for Identity: BW binding the `SubjectResource` into a
+  running application (no headless engine run on 6.12 macOS for this change),
+  the Studio picker, and whether the field should offer `sipResource` (this
+  example) or `userIdResource` (what BW's own HTTP Proxy editor uses; both hold
+  a `SubjectConfiguration`). The other BW types (OAuth Configuration, HTTP
+  Proxy, HTTP Client, Thread Pool) use the same mechanism but have not been
+  exercised, and the connector must read each type's own object (BW-internal
+  API, not a stable contract). References are mandatory by default (`MANDATORY_SINGULAR`: BW keeps
+  the resource unresolved until one is picked); `optional: true` generates an
+  `OPTIONAL_SINGULAR` dependency instead. `resourceType` requires an explicit
+  `resourceFileExtension`, and malformed QNames/extensions or conditional rules
+  that cross sections fail descriptor validation (see
+  [SDK-VALIDATION.md](SDK-VALIDATION.md)).
 - **Advanced-tab defaults reach the runtime only once edited.** A fresh activity
   keeps defaults of advanced properties in the `AdvancedConfig` string; the typed
   getter (`activityConfig.getX()`) returns `null` until the property is edited in

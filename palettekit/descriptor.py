@@ -38,6 +38,10 @@ _VERSION = re.compile(r"^\d+(\.\d+(\.\d+(\.[A-Za-z0-9_\-]+)?)?)?$")
 
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _SEGMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$")
+# BW shared-resource type QName: {namespace}LocalName
+_QNAME = re.compile(r"^\{(?P<namespace>[^{}\s]+)\}(?P<local>[^{}\s]+)$")
+# Native BW resource file extension, e.g. sslClientResource or userIdResource.
+_RESOURCE_FILE_EXTENSION = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
 
 @dataclass
@@ -205,6 +209,45 @@ def _require_segment(value: str, label: str) -> str:
     return value
 
 
+def _require_qname(value: str, label: str) -> str:
+    """Validate a BW shared-resource type QName: ``{namespace}LocalName``."""
+    if not isinstance(value, str) or not _QNAME.match(value):
+        raise ValueError(
+            f"{label} must be a QName of the form '{{namespace}}LocalName' with a non-empty "
+            f"namespace and local name: {value!r}")
+    return value
+
+
+def _validate_resource_reference(label: str, resource_type: str | None,
+                                 extension: str | None,
+                                 *, extension_supported: bool = True) -> None:
+    """Validate a BW shared-resource reference and its picker file extension.
+
+    ``resourceType`` is the QName of the referenced BW resource type. The
+    extension is what the native picker filters on, so it has to be declared
+    explicitly instead of guessed from the QName's local name.
+    """
+    extension = (extension or "").strip()
+    if not resource_type:
+        if extension_supported and extension:
+            raise ValueError(
+                f"{label}: resourceFileExtension {extension!r} is set without resourceType; "
+                "it only applies to a BW shared-resource reference")
+        return
+    _require_qname(str(resource_type), f"{label} resourceType")
+    if not extension_supported:
+        return
+    if not extension:
+        raise ValueError(
+            f"{label}: resourceType {resource_type!r} requires resourceFileExtension "
+            "(the native file extension of the referenced BW shared resource, "
+            "e.g. sslClientResource)")
+    if not _RESOURCE_FILE_EXTENSION.match(extension):
+        raise ValueError(
+            f"{label}: resourceFileExtension {extension!r} is not a valid file extension "
+            "(letters, digits, '_', '-', '.'; no path separators or whitespace)")
+
+
 def _parse_rule(raw, owner: str) -> VisibilityRule | None:
     if raw is None:
         return None
@@ -229,11 +272,12 @@ def _parse_visible_when(item: dict, owner: str) -> VisibilityRule | None:
     return _parse_rule(raw, owner)
 
 
-def _parse_fields(raw: list | None, *, xsd_only: bool = False) -> list[Field]:
+def _parse_fields(raw: list | None, *, xsd_only: bool = False, owner: str = "") -> list[Field]:
     out: list[Field] = []
     seen: set[str] = set()
     for item in raw or []:
         name = _require_identifier(item.get("name"), "field name", allow_reserved=xsd_only)
+        label = f"{owner}: field {name}" if owner else f"field {name}"
         if name in seen:
             raise ValueError(f"duplicate field name '{name}'")
         if xsd_only:
@@ -257,11 +301,15 @@ def _parse_fields(raw: list | None, *, xsd_only: bool = False) -> list[Field]:
         if item_type not in FIELD_TYPES or item_type in {"object", "array"}:
             if item.get("itemType") is not None:
                 raise ValueError(f"field {name}: unsupported itemType '{item_type}'")
-        nested = _parse_fields(item.get("fields"), xsd_only=xsd_only)
+        nested = _parse_fields(item.get("fields"), xsd_only=xsd_only, owner=owner)
         if ftype == "object" and not nested:
             pass  # allow empty object; generator/schema will emit empty sequence
         if ftype == "array" and nested and item.get("itemType"):
             raise ValueError(f"field {name}: array with nested fields cannot also set itemType")
+        resource_type = (str(item.get("resourceType") or item.get("resource_type") or item.get("qname"))
+                         if (item.get("resourceType") or item.get("resource_type") or item.get("qname")) else None)
+        resource_extension = str(item.get("resourceFileExtension") or "").strip()
+        _validate_resource_reference(label, resource_type, resource_extension)
         out.append(
             Field(
                 name=name,
@@ -277,16 +325,15 @@ def _parse_fields(raw: list | None, *, xsd_only: bool = False) -> list[Field]:
                 tooltip=str(item.get("tooltip", "")),
                 section=str(item.get("section", "General")),
                 control=(str(item.get("control")).lower().strip() if item.get("control") else None),
-                resource_type=(str(item.get("resourceType") or item.get("resource_type") or item.get("qname"))
-                               if (item.get("resourceType") or item.get("resource_type") or item.get("qname")) else None),
-                resource_file_extension=str(item.get("resourceFileExtension", "")),
+                resource_type=resource_type,
+                resource_file_extension=resource_extension,
                 resource_viewer=str(item.get("resourceViewer", "resource")),
                 value_map=(dict(item.get("valueMap")) if isinstance(item.get("valueMap"), dict) else None),
                 hidden=bool(item.get("hidden", False)),
                 placeholder=str(item.get("placeholder", "")),
-                visible_when=_parse_visible_when(item, f"field {name}"),
-                enabled_when=_parse_rule(item.get("enabledWhen") or item.get("enabled_when"), f"field {name} enabledWhen"),
-                required_when=_parse_rule(item.get("requiredWhen") or item.get("required_when"), f"field {name} requiredWhen"),
+                visible_when=_parse_visible_when(item, label),
+                enabled_when=_parse_rule(item.get("enabledWhen") or item.get("enabled_when"), f"{label} enabledWhen"),
+                required_when=_parse_rule(item.get("requiredWhen") or item.get("required_when"), f"{label} requiredWhen"),
                 validation=(dict(item.get("validation")) if isinstance(item.get("validation"), dict) else None),
                 read_only=bool(item.get("readOnly", False)),
                 priority=(int(item.get("priority", 0) or 0)),
@@ -365,6 +412,8 @@ def _parse_properties(raw: dict | list | None) -> list[Property]:
             raise ValueError(f"property {name}: use enum or valuesFrom, not both")
         if values_from and control not in (None, "combo"):
             raise ValueError(f"property {name}: valuesFrom is only supported for combo controls")
+        _validate_resource_reference(f"property {name}", str(resource_type) if resource_type else None,
+                                     "", extension_supported=False)
         out.append(
             Property(
                 name=name,
@@ -384,6 +433,30 @@ def _parse_properties(raw: dict | list | None) -> list[Property]:
             )
         )
     return out
+
+
+# Built-in runtime variants. Anything else must be a template directory.
+RUNTIME_VARIANTS = ("sync", "async", "starter")
+_VARIANT_DIR = Path(__file__).resolve().parent / "templates" / "variants"
+
+
+def _validate_runtime_template(activity: str, value) -> str | None:
+    """Reject a ``runtimeTemplate`` that selects nothing.
+
+    The generator treats an unknown value as a template directory; with no such
+    directory it emits no runtime class and still reports success.
+    """
+    if value is None:
+        return None
+    text = str(value).strip()
+    if text in RUNTIME_VARIANTS:
+        return text
+    path = Path(text)
+    if text and (path.is_dir() or (not path.is_absolute() and (_VARIANT_DIR / path).is_dir())):
+        return text
+    raise ValueError(
+        f"activity {activity}: runtimeTemplate {text!r} is neither a built-in variant "
+        f"({', '.join(RUNTIME_VARIANTS)}) nor an existing template directory")
 
 
 def _parse_activity(raw: dict) -> Activity:
@@ -413,11 +486,11 @@ def _parse_activity(raw: dict) -> Activity:
         kind=kind,
         schema=schema,
         resource=resource,
-        runtime_template=raw.get("runtimeTemplate"),
+        runtime_template=_validate_runtime_template(name, raw.get("runtimeTemplate")),
         properties=properties,
-        input=_parse_fields(raw.get("input"), xsd_only=True),
-        output=_parse_fields(raw.get("output"), xsd_only=True),
-        fault=_parse_fields(raw.get("fault"), xsd_only=True),
+        input=_parse_fields(raw.get("input"), xsd_only=True, owner=f"activity {name}"),
+        output=_parse_fields(raw.get("output"), xsd_only=True, owner=f"activity {name}"),
+        fault=_parse_fields(raw.get("fault"), xsd_only=True, owner=f"activity {name}"),
     )
 
 
@@ -458,6 +531,67 @@ def _resolve_items(raw: list | None, base_dir: Path, label: str) -> list[dict]:
     return out
 
 
+def _validate_shared_resource_rules(resource: SharedResource) -> None:
+    """Reject conditional rules the design generator would silently ignore.
+
+    Rules are generated per form section, for top-level fields that are
+    actually rendered. A rule pointing at a field in another section (or at a
+    hidden/unknown field) never reaches the generated Java.
+    """
+    rendered: dict[str, Field] = {}
+    top_level: dict[str, Field] = {}
+    for f in resource.fields:
+        top_level[f.name] = f
+        if getattr(f, "hidden", False):
+            continue
+        if f.type == "array" and f.fields:
+            continue  # rendered as a table, not as a form field
+        rendered[f.name] = f
+
+    def section(f: Field) -> str:
+        return str(getattr(f, "section", "General") or "General")
+
+    def check(f: Field, path: str) -> None:
+        for label, attr in (("visibleWhen", "visible_when"),
+                            ("enabledWhen", "enabled_when"),
+                            ("requiredWhen", "required_when")):
+            rule = getattr(f, attr, None)
+            if not rule:
+                continue
+            if rendered.get(f.name) is not f:
+                raise ValueError(
+                    f"shared resource {resource.name}: field '{path}' declares {label} but is "
+                    "not rendered (hidden, nested or an array-of-objects table); conditional "
+                    "rules only apply to visible top-level fields")
+            target = rendered.get(rule.field)
+            if target is None:
+                hidden = top_level.get(rule.field)
+                if hidden is not None and getattr(hidden, "hidden", False):
+                    raise ValueError(
+                        f"shared resource {resource.name}: field '{path}' {label} references "
+                        f"field '{rule.field}', which is hidden; hidden fields cannot drive "
+                        "conditional rules")
+                raise ValueError(
+                    f"shared resource {resource.name}: field '{path}' {label} references "
+                    f"unknown field '{rule.field}'")
+            if section(target) != section(f):
+                raise ValueError(
+                    f"shared resource {resource.name}: field '{path}' {label} references "
+                    f"field '{rule.field}' in section '{section(target)}', but '{path}' is in "
+                    f"section '{section(f)}'; conditional rules can only reference a field in "
+                    "the same section")
+            if getattr(target, "resource_type", None) or getattr(target, "control", None) == "keyvalue":
+                raise ValueError(
+                    f"shared resource {resource.name}: field '{path}' {label} references "
+                    f"field '{rule.field}', whose value cannot be read by the generated UI "
+                    "code (BW resource reference or key/value table)")
+        for child in f.fields:
+            check(child, f"{path}.{child.name}")
+
+    for f in resource.fields:
+        check(f, f.name)
+
+
 def _parse_shared_resources(raw: list | None, base_dir: Path | None = None) -> list[SharedResource]:
     out = []
     seen: set[str] = set()
@@ -466,13 +600,13 @@ def _parse_shared_resources(raw: list | None, base_dir: Path | None = None) -> l
         if name in seen:
             raise ValueError(f"duplicate shared resource name '{name}'")
         seen.add(name)
-        out.append(
-            SharedResource(
-                name=name,
-                display_name=str(item.get("displayName", name)),
-                fields=_parse_fields(item.get("fields")),
-            )
+        resource = SharedResource(
+            name=name,
+            display_name=str(item.get("displayName", name)),
+            fields=_parse_fields(item.get("fields"), owner=f"shared resource {name}"),
         )
+        _validate_shared_resource_rules(resource)
+        out.append(resource)
     return out
 
 

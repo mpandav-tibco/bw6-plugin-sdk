@@ -89,7 +89,6 @@ nav:
           - Async Activity: examples/async-activity.md
           - SDK Palette: examples/sdk-palette.md
           - UI Showcase: examples/ui-showcase.md
-          - GraphQL Query: examples/graphql-query.md
           - GraphQL Connector: examples/graphql-connector.md
           - Multi Shared Resource Demo: examples/multi-sr-demo.md
           - API Connection Shared Resource: examples/sharedresource-apiconnection.md

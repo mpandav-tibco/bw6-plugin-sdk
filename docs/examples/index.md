@@ -24,7 +24,6 @@ Start with the small ones and grow: **Starter Only** shows a starter,
 | [Async Activity](async-activity.md) | An asynchronous activity that resumes through the BW async callback | Intermediate |
 | [SDK Palette](sdk-palette.md) | Every activity shape - starter, sync, async, inline and dynamic schemas - plus a shared resource | Advanced |
 | [UI Showcase](ui-showcase.md) | Every shared-resource field key in one descriptor | Advanced |
-| [GraphQL Query](graphql-query.md) | The smallest end-to-end runnable connector activity, with a mock server and demo app | Intermediate |
 | [GraphQL Connector](graphql-connector.md) | A full connector: one resource, four activities, logic in plain Java | Advanced |
 | [Multi Shared Resource Demo](multi-sr-demo.md) | Two shared resources in one palette, bound to a sender and a starter | Advanced |
 | [API Connection Shared Resource](sharedresource-apiconnection.md) | A hand-written BW6 shared-resource palette driven by `build.py` | Advanced |

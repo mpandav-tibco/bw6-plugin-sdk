@@ -4,7 +4,7 @@ Generated from the argparse definition. Do not edit by hand.
 
 ## `palettekit`
 
-Descriptor-driven BusinessWorks 6 extension prototype
+Descriptor-driven BusinessWorks 6 extension SDK
 
 ```
 palettekit [-h]
@@ -138,7 +138,9 @@ palettekit engine [-h] [--bw-home BW_HOME] [-w WORKSPACE] [--app APP]
 palettekit test [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
                        [--workspace WORKSPACE] [--port PORT]
                        [--timeout TIMEOUT] [--suite-xml SUITE_XML]
-                       [--report-out REPORT_OUT] [--dry-run]
+                       [--report-out REPORT_OUT] [--dry-run] [--generate-demo]
+                       [--demo-dir DEMO_DIR] [--force] [--demo-export]
+                       [--bwdesign-timeout BWDESIGN_TIMEOUT]
 ```
 
 | Argument | Description |
@@ -152,6 +154,11 @@ palettekit test [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
 | `--suite-xml SUITE_XML` | use this suite XML instead of generating one |
 | `--report-out REPORT_OUT` | write the engine test report here |
 | `--dry-run` | prepare the suite and print the command without starting the engine |
+| `--generate-demo` | create the demo BW application with BW's headless designer (bwdesign) |
+| `--demo-dir DEMO_DIR` | demo BW application directory: read from here, or with --generate-demo write the generated projects here (default: demo.appDir when testing, <out>/demo-bwapp when generating) |
+| `--force` | with --generate-demo, replace an existing demo application directory |
+| `--demo-export` | validate and export the generated application as an EAR |
+| `--bwdesign-timeout BWDESIGN_TIMEOUT` | seconds to wait for bwdesign (default 900) |
 
 ### `palettekit dev`
 

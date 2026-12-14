@@ -82,6 +82,8 @@ if __name__ == "__main__":
     unittest.main()
 
 
+IDENTITY_QNAME = "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/identity/subject}SubjectConfiguration"
+
 REFERENCE_DESCRIPTOR = DESCRIPTOR.replace("%s\n", """      - name: sslClient
         type: string
         label: SSL Client
@@ -91,10 +93,19 @@ REFERENCE_DESCRIPTOR = DESCRIPTOR.replace("%s\n", """      - name: sslClient
       - name: identity
         type: string
         label: Identity
-        resourceType: "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/identity/subject}SubjectConfiguration"
-        resourceFileExtension: userIdResource
+        resourceType: "%s"
+        resourceFileExtension: sipResource
         resourceViewer: identity
-""")
+""" % IDENTITY_QNAME)
+
+IDENTITY_EXTRA = """      - name: identity
+        type: string
+        label: Identity Provider
+        optional: true
+        resourceType: "%s"
+        resourceFileExtension: sipResource
+        resourceViewer: identity
+""" % IDENTITY_QNAME
 
 
 def _bw_jars() -> list[str]:
@@ -138,10 +149,21 @@ class ResourceReferenceTest(unittest.TestCase):
         self.assertIn('.withTargetFilter("(.name=" + sslClientName + ")")', self.factory)
         self.assertIn("ResourceReference.class", self.factory)
 
+    def _cardinality(self, name: str) -> str:
+        for block in self.factory.split("ResourceDependencyBuilder.builder()")[1:]:
+            if f'.withName("{name}")' not in block:
+                continue
+            for cardinality in ("OPTIONAL_SINGULAR", "MANDATORY_SINGULAR"):
+                if f"Cardinality.{cardinality}" in block:
+                    return cardinality
+        self.fail(f"no resource dependency generated for '{name}'")
+
     def test_optional_reference_does_not_block_the_resource(self):
-        before_identity = self.factory.split('.withName("identity")')[0]
-        self.assertIn("Cardinality.OPTIONAL_SINGULAR", before_identity.split('.withName("sslClient")')[1])
-        self.assertIn("Cardinality.MANDATORY_SINGULAR", self.factory.split('.withName("identity")')[1])
+        self.assertEqual(self._cardinality("sslClient"), "OPTIONAL_SINGULAR")
+
+    def test_mandatory_reference_blocks_the_resource_until_picked(self):
+        # optional defaults to false: BW keeps the resource unresolved without a pick
+        self.assertEqual(self._cardinality("identity"), "MANDATORY_SINGULAR")
 
     def test_picked_name_comes_from_the_reference_not_the_plain_field(self):
         # Studio stores it as `.resourceref.<Attribute>.value` (or in the identity references)
@@ -175,3 +197,41 @@ class ResourceReferenceTest(unittest.TestCase):
             result = subprocess.run(["javac", "-proc:none", "-d", td, "-cp", os.pathsep.join(_bw_jars()), *sources],
                                     capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+
+class IdentityReferenceTest(unittest.TestCase):
+    """The identity viewer stores its pick in `.identityReferences`, not `.resourceref`."""
+
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.out = generate(Path(tmp.name), IDENTITY_EXTRA)
+        cls.interface = next(cls.out.glob("**/runtime/LinkResource.java")).read_text()
+        cls.impl = next(cls.out.glob("**/runtime/LinkResourceImpl.java")).read_text()
+        cls.factory = next(cls.out.glob("**/runtime/LinkResourceFactory.java")).read_text()
+        cls.sections = "\n".join(p.read_text() for p in cls.out.glob("**/design/sections/*.java"))
+
+    def test_resource_exposes_the_identity_reference(self):
+        self.assertIn("ResourceReference getIdentityReference()", self.interface)
+        self.assertIn("public void bindIdentityReference(ResourceReference reference)", self.impl)
+        self.assertIn("public void unbindIdentityReference()", self.impl)
+
+    def test_picked_name_is_read_from_the_identity_references(self):
+        self.assertIn(f'referenceName(config, "{IDENTITY_QNAME}", "identity")', self.impl)
+        self.assertIn('.identityReferences', self.impl)
+        self.assertIn("type.equals(pair[0])", self.impl)
+
+    def test_factory_filters_on_the_identity_name(self):
+        self.assertIn('.withName("identity")', self.factory)
+        self.assertIn('.withTargetFilter("(.name=" + identityName + ")")', self.factory)
+        self.assertIn('.withBindMethod("bindIdentityReference")', self.factory)
+        self.assertIn("Cardinality.OPTIONAL_SINGULAR", self.factory.split('.withName("identity")')[1])
+
+    def test_design_uses_the_native_identity_viewer(self):
+        self.assertIn("IdentityReferenceViewer", self.sections)
+        self.assertIn("createIdentityReferenceViewer", self.sections)
+        self.assertIn("bindIndentityReference(", self.sections)
+        self.assertIn('"sipResource"', self.sections)
+        self.assertIn('new javax.xml.namespace.QName("http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/identity/subject", "SubjectConfiguration", "subject")',
+                      self.sections)
