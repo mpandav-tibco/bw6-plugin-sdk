@@ -8,10 +8,11 @@ Descriptor-driven BusinessWorks 6 extension prototype
 
 ```
 palettekit [-h]
-                  {generate,plan,validate,ui,build,install,engine,test,dev,uninstall,repair,init,doctor,clean,reference,schema} ...
+                  {generate,plan,validate,ui,mcp,build,install,engine,test,dev,uninstall,repair,init,doctor,clean,reference,schema}
+                  ...
 ```
 
-Commands: `generate`, `plan`, `validate`, `ui`, `build`, `install`, `engine`, `test`, `dev`, `uninstall`, `repair`, `init`, `doctor`, `clean`, `reference`, `schema`
+Commands: `generate`, `plan`, `validate`, `ui`, `mcp`, `build`, `install`, `engine`, `test`, `dev`, `uninstall`, `repair`, `init`, `doctor`, `clean`, `reference`, `schema`
 
 ### `palettekit generate`
 
@@ -62,6 +63,17 @@ palettekit ui [-h] [-d DESCRIPTOR] [--host HOST] [--port PORT]
 | `--port PORT` |  |
 | `--no-browser` | do not open a browser window |
 
+### `palettekit mcp`
+
+```
+palettekit mcp [-h] [-d DESCRIPTOR] [--root ROOT]
+```
+
+| Argument | Description |
+|---|---|
+| `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
+| `--root ROOT` | sandbox root for path tools (default: the descriptor's parent) |
+
 ### `palettekit build`
 
 ```
@@ -99,7 +111,7 @@ palettekit engine [-h] [--bw-home BW_HOME] [-w WORKSPACE] [--app APP]
                          [--studio-launch] [--port PORT] [--timeout TIMEOUT]
                          [--osgi-command OSGI_COMMAND] [--suite-xml SUITE_XML]
                          [--report-out REPORT_OUT] [--keep]
-                         [--config-dir CONFIG_DIR]
+                         [--config-dir CONFIG_DIR] [--test-mode]
                          [--custom-args-file CUSTOM_ARGS_FILE] [--keep-config]
 ```
 
@@ -116,6 +128,7 @@ palettekit engine [-h] [--bw-home BW_HOME] [-w WORKSPACE] [--app APP]
 | `--report-out REPORT_OUT` | write the test report to this file |
 | `--keep` | leave the engine running |
 | `--config-dir CONFIG_DIR` | write the generated OSGi config/logs here (default: a temp dir) |
+| `--test-mode` | run in BW test mode, needed for /bwut; process starters do not fire in this mode (implied by --suite-xml) |
 | `--custom-args-file CUSTOM_ARGS_FILE` | extra JVM/engine arguments file (one per line) |
 | `--keep-config` | keep the generated OSGi config dir/logs |
 
