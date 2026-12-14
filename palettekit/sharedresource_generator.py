@@ -2117,39 +2117,54 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                                   Call(Ref("bundleContext"), "registerService",
                                        [Call(Access(Ref(iface), "class"), "getName", []),
                                         Ref("resource"), Ref("properties")])),
-                           # The runtime only sets SharedResourceContext's dependency handler
-                           # after create() returns, so build our own (this is what TIBCO's own
-                           # SharedResourceFactory implementations do).
-                           Try(
-                               body=(
-                                   Decl("ResourceReferenceDescriptor", "descriptor",
-                                        Call(Call(Call(Call(Call(Call(
-                                            Call(Ref("ResourceReferenceDescriptorBuilder"), "builder", []),
-                                            "withName", [Call(Ref("context"), "getSharedResourceName", [])]),
-                                            "withType", [Ref("RESOURCE_TYPE")]),
-                                            "withResource", [Ref("resource")]),
-                                            "withConfiguration", [Cast(
-                                                "Map<String, Object>",
-                                                Call(Ref("context"), "getSharedResourceConfiguration", []))]),
-                                            "withBusinessInterface",
-                                            [Call(Access(Ref(iface), "class"), "getName", [])]), "build", [])),
-                                   Assign(Ref("handler"), New("ResourceDependencyHandler", [Ref("descriptor")])),
-                               ),
-                               catches=(Catch("ResourceException e",
-                                              (Raw("throw new IllegalStateException(e);"),)),),
-                           ),
+                           # Build the dependency handler ourselves (this is what TIBCO's own
+                           # SharedResourceFactory implementations do): the runtime only hands
+                           # one to SharedResourceContext after create() returns, and newer BW
+                           # versions no longer expose it there at all.
+                           Assign(Ref("handler"),
+                                  Call(Ref("this"), "buildHandler",
+                                       [Ref("context"), Ref("resource")])),
                            Return(Ref("handler")),
                        )),
+                Method("ResourceDependencyHandler", "buildHandler",
+                       params=(context_param, Param("Object", "resource")),
+                       modifiers=("private",),
+                       body=(Try(
+                           body=(
+                               Decl("ResourceReferenceDescriptor", "descriptor",
+                                    Call(Call(Call(Call(Call(Call(
+                                        Call(Ref("ResourceReferenceDescriptorBuilder"), "builder", []),
+                                        "withName", [Call(Ref("context"), "getSharedResourceName", [])]),
+                                        "withType", [Ref("RESOURCE_TYPE")]),
+                                        "withResource", [Ref("resource")]),
+                                        "withConfiguration", [Cast(
+                                            "Map<String, Object>",
+                                            Call(Ref("context"), "getSharedResourceConfiguration", []))]),
+                                        "withBusinessInterface",
+                                        [Call(Access(Ref(iface), "class"), "getName", [])]), "build", [])),
+                               Return(New("ResourceDependencyHandler", [Ref("descriptor")])),
+                           ),
+                           catches=(Catch("ResourceException e",
+                                          (Raw("throw new IllegalStateException(e);"),)),),
+                       ),)),
                 Method("void", "start", params=(context_param,), throws=(fault,),
                        modifiers=("public",), annotations=("Override",), body=()),
                 Method("void", "stop", params=(context_param,), throws=(fault,),
                        modifiers=("public",), annotations=("Override",), body=()),
                 Method("ResourceDependencyHandler", "update", params=(context_param,),
                        throws=(fault,), modifiers=("public",), annotations=("Override",),
-                       body=(Return(Ternary(
-                           BinOp(Ref("handler"), "!=", Lit(None)),
-                           Ref("handler"),
-                           Call(Ref("context"), "getDependencyHandler", []))),)),
+                       body=(
+                           If(BinOp(Ref("handler"), "!=", Lit(None)),
+                              then=(Return(Ref("handler")),)),
+                           Decl("Object", "instance",
+                                Call(Ref("context"), "getSharedResourceInstance", [])),
+                           If(BinOp(Ref("instance"), "==", Lit(None)),
+                              then=(Return(Lit(None)),)),
+                           Assign(Ref("handler"),
+                                  Call(Ref("this"), "buildHandler",
+                                       [Ref("context"), Ref("instance")])),
+                           Return(Ref("handler")),
+                       )),
                 Method("void", "delete", params=(context_param,), throws=(fault,),
                        modifiers=("public",), annotations=("Override",),
                        body=(If(BinOp(Ref("registration"), "!=", Lit(None)),

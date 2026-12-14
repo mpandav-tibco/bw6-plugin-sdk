@@ -8,6 +8,7 @@ Bundle-RequiredExecutionEnvironment: JavaSE-17
 Service-Component: OSGI-INF/apiconnectionfactory.xml
 Export-Package: com.acme.bw.sharedresource.apiconnection.runtime;version="1.0.0"
 Import-Package: com.tibco.bw.sharedresource.runtime;version="[6.0.0,7.0.0)",
+ com.tibco.bw.sharedresource.runtime.builder;version="[6.0.0,7.0.0)",
  com.tibco.bw.sharedresource.runtime.configuration;version="[6.0.0,7.0.0)",
  com.tibco.bw.sharedresource.runtime.exception;version="[6.0.0,7.0.0)",
  org.osgi.framework;version="[1.8.0,2.0.0)",
