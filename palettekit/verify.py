@@ -72,7 +72,9 @@ def verify_workspace(workspace: Path) -> None:
         if impl is not None and impl.get("class"):
             bundle = comp.parent.parent
             rel = impl.get("class").replace(".", "/")
-            if not (bundle / "src" / (rel + ".java")).is_file() and not (bundle / (rel + ".class")).is_file():
+            source = any((bundle / root / (rel + ".java")).is_file()
+                         for root in ("src", "src-custom"))
+            if not source and not (bundle / (rel + ".class")).is_file():
                 problems.append(
                     f"SCR component {comp} references {impl.get('class')} but the class is not in {bundle}"
                 )

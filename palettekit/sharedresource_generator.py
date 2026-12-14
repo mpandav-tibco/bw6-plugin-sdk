@@ -552,6 +552,104 @@ def _model_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
    </extension>
 </plugin>
 ''')
+    # ConfigPropsProvider: turns the .<lower>Resource EMF configuration into
+    # ConfigurationAdmin properties. Native TIBCO SR model bundles ship the same
+    # component; without it only .name/.type/.enabled reach the runtime config.
+    config_pkg = f"{pkg}.config"
+    provider = f"{name}ConfigPropsProvider"
+    provider_factory = f"{name}ConfigPropsProviderFactory"
+    provider_xml = f"{lower}ConfigPropsProvider.xml"
+    resource_type = f"{{{ns}}}{name}"
+    runtime_iface = f"{pkg}.runtime.{name}Resource"
+    provider_java = '''package @@CONFIG_PKG@@;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+
+import com.tibco.amf.model.sharedresource.jndi.NamedResource;
+import com.tibco.bw.config.provider.impl.DefaultSharedResourceConfigPropsProvider;
+
+import org.eclipse.emf.ecore.EAttribute;
+import org.eclipse.emf.ecore.EObject;
+
+public class @@NAME@@ConfigPropsProvider extends DefaultSharedResourceConfigPropsProvider {
+
+    public @@NAME@@ConfigPropsProvider(String providerType, Map<String, Object> providerMeta,
+            NamedResource model) {
+        super(providerType, providerMeta, model);
+    }
+
+    @Override
+    public EAttribute getEAttributeFromPropertyId(byte id) {
+        final List<EAttribute> attributes = configuration().eClass().getEAllAttributes();
+        final int index = id - 11;
+        return index >= 0 && index < attributes.size() ? attributes.get(index) : null;
+    }
+
+    @Override
+    public Iterator<Byte> getPropertyIds() {
+        final List<Byte> ids = new ArrayList<Byte>();
+        final int count = configuration().eClass().getEAllAttributes().size();
+        for (int i = 0; i < count; i++) {
+            ids.add(Byte.valueOf((byte) (11 + i)));
+        }
+        return ids.iterator();
+    }
+
+    @Override
+    public Object getPropertyValue(byte id) {
+        if (id < 11) {
+            return super.getPropertyValue(id);
+        }
+        final EAttribute attribute = getEAttributeFromPropertyId(id);
+        return attribute == null ? null : configuration().eGet(attribute);
+    }
+
+    @Override
+    public String getPropertyValueAsString(byte id) {
+        final Object value = getPropertyValue(id);
+        return value == null ? null : String.valueOf(value);
+    }
+
+    private EObject configuration() {
+        return getModel().getConfiguration();
+    }
+}
+'''.replace("@@CONFIG_PKG@@", config_pkg).replace("@@NAME@@", name)
+    _write(proj / "src-custom" / config_pkg.replace(".", "/") / f"{provider}.java", provider_java)
+
+    factory_java = '''package @@CONFIG_PKG@@;
+
+import com.tibco.amf.model.sharedresource.jndi.NamedResource;
+import com.tibco.bw.config.provider.ConfigPropsProvider;
+import com.tibco.bw.config.provider.impl.SharedResourceConfigPropsProviderFactoryImpl;
+
+public class @@NAME@@ConfigPropsProviderFactory extends SharedResourceConfigPropsProviderFactoryImpl {
+
+    @Override
+    public ConfigPropsProvider getNewProvider(NamedResource model) {
+        return new @@NAME@@ConfigPropsProvider(getSharedResourceType(),
+                getSharedResourceTypeMeta(), model);
+    }
+}
+'''.replace("@@CONFIG_PKG@@", config_pkg).replace("@@NAME@@", name)
+    _write(proj / "src-custom" / config_pkg.replace(".", "/") / f"{provider_factory}.java", factory_java)
+
+    _write(proj / "OSGI-INF" / provider_xml, f'''<?xml version="1.0" encoding="UTF-8"?>
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.1.0" immediate="false" name="bw.sharedresource.{lower}.ConfigPropsProviderFactory">
+   <implementation class="{config_pkg}.{provider_factory}"/>
+   <service>
+      <provide interface="com.tibco.bw.config.provider.SharedResourceConfigPropsProviderFactory"/>
+   </service>
+   <property name="sharedResourceType" type="String" value="{resource_type}"/>
+   <property name="interfaceType" type="String" value="{runtime_iface}"/>
+   <property name="factoryPID" type="String" value="{resource_type}"/>
+   <property name="sharedResourceTypeQName" type="String" value="{resource_type}"/>
+</scr:component>
+''')
+
     _manifest(proj / "META-INF" / "MANIFEST.MF", [
         "Manifest-Version: 1.0",
         "Bundle-ManifestVersion: 2",
@@ -561,11 +659,15 @@ def _model_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
         f"Bundle-Vendor: {d.palette.provider}",
         "Bundle-RequiredExecutionEnvironment: JavaSE-17",
         "Bundle-ClassPath: .",
+        f"Service-Component: OSGI-INF/{lower}ConfigPropsProvider.xml",
         f"Export-Package: {pkg}.{lower};version=\"{d.palette.version}\",",
         f" {pkg}.{lower}.impl;version=\"{d.palette.version}\",",
         f" {pkg}.{lower}.util;version=\"{d.palette.version}\"",
         "Import-Package: com.tibco.amf.model.sharedresource.jndi;version=\"[1.0.0,3.0.0)\",",
         " com.tibco.amf.model.sharedresource.jndi.util;version=\"[1.0.0,3.0.0)\",",
+        " com.tibco.bw.config;version=\"[6.0.0,7.0.0)\",",
+        " com.tibco.bw.config.provider;version=\"[6.0.0,7.0.0)\",",
+        " com.tibco.bw.config.provider.impl;version=\"[6.0.0,7.0.0)\",",
         " org.eclipse.emf.common;version=\"[2.0.0,3.0.0)\",",
         " org.eclipse.emf.common.notify;version=\"[2.0.0,3.0.0)\",",
         " org.eclipse.emf.common.notify.impl;version=\"[2.0.0,3.0.0)\",",
@@ -574,9 +676,10 @@ def _model_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
         " org.eclipse.emf.ecore.impl;version=\"[2.0.0,3.0.0)\",",
         " org.eclipse.emf.ecore.plugin;version=\"[2.0.0,3.0.0)\",",
         " org.eclipse.emf.ecore.xmi;version=\"[2.0.0,3.0.0)\",",
-        " org.eclipse.osgi.util",
+        " org.eclipse.osgi.util,",
+        " org.osgi.service.component;version=\"[1.3.0,2.0.0)\"",
     ])
-    _write(proj / "build.properties", "bin.includes = META-INF/,\\n               .\\n               plugin.xml,\\n               model/\\nsource.. = src/\\n")
+    _write(proj / "build.properties", "bin.includes = META-INF/,\\n               .\\n               plugin.xml,\\n               OSGI-INF/,\\n               model/\\nsource.. = src/,\\n               src-custom/\\n")
 
 
 def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:

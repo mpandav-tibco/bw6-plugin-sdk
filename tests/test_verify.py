@@ -63,6 +63,15 @@ class VerifyTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 verify_workspace(ws)
 
+    def test_scr_class_in_src_custom_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = make_workspace(Path(tmp))
+            design = ws / "com.acme.design"
+            custom = design / "src-custom" / "com" / "acme"
+            custom.mkdir(parents=True)
+            (design / "src" / "com" / "acme" / "Echo.java").rename(custom / "Echo.java")
+            verify_workspace(ws)
+
     def test_palette_checks(self):
         with tempfile.TemporaryDirectory() as tmp:
             palette = Path(tmp) / "palette"

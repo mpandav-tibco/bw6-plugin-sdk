@@ -1,9 +1,6 @@
 package @@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.runtime;
 
 import java.io.Serializable;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.genxdm.Model;
 import org.genxdm.ProcessingContext;
@@ -27,8 +24,6 @@ import @@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.model.@@PALETTE_LOWER@@.@@ACTI
  * Asynchronous GraphQL request using a shared GraphQL Client resource.
  */
 public class @@ACTIVITY_NAME@@AsynchronousActivity<N> extends AsyncActivity<N> implements @@PALETTE_UPPER@@Constants {
-
-    private static final Map<String, GraphQLSupport.GraphQLResponse> RESULTS = new ConcurrentHashMap<String, GraphQLSupport.GraphQLResponse>();
 
     @Property
     public @@ACTIVITY_NAME@@ activityConfig;
@@ -66,9 +61,10 @@ public class @@ACTIVITY_NAME@@AsynchronousActivity<N> extends AsyncActivity<N> i
                 throw new ActivityFault(activityContext, "GRAPHQL_ERRORS", "GraphQL response contains errors", (Throwable) null);
             }
 
-            final String id = UUID.randomUUID().toString();
-            RESULTS.put(id, response);
-            controller.setDone(id);
+            // The HTTP call finished inside execute(), so hand the final
+            // activity output to the engine directly (setDone's value is the
+            // output when the activity completes synchronously).
+            controller.setDone(buildOutput(pc, response));
         } catch (ActivityFault af) {
             throw af;
         } catch (Exception e) {
@@ -80,9 +76,8 @@ public class @@ACTIVITY_NAME@@AsynchronousActivity<N> extends AsyncActivity<N> i
     @Override
     public N postExecute(final Serializable jobId, final ProcessContext<N> processContext)
             throws ActivityFault {
-        final GraphQLSupport.GraphQLResponse result = RESULTS.remove(String.valueOf(jobId));
-        if (result == null) return null;
-        return buildOutput(processContext.getXMLProcessingContext(), result);
+        // execute() already completed synchronously through setDone(output).
+        return null;
     }
 
     @Override

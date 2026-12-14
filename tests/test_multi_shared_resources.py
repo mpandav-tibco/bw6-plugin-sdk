@@ -88,6 +88,51 @@ activities:
                         / "META-INF" / "MANIFEST.MF").read_text().replace("\n ", "")
             self.assertIn("com.tibco.bw.sharedresource.runtime.builder", manifest)
 
+    def test_config_props_provider_is_generated(self):
+        # Without a SharedResourceConfigPropsProviderFactory the runtime only
+        # receives .name/.type/.enabled instead of the configured attributes.
+        d = Path(tempfile.mkdtemp())
+        (d / "palette.yaml").write_text("""
+palette:
+  name: Demo
+  package: com.example.demo
+  namespace: http://example.com/demo
+  version: 1.0.0
+  pluginId: com.example.demo.palette.demo
+sharedResources:
+  - name: ClientConn
+    displayName: Client Connection
+    fields:
+      - { name: host, type: string, default: localhost }
+      - { name: port, type: int, default: "8080" }
+activities:
+  - name: Send
+    kind: sync
+    resource: ClientConn
+    input: [{name: value, type: string}]
+    output: [{name: ok, type: boolean}]
+""")
+        desc = load(d / "palette.yaml")
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "ws"
+            render(desc, out)
+            generate_shared_resources(desc, out)
+            model = out / "com.example.demo.sharedresource.clientconn.model"
+            component = (model / "OSGI-INF" / "clientconnConfigPropsProvider.xml").read_text()
+            self.assertIn("SharedResourceConfigPropsProviderFactory", component)
+            self.assertIn("sharedResourceType", component)
+            self.assertIn("{http://example.com/demo/sharedresource/clientconn}ClientConn", component)
+            self.assertIn("interfaceType", component)
+            provider = (model / "src-custom" / "com" / "example" / "demo" / "sharedresource"
+                        / "clientconn" / "config" / "ClientConnConfigPropsProvider.java").read_text()
+            self.assertIn("extends DefaultSharedResourceConfigPropsProvider", provider)
+            self.assertIn("getEAttributeFromPropertyId", provider)
+            factory = (model / "src-custom" / "com" / "example" / "demo" / "sharedresource"
+                       / "clientconn" / "config" / "ClientConnConfigPropsProviderFactory.java").read_text()
+            self.assertIn("extends SharedResourceConfigPropsProviderFactoryImpl", factory)
+            manifest = (model / "META-INF" / "MANIFEST.MF").read_text()
+            self.assertIn("Service-Component: OSGI-INF/clientconnConfigPropsProvider.xml", manifest)
+
     def test_invalid_resource_ref_still_fails(self):
         d = Path(tempfile.mkdtemp())
         (d / "palette.yaml").write_text("""
