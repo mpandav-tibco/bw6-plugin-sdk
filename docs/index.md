@@ -86,26 +86,37 @@ quickest way to tell that the whole loop works.
 
 ## How it works
 
+You write two things; PaletteKit turns them into a palette that Studio and the
+BW engine already know how to use.
+
 ```mermaid
-flowchart TD
-    A["palette.yaml<br/>packages, activities, shared resources"] --> B["plan<br/>validated model"]
-    B --> C
-    subgraph C["Eclipse projects"]
-        direction LR
-        C1["activity.design<br/>sections, editors, wizard"]
-        C2["activity.model<br/>EMF model, validator, helper"]
-        C3["activity.runtime<br/>activity logic, event source"]
-    end
-    C --> D["EMF model<br/>generated Java"]
-    D --> E["bundles<br/>compiled jars"]
-    E --> F["p2 repository<br/>installable palette"]
-    F --> G["Studio install<br/>palette in the drawer"]
-    G --> H["designer UI / MCP client / CLI<br/>all clients of the same operations"]
+flowchart LR
+    Y["<b>palette.yaml</b><br/>what the activity looks like:<br/>fields, schemas, tabs"]
+    L["<b>logic/*.java</b><br/>what the activity does"]
+    P["<b>palettekit</b><br/>build + install"]
+    S["<b>Business Studio</b><br/>palette drawer, General /<br/>Input / Output tabs"]
+    E["<b>BW engine</b><br/>runs your activity<br/>inside a process"]
+    Y --> P
+    L --> P
+    P --> S
+    P --> E
 ```
 
+`palettekit build` generates the usual BW plugin projects from the descriptor,
+compiles them (together with your `logic/` code) and packages one installable
+palette; `palettekit install` puts it into BusinessWorks and Studio. You never
+edit the generated projects.
+
+| Generated bundle | Used by | What it gives you |
+|---|---|---|
+| **design** | Business Studio | the palette drawer entry, the General/Advanced/Input/Output tabs, shared-resource editors and wizards |
+| **model** | Studio and the engine | the activity's configuration model and the input/output/fault XSDs you map against |
+| **runtime** | BW engine | the activity implementation (for `sync` activities it calls your `logic/` code) |
+
 The descriptor is the single source of truth. The designer UI, the CLI and an
-MCP server are all clients of the same operations - YAML remains first-class
-and round-trippable.
+MCP server are all clients of the same operations, and the YAML stays
+first-class and round-trippable. [Concepts](concepts.md) explains each term and
+the [tutorial](tutorial.md) builds one end to end.
 
 ## Requirements
 
