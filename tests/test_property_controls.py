@@ -232,6 +232,23 @@ class PropertyControlGenerationTest(unittest.TestCase):
         text = next(out.glob("**/RunGeneralSection.java")).read_text()
         self.assertIn("_feature == ControlTestPackage.eINSTANCE.getRun_Mode()", text)
 
+    def test_values_from_resource_without_resource_ref_property_defines_watch_values(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        desc = root / "palette.yaml"
+        # Activity-level `resource: Client` shorthand only: no property is a
+        # resource reference, so there are no EMF source features to watch.
+        desc.write_text(DESCRIPTOR.replace(
+            "      - { name: client, label: Client, resource: Client }\n", ""))
+        out = root / "ws"
+        render(load(desc), out)
+        text = next(out.glob("**/RunGeneralSection.java")).read_text()
+        # Every watchValues(); call (in refresh()) must have a definition,
+        # even though there are no source features to watch.
+        self.assertIn("watchValues();", text)
+        self.assertIn("private void watchValues()", text)
+
     def test_static_enum_combo_still_populates_options(self):
         text = self.section()
         self.assertIn("mode.add(\"Fast\");", text)

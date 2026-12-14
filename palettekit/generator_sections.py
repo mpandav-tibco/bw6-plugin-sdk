@@ -257,6 +257,12 @@ def _values_refresh_code(rm: RenderModel, props: list) -> tuple[str, bool]:
             "        super.dispose();",
             "    }",
         ]
+    else:
+        lines += [
+            "",
+            "    private void watchValues() {",
+            "    }",
+        ]
     return "\n".join(lines), bool(features)
 
 
