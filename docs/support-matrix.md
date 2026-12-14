@@ -55,6 +55,11 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   Studio 4.0 and, for the build/install pipeline, on Windows 11 with BW 6.12
   hotfix 4. Linux runs unit tests in CI. Real BW Studio install E2E validation is environment-dependent
   (on-prem/gated).
+- **BW 6.13.** Descriptor-driven palettes, including shared resources, build and
+  compile against BW 6.13 as well as 6.12 (checked on Windows 11). Generated
+  shared-resource code avoids `SharedResourceContext.getDependencyHandler()`,
+  which 6.13 removed. A shared resource has not been run inside the 6.13 engine:
+  no bundled demo application uses one.
 - **Headless engine on Windows.** Verified on a fresh BW 6.13 / Windows 11
   install: `palettekit engine` starts a stock application and applications that
   use a PaletteKit palette, and timer-started processes run the palette's
