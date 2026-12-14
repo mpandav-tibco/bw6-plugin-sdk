@@ -53,7 +53,7 @@ build/dist/<Name>-<version>.zip shareable package (palette/ + demo/)
 The most direct way to see your activity run is in Business Studio. Install the
 palette first (`palettekit install`, then restart Studio), then:
 
-1. **Import only the BW application.** From the built zip (or `build/dist/demo/bw-app/`)
+1. **Import the BW application.** From the built zip (or `build/dist/demo/bw-app/`)
    import the two application projects, for example `PriceOrderDemo` and
    `PriceOrderDemo.application` (*File > Import > General > Existing Projects
    into Workspace*). A palette without `demo.appDir` has no `bw-app/`; create
@@ -64,18 +64,6 @@ palette first (`palettekit install`, then restart Studio), then:
 3. Right-click the **`.application`** project and choose **Run As > BW
    Application** (or **Debug As**). Watch the Console for
    `Started BW Application`.
-
-!!! warning "Keep the generated palette projects out of the workspace you run from"
-    The zip also contains `demo/studio-projects/` and `build/workspace/` holds
-    the same projects. They are the *source* of the installed palette, not
-    something to run. Importing them next to your application makes Studio add
-    their `design` bundle (a Studio-only plugin that needs `com.tibco.bw.design`)
-    to the **BW Application** launch, which then fails validation with
-    `Missing Constraint: Require-Bundle: com.tibco.bw.design`. Import them only
-    if you want to work on the generated Eclipse projects instead of installing
-    the palette, and then untick the `...design` project on the launch
-    configuration's **Bundles** tab. Details and the other messages you may see
-    are in the [FAQ](faq.md#studio-run-reports-unresolved-bundles).
 
 !!! note "Windows"
     On Windows 11 the *headless* engine (`palettekit engine` / `palettekit test`

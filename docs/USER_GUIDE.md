@@ -28,7 +28,7 @@ build, install); the walkthrough below shows each step with real output.
 
 Your activity code lives in `logic/` next to `palette.yaml`. It is created once and never overwritten, so rebuilding keeps your changes ([Writing activity logic](ACTIVITY-LOGIC.md)). Do not edit `build/`.
 
-Then restart Business Studio and import the sample BW application from `build/dist/*.zip` (`demo/bw-app/`). Import only the application projects found there; do not import `demo/studio-projects/` or `build/workspace/` (see [Run the demo application in Studio](running-and-testing.md#run-the-demo-application-in-studio)).
+Then restart Business Studio and import the sample BW application from `build/dist/*.zip` (`demo/bw-app/`).
 
 ## Walkthrough: validate, generate, build, install
 
@@ -172,7 +172,7 @@ A palette can contain several activities and shared resources; each activity bec
 
 1. `palettekit install ...`
 2. Restart Business Studio.
-3. Import the sample application's projects from `demo/bw-app/` in the generated zip (only those; not `demo/studio-projects/`).
+3. Import the sample application from the generated zip.
 4. Drag the activity from the palette drawer into a process.
 5. Run or debug the process.
 

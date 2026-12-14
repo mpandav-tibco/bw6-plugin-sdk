@@ -310,15 +310,6 @@ and refreshes the launch configuration. Then:
    `message` output should be `Hello, World!`; change **Salutation** and run again to
    see it change.
 
-!!! warning "Do not import the generated palette projects"
-    The palette is already installed in Studio and BW, so your workspace needs
-    only your own application projects. Do **not** import
-    `build/workspace/*` or the `demo/studio-projects/` folder from the zip into
-    the workspace you run from. Their `design` project is a Studio-only plugin;
-    in a *BW Application* launch it cannot resolve and Studio reports
-    `Missing Constraint: Require-Bundle: com.tibco.bw.design`. See
-    [Studio run reports unresolved bundles](faq.md#studio-run-reports-unresolved-bundles).
-
 If the drawer does not appear, [FAQ: palette not visible](faq.md#palette-not-visible-in-studio-after-install)
 has the checklist.
 
