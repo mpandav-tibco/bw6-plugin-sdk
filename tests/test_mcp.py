@@ -249,7 +249,11 @@ class McpDispatcherTest(unittest.TestCase):
         secret = self.root.parent / "mcp_secret.txt"
         secret.write_text("secret", encoding="utf-8")
         link = self.root / "link.txt"
-        link.symlink_to(secret)
+        try:
+            link.symlink_to(secret)
+        except (OSError, NotImplementedError):
+            secret.unlink()
+            self.skipTest("symlinks are not available (Windows needs a privilege)")
         try:
             response = self.call("file_read", {"path": "link.txt"})
             self.assertTrue(response["result"].get("isError"))
@@ -442,7 +446,7 @@ class McpDispatcherTest(unittest.TestCase):
         self.server._run_cli = fake_run_cli
         response = self.call("generate", {"out": "build", "bwHome": "/opt/bw6"})
         self.assertIn("result", response)
-        self.assertIn("/opt/bw6", calls[-1])
+        self.assertIn(str(Path("/opt/bw6")), calls[-1])
 
     def test_tools_call_notification_never_runs_a_tool(self):
         called = []

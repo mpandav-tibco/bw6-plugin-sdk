@@ -17,6 +17,10 @@ from palettekit.cli_process import (
 
 
 def _process_alive(pid: int) -> bool:
+    if os.name == "nt":  # os.kill(pid, 0) is not a liveness probe on Windows
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"],
+                             capture_output=True, text=True).stdout
+        return str(pid) in out.split()
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
