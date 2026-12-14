@@ -14,6 +14,7 @@ from palettekit.render_model import build_render_model
 from palettekit.runtime_templates import build_runtime_sources
 from palettekit.scaffold import init as scaffold_init
 from palettekit.sdk_generator import generate as generate_sdk
+from tests.bwenv import bw_home, require_classes
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -345,15 +346,9 @@ class PojoShapeTest(unittest.TestCase):
         self.assertIn("class NoopInput", out.generated["NoopInput.java"])
 
 
-def _genxdm_classpath() -> list[str]:
-    """genxdm jars/folders of a BW install (BW_HOME), or [] when unavailable."""
-    home = os.environ.get("BW_HOME")
-    if not home or not shutil.which("javac"):
-        return []
-    entries = []
-    for shared in Path(home).glob("bw/*/system/shared"):
-        entries += [str(p) for p in shared.iterdir() if "org.genxdm" in p.name]
-    return entries
+def _genxdm_classes() -> tuple[str, ...]:
+    """genxdm classes the generated POJOs import."""
+    return ("org.genxdm.Model", "org.genxdm.io.FragmentBuilder")
 
 
 class CollidingNamesTest(unittest.TestCase):
@@ -374,8 +369,9 @@ class CollidingNamesTest(unittest.TestCase):
             # a nested class may not take the name of the helper class
             self.assertNotIn("class WildXml", text)
 
-    @unittest.skipUnless(_genxdm_classpath(), "needs javac and a BW install (BW_HOME)")
+    @unittest.skipUnless(bw_home(), "needs a BW install (BW_HOME or ~/tibco_home/bw6)")
     def test_generated_pojos_compile_against_genxdm(self):
+        classpath = require_classes(self, _genxdm_classes())
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
             src = tmp / "src"
@@ -384,7 +380,7 @@ class CollidingNamesTest(unittest.TestCase):
                 (src / name).write_text(text, encoding="utf-8")
             out = tmp / "out"
             out.mkdir()
-            cp = os.pathsep.join(_genxdm_classpath())
+            cp = os.pathsep.join(classpath)
             proc = subprocess.run(
                 ["javac", "-d", str(out), "-cp", cp, *map(str, sorted(src.glob("*.java")))],
                 capture_output=True, text=True)

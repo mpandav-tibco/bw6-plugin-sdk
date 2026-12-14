@@ -19,6 +19,7 @@ from palettekit.mcp_server import (
     ToolResult,
     serve,
 )
+from tests.bwenv import clean_env
 
 DESCRIPTOR = """\
 palette:
@@ -55,8 +56,12 @@ class McpDispatcherTest(unittest.TestCase):
         self.desc.write_text(DESCRIPTOR, encoding="utf-8")
         self.server = McpServer(self.desc)
         self._initialized = False
+        # BW_HOME in the developer's shell must not decide what these tests see.
+        self._env = clean_env()
+        self._env.__enter__()
 
     def tearDown(self):
+        self._env.__exit__(None, None, None)
         self.tmp.cleanup()
 
     def initialize(self):
@@ -370,6 +375,16 @@ class McpDispatcherTest(unittest.TestCase):
         response = self.call("build", {"out": "build"})
         self.assertTrue(response["result"].get("isError"))
         self.assertIn("bwHome", json.loads(response["result"]["content"][0]["text"])["error"])
+
+    def test_build_falls_back_to_bw_home_from_the_environment(self):
+        with clean_env(BW_HOME="/opt/bw"), \
+                mock.patch("palettekit.mcp_server.run_cli_process",
+                           return_value=ProcessResult(0, "ok")) as run:
+            response = self.call("build", {"out": "build"})
+        self.assertFalse(response["result"].get("isError"), response)
+        argv = run.call_args[0][0]
+        self.assertIn("--bw-home", argv)
+        self.assertEqual(argv[argv.index("--bw-home") + 1], "/opt/bw")
 
     def test_unknown_method_is_jsonrpc_error(self):
         response = self.request("resources/list")

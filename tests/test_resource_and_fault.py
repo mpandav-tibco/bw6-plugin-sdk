@@ -1,7 +1,6 @@
 """Shared-resource injection and typed faults in the generated activity code."""
 
 import os
-import shutil
 import subprocess
 import tempfile
 import unittest
@@ -11,6 +10,7 @@ from palettekit.descriptor import load
 from palettekit.generator import _normalise_user_text
 from palettekit.render_model import build_render_model
 from palettekit.runtime_templates import build_runtime_sources
+from tests.bwenv import bw_home, require_classes
 
 DESCRIPTOR = """palette:
   name: Conn
@@ -74,6 +74,17 @@ activities:
 
 RESOURCE = "com.example.conn.sharedresource.link.runtime.LinkResource"
 
+# Classes the generated fault and activity sources import from BW and genxdm.
+REQUIRED_CLASSES = (
+    "com.tibco.bw.runtime.ActivityFault",
+    "com.tibco.bw.runtime.ActivityLifecycleFault",
+    "com.tibco.bw.runtime.ProcessContext",
+    "com.tibco.bw.runtime.SyncActivity",
+    "org.genxdm.Model",
+    "org.genxdm.ProcessingContext",
+    "org.genxdm.io.FragmentBuilder",
+)
+
 
 def _sources(tmp: Path, activity: str):
     path = tmp / "palette.yaml"
@@ -83,17 +94,6 @@ def _sources(tmp: Path, activity: str):
     rm = build_render_model(d, activity=act)
     return rm, {s.filename: s for s in build_runtime_sources(rm)}
 
-
-def _bw_jars() -> list[str]:
-    home = os.environ.get("BW_HOME")
-    if not home or not shutil.which("javac"):
-        return []
-    jars = []
-    for shared in Path(home).glob("bw/*/system/shared"):
-        jars += [str(p) for p in shared.iterdir()
-                 if "org.genxdm" in p.name or p.name.startswith(("com.tibco.bw.api.rt",
-                                                                "com.tibco.bw.neo.common.util"))]
-    return jars
 
 
 class SharedResourceInjectionTest(unittest.TestCase):
@@ -156,8 +156,9 @@ class TypedFaultTest(unittest.TestCase):
         self.assertNotIn("PlainFault.java", files)
         self.assertNotIn("FaultException", base)
 
-    @unittest.skipUnless(_bw_jars(), "needs javac and a BW install (BW_HOME)")
+    @unittest.skipUnless(bw_home(), "needs a BW install (BW_HOME or ~/tibco_home/bw6)")
     def test_generated_fault_code_compiles(self):
+        classpath = require_classes(self, REQUIRED_CLASSES)
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
             _, files = _sources(tmp, "Call")
@@ -171,7 +172,7 @@ class TypedFaultTest(unittest.TestCase):
             out = tmp / "out"
             out.mkdir()
             proc = subprocess.run(
-                ["javac", "-d", str(out), "-cp", os.pathsep.join(_bw_jars()),
+                ["javac", "-d", str(out), "-cp", os.pathsep.join(classpath),
                  *map(str, sorted(src.glob("*.java")))], capture_output=True, text=True)
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
