@@ -7,6 +7,7 @@ Start with the [user guide](USER_GUIDE.md) if you are building or installing a p
 | [User guide](USER_GUIDE.md) | anyone building/installing a palette |
 | [CLI reference](CLI.md) | generated command/option reference |
 | [Descriptor reference](DESCRIPTOR.md) | palette authors |
+| [Writing activity logic](ACTIVITY-LOGIC.md) | palette authors: where your Java lives and what survives a rebuild |
 | [Local designer UI](UI.md) | editing descriptors in the browser |
 | [SDK design](SDK.md) | product/architecture, activity matrix and roadmap |
 | [SDK validation](SDK-VALIDATION.md) | what the GraphQL connector proved about the SDK |

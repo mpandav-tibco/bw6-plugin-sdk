@@ -74,7 +74,7 @@ generated as XSD. The full vocabulary is in
 
 `examples/demo-tools` contains `PriceOrder`, a connector-shaped activity with
 structured input/output/fault schemas, a General-tab property and real pricing
-logic. The [demo script](docs/DEMO.md) shows the expected values.
+logic (in `examples/demo-tools/logic/`, your code, never overwritten). The [demo script](docs/DEMO.md) shows the expected values.
 
 ## Dynamic Input/Output Editors
 
@@ -127,7 +127,8 @@ build/workspace/
   <pkg>.palette.<name>.design/          palette drawer, activity types, signatures,
                                        property sections, input/output XSD
   <pkg>.palette.<name>.model/           EMF activity configuration model
-  <pkg>.palette.<name>.runtime/         activity implementation + SCR component
+  <pkg>.palette.<name>.runtime/         typed input/output, activity base class, SCR component,
+                                       and a copy of your logic/ classes
   <pkg>.palette.<name>.{design,model,runtime}.feature/
                                        feature definitions
   <pkg>.sharedresource.<sr>.{model,design,runtime}/

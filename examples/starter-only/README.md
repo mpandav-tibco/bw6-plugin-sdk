@@ -44,7 +44,7 @@ Compare the process editor shape with a sync activity from another example.
 
 ## 6. Look for in the generated workspace
 
-- `...runtime/WatchEventsEventSource.java` (`extends EventSource`)
+- `logic/WatchEventsEventSource.java` (`extends EventSource`), created once next to `palette.yaml` and never overwritten
 - `...design/WatchEventsGeneralSection.java` (plus the advanced section)
 - `...design/plugin.xml`: `activityType ... isEventSource="true" type="Starter"`
   and activity type ID `bw.eventwatcher.watchevents`

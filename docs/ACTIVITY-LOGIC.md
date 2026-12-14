@@ -1,0 +1,104 @@
+# Writing activity logic
+
+Where your own Java code lives, what PaletteKit generates around it, and what
+survives a rebuild.
+
+## The boundary
+
+```
+my-palette/
+  palette.yaml                       what the activity is (fields, properties, UI)
+  logic/
+    PriceOrderSynchronousActivity.java   YOUR code - created once, never overwritten
+  build/                             generated - safe to delete at any time
+    workspace/.../runtime/
+      PriceOrderInput.java           typed input        (regenerated every build)
+      PriceOrderOutput.java          typed output       (regenerated every build)
+      PriceOrderActivityBase.java    BW plumbing        (regenerated every build)
+      PriceOrderSynchronousActivity.java   copy of logic/ with the package line fixed
+```
+
+`palette.yaml` and `logic/` are the only things you edit and commit. `build/` is
+output. The first `generate`/`build` creates any missing file under `logic/` and
+prints `[palettekit] created ...`; after that the file is yours.
+
+## A `sync` activity
+
+Implement one method:
+
+```java
+public class PriceOrderSynchronousActivity<N> extends PriceOrderActivityBase<N> {
+
+    @Property
+    public PriceOrder activityConfig;          // activity properties (General/Advanced tabs)
+
+    @Override
+    protected PriceOrderOutput execute(final PriceOrderInput input) throws Exception {
+        PriceOrderOutput out = new PriceOrderOutput();
+        out.setOrderId(input.getOrderId());
+        out.setTotal(input.getItems().get(0).getUnitPrice());
+        return out;
+    }
+}
+```
+
+You never touch XML. The generated base class decodes the BW input into
+`PriceOrderInput`, calls `execute`, and encodes the returned `PriceOrderOutput`.
+Any exception you throw becomes an activity fault carrying its message.
+
+Keep the `@Property activityConfig` field in your class: the engine injects the
+activity configuration into it. The class and file names are fixed by
+PaletteKit (`<Activity>SynchronousActivity`).
+
+### How `input` / `output` map to Java
+
+| Descriptor | Java |
+|---|---|
+| `string`, `password`, `file`, `date`, `datetime`, `time`, `anyURI` | `String` |
+| `int`/`integer`, `long`, `short`, `double`, `float`, `boolean` | `Integer`, `Long`, `Short`, `Double`, `Float`, `Boolean` |
+| `decimal` | `BigDecimal` |
+| `object` | nested `static final class` (`getOwner()` returns `Input.Owner`) |
+| `array` of scalars | `List<T>`, never null (`getTags()`) |
+| `array` with `fields` | `List<Nested>`, never null (`getItems()` returns `List<Input.Item>`) |
+
+Everything is boxed so that an absent value is `null`. A field that is not
+`optional` in the XSD may still arrive as `null` if the process leaves it
+unmapped, so check the ones you depend on. On the output side a required field
+that you leave unset raises a fault naming the field, instead of producing XML
+that fails schema validation later.
+
+Any field name works, including Java keywords and type names (`default`, `class`,
+`String`): the getters and setters are always `getX` / `setX`, with one exception
+- a field called `class` has the getter `getClass_()`, because `Object.getClass()`
+is final.
+
+### Changing the schema
+
+Edit `input:` / `output:` in `palette.yaml` and rebuild. The typed classes
+change, your file does not, and the compiler lists exactly the lines of your
+logic that no longer match. Nothing is silently dropped.
+
+## `async` and `starter` activities
+
+These are still a single class (there is no typed wrapper yet). PaletteKit
+creates the skeleton (`<Activity>AsynchronousActivity` /
+`<Activity>EventSource`) under `logic/` once and never overwrites it. You work
+with the BW runtime API directly (`controller.setDone`, `postExecute`,
+`eventSourceContext.newEvent`).
+
+## Renaming, moving and regenerating
+
+- The `package` line in your file is rewritten in the build copy, so renaming
+  the palette or its package does not break the build; you never have to edit it.
+- If you rename an activity, rename its file in `logic/` to match; otherwise
+  PaletteKit creates a fresh stub for the new name and the old file is ignored.
+- Delete a file in `logic/` to get a fresh stub on the next build.
+- `palettekit dev` watches `logic/` and rebuilds when you save.
+
+## Not covered
+
+- Connector palettes that use a `runtimeTemplate` (for example the GraphQL
+  variants) keep their runtime class fully generated; connector-specific logic
+  belongs in the connector (see [SDK validation](SDK-VALIDATION.md)).
+- Descriptors that are not loaded from a file (embedded use of the Python API)
+  have no `logic/` folder; the stub is rendered into the build only.

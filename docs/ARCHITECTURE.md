@@ -15,6 +15,8 @@ descriptor.py  ──►  generator.py  ──►  build/workspace/
                        │                     for shared resources)
                        ▼
                   schema.py            XSD for input / output / fault
+                  logic_codegen.py     typed Input/Output POJOs + <Activity>ActivityBase;
+                                       the user-owned class is kept in <descriptor dir>/logic/
    │
    ▼
 build.py

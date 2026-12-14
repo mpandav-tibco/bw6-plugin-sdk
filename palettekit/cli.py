@@ -28,6 +28,12 @@ def _bw_home(value: str | None) -> Path:
 
 def _fingerprint(descriptor, root: Path):
     entries = [(descriptor.source, descriptor.source.stat().st_mtime_ns)]
+    # The author's own activity classes live next to the descriptor.
+    logic = descriptor.source.parent / "logic"
+    if logic.is_dir():
+        for path in logic.rglob("*.java"):
+            st = path.stat()
+            entries.append((path, st.st_mtime_ns ^ st.st_size))
     base = root / "palettekit"
     if base.exists():
         for path in base.rglob("*"):

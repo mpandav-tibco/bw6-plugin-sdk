@@ -29,6 +29,8 @@ palettekit build   -d palette.yaml -o build --bw-home "$BW_HOME"
 palettekit install -d palette.yaml -o build --bw-home "$BW_HOME"
 ```
 
+Your activity code lives in `logic/` next to `palette.yaml`. It is created once and never overwritten, so rebuilding keeps your changes ([Writing activity logic](ACTIVITY-LOGIC.md)). Do not edit `build/`.
+
 Then restart Business Studio and import the sample BW application from `build/dist/*.zip` (`demo/bw-app/`).
 
 ## Commands

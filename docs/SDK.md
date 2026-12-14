@@ -6,7 +6,7 @@ How PaletteKit grows from a one-activity prototype into a descriptor-driven SDK 
 
 1. **Describe intent, generate plumbing.** The plugin author writes palette, activity and schema metadata. Java/OSGi/EMF/p2 artifacts are generated.
 2. **Stay native.** The output is ordinary BW design/model/runtime bundles, so Studio, the engine and existing tooling keep working.
-3. **Logic is the only hand-written part.** Business logic lives in a generated class with a stable signature; everything around it is codegen.
+3. **Logic is the only hand-written part.** Business logic lives in `logic/<Activity>SynchronousActivity.java`, created once and never overwritten, implementing one typed method; everything around it is regenerated (see [activity logic](ACTIVITY-LOGIC.md)).
 4. **Fail at build time.** Every integration trap found so far is a check in `palettekit/verify.py`.
 5. **One descriptor, many activities.** A palette is a list of activities and shared resources, not a single template.
 
@@ -128,8 +128,9 @@ Open work, not yet scheduled:
 - Engine-backed `palettekit dev` (hot reload).
 - Activity property table/spinner/file controls and conditional rules;
   cross-section rules for shared-resource fields.
-- Decide the runtime logic boundary (templates vs a `Logic` interface) and
-  honour dynamic schema selections at runtime.
+- A typed wrapper for `async` and `starter` activities (their user-owned class
+  still uses the raw BW runtime API), and honouring dynamic schema selections at
+  runtime.
 - Release packaging and distribution of PaletteKit itself, plus signing,
   marketplace and a contribution registry.
 - Legacy PDK project import.

@@ -55,5 +55,6 @@ see the tax and total move.
 - `...design.priceorder/PriceOrderGeneralSection.java`, `...AdvancedSection.java`
   and the input/output editor sections
 - `...model/model/demotools.activity.ecore` with the typed input/output/fault model
-- `...runtime/PriceOrderSynchronousActivity.java`
+- `...runtime/PriceOrderInput.java`, `PriceOrderOutput.java` and `PriceOrderActivityBase.java` (generated)
+- `logic/PriceOrderSynchronousActivity.java` next to `palette.yaml`: the pricing code, yours to edit and never overwritten ([guide](../../docs/ACTIVITY-LOGIC.md))
 - `...design/schema/PriceOrderSchema.xsd` with the enum simple type and repeating item
