@@ -2,7 +2,7 @@
 
 `palettekit engine` starts a real TIBCO BusinessWorks 6 engine, deploys a BW application and lets you drive it from the command line - no Business Studio GUI, no Maven, no domain database. PaletteKit does not ship an engine: it assembles a runtime, launches TIBCO's Equinox/BW bundles and manages the process lifecycle.
 
-**Status: working end to end.** All eight acceptance criteria in this document are demonstrated, including deterministic application start, sync/starter/async activities, `.bwt` suites, OSGi console commands, clean exit and the JUnit 5 extension. [ENGINE-HANDOFF.md](ENGINE-HANDOFF.md) records the root causes that made it work and the risks that remain.
+**Status: working end to end.** All eight acceptance criteria in this document are demonstrated, including deterministic application start, sync/starter/async activities, `.bwt` suites, OSGi console commands, clean exit and the JUnit 5 extension. [ENGINE-HANDOFF.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/ENGINE-HANDOFF.md) records the root causes that made it work and the risks that remain.
 
 ## Architecture
 

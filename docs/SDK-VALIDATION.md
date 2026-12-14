@@ -41,7 +41,7 @@ So **do not change the SDK to force transport reuse**. If complete reuse is want
 
 ## Lessons folded back into the SDK
 
-These are encoded in the generator, tests and [LESSONS.md](LESSONS.md):
+These are encoded in the generator, tests and [LESSONS.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/LESSONS.md):
 
 - bind the `SRAttributeBindingField`, not the inner control; always give it layout data and a label
 - re-layout the section after visibility changes and wrap conditional fields in a row composite

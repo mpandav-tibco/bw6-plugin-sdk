@@ -11,24 +11,17 @@ palettekit schema -o palette.schema.json
 
 Editors can use it for YAML autocomplete and validation (for example with the VS Code YAML extension), the designer UI serves it at `/api/schema`, and MCP clients can read the same schema to describe the available keys.
 
+Every descriptor has this shape:
+
 ```yaml
-palette:
-  name: DemoTools
-  displayName: Demo Tools
-  package: com.acme.bw.demotools
-  namespace: http://ns.acme.com/bw/palette/demotools
-  version: 1.0.0
-  provider: ACME Corp
-
-demo:
-  appDir: bwapp        # optional sample BusinessWorks application
-
-activities:
-  - name: PriceOrder
-    ...
+schemaVersion: 1        # optional; 1 is the only supported version
+palette: ...            # required - identity of the plugin
+activities: ...         # required - at least one
+sharedResources: ...    # optional
+demo: ...               # optional sample application
 ```
 
-Top-level keys are `palette` (required), `activities` (required, at least one), `sharedResources`, `demo` and `schemaVersion`. `schemaVersion: 1` is the only supported version and may be omitted. Entries in `activities` and `sharedResources` can be inlined or loaded from another file with `ref: ./path/to/entry.yaml`.
+Entries in `activities` and `sharedResources` can be inlined or loaded from another file with `ref: ./path/to/entry.yaml`.
 
 ## `palette`
 
@@ -41,11 +34,30 @@ Top-level keys are `palette` (required), `activities` (required, at least one), 
 | `version` | no | base version (a build timestamp is appended as the qualifier) |
 | `provider` | no | bundle/feature vendor |
 
+```yaml
+palette:
+  name: DemoTools
+  package: com.acme.bw.demotools
+  displayName: Demo Tools
+  namespace: http://ns.acme.com/bw/palette/demotools
+  version: 1.2.0
+  provider: ACME Corp
+```
+
+`name` is lower-cased into activity IDs (`bw.demotools.priceorder`), bundle segments and class prefixes; `package` becomes the Eclipse bundle and Java package; `displayName` is the drawer label; `namespace` is the EMF package URI and the base of each activity XSD namespace; `version` is the bundle version before the build qualifier; `provider` is the vendor shown in Studio and p2 metadata.
+
 ## `demo`
 
 | Key | Used for |
 |---|---|
 | `appDir` | folder with the sample BW application and `.application` project; `palettekit test` reads its `.bwt` tests |
+
+```yaml
+demo:
+  appDir: bwapp     # sample application next to palette.yaml
+```
+
+`build` copies the application into the demo archive under `demo/bw-app/`; `palettekit test` runs the `.bwt` tests found there through the headless engine.
 
 ## `sharedResources[]`
 
@@ -56,36 +68,128 @@ sharedResources:
   - name: ApiConnection
     displayName: API Connection
     fields:
-      - { name: baseUrl, type: string }
-      - { name: apiKey, type: string }
-      - { name: timeout, type: int, optional: true }
+      - { name: baseUrl, type: string, default: http://localhost:8080 }
+      - { name: apiKey, type: password, label: API key }
+      - { name: timeout, type: int, default: 30000, optional: true }
 ```
 
-### Shared-resource field UI keys
+`name` is the type name activities reference with `resource: ApiConnection`; `displayName` is the editor title; `fields` drive both the EMF model and the generated design UI. `build` generates a model, design and runtime bundle plus feature projects for every shared resource.
 
-Fields drive both the EMF model and the generated design UI. Supported keys:
+### Shared-resource field keys
 
-| Key | Meaning |
-|---|---|
-| `name`, `type`, `label`, `tooltip`, `default`, `optional` | model attribute and basic UI |
-| `section` | UI section (group) the field belongs to |
-| `control` | `text`, `password`, `combo`, `checkbox`, `spinner`, `keyvalue` or `file` (auto when omitted) |
-| `enum` | inline string enumeration; renders a read-only combo |
-| `hidden` | keep the EMF attribute but do not render it in the UI |
-| `placeholder` | hint text shown in an empty text/password control |
-| `visibleWhen` | `{ field, equals, not_equals, in_values }` - show/hide the field |
-| `enabledWhen` | same grammar - keep the field visible but enable/disable it |
-| `requiredWhen` | same grammar - append ` *` to the label while the rule is true |
-| `readOnly` | disable the control; the value still binds and is saved |
-| `validation` | `{ regex, message, min, max }` - regex tooltip on text, spinner bounds on int |
-| `priority` | integer; higher renders first within a section (declaration order breaks ties) |
-| `columns` | for array fields: `[{ name, label, width, editor: text\|checkbox }]` |
-| `group` | `{ name, label, collapsed }` - collapsible group inside the section |
-| `valueMap` | `{ field, values: { ... } }` - set this field's value from another field |
-| `resourceType`, `resourceFileExtension`, `resourceViewer` | native BW shared-resource reference (`resource` or `identity` viewer) |
-| `moduleProperty` | `false` for plain (non-module-property) controls |
+Every field needs a `name`; `type` defaults to `string`. `label` defaults to the humanized name, `tooltip` is the hover text, `default` seeds the model value and `optional: true` marks it non-required in the model.
 
-Rules (`visibleWhen`, `enabledWhen`, `requiredWhen`) share one grammar and re-evaluate when the controlling field changes. `notEquals`/`not_equals`, `in`/`inValues`/`values` and `showWhen` are accepted aliases.
+#### Labels, sections and order
+
+```yaml
+fields:
+  - name: baseUrl
+    type: string
+    label: Base URL
+    tooltip: Root URL of the service.
+    section: Connection
+    priority: 10
+```
+
+- `section` groups fields into one form section (default `General`); each section becomes its own generated section class.
+- `priority` (integer) renders higher first within its section; declaration order breaks ties.
+- The Studio editor shows one page per shared resource with the sections in field order.
+
+#### Controls
+
+```yaml
+fields:
+  - { name: apiKey, type: password }
+  - { name: timeout, type: int, validation: { min: 0, max: 60000 } }
+  - { name: region, type: string, enum: [us-east-1, eu-west-1] }
+  - { name: enabled, type: boolean, default: "true" }
+  - { name: headers, type: string, control: keyvalue }
+  - { name: trustStore, type: string, control: file }
+  - { name: endpoint, type: string, placeholder: "https://host:port" }
+  - { name: correlationId, type: string, moduleProperty: false }
+```
+
+- `control` is `text`, `password`, `combo`, `checkbox`, `spinner`, `keyvalue` or `file`. The field type picks the widget: boolean -> checkbox, integer types -> spinner, enum string -> read-only combo, text/password -> text (password variant), `keyvalue` -> name/value table editing a JSON object string, `file` -> text field with a **Browse...** button.
+- `enum` is a string list rendered as a read-only combo (and as a `ComboViewer` in the EMF model).
+- `placeholder` sets the hint text inside an empty text control.
+- `moduleProperty` (default `true`) wraps the control with the BW module-property chooser; `false` marks the attribute as a non-module-property and renders a plain control for text, file and enum fields.
+
+#### Conditional rules
+
+```yaml
+fields:
+  - { name: authMode, type: string, enum: [BASIC, OAUTH] }
+  - name: tokenUrl
+    type: string
+    visibleWhen: { field: authMode, equals: OAUTH }
+  - name: retries
+    type: int
+    enabledWhen: { field: authMode, not_equals: BASIC }
+  - name: clientSecret
+    type: password
+    requiredWhen: { field: authMode, in: [OAUTH] }
+```
+
+- `visibleWhen` hides the field (and excludes it from the layout) unless the rule matches.
+- `enabledWhen` keeps the field visible but enables/disables it recursively.
+- `requiredWhen` appends ` *` to the label while the rule matches.
+
+Rules re-evaluate when the controlling field changes. They can only reference another field in the same section. `notEquals`/`not_equals`, `in`/`inValues`/`values` and `showWhen` are accepted aliases.
+
+#### Validation, read-only and hidden
+
+```yaml
+fields:
+  - { name: port, type: int, validation: { min: 1, max: 65535 } }
+  - name: endpoint
+    type: string
+    validation: { regex: "^https?://", message: Must start with http:// or https:// }
+  - { name: resourceId, type: string, readOnly: true, default: generated-at-create }
+  - { name: legacyMode, type: string, hidden: true }
+```
+
+- For integer fields `validation.min`/`max` set the spinner bounds; for text fields `regex` is checked live and `message` is shown as the tooltip when the value does not match.
+- `readOnly` disables the control, but the value still binds and is saved.
+- `hidden` keeps the EMF attribute (it is saved and loaded) but does not render it in the UI.
+
+#### Groups, table columns and value maps
+
+```yaml
+fields:
+  - { name: scheme, type: string, enum: [HTTP, HTTPS] }
+  - name: port
+    type: int
+    valueMap: { field: scheme, values: { HTTP: 80, HTTPS: 443 } }
+  - { name: userName, type: string, group: { name: credentials, label: Credentials, collapsed: true } }
+  - { name: password, type: password, group: credentials }
+  - name: items
+    type: array
+    columns:
+      - { name: sku, label: SKU, width: 200 }
+      - { name: active, label: Active, editor: checkbox }
+    fields:
+      - { name: sku, type: string }
+      - { name: active, type: boolean }
+```
+
+- `group` wraps the field in a collapsible Section inside the form section; fields with the same group name share it. A plain string is shorthand for `{name: <string>}`.
+- `columns` customizes the table generated for an `array` field with nested `fields`: `name` (required), `label`, `width` and `editor: text|checkbox`.
+- `valueMap` listens to `field` and writes the mapped value into this field and its model attribute.
+
+#### Native BW resource references
+
+```yaml
+fields:
+  - name: sslClient
+    type: string
+    resourceType: "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/sslclient}SSLClientConfiguration"
+    resourceFileExtension: sslclientResource
+    resourceViewer: resource
+```
+
+- `resourceType` is the QName of an external BW shared resource; the UI shows the native BW resource picker bound to that type (`qname` is an alias).
+- `resourceViewer` is `resource` (default, named-resource viewer) or `identity` (identity-reference viewer).
+- `resourceFileExtension` filters the picker; it defaults to the lower-cased local name plus `Resource`.
 
 ## `activities[]`
 
@@ -104,72 +208,112 @@ Each activity in the list is generated as its own bundle set and merged into the
 | `output` | no | output schema fields |
 | `fault` | no | fault schema fields |
 
-### `property`
-
 ```yaml
-property:
-  name: taxRate
-  label: Tax Rate (%)
-  type: string
-  default: "8.25"
-  tooltip: Sales tax percentage applied to the discounted subtotal.
+activities:
+  - name: PriceOrder
+    description: Prices an order.
+    kind: sync
+    resource: ApiConnection
 ```
 
-`name` drives the EMF attribute (`TaxRate`), `label` the UI label and `default` the value used when the activity is created. `property` creates one field; use `properties` for a list:
+`name` is the activity type (`bw.demotools.priceorder`) and the prefix of every generated class and XSD element. `resource` binds a shared resource declared above and is available for every kind.
+
+### Kinds
 
 ```yaml
-properties:
-  - { name: strictMode, label: Strict mode, type: boolean, default: "true" }
-  - { name: retryCount, label: Retry Count, default: "3", tab: advanced }
+activities:
+  - { name: PriceOrder, kind: sync }         # default
+  - { name: SubmitOrder, kind: async }
+  - { name: OrderReceived, kind: starter }
 ```
 
-Properties accept `string`, `password`, `int`/`integer`, `long`, `short`, `boolean`/`bool`, `double`, `float`, `decimal`, or a resource reference (`resourceref`, `resource`, `sharedresource`). `tab: advanced` places the field in the generated Advanced section. `control` can be `text`, `password`, `combo`, `checkbox` or `radio`; `enum`/`options` supply combo/radio values. `visibleWhen` is accepted on properties, but conditional rules are currently generated for shared-resource fields only.
+- `sync` generates a typed base class plus the user-owned `PriceOrderSynchronousActivity`; you implement `execute(input)` and return the output.
+- `async` generates a user-owned `SubmitOrderAsynchronousActivity` skeleton on the raw BW API (`controller.setDone`).
+- `starter` generates a user-owned `OrderReceivedEventSource`: an event source with no input signature that starts a process per event.
+
+`palettekit plan` lists the runtime class each activity produces.
+
+### Schema mode
+
+```yaml
+activities:
+  - name: PriceOrder
+    schema: inline      # inline (default) | dynamic
+```
+
+- `inline`: the `input`/`output`/`fault` lists below are the schema.
+- `dynamic`: the activity is meant to be shaped at design time in the Input/Output Editor; the selected root element is stored in the activity model as a QName, and `palettekit plan` lists the input/output editor artifacts.
+
+Every activity also gets Input Editor and Output Editor tabs. The selection is design-time only: the runtime activity must honour a custom element itself.
+
+### Properties
+
+```yaml
+activities:
+  - name: PriceOrder
+    property: { name: taxRate, label: Tax Rate (%), default: "8.25" }
+    properties:
+      - { name: strictMode, label: Strict mode, type: boolean, default: "true" }
+      - { name: legacyMode, label: Legacy mode, type: boolean, moduleProperty: false }
+      - { name: retryCount, label: Retry Count, default: "3", tab: advanced }
+      - { name: mode, label: Mode, enum: [Fast, Safe], control: radio }
+      - { name: connection, type: resourceref, resource: ApiConnection }
+```
+
+- `property` is one field; `properties` is a list. Both accept a mapping or a list.
+- `tab: advanced` puts the field in the generated Advanced section instead of General.
+- `type` is `string`, `password`, `int`/`integer`, `long`, `short`, `boolean`/`bool`, `double`, `float`, `decimal`, or a resource reference (`resourceref`, `resource`, `sharedresource`).
+- `moduleProperty` (default `true`) allows a BW module property; `false` renders a plain control.
+- `control` is `text`, `password`, `combo`, `checkbox` or `radio`; `enum`/`options` supply combo or radio values.
+- `resource`/`resourceRef` binds the property to a declared shared resource; `resourceType` references an external BW resource QName.
+- `visibleWhen` is accepted on properties, but conditional rules are currently generated for shared-resource fields only.
 
 ### Schema fields
 
-`input`, `output` and `fault` are lists of fields. A field is:
+The `input`, `output` and `fault` lists share one field grammar:
 
 ```yaml
-- name: items            # element name
-  type: array            # string | int | long | boolean | decimal | date | object | array | ...
-  itemName: item         # array item element name
-  optional: true         # minOccurs=0
-  enum: [A, B]           # inline string enumeration
-  fields:                # children for object/array
-    - { name: sku, type: string }
+activities:
+  - name: PriceOrder
+    input:
+      - { name: orderId, type: string }
+      - name: customer
+        type: object
+        fields:
+          - { name: customerId, type: string }
+          - { name: segment, type: string, enum: [GOLD, SILVER, BRONZE] }
+      - name: items
+        type: array
+        itemName: item
+        fields:
+          - { name: sku, type: string }
+          - { name: quantity, type: int }
+      - { name: tags, type: array, itemType: string }
+      - { name: discountCode, type: string, optional: true }
+    output:
+      - { name: total, type: decimal }
+    fault:
+      - { name: reason, type: string }
 ```
 
-Supported field types are `string`, `password`, `int`/`integer`, `long`, `short`, `boolean`/`bool`, `decimal`, `double`, `float`, `date`, `datetime`, `time`, `anyuri`, `object`, `array` and `file`. `password` and `file` render as `xsd:string`.
+| Field key | Used for |
+|---|---|
+| `name` | element name (required) |
+| `type` | `string` (default), `password`, `int`/`integer`, `long`, `short`, `boolean`/`bool`, `decimal`, `double`, `float`, `date`, `datetime`, `time`, `anyuri`, `object`, `array` or `file` |
+| `optional` | `minOccurs="0"` |
+| `enum` | inline string enumeration (`string` fields only) |
+| `itemName` / `itemType` | array item element name / scalar item type |
+| `fields` | child fields for `object` or `array` |
 
-The generator turns this into `PriceOrderInput`, `PriceOrderOutput` and `PriceOrderFault` global elements in `<namespace>/<activity>`:
+The generator turns each non-empty list into a `PriceOrderInput`, `PriceOrderOutput` or `PriceOrderFault` global element in `<namespace>/PriceOrder`:
 
 - `object` becomes an inline `complexType/sequence`
 - `array` becomes a container element with a repeating `itemName` child
 - `enum` becomes an inline `simpleType/restriction`
 - `optional` becomes `minOccurs="0"`
-- scalar types map to `xsd:string`, `xsd:int`, `xsd:long`, `xsd:boolean`, `xsd:decimal`, `xsd:date`, `xsd:dateTime`, ...
+- scalar types map to `xsd:string`, `xsd:int`, `xsd:long`, `xsd:boolean`, `xsd:decimal`, `xsd:date`, `xsd:dateTime`, ... (`password` and `file` render as `xsd:string`)
 
-Example:
-
-```yaml
-input:
-  - { name: orderId, type: string }
-  - name: customer
-    type: object
-    fields:
-      - { name: customerId, type: string }
-      - { name: segment, type: string, enum: [GOLD, SILVER, BRONZE] }
-  - name: items
-    type: array
-    itemName: item
-    fields:
-      - { name: sku, type: string }
-      - { name: quantity, type: int }
-      - { name: unitPrice, type: decimal }
-  - { name: discountCode, type: string, optional: true }
-```
-
-Every activity also gets **Input Editor** and **Output Editor** tabs. The selected root element is stored in the activity model and used by the activity signature when present; no descriptor key is required. The runtime activity is responsible for honouring a custom element.
+For `sync` activities the same fields become the typed `Input`/`Output` Java classes used by your `execute()` method; an exception you throw becomes a fault carrying its message.
 
 ## Current limits
 
@@ -186,4 +330,4 @@ Every activity also gets **Input Editor** and **Output Editor** tabs. The select
 
 Platform, packaging and validation limits are in
 [support-matrix.md](support-matrix.md); the roadmap is in
-[SDK.md](SDK.md#roadmap).
+[SDK.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/SDK.md#roadmap).

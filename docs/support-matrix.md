@@ -2,12 +2,22 @@
 
 What the prototype supports today, and where validation stops. The target is a descriptor-driven SDK for building BW6 custom palettes/plugins as a simplification of the PDK.
 
+## Platforms
+
+| Platform | What is verified |
+|---|---|
+| macOS (aarch64) | BW 6.12 / Business Studio 4.0 end to end: build, install, Studio and the headless engine |
+| Windows 11 | The CLI pipeline against BW 6.12 hotfix 4: `validate`, `plan`, `generate`, `build`, `install`, `repair`, `uninstall`, `dev` (rebuild/reinstall only). The headless engine is not working yet, see Limitations |
+| Linux | Unit tests in CI |
+
+Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
+
 ## Supported
 
 | Area | Support |
 |---|---|
 | BW6 | 6.x, version auto-detected from the TIBCO/BW home; validated on BW 6.12 |
-| OS | macOS aarch64 validated; Windows 11 validated for `validate`/`plan`/`generate`/`build`/`install`/`repair`/`uninstall`/`dev` (rebuild and reinstall only) against BW 6.12 hotfix 4; the headless engine is not yet working there, see Limitations; Linux unit tests run in CI |
+| OS | macOS aarch64 (validated end to end), Windows 11 (CLI pipeline) and Linux (unit tests in CI) - see Platforms |
 | Activity kinds | `sync`, `async`, `starter` (event source) |
 | Schema modes | `inline` and `dynamic` (Input/Output Editor tabs) |
 | Activities per palette | multiple; each generated as its own bundle set and merged |
@@ -21,7 +31,7 @@ What the prototype supports today, and where validation stops. The target is a d
 
 ## Limitations
 
-These are the current limits; open work is in the [SDK roadmap](SDK.md#roadmap).
+These are the current limits; open work is in the [SDK roadmap](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/SDK.md#roadmap).
 
 - **Activity logic.** `sync` activities have typed input/output and a user-owned
   class under `logic/` ([guide](ACTIVITY-LOGIC.md)); `async` and `starter`

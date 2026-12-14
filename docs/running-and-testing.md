@@ -1,0 +1,210 @@
+# Running and testing
+
+You have a descriptor and a built palette - now run it. This page covers the
+pipeline stages, `palettekit test`, the headless engine and the JUnit 5
+extension. For every command option see the [CLI reference](CLI.md); for engine
+internals see [docs/ENGINE.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/ENGINE.md)
+in the repository.
+
+The commands below use the `palettekit` CLI (`pip install palettekit`; from the
+repository until a release is published, or `./bin/palettekit` in a checkout).
+
+## Pipeline stages
+
+Every command works on the same descriptor and writes to the same output
+directory (`-o`, default `build`):
+
+```mermaid
+flowchart LR
+    V["validate<br/>parse + check"] --> P["plan<br/>what will be generated"]
+    P --> G["generate<br/>Eclipse projects"]
+    G --> B["build<br/>compile + jar + p2 + assemble"]
+    B --> I["install<br/>BW6 + Studio"]
+    I --> R["run<br/>Studio, engine or test"]
+    B --> T["test / engine<br/>headless run"]
+```
+
+| Stage | Command | Output | Needs BW |
+|---|---|---|---|
+| Check | `palettekit validate -d palette.yaml` | nothing (exit code + message) | no |
+| Inspect | `palettekit plan -d palette.yaml` | human-readable plan (`--json` available) | no |
+| Render | `palettekit generate -d palette.yaml -o build` | `build/workspace/` Eclipse projects | no |
+| Package | `palettekit build -d palette.yaml -o build --bw-home "$BW_HOME"` | `build/dist/` palette, p2 repo, demo zip | yes - `--bw-home` supplies the bundled JDK and p2 tooling |
+| Publish | `palettekit install -d palette.yaml -o build --bw-home "$BW_HOME"` | palette in `$BW_HOME`, Studio p2 profile | yes |
+| Verify | `palettekit test ...` / `palettekit engine ...` | engine log and test report | yes |
+| Iterate | `palettekit dev -d palette.yaml -o build --bw-home "$BW_HOME"` | rebuild + reinstall on change | yes |
+
+Useful flags: `build --no-install` stops after assembling `build/dist/`;
+`install --no-studio` stops before the Studio p2 step; `dev --once` runs a
+single rebuild/reinstall cycle instead of watching.
+
+Where the artifacts land:
+
+```
+build/workspace/                 generated Eclipse projects
+build/dist/palette/<version>/    installable palette (design, runtime, p2 repo)
+build/dist/demo/                Studio projects + demo application
+build/dist/<Name>-<version>.zip shareable package
+```
+
+## `palettekit test`
+
+`test` runs the descriptor's demo application through the engine. It reads
+`demo.appDir` from the descriptor, finds the BW module and `.application`
+project, turns the module's `Tests/*.bwt` files into the suite XML the engine
+expects, and either runs it or prints Maven/Studio instructions.
+
+```bash
+palettekit test -d palette.yaml -o build --bw-home "$BW_HOME" \
+  --workspace /path/to/studio-workspace
+```
+
+| Option | Meaning |
+|---|---|
+| `-d, --descriptor` | the palette descriptor |
+| `-o, --out` | where the suite XML and report are written |
+| `--bw-home` / `BW_HOME` | TIBCO home; without it, instructions are printed instead of running |
+| `-w, --workspace` | Studio workspace with a BW Application launch configuration |
+| `--port` | engine HTTP port (default 8090) |
+| `--timeout` | seconds to wait for the application (default 300) |
+| `--suite-xml` | use this suite instead of generating one from `.bwt` files |
+| `--report-out` | write the engine test report here |
+| `--dry-run` | prepare the suite and print the command without starting the engine |
+
+Real output for an example without `.bwt` files:
+
+```console
+$ palettekit test -d examples/demo-tools/palette.yaml -o build --dry-run
+[palettekit] demo module: /Users/milindpandav/git/tibco-platform/palettekit/examples/demo-tools/bwapp/PriceOrderDemo
+[palettekit] demo application: /Users/milindpandav/git/tibco-platform/palettekit/examples/demo-tools/bwapp/PriceOrderDemo.application
+[palettekit] headless engine is not available (no BW installation detected).
+The demo test suite was still prepared:
+  suite: (no .bwt tests found)
+
+Run it with one of:
+  palettekit engine --bw-home /Users/milindpandav/tibco_home/bw6/6.12 --workspace <studio-workspace> --studio-launch \
+      --app <demo-app-dir>/<Module> --app <demo-app-dir>/<Application> --suite-xml (no .bwt tests found)
+
+  Maven (from the demo application parent project):
+    mvn bw:bwtest
+
+  Business Studio: import the demo projects, right-click the .bwt test,
+  'Run As > BW Unit Test'.
+  descriptor: /Users/milindpandav/git/tibco-platform/palettekit/examples/demo-tools/palette.yaml
+```
+
+`--dry-run` always prints the instructions, even when BW is installed. A
+descriptor without `demo.appDir`, or a demo folder without a module and
+`.application` project, exits with code `2` and a message saying what is
+missing.
+
+## Running the engine directly
+
+`palettekit engine` starts a real BusinessWorks 6 engine, deploys a BW
+application and drives it from the command line - no Studio GUI and no Maven.
+It reuses the runtime assembly Studio already resolved, or assembles one from
+the BW installation and workspace projects.
+
+```bash
+palettekit engine --bw-home "$BW_HOME" \
+  --workspace /path/to/studio-workspace --studio-launch \
+  --app PriceOrderDemo --app PriceOrderDemo.application \
+  --osgi-command "ss com.acme" \
+  --suite-xml Tests/MyTestSuite.xml --report-out build/report.xml
+```
+
+| Option | Meaning |
+|---|---|
+| `--bw-home` / `BW_HOME` | TIBCO home containing the BW installation (required) |
+| `-w, --workspace` | Studio workspace with the BW projects (and, in Studio mode, the launch configuration) |
+| `--app` | BW module or `.application` project directory (repeatable) |
+| `--studio-launch` | reuse the launch configuration Studio generated for this workspace |
+| `--port` | HTTP/OSGi console port (default 8090) |
+| `--timeout` | seconds to wait for the application (default 300) |
+| `--osgi-command` | OSGi command to run after startup (repeatable) |
+| `--suite-xml` / `--report-out` | suite posted to `/bwut/tests/runtest` and where the report is written |
+| `--keep` | leave the engine running |
+| `--config-dir`, `--custom-args-file`, `--keep-config` | where config/logs go, extra JVM arguments, keep them after exit |
+
+Exit codes: `0` started (and tests passed), `1` application did not start,
+`2` configuration error or test execution failed, `130` interrupted with
+Ctrl+C.
+
+Notes:
+
+- The first run in a workspace should be a Studio **BW Application** launch, so
+  Studio writes the launch configuration and `config.ini`. Without
+  `--studio-launch` the engine assembles its own configuration.
+- The engine log is written under the config directory (a temp dir by default);
+  pass `--config-dir` or `--keep-config` to keep it.
+- Cold start is in the same order of magnitude as Studio's own launch (tens of
+  seconds), and port 8090 must be free - pass another `--port` if Studio or a
+  mock server is using it.
+
+If the engine cannot start, see [Engine problems](faq.md#engine-does-not-start).
+
+## JUnit 5 extension
+
+`extensions/junit5` wraps the engine for JUnit 5 so a CI job can start BW, run a
+`.bwt` suite and shut it down. Annotate a test class with `@BWEngineTest`:
+
+```java
+@BWEngineTest
+class GraphQLDemoEngineTest {
+    @Test
+    void suiteRuns() throws Exception {
+        String xml = BWEngineExtension.runSuite(Path.of("Tests/MyTestSuite.xml"),
+                                                Path.of("target/bw-report.xml"));
+        assertTrue(xml.contains("testSuiteResultDTO"));
+    }
+}
+```
+
+For each test class the extension starts `palettekit engine ... --keep` in
+`@BeforeAll`, lets the test body post a suite through `/bwut/tests/runtest` with
+`BWEngineExtension.runSuite(suite, reportOut)`, and stops the engine in
+`@AfterAll` (SIGINT, force-kill after 15 s).
+
+Annotation attributes fall back to system properties so one compiled test works
+on any machine:
+
+| Attribute | System property | Meaning |
+|---|---|---|
+| `bwHome` | `bw.home` | TIBCO home (required) |
+| `workspace` | `bw.workspace` | Studio workspace (enables `--studio-launch`) |
+| `apps` | `bw.apps` | comma-separated module and `.application` directories |
+| `suite` | `bw.suite` | default suite XML |
+| `reportOut` | `bw.report` | default report file |
+| `palettekit` | `palettekit.bin` | PaletteKit executable (default `palettekit` on PATH) |
+| `port` | `bw.port` | engine HTTP port (default 8090) |
+| `timeout` | - | seconds to wait for the application (default 300) |
+
+Build and run it with:
+
+```bash
+cd extensions/junit5
+./build.sh
+java -cp "<junit jars>:out:out-test" \
+  -Dpalettekit.bin=<repo>/bin/palettekit \
+  -Dbw.home=<TIBCO_HOME> -Dbw.workspace=<studio workspace> \
+  -Dbw.apps=<module>,<application> -Dbw.suite=<suite XML> \
+  com.acme.palettekit.junit.RunTests
+```
+
+`build.sh` finds the JUnit 5 jars and `javac` in the BW installation, so no
+network access is needed. The extension source is in the repository at
+[`extensions/junit5`](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/extensions/junit5).
+
+## Testing PaletteKit itself
+
+When you are contributing to PaletteKit rather than a palette:
+
+```bash
+make test                                        # or: python3 -m unittest discover -s tests
+npm test                                         # designer frontend DOM smoke test
+ruff check palettekit tests --select E9,F63,F7,F82
+```
+
+The [support matrix](support-matrix.md) records what is validated where, and
+the [Troubleshooting](install-repair-runbook.md) runbook covers a partial
+Studio install.
