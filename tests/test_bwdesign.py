@@ -6,7 +6,8 @@ import tempfile
 import time
 import unittest
 from contextlib import redirect_stdout
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from unittest import mock
 
 from palettekit.bwdesign import (
     DemoActivity,
@@ -18,6 +19,7 @@ from palettekit.bwdesign import (
     demo_app_from_descriptor,
     error_lines,
     find_bwdesign,
+    launcher_suffixes,
     materialize_demo_app,
     micro_version,
     palette_link_for,
@@ -49,6 +51,67 @@ def _write_executable(path: Path, body: str) -> Path:
     return path
 
 
+def _fake_bwdesign_body(app: str = "DemoToolsDemo", *, error: str = "") -> str:
+    """A bwdesign stand-in that creates the module/application in -data."""
+    lines = [
+        'data=""',
+        'while [ $# -gt 0 ]; do',
+        '  case "$1" in',
+        '    -data) data="$2"; shift 2;;',
+        '    *) shift;;',
+        '  esac',
+        'done',
+        'cat >/dev/null',
+        (f'mkdir -p "$data/{app}/META-INF" "$data/{app}/Tests" '
+         f'"$data/{app}.application/META-INF"'),
+        (f"printf 'Manifest-Version: 1.0\\nBundle-SymbolicName: {app}\\n"
+         f"Bundle-Version: 1.0.0.qualifier\\n"
+         f"TIBCO-BW-ApplicationModule: META-INF/module.bwm\\n' "
+         f'> "$data/{app}/META-INF/MANIFEST.MF"'),
+        (f"printf 'Manifest-Version: 1.0\\nBundle-SymbolicName: {app}.application\\n"
+         f"Bundle-Version: 1.0.0.qualifier\\n"
+         f"TIBCO-BW-Application: META-INF/TIBCO.xml\\n' "
+         f'> "$data/{app}.application/META-INF/MANIFEST.MF"'),
+    ]
+    if error:
+        lines.append(f"echo '{error}'")
+    lines.append('echo created')
+    return "\n".join(lines) + "\n"
+
+
+def _fake_workspace_body(app: str = "DemoApp") -> str:
+    """A bwdesign stand-in that only creates projects in the -data workspace."""
+    return (
+        'data=""\n'
+        'while [ $# -gt 0 ]; do\n'
+        '  case "$1" in\n'
+        '    -data) data="$2"; shift 2;;\n'
+        '    *) shift;;\n'
+        '  esac\n'
+        'done\n'
+        'cat >/dev/null\n'
+        f'mkdir -p "$data/{app}/Tests" "$data/{app}.application"\n'
+        'echo "created"\n'
+    )
+
+
+def _write_demo_descriptor(root: Path, *, demo: bool = False) -> Path:
+    demo_line = "demo:\n  appDir: bwapp\n" if demo else ""
+    path = root / "palette.yaml"
+    path.write_text(
+        "palette:\n"
+        "  name: DemoTools\n"
+        "  package: com.acme.bw.demotools\n"
+        "  version: 1.0.0\n"
+        f"{demo_line}"
+        "activities:\n"
+        "  - name: PriceOrder\n"
+        "    input:\n"
+        "      - { name: orderId, type: string }\n",
+        encoding="utf-8")
+    return path
+
+
 class ActivityIdTest(unittest.TestCase):
     def test_type_id_matches_generated_plugin(self):
         self.assertEqual(activity_type_id("AcmeConnect", "LookupCustomer"),
@@ -69,10 +132,62 @@ class ActivityIdTest(unittest.TestCase):
         self.assertEqual(console_value("two words"), '"two words"')
         self.assertEqual(console_value('say "hi"'), '"say \\"hi\\""')
 
+    def test_console_value_rejects_control_characters(self):
+        for value in ("line\nbreak", "line\rbreak", "tab\there",
+                      "nul\x00", "escape\x1b", "delete\x7f"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                console_value(value)
+
+    def test_newline_property_cannot_inject_console_command(self):
+        injected = ("ok\nsystem:createActivity DemoApp "
+                    "demoapp.MainProcess bw.evil")
+        app = DemoApp(name="DemoApp", activities=(DemoActivity(
+            name="A", type_id="bw.x.a", properties=(("p", injected),)),))
+        with self.assertRaises(ValueError):
+            console_commands(app, tests=False)
+
+    def test_descriptor_newline_default_cannot_inject_console_command(self):
+        descriptor = _descriptor([Activity(
+            name="A",
+            properties=[Property(
+                name="p", label="P",
+                default="ok\nsystem:createActivity DemoApp "
+                        "demoapp.MainProcess bw.evil")],
+        )])
+        app = demo_app_from_descriptor(descriptor)
+        with self.assertRaises(ValueError):
+            console_commands(app, tests=False)
+
+    def test_console_script_rejects_newline_in_command(self):
+        with self.assertRaises(ValueError):
+            console_script(["system:createActivity A B C\nexit"])
+
     def test_strip_ansi_and_error_lines(self):
         text = "\x1b[1m[ERROR]boom\x1b[m\nok\n[ERROR] second "
         self.assertEqual(strip_ansi(text), "[ERROR]boom\nok\n[ERROR] second ")
         self.assertEqual(error_lines(text), ("[ERROR]boom", "[ERROR] second"))
+
+    def test_error_lines_recognises_bw_error_prefixes(self):
+        lines = [
+            "[ERROR] boom",
+            "[SEVERE] bad",
+            "ERROR com.tibco.bw.core - failed",
+            "SEVERE: no workspace",
+            "FATAL cannot continue",
+            "!ENTRY org.eclipse.pde.core 4 0 2026-12-14 10:37:54.498",
+            "!ENTRY org.eclipse.emf.ecore 2 0 2026-12-14 10:37:52.985",
+            "[WARN] just a warning",
+            "Build finished",
+        ]
+        text = "\n".join(lines)
+        self.assertEqual(error_lines(text), (
+            "[ERROR] boom",
+            "[SEVERE] bad",
+            "ERROR com.tibco.bw.core - failed",
+            "SEVERE: no workspace",
+            "FATAL cannot continue",
+            "!ENTRY org.eclipse.pde.core 4 0 2026-12-14 10:37:54.498",
+        ))
 
 
 class DescriptorMetadataTest(unittest.TestCase):
@@ -182,7 +297,7 @@ class ConsoleCommandsTest(unittest.TestCase):
     def test_validate_and_export(self):
         app = self._app(DemoActivity(name="A", type_id="bw.x.a"))
         commands = console_commands(app, tests=False, validate=True,
-                                   export_to=Path("/tmp/out dir"))
+                                   export_to=PurePosixPath("/tmp/out dir"))
         self.assertIn("system:validate DemoApp", commands)
         self.assertIn('system:export -e DemoApp.application "/tmp/out dir"', commands)
 
@@ -208,6 +323,18 @@ class DiscoveryTest(unittest.TestCase):
     def test_find_bwdesign_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertIsNone(find_bwdesign(Path(tmp)))
+
+    def test_launcher_suffixes_prefer_platform(self):
+        self.assertEqual(launcher_suffixes("nt"), (".exe", ".bat", ".cmd", ""))
+        self.assertEqual(launcher_suffixes("posix"), ("", ".exe", ".bat", ".cmd"))
+
+    def test_find_bwdesign_prefers_platform_launcher(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            plain = _write_executable(root / "bin" / "bwdesign", "exit 0\n")
+            exe = _write_executable(root / "bin" / "bwdesign.exe", "exit 0\n")
+            expected = exe if os.name == "nt" else plain
+            self.assertEqual(find_bwdesign(root), expected)
 
     def test_palette_link_for(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -259,18 +386,8 @@ class RunConsoleTest(unittest.TestCase):
     def test_materialize_copies_workspace_projects(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            bwdesign = _write_executable(
-                root / "bin" / "bwdesign",
-                'data=""\n'
-                'while [ $# -gt 0 ]; do\n'
-                '  case "$1" in\n'
-                '    -data) data="$2"; shift 2;;\n'
-                '    *) shift;;\n'
-                '  esac\n'
-                'done\n'
-                'cat >/dev/null\n'
-                'mkdir -p "$data/DemoApp/Tests" "$data/DemoApp.application"\n'
-                'echo "created"\n')
+            bwdesign = _write_executable(root / "bin" / "bwdesign",
+                                         _fake_workspace_body())
             app = DemoApp(name="DemoApp", activities=(
                 DemoActivity(name="A", type_id="bw.x.a"),))
             destination = root / "demo"
@@ -280,18 +397,164 @@ class RunConsoleTest(unittest.TestCase):
             self.assertTrue((destination / "DemoApp" / "Tests").is_dir())
             self.assertTrue((destination / "DemoApp.application").is_dir())
 
+    def test_materialize_refuses_to_replace_existing_project(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bwdesign = _write_executable(root / "bin" / "bwdesign",
+                                         _fake_workspace_body())
+            app = DemoApp(name="DemoApp", activities=(
+                DemoActivity(name="A", type_id="bw.x.a"),))
+            destination = root / "demo"
+            sentinel = destination / "DemoApp" / "keep.txt"
+            sentinel.parent.mkdir(parents=True)
+            sentinel.write_text("keep", encoding="utf-8")
+
+            with self.assertRaises(FileExistsError):
+                materialize_demo_app(app, root / "ws", bwdesign,
+                                     destination=destination, timeout=30)
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "keep")
+
+            build = materialize_demo_app(app, root / "ws", bwdesign,
+                                         destination=destination, timeout=30,
+                                         replace=True)
+            self.assertTrue(build.ok, build)
+            self.assertFalse(sentinel.exists())
+            self.assertTrue((destination / "DemoApp" / "Tests").is_dir())
+            self.assertTrue((destination / "DemoApp.application").is_dir())
+
+
+class GenerateDemoPreflightTest(unittest.TestCase):
+    def test_missing_palette_link_fails_fast(self):
+        from palettekit.engine_test import run_test_command
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            descriptor = _write_demo_descriptor(root)
+            (root / "bw" / "6.12" / "system").mkdir(parents=True)
+            _write_executable(root / "bin" / "bwdesign", "exit 0\n")
+            stdout = io.StringIO()
+            with redirect_stdout(stdout):
+                rc = run_test_command(descriptor=descriptor, out=root / "build",
+                                      bw_home=root, generate_demo=True)
+            self.assertEqual(rc, 2)
+            text = stdout.getvalue()
+            self.assertIn("not installed", text)
+            self.assertIn("palettekit install", text)
+            self.assertFalse((root / "build" / "demo-bwapp").exists())
+
+
+@unittest.skipIf(os.name == "nt", "fake bwdesign uses a POSIX shell script")
+class GenerateDemoTest(unittest.TestCase):
+    def _bw_home(self, root: Path, *, palette: str | None = "DemoTools",
+                 body: str | None = None) -> Path:
+        bw = root / "bw" / "6.12"
+        (bw / "system").mkdir(parents=True)
+        if palette is not None:
+            links = bw / "ext" / "palettes"
+            links.mkdir(parents=True)
+            (links / f"com.acme.{palette.lower()}.link").write_text(
+                f"name={palette}\n", encoding="utf-8")
+        _write_executable(root / "bin" / "bwdesign",
+                          body if body is not None else _fake_bwdesign_body())
+        return root
+
+    def _run(self, descriptor: Path, bw_home: Path, out: Path, *,
+             demo_dir: Path | None = None,
+             force: bool = False) -> tuple[int, str]:
+        from palettekit.engine_test import run_test_command
+        stdout = io.StringIO()
+        with mock.patch("palettekit.engine.main", return_value=0), \
+                redirect_stdout(stdout):
+            rc = run_test_command(
+                descriptor=descriptor, out=out, bw_home=bw_home,
+                generate_demo=True, demo_dir=demo_dir, force=force)
+        return rc, stdout.getvalue()
+
+    def test_generate_demo_defaults_to_out_and_keeps_demo_app_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            descriptor = _write_demo_descriptor(root, demo=True)
+            source_demo = root / "bwapp"
+            sentinel = source_demo / "DemoToolsDemo" / "keep.txt"
+            sentinel.parent.mkdir(parents=True)
+            sentinel.write_text("keep", encoding="utf-8")
+            out = root / "build"
+            rc, text = self._run(descriptor, self._bw_home(root), out)
+            self.assertEqual(rc, 0, text)
+            self.assertTrue((out / "demo-bwapp" / "DemoToolsDemo").is_dir())
+            self.assertTrue(
+                (out / "demo-bwapp" / "DemoToolsDemo.application").is_dir())
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "keep")
+            self.assertFalse((source_demo / "DemoToolsDemo.application").exists())
+
+    def test_generate_demo_writes_to_explicit_demo_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            descriptor = _write_demo_descriptor(root)
+            explicit = root / "explicit-demo"
+            rc, text = self._run(descriptor, self._bw_home(root),
+                                 root / "build", demo_dir=explicit)
+            self.assertEqual(rc, 0, text)
+            self.assertTrue((explicit / "DemoToolsDemo").is_dir())
+            self.assertFalse((root / "build" / "demo-bwapp").exists())
+
+    def test_generate_demo_refuses_existing_target_without_force(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            descriptor = _write_demo_descriptor(root)
+            target = root / "build" / "demo-bwapp"
+            sentinel = target / "DemoToolsDemo" / "keep.txt"
+            sentinel.parent.mkdir(parents=True)
+            sentinel.write_text("keep", encoding="utf-8")
+            rc, text = self._run(descriptor, self._bw_home(root), root / "build")
+            self.assertNotEqual(rc, 0)
+            self.assertIn("--force", text)
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "keep")
+            self.assertFalse((target / "DemoToolsDemo.application").exists())
+
+    def test_generate_demo_force_replaces_existing_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            descriptor = _write_demo_descriptor(root)
+            target = root / "build" / "demo-bwapp"
+            sentinel = target / "DemoToolsDemo" / "keep.txt"
+            sentinel.parent.mkdir(parents=True)
+            sentinel.write_text("keep", encoding="utf-8")
+            rc, text = self._run(descriptor, self._bw_home(root),
+                                 root / "build", force=True)
+            self.assertEqual(rc, 0, text)
+            self.assertFalse(sentinel.exists())
+            self.assertTrue((target / "DemoToolsDemo" / "Tests").is_dir())
+            self.assertTrue((target / "DemoToolsDemo.application").is_dir())
+
+    def test_generate_demo_failure_keeps_existing_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            descriptor = _write_demo_descriptor(root)
+            target = root / "build" / "demo-bwapp"
+            sentinel = target / "DemoToolsDemo" / "keep.txt"
+            sentinel.parent.mkdir(parents=True)
+            sentinel.write_text("keep", encoding="utf-8")
+            bw_home = self._bw_home(
+                root, body=_fake_bwdesign_body(error="[ERROR] boom"))
+            rc, text = self._run(descriptor, bw_home, root / "build", force=True)
+            self.assertNotEqual(rc, 0)
+            self.assertIn("[ERROR] boom", text)
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "keep")
+            self.assertEqual(list(target.parent.glob(".demo-bwapp.*")), [])
+
 
 class CliOptionsTest(unittest.TestCase):
     def test_test_command_accepts_bwdesign_options(self):
         from palettekit.cli import build_parser
         args = build_parser().parse_args([
             "test", "--generate-demo", "--demo-export", "--bwdesign-timeout", "42",
-            "--demo-dir", "my-demo",
+            "--demo-dir", "my-demo", "--force",
         ])
         self.assertTrue(args.generate_demo)
         self.assertTrue(args.demo_export)
         self.assertEqual(args.bwdesign_timeout, 42)
         self.assertEqual(args.demo_dir, "my-demo")
+        self.assertTrue(args.force)
 
 
 class EngineTestIntegrationTest(unittest.TestCase):

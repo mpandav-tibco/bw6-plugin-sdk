@@ -166,7 +166,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_test.add_argument("--generate-demo", action="store_true",
                         help="create the demo BW application with BW's headless designer (bwdesign)")
     p_test.add_argument("--demo-dir",
-                        help="demo BW application directory (default: demo.appDir, or <out>/demo-bwapp with --generate-demo)")
+                        help="demo BW application directory: read from here, or with "
+                             "--generate-demo write the generated projects here "
+                             "(default: demo.appDir when testing, <out>/demo-bwapp when generating)")
+    p_test.add_argument("--force", action="store_true",
+                        help="with --generate-demo, replace an existing demo application directory")
     p_test.add_argument("--demo-export", action="store_true",
                         help="validate and export the generated application as an EAR")
     p_test.add_argument("--bwdesign-timeout", type=int, default=900,
@@ -302,6 +306,7 @@ def main(argv: list[str] | None = None) -> int:
             demo_dir=Path(args.demo_dir).expanduser() if args.demo_dir else None,
             demo_export=args.demo_export,
             bwdesign_timeout=args.bwdesign_timeout,
+            force=args.force,
         )
 
     out = Path(getattr(args, "out", "build")).expanduser()

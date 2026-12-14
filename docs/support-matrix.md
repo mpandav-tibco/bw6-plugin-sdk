@@ -16,7 +16,7 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 
 | Area | Support |
 |---|---|
-| BW6 | 6.x, version auto-detected from the TIBCO/BW home; validated on BW 6.12 |
+| BW6 | 6.x, version auto-detected from the TIBCO/BW home; validated on BW 6.12 (6.13 console differences are listed under Limitations) |
 | OS | macOS aarch64 (validated end to end), Windows 11 (CLI pipeline) and Linux (unit tests in CI) - see Platforms |
 | Activity kinds | `sync`, `async`, `starter` (event source) |
 | Schema modes | `inline` and `dynamic` (Input/Output Editor tabs) |
@@ -50,12 +50,22 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   `visibleWhen`/`enabledWhen`/`requiredWhen` rules. Property-level rules are
   parsed but not generated, and rules cannot cross sections.
 - **Demo app generation.** `bwdesign` creates the demo application only when
-  BW/Studio is installed and the palette is already installed there. Complex
-  or repeating activity input nodes are skipped: the console's
-  `configureActivity` fills one leaf value at a time and sibling leaves of the
-  same repeating parent overwrite each other. Mock inputs and assertions
-  (`addInput`/`addAssertion`) are opt-in because those console commands fail
-  in some BW 6.12 headless workspaces.
+  BW/Studio is installed and the palette is already installed there (the
+  command fails fast with an install hint otherwise). Complex or repeating
+  activity input nodes are skipped: the console's `configureActivity` fills
+  one leaf value at a time and sibling leaves of the same repeating parent
+  overwrite each other. The console command set is version dependent:
+
+  | Console command | BW 6.12 | BW 6.13 |
+  |---|---|---|
+  | `createTestSuite`, `createTestFile` | available | not available (`Command not found`) |
+  | `addInput`, `addAssertion` | fail in some headless workspaces; opt-in | not verified |
+
+  On 6.13 the `.bwt` test commands fail, so `--generate-demo` reports the
+  console errors and does not publish the demo application. Mock inputs and
+  assertions are opt-in metadata (`test_input`, `test_assertions`) because
+  those commands fail in some BW 6.12 headless workspaces; the generated
+  `.bwt` is a valid smoke test without them.
 - **Dynamic schema selections are design-time only.** The Input/Output Editor
   stores the selected QName in the activity model; the generated runtime does
   not consume it, so activity logic must honour a custom element itself.

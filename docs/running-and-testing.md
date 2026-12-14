@@ -95,7 +95,8 @@ palettekit test -d palette.yaml -o build --bw-home "$BW_HOME" \
 | `--report-out` | write the engine test report here |
 | `--dry-run` | prepare the suite and print the command without starting the engine |
 | `--generate-demo` | create the demo BW application with `bwdesign` before testing |
-| `--demo-dir` | where the demo application lives/is written (default: `demo.appDir`, or `<out>/demo-bwapp` when generating) |
+| `--demo-dir` | demo application directory: read from here, or with `--generate-demo` write the generated projects here (default: `demo.appDir` when testing, `<out>/demo-bwapp` when generating) |
+| `--force` | with `--generate-demo`, replace an existing demo application directory |
 | `--demo-export` | validate and export the generated application as an EAR |
 | `--bwdesign-timeout` | seconds to wait for `bwdesign` (default 900) |
 
@@ -118,6 +119,15 @@ comes from the descriptor: the type ID is
 whether the activity is the process starter (otherwise a Timer starter is
 inserted), properties and simple input fields are configured with
 `configureActivity`, and `demo.appDir` is not required.
+
+Generation writes to `<out>/demo-bwapp` by default; the descriptor's
+`demo.appDir` is only a read location and is never overwritten unless it is
+passed explicitly as `--demo-dir`. Projects are built in a temporary
+directory and swapped into place only after a successful run, so a failed or
+partial run leaves an existing demo application untouched. An existing
+non-empty target is refused unless `--force` is given. Descriptor values with
+control characters (newlines, tabs, ...) are rejected instead of being written
+into the console script, because the console reads one command per line.
 
 `--dry-run` prints the console script without starting BW. Without
 `--generate-demo` (or without a BW installation) `test` keeps its previous

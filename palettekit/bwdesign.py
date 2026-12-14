@@ -24,12 +24,13 @@ not installed, and callers fall back to the pre-built demo application.
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Sequence
 
 from .bwinstall import bw_dir
 from .cli_process import terminate_process_group
@@ -41,7 +42,19 @@ TIMER_ACTIVITY_TYPE_ID = "bw.generalactivities.timer"
 WORKSPACE_OPTION = "-data"
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
-_EXECUTABLE_SUFFIXES = ("", ".exe", ".bat", ".cmd")
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
+
+#: Launcher name suffixes, most platform-appropriate first.
+_WINDOWS_SUFFIXES = (".exe", ".bat", ".cmd", "")
+_POSIX_SUFFIXES = ("", ".exe", ".bat", ".cmd")
+
+#: Console lines that mark a failed command.  BW mixes ``[ERROR]`` with
+#: log4j-style ``ERROR``/``SEVERE`` prefixes and Eclipse ``!ENTRY`` records.
+_ERROR_MARKERS = re.compile(
+    r"\[(?:ERROR|SEVERE|FATAL)\]"         # [ERROR] ... anywhere on the line
+    r"|^\s*(?:ERROR|SEVERE|FATAL)\b"      # ERROR com.tibco... / SEVERE: ...
+    r"|^\s*!ENTRY\b.*\s4\s+\d+\s+\d+"     # Eclipse log entry, severity 4 (error)
+)
 
 #: Plausible input values for the demo activity, by descriptor field type.
 _SAMPLE_VALUES = {
@@ -232,8 +245,16 @@ def demo_app_from_descriptor(descriptor, *, name: str | None = None,
 # ---------------------------------------------------------------------------
 
 def console_value(value: object) -> str:
-    """Quote a console argument the way the BW command parser expects."""
+    """Quote a console argument the way the BW command parser expects.
+
+    Control characters (newlines, tabs, ...) are rejected: the console reads
+    one command per line, so a quoted newline would start a new command and
+    let descriptor values inject console commands.
+    """
     text = str(value)
+    if _CONTROL_CHARS.search(text):
+        raise ValueError(
+            f"console value contains a control character: {text!r}")
     if not any(ch.isspace() or ch in "\"'" for ch in text):
         return text
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
@@ -280,8 +301,8 @@ def console_commands(app: DemoApp, *, tests: bool | None = None,
         commands += [
             f"createTestFolder {app.name}",
             f"createTestSuite {app.name} {app.name}/Tests {app.test_suite}.bwts",
-            f'createTestFile -process {app.name} {app.package or app.name.lower()} '
-            f'{app.test_file}.bwt "{qname}"',
+            (f'createTestFile -process {app.name} {app.package or app.name.lower()} '
+             f'{app.test_file}.bwt "{qname}"'),
         ]
         starter = next((a for a in ordered if a.is_starter), None)
         if (starter is not None and starter.test_input
@@ -303,8 +324,20 @@ def console_commands(app: DemoApp, *, tests: bool | None = None,
 
 
 def console_script(commands: Iterable[str]) -> str:
-    """Render commands as console stdin, always ending with ``exit``."""
-    lines = [str(c).strip() for c in commands if str(c).strip()]
+    """Render commands as console stdin, always ending with ``exit``.
+
+    A command containing a control character is rejected rather than split
+    into several console commands.
+    """
+    lines = []
+    for command in commands:
+        text = str(command).strip()
+        if not text:
+            continue
+        if _CONTROL_CHARS.search(text):
+            raise ValueError(
+                f"console command contains a control character: {text!r}")
+        lines.append(text)
     if not lines or lines[-1] != "exit":
         lines.append("exit")
     return "\n".join(lines) + "\n"
@@ -314,11 +347,19 @@ def console_script(commands: Iterable[str]) -> str:
 # Running bwdesign
 # ---------------------------------------------------------------------------
 
+def launcher_suffixes(platform_name: str | None = None) -> tuple[str, ...]:
+    """Launcher suffixes to try, most platform-appropriate first."""
+    name = os.name if platform_name is None else platform_name
+    return _WINDOWS_SUFFIXES if name == "nt" else _POSIX_SUFFIXES
+
+
 def find_bwdesign(bw_home: Path) -> Path | None:
     """Locate the ``bwdesign`` launcher under a TIBCO/BW home.
 
     Accepts both layouts seen in the wild: ``<BW_HOME>/bin/bwdesign`` (the
-    product directory) and ``<TIBCO_HOME>/bw/<version>/bin/bwdesign``.
+    product directory) and ``<TIBCO_HOME>/bw/<version>/bin/bwdesign``.  On
+    Windows the ``.exe``/``.bat``/``.cmd`` launchers are preferred over an
+    extensionless file.
     """
     root = Path(bw_home).expanduser()
     directories: list[Path] = [root / "bin"]
@@ -332,7 +373,7 @@ def find_bwdesign(bw_home: Path) -> Path | None:
         if directory in seen:
             continue
         seen.add(directory)
-        for suffix in _EXECUTABLE_SUFFIXES:
+        for suffix in launcher_suffixes():
             candidate = directory / f"bwdesign{suffix}"
             if candidate.is_file():
                 return candidate
@@ -364,11 +405,16 @@ def strip_ansi(text: str) -> str:
 
 
 def error_lines(output: str) -> tuple[str, ...]:
-    """Lines the BW console marked as errors (``[ERROR]``)."""
+    """Lines the BW console/log marked as errors.
+
+    Recognises ``[ERROR]`` (also ``[SEVERE]``/``[FATAL]``), log4j-style
+    ``ERROR``/``SEVERE``/``FATAL`` prefixes and Eclipse ``!ENTRY`` records
+    with severity 4.
+    """
     return tuple(
         line.strip()
         for line in strip_ansi(output).splitlines()
-        if "[ERROR]" in line
+        if _ERROR_MARKERS.search(line)
     )
 
 
@@ -423,9 +469,14 @@ def run_console(bwdesign: Path, commands: Sequence[str], workspace: Path, *,
     )
 
 
-def _copy_project(source: Path, destination: Path) -> Path:
+def _copy_project(source: Path, destination: Path, *,
+                  replace: bool = False) -> Path:
     target = destination / source.name
     if target.exists():
+        if not replace:
+            raise FileExistsError(
+                f"refusing to replace existing project {target} "
+                "(replace=True to overwrite)")
         shutil.rmtree(target)
     shutil.copytree(source, target)
     return target
@@ -435,12 +486,14 @@ def materialize_demo_app(app: DemoApp, workspace: Path, bwdesign: Path, *,
                          destination: Path | None = None,
                          timeout: float = 900,
                          validate: bool = True,
-                         export_to: Path | None = None) -> DemoBuild:
+                         export_to: Path | None = None,
+                         replace: bool = False) -> DemoBuild:
     """Create *app* in a bwdesign workspace and copy the projects out.
 
     ``destination`` receives the module and ``.application`` project folders.
+    An existing same-named project is only replaced with ``replace=True``.
     The console keeps running after a failed command, so the result is only
-    ``ok`` when it reported no ``[ERROR]`` lines at all.
+    ``ok`` when it reported no error lines at all.
     """
     workspace = Path(workspace)
     commands = tuple(console_commands(
@@ -456,9 +509,10 @@ def materialize_demo_app(app: DemoApp, workspace: Path, bwdesign: Path, *,
         destination = Path(destination)
         destination.mkdir(parents=True, exist_ok=True)
         if module is not None:
-            copied_module = _copy_project(module, destination)
+            copied_module = _copy_project(module, destination, replace=replace)
         if application is not None:
-            copied_application = _copy_project(application, destination)
+            copied_application = _copy_project(application, destination,
+                                               replace=replace)
 
     ear = None
     if export_to is not None and Path(export_to).is_dir():
