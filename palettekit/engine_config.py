@@ -238,6 +238,7 @@ public class Activator implements BundleActivator, SynchronousBundleListener {
           } catch (Throwable t) {}
         }
         if (mgr != null) {
+          materializePerBundleRegistries(mgr);
           Field ff = mgr.getClass().getDeclaredField("bundleFullPackageRegistryMap");
           ff.setAccessible(true);
           Map fullMap = (Map) ff.get(mgr);
@@ -283,6 +284,7 @@ public class Activator implements BundleActivator, SynchronousBundleListener {
       ServiceReference[] refs2 = ctx.getServiceReferences("com.tibco.neo.component.osgi.OSGiEMFPackageRegistryManager", null);
       if (refs2 != null && refs2.length > 0) mgr = ctx.getService(refs2[0]);
       if (mgr == null) return;
+      materializePerBundleRegistries(mgr);
       Field ff = mgr.getClass().getDeclaredField("bundleFullPackageRegistryMap");
       ff.setAccessible(true);
       Map fullMap = (Map) ff.get(mgr);
@@ -296,6 +298,16 @@ public class Activator implements BundleActivator, SynchronousBundleListener {
             }
           }
         }
+      }
+    } catch (Throwable t) {}
+  }
+
+  private void materializePerBundleRegistries(Object mgr) {
+    try {
+      Method m = mgr.getClass().getMethod("getBundleEMFPackageRegistry", new Class[]{Bundle.class});
+      Bundle[] all = ctx.getBundles();
+      for (int i = 0; i < all.length; i++) {
+        try { m.invoke(mgr, new Object[]{all[i]}); } catch (Throwable t) {}
       }
     } catch (Throwable t) {}
   }

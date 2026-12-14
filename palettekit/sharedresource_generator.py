@@ -1961,12 +1961,15 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
     context_param = Param("SharedResourceContext", "context")
     _write(rdir / f"{factory}.java", JavaFile(
         package=runtime_pkg,
-        imports=("java.util.Dictionary", "java.util.Hashtable",
+        imports=("java.util.Dictionary", "java.util.Hashtable", "java.util.Map",
                  "org.osgi.framework.BundleContext", "org.osgi.framework.FrameworkUtil",
                  "org.osgi.framework.ServiceRegistration",
                  "com.tibco.bw.sharedresource.runtime.ResourceDependencyHandler",
+                 "com.tibco.bw.sharedresource.runtime.ResourceReferenceDescriptor",
+                 "com.tibco.bw.sharedresource.runtime.builder.ResourceReferenceDescriptorBuilder",
                  "com.tibco.bw.sharedresource.runtime.configuration.SharedResourceContext",
                  "com.tibco.bw.sharedresource.runtime.configuration.SharedResourceFactory",
+                 "com.tibco.bw.sharedresource.runtime.exception.ResourceException",
                  f"com.tibco.bw.sharedresource.runtime.configuration.{fault}"),
         types=(JavaClass(
             factory, modifiers=("public",), implements=("SharedResourceFactory",),
@@ -1974,6 +1977,7 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                 JavaField("String", "RESOURCE_TYPE", init=Lit(f"{{{ns}}}{name}"),
                           modifiers=("static", "final")),
                 JavaField("ServiceRegistration<?>", "registration", modifiers=("private",)),
+                JavaField("ResourceDependencyHandler", "handler", modifiers=("private",)),
                 Method("String", "getName", body=(Return(Lit(name)),),
                        modifiers=("public",), annotations=("Override",)),
                 Method("ResourceDependencyHandler", "create", params=(context_param,),
@@ -1995,7 +1999,28 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                                   Call(Ref("bundleContext"), "registerService",
                                        [Call(Access(Ref(iface), "class"), "getName", []),
                                         Ref("resource"), Ref("properties")])),
-                           Return(Call(Ref("context"), "getDependencyHandler", [])),
+                           # The runtime only sets SharedResourceContext's dependency handler
+                           # after create() returns, so build our own (this is what TIBCO's own
+                           # SharedResourceFactory implementations do).
+                           Try(
+                               body=(
+                                   Decl("ResourceReferenceDescriptor", "descriptor",
+                                        Call(Call(Call(Call(Call(Call(
+                                            Call(Ref("ResourceReferenceDescriptorBuilder"), "builder", []),
+                                            "withName", [Call(Ref("context"), "getSharedResourceName", [])]),
+                                            "withType", [Ref("RESOURCE_TYPE")]),
+                                            "withResource", [Ref("resource")]),
+                                            "withConfiguration", [Cast(
+                                                "Map<String, Object>",
+                                                Call(Ref("context"), "getSharedResourceConfiguration", []))]),
+                                            "withBusinessInterface",
+                                            [Call(Access(Ref(iface), "class"), "getName", [])]), "build", [])),
+                                   Assign(Ref("handler"), New("ResourceDependencyHandler", [Ref("descriptor")])),
+                               ),
+                               catches=(Catch("ResourceException e",
+                                              (Raw("throw new IllegalStateException(e);"),)),),
+                           ),
+                           Return(Ref("handler")),
                        )),
                 Method("void", "start", params=(context_param,), throws=(fault,),
                        modifiers=("public",), annotations=("Override",), body=()),
@@ -2003,7 +2028,10 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                        modifiers=("public",), annotations=("Override",), body=()),
                 Method("ResourceDependencyHandler", "update", params=(context_param,),
                        throws=(fault,), modifiers=("public",), annotations=("Override",),
-                       body=(Return(Call(Ref("context"), "getDependencyHandler", [])),)),
+                       body=(Return(Ternary(
+                           BinOp(Ref("handler"), "!=", Lit(None)),
+                           Ref("handler"),
+                           Call(Ref("context"), "getDependencyHandler", []))),)),
                 Method("void", "delete", params=(context_param,), throws=(fault,),
                        modifiers=("public",), annotations=("Override",),
                        body=(If(BinOp(Ref("registration"), "!=", Lit(None)),
@@ -2035,6 +2063,7 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
         f"Service-Component: OSGI-INF/{lower}factory.xml",
         f"Export-Package: {runtime_pkg};version=\"{d.palette.version}\"",
         "Import-Package: com.tibco.bw.sharedresource.runtime;version=\"[6.0.0,7.0.0)\",",
+        " com.tibco.bw.sharedresource.runtime.builder;version=\"[6.0.0,7.0.0)\",",
         " com.tibco.bw.sharedresource.runtime.configuration;version=\"[6.0.0,7.0.0)\",",
         " com.tibco.bw.sharedresource.runtime.exception;version=\"[6.0.0,7.0.0)\",",
         " org.osgi.framework;version=\"[1.8.0,2.0.0)\",",

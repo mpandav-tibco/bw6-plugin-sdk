@@ -33,6 +33,26 @@ class GeneratorTest(unittest.TestCase):
             component = (runtime / "OSGI-INF" / "priceorder.xml").read_text()
             self.assertIn('factory="com.tibco.bw.palette.demotools.PriceOrder"', component)
 
+    def test_runtime_manifest_imports_osgi_framework(self):
+        # The runtime activity uses FrameworkUtil/BundleContext, so the bundle
+        # must import org.osgi.framework (missing import -> NoClassDefFoundError).
+        d = load(EXAMPLE)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = render(d, Path(tmp) / "workspace")
+            runtime = out / "com.acme.bw.demotools.palette.demotools.runtime"
+            manifest = (runtime / "META-INF" / "MANIFEST.MF").read_text().replace("\n ", "")
+            import_line = next(line for line in manifest.splitlines()
+                               if line.startswith("Import-Package:"))
+            self.assertIn("org.osgi.framework", import_line)
+
+    def test_design_viewer_calls_are_parenthesized(self):
+        # PropertyField#getViewer is a method: field.getViewer().getControl()
+        d = load(ROOT / "examples" / "graphql-query" / "palette.yaml")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = render(d, Path(tmp) / "workspace")
+            for java in out.rglob("*.java"):
+                self.assertNotIn("getViewer.getControl", java.read_text(), str(java))
+
     def test_graphql_support_class_is_generated(self):
         d = load(ROOT / "examples" / "graphql-query" / "palette.yaml")
         with tempfile.TemporaryDirectory() as tmp:

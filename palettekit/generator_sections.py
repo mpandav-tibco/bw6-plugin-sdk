@@ -104,7 +104,7 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
             creates.append(stmt(CallStmt(Call(Ref(prop.name), "setDefaultPropertyPrefix", [Lit(camel)]))))
             if prop.tooltip:
                 creates.append(stmt(CallStmt(Call(
-                    Call(Access(Ref(prop.name), "getViewer"), "getControl", []),
+                    Call(Call(Ref(prop.name), "getViewer", []), "getControl", []),
                     "setToolTipText", [Lit(prop.tooltip)]))))
             continue
 
@@ -129,7 +129,7 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
                 creates.append(stmt(CallStmt(Call(Ref(prop.name), "setDefaultPropertyPrefix", [Lit(camel)]))))
                 if prop.tooltip:
                     creates.append(stmt(CallStmt(Call(
-                        Call(Access(Ref(prop.name), "getViewer"), "getControl", []),
+                        Call(Call(Ref(prop.name), "getViewer", []), "getControl", []),
                         "setToolTipText", [Lit(prop.tooltip)]))))
             else:
                 decls.append(field("Button", prop.name))
@@ -225,7 +225,7 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
             creates.append(stmt(CallStmt(Call(Ref(prop.name), "setDefaultPropertyPrefix", [Lit(camel)]))))
             if prop.tooltip:
                 creates.append(stmt(CallStmt(Call(
-                    Call(Access(Ref(prop.name), "getViewer"), "getControl", []),
+                    Call(Call(Ref(prop.name), "getViewer", []), "getControl", []),
                     "setToolTipText", [Lit(prop.tooltip)]))))
         else:
             decls.append(field("Text", prop.name))

@@ -32,5 +32,6 @@ Import-Package: @@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.model.@@PALETTE_LOWER
  org.genxdm.xs.resolve;version="[1.0.0,2.0.0)",
  org.genxdm.xs.types;version="[1.0.0,2.0.0)",
  javax.xml.bind;version="[2.0.0,3.0.0)",
- javax.xml.bind.annotation;version="[2.0.0,3.0.0)"@@RESOURCE_RUNTIME_IMPORT@@
+ javax.xml.bind.annotation;version="[2.0.0,3.0.0)",
+ org.osgi.framework;version="[1.3.0,2.0.0)"@@RESOURCE_RUNTIME_IMPORT@@
 Bundle-ClassPath: .
