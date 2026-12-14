@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from palettekit.descriptor import Field, load
+from palettekit.descriptor import load
 from palettekit.generator import render
 from palettekit.logic_codegen import render_sync_logic, getter_name, member_name
 from palettekit.render_model import build_render_model
@@ -200,6 +200,78 @@ class StubPersistenceTest(unittest.TestCase):
                 self.assertTrue((ROOT / "examples" / "multi-tools" / "logic" / name).is_file())
 
 
+class HelperAndRenameTest(unittest.TestCase):
+    def _built(self, tmp: Path) -> Path:
+        d = load(_write(tmp))
+        render(d, tmp / "build" / "ws")
+        return tmp / "build" / "ws"
+
+    def test_helper_classes_in_logic_are_copied_into_the_build(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            load(_write(tmp))
+            (tmp / "logic" / "util").mkdir(parents=True)
+            (tmp / "logic" / "Money.java").write_text("package whatever;\npublic class Money { String s = \"é日本\"; }\n",
+                                                      encoding="utf-8")
+            (tmp / "logic" / "util" / "Dates.java").write_text("public class Dates { }\n", encoding="utf-8")
+            ws = self._built(tmp)
+            money = _runtime_file(ws, "Money.java")
+            self.assertIn("package com.example.logic.palette.logic.runtime;", money.read_text(encoding="utf-8"))
+            self.assertIn("é日本", money.read_text(encoding="utf-8"))
+            dates = _runtime_file(ws, "Dates.java")
+            self.assertIn("package com.example.logic.palette.logic.runtime.util;", dates.read_text(encoding="utf-8"))
+            self.assertEqual(dates.parent.name, "util")
+
+    def test_other_activities_classes_are_not_treated_as_helpers(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            load(_write(tmp))
+            (tmp / "logic").mkdir()
+            (tmp / "logic" / "OtherSynchronousActivity.java").write_text("class Broken {", encoding="utf-8")
+            ws = self._built(tmp)
+            self.assertFalse(list(ws.rglob("OtherSynchronousActivity.java")))
+
+    def test_user_text_with_non_ascii_survives_the_build(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            ws = self._built(tmp)
+            stub = tmp / "logic" / "CalcSynchronousActivity.java"
+            stub.write_text(stub.read_text(encoding="utf-8").replace("TODO", "TODO café 日本"), encoding="utf-8")
+            ws = self._built(tmp)
+            built = _runtime_file(ws, "CalcSynchronousActivity.java").read_bytes().decode("utf-8")
+            self.assertIn("café 日本", built)
+
+    def test_renaming_the_palette_keeps_the_users_file_compiling(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            self._built(tmp)
+            renamed = DESCRIPTOR.replace("name: Logic", "name: Renamed").replace(
+                "package: com.example.logic", "package: org.other")
+            load(_write(tmp, renamed))
+            ws = tmp / "build2"
+            render(load(tmp / "palette.yaml"), ws)
+            built = _runtime_file(ws, "CalcSynchronousActivity.java").read_text(encoding="utf-8")
+            self.assertIn("package org.other.palette.renamed.runtime;", built)
+            self.assertIn("import org.other.palette.renamed.model.renamed.Calc;", built)
+            self.assertNotIn("com.example.logic", built)
+
+    def test_async_constants_name_follows_the_palette(self):
+        d = load(ROOT / "examples" / "async-activity" / "palette.yaml")
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            copy = tmp / "palette.yaml"
+            copy.write_text((ROOT / "examples" / "async-activity" / "palette.yaml").read_text(encoding="utf-8"),
+                            encoding="utf-8")
+            shutil.copytree(ROOT / "examples" / "async-activity" / "logic", tmp / "logic")
+            text = (tmp / "logic" / "SubmitJobAsynchronousActivity.java").read_text(encoding="utf-8")
+            (tmp / "logic" / "SubmitJobAsynchronousActivity.java").write_text(
+                text.replace("ASYNCTOOLSConstants", "STALEConstants"), encoding="utf-8")
+            render(load(copy), tmp / "ws")
+            built = _runtime_file(tmp / "ws", "SubmitJobAsynchronousActivity.java").read_text(encoding="utf-8")
+            self.assertIn(f"implements {d.palette.name.upper()}Constants", built)
+            self.assertNotIn("STALE", built)
+
+
 class PojoShapeTest(unittest.TestCase):
     def _sources(self):
         with tempfile.TemporaryDirectory() as td:
@@ -257,12 +329,13 @@ class PojoShapeTest(unittest.TestCase):
         self.assertEqual(member_name("default"), "f_default")
         self.assertEqual(member_name("Integer"), "f_Integer")
 
-    def test_fields_with_the_same_accessor_are_rejected(self):
-        a, b = Field("total", "decimal"), Field("Total", "decimal")
-        with self.assertRaisesRegex(ValueError, "getTotal"):
-            render_sync_logic(package="p", activity="Dup", constants="XConstants",
-                              model_type="p.model.Dup", runtime_class="DupSynchronousActivity",
-                              input_fields=[a, b], output_fields=[], property_getters=[])
+    def test_fields_with_the_same_accessor_fail_validation_not_the_build(self):
+        with tempfile.TemporaryDirectory() as td:
+            text = DESCRIPTOR.replace("      - { name: note, type: string, optional: true }\n",
+                                      "      - { name: note, type: string, optional: true }\n"
+                                      "      - { name: Note, type: string, optional: true }\n")
+            with self.assertRaisesRegex(ValueError, "getNote"):
+                load(_write(Path(td), text))
 
     def test_no_fields_still_generates(self):
         out = render_sync_logic(package="p", activity="Noop", constants="XConstants",
@@ -318,6 +391,17 @@ class CollidingNamesTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
 
+class DevFingerprintTest(unittest.TestCase):
+    def test_stubs_created_by_the_build_do_not_retrigger_it(self):
+        from palettekit.cli import _with_created
+        before = (("a", 1), ("b", 2))
+        after = (("a", 1), ("b", 2), ("logic/X.java", 9))
+        self.assertEqual(_with_created(before, after), after)
+        # an edit made while the build ran still differs from the old snapshot
+        edited = (("a", 1), ("b", 3), ("logic/X.java", 9))
+        self.assertNotEqual(_with_created(before, edited), edited)
+
+
 class UserOwnedSkeletonTest(unittest.TestCase):
     def test_async_and_starter_skeletons_are_user_owned(self):
         d = load(ROOT / "examples" / "sdk-palette" / "palette.yaml")
@@ -347,6 +431,11 @@ class ScaffoldTest(unittest.TestCase):
             readme = (descriptor.parent / "README.md").read_text()
             self.assertIn("logic/HelloSynchronousActivity.java", readme)
             self.assertNotIn("build/workspace/` ", readme.split("Never edit")[0])
+
+            # a name the descriptor rejects leaves nothing behind
+            with self.assertRaises(SystemExit):
+                scaffold_init(Path(td) / "bad", "My Pal", "com.x")
+            self.assertFalse((Path(td) / "bad" / "palette.yaml").exists())
 
             # building it again must not touch the file
             before = logic.read_text()

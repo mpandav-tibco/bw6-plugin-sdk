@@ -81,8 +81,8 @@ public class PriceOrderSynchronousActivity<N> extends PriceOrderActivityBase<N> 
             shippingCost = BigDecimal.ZERO;
         }
 
-        output.setOrderId(input.getOrderId());
-        output.setCustomerSegment(segment);
+        output.setOrderId(input.getOrderId() == null ? "" : input.getOrderId());
+        output.setCustomerSegment(segment == null ? "" : segment);
         output.setSubtotal(money(subtotal));
         output.setDiscount(money(discount));
         output.setTax(money(tax));

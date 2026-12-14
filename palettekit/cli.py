@@ -46,6 +46,16 @@ def _fingerprint(descriptor, root: Path):
     return tuple(sorted((str(p), v) for p, v in entries))
 
 
+def _with_created(before, after):
+    """``before`` plus files the build itself created (such as new logic/ stubs).
+
+    Edits made while the build ran still differ from ``before`` and trigger
+    another cycle; only brand-new files are absorbed.
+    """
+    known = {path for path, _ in before}
+    return tuple(sorted(set(before) | {entry for entry in after if entry[0] not in known}))
+
+
 def _dev_loop(descriptor, bw_home: Path, out: Path, interval: float, once: bool,
               emf_codegen: bool = True, jobs: int = 2) -> None:
     root = Path(__file__).resolve().parent.parent
@@ -58,7 +68,7 @@ def _dev_loop(descriptor, bw_home: Path, out: Path, interval: float, once: bool,
                 try:
                     buildmod.build(descriptor, bw_home, out, emf_codegen=emf_codegen, jobs=jobs)
                     buildmod.install(descriptor, bw_home, out)
-                    last = current
+                    last = _with_created(current, _fingerprint(descriptor, root))
                     print("[palettekit] dev cycle complete")
                 except Exception as e:  # noqa: BLE001
                     print(f"[palettekit] dev cycle failed: {e}")

@@ -86,10 +86,27 @@ creates the skeleton (`<Activity>AsynchronousActivity` /
 with the BW runtime API directly (`controller.setDone`, `postExecute`,
 `eventSourceContext.newEvent`).
 
+## Helper classes
+
+Any other `.java` file under `logic/` is a helper and is copied into the runtime
+bundle, so `logic/PriceCalculator.java` or `logic/util/Dates.java` can be called
+from your activity class. The `package` line is set for you (a file in
+`logic/util/` lands in the `util` sub-package; a file without a package line gets
+one). Rules:
+
+- File names ending in `SynchronousActivity`, `AsynchronousActivity` or
+  `EventSource` are reserved for the activity classes.
+- A multi-activity palette builds one runtime bundle per activity and copies every
+  helper into each, so keep helpers independent of one activity's generated
+  `<Activity>Input` / `<Activity>Output` types.
+- Third-party jars are not handled; helpers can use the JDK and the BW runtime API.
+
 ## Renaming, moving and regenerating
 
-- The `package` line in your file is rewritten in the build copy, so renaming
-  the palette or its package does not break the build; you never have to edit it.
+- The `package` line, the import of the activity's configuration class and the
+  `<PALETTE>Constants` name in your file are rewritten in the build copy, so
+  renaming the palette or its package does not break the build; you never have to
+  edit them.
 - If you rename an activity, rename its file in `logic/` to match; otherwise
   PaletteKit creates a fresh stub for the new name and the old file is ignored.
 - Delete a file in `logic/` to get a fresh stub on the next build.

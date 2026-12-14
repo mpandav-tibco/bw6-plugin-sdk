@@ -137,7 +137,7 @@ def _parse_expr(java_type: str, text: str) -> str:
         "Double": f"Double.valueOf({text}.trim())",
         "Float": f"Float.valueOf({text}.trim())",
         "BigDecimal": f"new BigDecimal({text}.trim())",
-        "Boolean": f'("true".equals({text}.trim()) || "1".equals({text}.trim()))',
+        "Boolean": f'("true".equalsIgnoreCase({text}.trim()) || "1".equals({text}.trim()))',
     }[java_type]
 
 
