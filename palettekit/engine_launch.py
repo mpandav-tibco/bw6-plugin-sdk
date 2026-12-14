@@ -18,8 +18,7 @@ from pathlib import Path
 from .engine_control import READY_TOKEN, READY_TEXT, IMPAIRED_TOKEN
 from .engine_config import (_bundle_name_for_path, _extend_base_config,
                             generate_config, stage_app_projects)
-class EngineConfigurationError(RuntimeError):
-    pass
+from .errors import EngineConfigurationError
 
 from .engine_discovery import (auto_detect_bw_home, auto_detect_tibco_home,
                                detect_os, discover_java, discover_launcher,

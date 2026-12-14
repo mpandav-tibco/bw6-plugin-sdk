@@ -25,10 +25,7 @@ from .engine_discovery import (
     find_appnode_config, find_studio_sources, select_source,
 )
 from .engine_launch import build_launch_config, default_template
-
-
-class EngineConfigurationError(RuntimeError):
-    pass
+from .errors import EngineConfigurationError
 
 
 def _build_parser() -> argparse.ArgumentParser:
