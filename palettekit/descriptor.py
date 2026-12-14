@@ -431,6 +431,30 @@ def _parse_properties(raw: dict | list | None) -> list[Property]:
     return out
 
 
+# Built-in runtime variants. Anything else must be a template directory.
+RUNTIME_VARIANTS = ("sync", "async", "starter")
+_VARIANT_DIR = Path(__file__).resolve().parent / "templates" / "variants"
+
+
+def _validate_runtime_template(activity: str, value) -> str | None:
+    """Reject a ``runtimeTemplate`` that selects nothing.
+
+    The generator treats an unknown value as a template directory; with no such
+    directory it emits no runtime class and still reports success.
+    """
+    if value is None:
+        return None
+    text = str(value).strip()
+    if text in RUNTIME_VARIANTS:
+        return text
+    path = Path(text)
+    if text and (path.is_dir() or (not path.is_absolute() and (_VARIANT_DIR / path).is_dir())):
+        return text
+    raise ValueError(
+        f"activity {activity}: runtimeTemplate {text!r} is neither a built-in variant "
+        f"({', '.join(RUNTIME_VARIANTS)}) nor an existing template directory")
+
+
 def _parse_activity(raw: dict) -> Activity:
     name = _require_identifier(raw.get("name"), "activity name", lowercased=True)
     kind = raw.get("kind", "sync")
@@ -458,7 +482,7 @@ def _parse_activity(raw: dict) -> Activity:
         kind=kind,
         schema=schema,
         resource=resource,
-        runtime_template=raw.get("runtimeTemplate"),
+        runtime_template=_validate_runtime_template(name, raw.get("runtimeTemplate")),
         properties=properties,
         input=_parse_fields(raw.get("input"), xsd_only=True, owner=f"activity {name}"),
         output=_parse_fields(raw.get("output"), xsd_only=True, owner=f"activity {name}"),

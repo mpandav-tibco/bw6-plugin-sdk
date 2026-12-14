@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SDK = ROOT / "palettekit"
 
 # Connector / protocol names that must not appear in SDK sources.
+# Vendored third-party files (ui/static/vendor, *.min.js) are not ours to police.
 FORBIDDEN = re.compile(r"graphql|gql", re.IGNORECASE)
 SUFFIXES = {".py", ".java", ".xml", ".json", ".yaml", ".yml", ".js", ".html", ".css", ".txt", ".md"}
 
@@ -21,7 +22,8 @@ class SdkIsGenericTest(unittest.TestCase):
     def test_sdk_sources_name_no_connector(self):
         hits = []
         for path in sorted(SDK.rglob("*")):
-            if not path.is_file() or path.suffix not in SUFFIXES or "__pycache__" in path.parts:
+            if (not path.is_file() or path.suffix not in SUFFIXES or "__pycache__" in path.parts
+                    or "vendor" in path.parts or path.name.endswith(".min.js")):
                 continue
             for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
                 if FORBIDDEN.search(line):
