@@ -1,6 +1,6 @@
 # SDK design
 
-How PaletteKit grows from a one-activity prototype into a descriptor-driven SDK for building any BusinessWorks 6 palette: what the generator is responsible for, which activity shapes it covers and what is still open.
+How PaletteKit grows from a single-activity generator into a descriptor-driven SDK for building any BusinessWorks 6 palette: what the generator is responsible for, which activity shapes it covers and what is still open.
 
 ## Principles
 
@@ -22,7 +22,7 @@ The descriptor vocabulary is documented in [DESCRIPTOR.md](DESCRIPTOR.md). A ful
 |---|---|---|---|---|
 | `starter` | `inline` | `EventSource<N>` | palette entry, signature, output XSD, general section, SCR component | shared resource optional; output only |
 | `starter` | `dynamic` | `EventSource<N>` | + input/output editor tabs, QName features | |
-| `sync` | `inline` | `SyncActivity<N>` | palette entry, signature, input/output/fault XSD, general section, SCR component | the original prototype shape |
+| `sync` | `inline` | `SyncActivity<N>` | palette entry, signature, input/output/fault XSD, general section, SCR component | the original activity shape |
 | `sync` | `dynamic` | `SyncActivity<N>` | + input/output editor tabs, QName features | Parse JSON style |
 | `async` | `inline` | `AsyncActivity<N>` | palette entry, signature, input/output/fault XSD, general section, SCR component | `execute`, `postExecute`, `cancel` |
 | `async` | `dynamic` | `AsyncActivity<N>` | + input/output editor tabs, QName features | |
@@ -71,7 +71,7 @@ PaletteKit generates one EClass per activity as an independent bundle set and me
 
 ## Dynamic schema mode
 
-Dynamic activities add Input/Output Editor tabs backed by QName `EAttribute`s and the compiled editor schema. The full recipe - `AbstractInputEditorSection`, `SimpleSchemaTreeField`, `XSDUtility.createSchema`, explicit select/add/remove actions and signature resolution through `ModelHelper.getXSDElementByQName` - is in [LESSONS.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/LESSONS.md).
+Dynamic activities add Input/Output Editor tabs backed by QName `EAttribute`s and the compiled editor schema. The full recipe - `AbstractInputEditorSection`, `SimpleSchemaTreeField`, `XSDUtility.createSchema`, explicit select/add/remove actions and signature resolution through `ModelHelper.getXSDElementByQName` - is in [LESSONS.md](LESSONS.md).
 
 ## Runtime SPI
 
@@ -107,17 +107,9 @@ The core is in **Python** because it is a build-time code generator: YAML/XML/zi
 | 9 | `palettekit dev` | partial: watch/rebuild loop done, engine-backed run/hot reload not wired |
 | 10 | browser designer UI (`palettekit ui`) | done |
 
-## Limitations
-
-The full capability and platform list is in [support-matrix.md](support-matrix.md);
-engine-specific risks are in [ENGINE.md](ENGINE.md#known-risks). SDK-level limits:
-
-- Runtime logic is scaffolded from templates - there is no stable `Logic`
-  interface yet.
-- Dynamic Input/Output element selections are stored in the model but not
-  honoured by the generated runtime.
-- Activity property sections do not generate conditional rules; shared-resource
-  fields do.
+The authoritative capability and platform limits are in
+[support-matrix.md](support-matrix.md); engine-specific risks are in
+[ENGINE.md](ENGINE.md#known-risks). Open work is in the roadmap below.
 
 ## Roadmap
 
