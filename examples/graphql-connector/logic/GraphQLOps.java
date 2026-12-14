@@ -33,6 +33,7 @@ final class GraphQLOps {
         c.authType = r.getAuthType();
         c.username = r.getUsername();
         c.password = r.getPassword();
+        GraphQLIdentity.apply(r, c);
         c.bearerToken = r.getBearerToken();
         c.apiKeyHeaderName = r.getApiKeyHeaderName();
         c.apiKeyValue = r.getApiKeyValue();

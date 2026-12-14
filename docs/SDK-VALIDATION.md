@@ -13,6 +13,7 @@ The GraphQL connector is a **test fixture for the SDK**, not the product. This d
 | Multi-activity palette generation | GraphQL has 4 activities | done |
 | Shared-resource model/design/runtime generation | GraphQL Client SR | done |
 | Native design controls | binding text/password/spinner/check, resource viewers | done |
+| Identity reference fields (`resourceViewer: identity`) | generator tests, BW 6.12 EMF property-bag check | storage verified, engine binding not run |
 | Conditional visibility, hidden fields, value maps | auth sections, scheme/port, hidden transport fields | done |
 | Key/value table control | Default Headers | done |
 | p2 repository + Studio install | every rebuild/install cycle | done |
@@ -38,6 +39,31 @@ Can the SDK support complete HTTP Client reuse? Partially:
 - it cannot decide how a connector uses the HTTP client's transport API - that is connector code (`GraphQLSupport` in this fixture).
 
 So **do not change the SDK to force transport reuse**. If complete reuse is wanted, implement it in the GraphQL runtime template with the existing `HTTPClientTransportDriver` API, test it, and keep the fallback. If that is disproportionate, leave configuration reuse as-is and record it as a connector limitation.
+
+## Identity references
+
+A shared-resource field with `resourceViewer: identity` is stored by Studio in the
+resource's identity set, not under the field name. Verified on BW 6.12 by loading a
+hand-written `.sipResource` and `.graphqlclientResource` with BW's own EMF model and
+running `EMFToPropertyBagConverter` against them: the runtime configuration map
+contains
+
+```
+.identityReferences = [["{...identity/subject}SubjectConfiguration", "Identity1"]]
+```
+
+`referenceName(...)` in the generated resource reads exactly that list (type QName in
+`pair[0]`, picked resource name in `pair[1]`), so the dependency filter
+`(.name=<picked>)` receives the Identity Provider's name. BW's `SubjectResource`
+exposes `getUserName()` / `getUserPassword()`; the latter decrypts a `#!`-prefixed
+value and returns plain text unchanged. The GraphQL connector's `GraphQLIdentity`
+reads both through `getIdentityReference().getResource()`.
+
+Not verified here: BW binding the `SubjectResource` into a running application (the
+headless engine was not run for this change) and the Studio picker. BW's own HTTP
+Proxy editor uses `userIdResource` for the same viewer while this field uses
+`sipResource` (both hold `SubjectConfiguration`); which extension to offer is still
+open.
 
 ## Lessons folded back into the SDK
 

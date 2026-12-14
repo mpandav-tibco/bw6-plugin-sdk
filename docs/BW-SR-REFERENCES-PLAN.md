@@ -1,6 +1,6 @@
 # Plan: support for BW shared resources (SSL Client, Identity, OAuth, Proxy, HTTP Client)
 
-Status: SSL Client prototype done (PR #19). Remaining types not started.
+Status: SSL Client prototype done (PR #19). Identity implemented (storage verified on BW 6.12, engine binding still open). Other types not started.
 Audience: an engineer picking this up with no prior context.
 
 ## 1. Goal
@@ -67,6 +67,17 @@ No SDK change is expected per type unless the test finds one.
   the connector already has a password decrypt helper from PR #17.
 - Fixture: write a `.sipResource` by hand. Easiest route is to create one in Studio once
   and copy its XML.
+
+Done so far: the GraphQL example has an optional Identity reference field
+(`sipResource`, identity viewer), `GraphQLIdentity` reads
+`SubjectResource.getUserName()`/`getUserPassword()` through the bound reference, and
+`examples/graphql-connector/fixtures/` has a hand-written `.sipResource` plus a
+GraphQL Client resource referencing it. Verified on BW 6.12 with BW's own EMF model
+and `EMFToPropertyBagConverter`: an identity set arrives as `.identityReferences` =
+`[[SubjectConfiguration QName, name]]`, which is what `referenceName(...)` reads, and
+`SubjectResource.getUserPassword()` decrypts `#!`-prefixed values. Still open: BW
+binding the resource into a running application (no engine run), the Studio picker, and
+`sipResource` vs `userIdResource` (BW's HTTP Proxy editor uses the latter).
 
 ### 3.2 OAuth Configuration
 

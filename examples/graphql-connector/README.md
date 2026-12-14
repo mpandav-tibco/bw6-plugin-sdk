@@ -32,7 +32,7 @@ activities from the **GraphQL** drawer onto a process.
 | --- | --- |
 | Connection | host, port, base path, endpoint path, connect and request timeouts, follow redirects, WebSocket switch and path |
 | SSL/TLS | *Enable SSL/TLS*, a BW **SSL Client** shared resource (its trust store, identity and protocol settings are used), or plain trust and key store fields when no SSL Client is chosen; validate server certificate |
-| Authentication | `NONE`, `BASIC`, `BEARER_TOKEN`, `API_KEY`, `OAUTH2_CLIENT_CREDENTIALS`, each showing only its own fields |
+| Authentication | `NONE`, `BASIC`, `BEARER_TOKEN`, `API_KEY`, `OAUTH2_CLIENT_CREDENTIALS`, each showing only its own fields; BASIC can take its user name and password from a BW **Identity Provider** shared resource instead of the plain fields |
 | Advanced | default headers (name/value table), max retries, retry backoff, proxy |
 
 The HTTP client, the OAuth token and its expiry are kept in the resource's
@@ -63,10 +63,11 @@ connection pool and fetch one token.
 
 ## Limits
 
-- A shared resource cannot reference other shared resources (SSL client,
-  Identity, OAuth configuration) yet; see
+- A shared resource can reference BW shared resources through the SSL Client and
+  Identity Provider fields; OAuth configuration, HTTP proxy and thread pool
+  references are not wired yet; see
   [support matrix](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/support-matrix.md). TLS, user/password and OAuth
-  settings are therefore plain fields of this resource.
+  settings remain plain fields of this resource as the fallback.
 - Advanced-tab properties are `null` until edited in Studio; the logic treats
   `null` as the default.
 - Logging goes through `ActivityLogger.debug` (BW's `info`/`warn` need message
