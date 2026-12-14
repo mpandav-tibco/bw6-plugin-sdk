@@ -119,6 +119,39 @@ def run_osgi_command(port: int, command: str):
         return 1, str(e)
 
 
+def fetch_osgi(port: int, command: str, timeout: float = 10) -> str | None:
+    """Run an OSGi console command over HTTP and return its output (None on error).
+
+    Unlike ``run_osgi_command`` this is quiet, so it is safe to use while
+    diagnosing a failed start.
+    """
+    url = f"http://localhost:{port}/bw/framework.json/osgi?command={urllib.parse.quote(command)}"
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as resp:
+            return resp.read().decode("utf-8", errors="ignore")
+    except Exception:  # noqa: BLE001 - diagnostics must never raise
+        return None
+
+
+def summarize_applications(la_output: str) -> list[str]:
+    """Reduce the ``la`` command output to ``name: state (detail)`` lines."""
+    lines = [ln.rstrip() for ln in la_output.splitlines()]
+    out: list[str] = []
+    name = state = None
+    for i, line in enumerate(lines):
+        key, _, value = line.partition(":")
+        key = key.strip()
+        if key == "Name" and value.strip():
+            name, state = value.strip(), None
+        elif key == "State" and name and state is None:
+            state = value.strip()
+            detail = lines[i + 1].strip() if i + 1 < len(lines) else ""
+            if detail and ":" in detail:  # next line is another field, not a detail
+                detail = ""
+            out.append(f"{name}: {state}" + (f" ({detail})" if detail else ""))
+    return out
+
+
 def run_tests_via_rest(port: int, suite_file: str | None):
     base = f"http://localhost:{port}/bwut"
     # enable debug (like BWTestRunner)

@@ -285,3 +285,54 @@ class EngineTestCommandTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EngineDiagnosticsTest(unittest.TestCase):
+    LA = (
+        "Applications:\n----\n"
+        "Name        : PriceOrderDemo.application:1.0\n"
+        "Bundle      : PriceOrderDemo.application_1.0.0.qualifier [495]\n"
+        "State       : Deploying\n"
+        "                  creating bw-application\n"
+        "ConfigState : InSync\n"
+        "Name        : Other.application:2.0\n"
+        "State       : Running\n"
+        "ConfigState : InSync\n"
+    )
+
+    def test_summarize_applications(self):
+        from palettekit.engine_control import summarize_applications
+        self.assertEqual(
+            summarize_applications(self.LA),
+            ["PriceOrderDemo.application:1.0: Deploying (creating bw-application)",
+             "Other.application:2.0: Running"])
+
+    def test_summarize_applications_empty(self):
+        from palettekit.engine_control import summarize_applications
+        self.assertEqual(summarize_applications("Applications:\n"), [])
+
+    def test_fetch_osgi_returns_none_when_unreachable(self):
+        from palettekit.engine_control import fetch_osgi
+        with mock.patch("palettekit.engine_control.urllib.request.urlopen",
+                        side_effect=OSError("refused")):
+            self.assertIsNone(fetch_osgi(8090, "la"))
+
+    def test_failure_report_names_the_stalled_application(self):
+        import io
+        from contextlib import redirect_stderr
+        from palettekit import engine
+        with mock.patch.object(engine, "fetch_osgi", return_value=self.LA), \
+                redirect_stderr(io.StringIO()) as err:
+            engine._print_application_states(8090)
+        text = err.getvalue()
+        self.assertIn("PriceOrderDemo.application:1.0: Deploying (creating bw-application)", text)
+        self.assertIn("--studio-launch", text)
+
+    def test_failure_report_when_console_is_gone(self):
+        import io
+        from contextlib import redirect_stderr
+        from palettekit import engine
+        with mock.patch.object(engine, "fetch_osgi", return_value=None), \
+                redirect_stderr(io.StringIO()) as err:
+            engine._print_application_states(8090)
+        self.assertIn("not reachable", err.getvalue())
