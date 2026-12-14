@@ -111,7 +111,7 @@ edit the generated projects.
 |---|---|---|
 | **design** | Business Studio | the palette drawer entry, the General/Advanced/Input/Output tabs, shared-resource editors and wizards |
 | **model** | Studio and the engine | the activity's configuration model and the input/output/fault XSDs you map against |
-| **runtime** | BW engine | the activity implementation that calls your `logic/` code |
+| **runtime** | BW engine | the activity implementation (for `sync` activities it calls your `logic/` code) |
 
 The descriptor is the single source of truth. The designer UI, the CLI and an
 MCP server are all clients of the same operations, and the YAML stays
