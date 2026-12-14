@@ -2,32 +2,19 @@
 
 **Descriptor-driven SDK for TIBCO BusinessWorks 6 plugin development.**
 
-## Why we build it
+[![CI](https://github.com/mpandav-tibco/bw6-plugin-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/mpandav-tibco/bw6-plugin-sdk/actions/workflows/ci.yml)
+[![Docs](https://github.com/mpandav-tibco/bw6-plugin-sdk/actions/workflows/docs.yml/badge.svg)](https://mpandav-tibco.github.io/bw6-plugin-sdk/)
 
-Building a BW6 palette by hand means creating and wiring a dozen Eclipse
-projects - design, model, runtime, features, shared resources, MANIFESTs,
-EMF models, p2 metadata - before a single activity works. It is slow, easy to
-get subtly wrong, and every connector repeats the same work.
-
-The official PDK is the right foundation - its wizard generates and manages
-the Eclipse project set (`plugin.xml`, `MANIFEST.MF`, model/design/runtime
-bundles, features, p2 metadata) so you can focus on the design-time UI and the
-runtime activity logic. The cost is the surrounding learning curve: you work
-inside a multi-project Eclipse workspace, need Eclipse/EMF/SWT and PDE/Tycho
-fluency, and every change goes through a build-install-restart-debug loop
-before you see it in Studio.
-
-PaletteKit keeps that same PDK-compatible output but lets you describe it in
-one YAML descriptor, with the vocabulary in one schema and a
-`generate -> build -> install` loop (or a local designer and a headless
-engine) instead of navigating Eclipse projects by hand.
+**Documentation: <https://mpandav-tibco.github.io/bw6-plugin-sdk/>**
 
 ## What it is
 
-You describe a palette in `palette.yaml` - activities, starters, shared
-resources, schemas and design-time UI - and PaletteKit generates the complete
-BW6 project set, compiles it, publishes a p2 repository and installs it into
-Business Studio.
+Building a BW6 palette by hand means creating and wiring a dozen Eclipse
+projects (design, model, runtime, features, shared resources, MANIFESTs, EMF
+models, p2 metadata) before a single activity works. PaletteKit produces the
+same PDK-compatible output from one YAML descriptor: you describe the palette,
+and it generates the projects, compiles them, publishes a p2 repository and
+installs it into Business Studio.
 
 ```yaml
 palette:
@@ -44,71 +31,68 @@ activities:
 
 ## What you get
 
-- **Palette, activities, starters** - generated design/model/runtime bundles
-- **Shared resources** - with native BW controls (text, spinner, combo,
-  key-value tables, resource references) and rules/validation/groups
-- **Schemas** - input/output/fault XSDs from the descriptor
-- **Designer UI** - a local web editor for the descriptor with preview
-- **MCP server** - the same capabilities exposed to AI clients
-- **Headless engine** - run and test the generated activity in a real BW
-  runtime, or as a JUnit 5 extension
-- **Your code stays yours** - custom logic lives in user-owned folders
-  (e.g. `src-custom`, `logic/`) that regeneration never overwrites
+- **Palettes, activities and starters** - generated design, model and runtime bundles
+- **Shared resources** - native BW controls, rules, validation and groups
+- **Schemas** - input/output/fault XSDs generated from the descriptor
+- **Your code stays yours** - activity logic lives in `logic/` next to
+  `palette.yaml` and is never overwritten by a rebuild
+- **Designer UI** - a local web editor over the same YAML, with a Studio preview
+- **MCP server** - the same operations for AI clients
+- **Headless engine** - run `.bwt` suites against a real BW runtime, or from JUnit 5
 
 ## Quick start
 
-```bash
-pip install -e .
+Requires Python 3.10+. `build`, `install` and the engine also need a TIBCO
+BusinessWorks 6 / Business Studio installation (`BW_HOME`); authoring does not.
 
+```bash
+pip install git+https://github.com/mpandav-tibco/bw6-plugin-sdk.git
+
+palettekit init my-tools --name MyTools --package com.acme.bw.mytools
+cd my-tools
 palettekit validate -d palette.yaml
-palettekit generate -d palette.yaml -o build
 palettekit build    -d palette.yaml -o build --bw-home "$BW_HOME"
 palettekit install  -d palette.yaml -o build --bw-home "$BW_HOME"
-
-# visual editing
-palettekit ui -d palette.yaml
-
-# AI clients
-palettekit mcp -d palette.yaml
-
-# run the generated plugin in a headless engine
-palettekit test -d palette.yaml --bw-home "$BW_HOME"
 ```
 
-`palettekit doctor`, `init`, `dev`, `schema`, `repair`, `uninstall` and
-`reference` round out the CLI.
+Then restart Studio and find your palette in the drawer. The
+[tutorial](https://mpandav-tibco.github.io/bw6-plugin-sdk/tutorial/) walks
+through this end to end, including writing the activity logic.
+`palettekit --help` lists every command (`ui`, `mcp`, `test`, `dev`, `doctor`,
+`repair` and more).
 
 ## Documentation
 
-The documentation lives in [`docs/`](docs/) and is published as a MkDocs site
-(see [`mkdocs.yml`](mkdocs.yml)):
+**Using PaletteKit** is covered by the
+[published site](https://mpandav-tibco.github.io/bw6-plugin-sdk/):
+[concepts](https://mpandav-tibco.github.io/bw6-plugin-sdk/concepts/),
+[tutorial](https://mpandav-tibco.github.io/bw6-plugin-sdk/tutorial/),
+[descriptor reference](https://mpandav-tibco.github.io/bw6-plugin-sdk/DESCRIPTOR/),
+[examples](https://mpandav-tibco.github.io/bw6-plugin-sdk/examples/),
+[CLI](https://mpandav-tibco.github.io/bw6-plugin-sdk/CLI/),
+[MCP server](https://mpandav-tibco.github.io/bw6-plugin-sdk/MCP/),
+[FAQ](https://mpandav-tibco.github.io/bw6-plugin-sdk/faq/) and the
+[support matrix](https://mpandav-tibco.github.io/bw6-plugin-sdk/support-matrix/).
 
-- [Concepts](docs/concepts.md)
-- [Tutorial: your first activity](docs/tutorial.md)
-- [Descriptor reference](docs/DESCRIPTOR.md)
-- [Designer UI](docs/UI.md)
-- [Running and testing](docs/running-and-testing.md)
-- [MCP server](docs/MCP.md)
-- [Support matrix](docs/support-matrix.md)
+**Working on PaletteKit itself** is covered by the engineering notes in
+[`docs/`](docs/README.md): architecture, SDK design and roadmap, engine
+internals, validation results and BW6 lessons learned.
 
-Engineering material (architecture, lessons, validation) is in the same
-folder for contributors.
+## Contributing
 
-To preview the site locally (run from the repository root):
+Changes go through pull requests; see [`AGENTS.md`](AGENTS.md) for the
+workflow and conventions. Before opening one:
 
 ```bash
-pip install -r requirements-docs.txt
-mkdocs serve              # http://127.0.0.1:8000
-mkdocs build --strict     # same check CI runs; fails on broken links
+python3 -m unittest discover -s tests
+npm test                                          # when frontend files changed
+ruff check palettekit tests --select E9,F63,F7,F82
 ```
 
-## Requirements
+The site is built from `docs/` and `mkdocs.yml`; preview it with
+`pip install -r requirements-docs.txt && mkdocs serve` (CI runs
+`mkdocs build --strict` and redeploys on every push to `main`).
 
-- **TIBCO BusinessWorks 6 / Business Studio with `BW_HOME` set** - required
-  for build, install and engine runs (BW ships the JRE/JDK used to compile).
-  Descriptor authoring works without BW.
-- **Python 3.10+** while the CLI is distributed as a Python package
-- Optional: `ruamel.yaml` (comment-preserving designer edits),
-  `jsonschema` (schema enforcement in `validate`)
-
-Platform and version support lives in the [support matrix](docs/support-matrix.md).
+Platform and version coverage is in the
+[support matrix](https://mpandav-tibco.github.io/bw6-plugin-sdk/support-matrix/);
+verified on BW 6.12 with macOS (end to end) and Windows 11 (build/install).
