@@ -1,15 +1,12 @@
 # PaletteKit user guide
 
-PaletteKit builds TIBCO BusinessWorks 6 palettes from one YAML descriptor:
-Eclipse projects, activity schemas, Java scaffolds, the p2 repository and the
-Studio installation.
+PaletteKit builds TIBCO BusinessWorks 6 palettes from one YAML descriptor: Eclipse projects, activity schemas, Java scaffolds, the p2 repository, the Studio installation and optionally a headless engine run. This guide covers the normal workflow; the full descriptor vocabulary is in [DESCRIPTOR.md](DESCRIPTOR.md).
 
 ## Requirements
 
-- macOS or Linux
+- macOS or Linux (macOS aarch64 is the validated environment)
 - Python 3.10+ (`PyYAML` is the only runtime dependency)
-- TIBCO BusinessWorks 6 and Business Studio for `build`/`install`/`engine`
-  (generation and planning work without them)
+- TIBCO BusinessWorks 6 and Business Studio for `build`/`install`/`engine` (generation and planning work without them)
 
 ## Install
 
@@ -27,34 +24,39 @@ pip install -e .
 palettekit init my-tools --name MyTools --package com.acme.bw.mytools
 cd my-tools
 
-palettekit plan  -d palette.yaml
-palettekit build -d palette.yaml -o build --bw-home "$BW_HOME"
+palettekit plan    -d palette.yaml
+palettekit build   -d palette.yaml -o build --bw-home "$BW_HOME"
 palettekit install -d palette.yaml -o build --bw-home "$BW_HOME"
 ```
 
-Then restart Business Studio and import the sample BW application from
-`build/dist/*.zip` (`demo/bw-app/`).
+Then restart Business Studio and import the sample BW application from `build/dist/*.zip` (`demo/bw-app/`).
 
 ## Commands
 
 | Command | Purpose |
 |---|---|
-| `palettekit init` | create a starter `palette.yaml` |
-| `palettekit plan` | show what the descriptor would generate |
-| `palettekit generate` | render the Eclipse projects only |
-| `palettekit build` | generate, compile, jar, publish p2, assemble the zip |
-| `palettekit install` | copy the palette into BW6 and install into Studio |
-| `palettekit uninstall` | remove the palette from Studio |
-| `palettekit dev` | rebuild/reinstall when files change |
-| `palettekit engine` | run a BW application in a local headless engine |
-| `palettekit doctor` | check the BW/Studio installation and palette links |
-| `palettekit clean` | remove build output |
+| `init` | create a starter `palette.yaml` |
+| `validate` | check a descriptor without generating |
+| `plan` | show what the descriptor would generate |
+| `generate` | render the Eclipse projects only |
+| `build` | generate, compile, jar, publish p2, assemble the zip |
+| `install` | copy the palette into BW6 and install into Studio |
+| `uninstall` | remove the palette from Studio (optionally purge files) |
+| `repair` | reconcile palette files/link with the Studio p2 profile |
+| `dev` | rebuild/reinstall when files change |
+| `engine` | run a BW application in a local headless engine |
+| `test` | run the descriptor's demo `.bwt` tests through the engine |
+| `ui` | open the browser-based descriptor designer |
+| `doctor` | check the BW/Studio installation and palette links |
+| `clean` | remove build output |
+| `schema` | print the descriptor JSON Schema |
+| `reference` | print the generated CLI reference |
 
-`build` and `install` need `--bw-home` (or `BW_HOME`).
+`build`, `install`, `uninstall`, `repair`, `dev`, `engine` and `doctor` require `--bw-home` (or `BW_HOME`); `test` prints Maven/Studio instructions instead when no BW installation is given. `-d/--descriptor` and `-o/--out` are common to the pipeline commands.
 
 ## Descriptor
 
-The full grammar is in [`DESCRIPTOR.md`](DESCRIPTOR.md). Minimal example:
+Minimal example (full grammar in [DESCRIPTOR.md](DESCRIPTOR.md)):
 
 ```yaml
 palette:
@@ -76,8 +78,7 @@ activities:
       - { name: message, type: string }
 ```
 
-A palette can contain several activities; each becomes an independent set of
-bundles merged into one palette.
+A palette can contain several activities and shared resources; each activity becomes an independent set of bundles merged into one palette.
 
 ## Working in Business Studio
 
@@ -87,41 +88,35 @@ bundles merged into one palette.
 4. Drag the activity from the palette drawer into a process.
 5. Run or debug the process.
 
-For dynamic-schema activities, use the **Input Editor** / **Output Editor**
-tabs to select or create the root element. For activities with a shared
-resource, create the resource first and select it in the activity's General tab.
+For dynamic-schema activities, use the **Input Editor** / **Output Editor** tabs to select or create the root element. For activities with a shared resource, create the resource first and select it in the activity's General tab.
 
 ## Headless engine
 
-`palettekit engine` can reuse the runtime assembly Business Studio already
-created, instead of assembling Equinox itself:
+`palettekit engine` runs a BW application without the Studio GUI. It can either reuse the runtime assembly Studio already created or assemble one from the workspace target platform:
 
-1. In Studio, create and run a **BW Application** launch configuration once
-   for your workspace. Studio writes
-   `.com.tibco.bw.rad/BWApplication.launch` and
-   `.metadata/.plugins/org.eclipse.pde.core/BWApplication/config.ini`.
+1. In Studio, create and run a **BW Application** launch configuration once for your workspace (only needed for Studio mode). Studio writes `.com.tibco.bw.rad/BWApplication.launch` and `.metadata/.plugins/org.eclipse.pde.core/BWApplication/config.ini`.
 2. Then run:
 
 ```bash
 palettekit engine --bw-home "$BW_HOME" \
   --workspace /path/to/studio-workspace --studio-launch \
+  [--app /path/to/module --app /path/to/application] \
   [--timeout 240] [--keep]
 ```
 
-`--keep` leaves the engine running; otherwise it stops after the application
-starts or the timeout expires. The engine log is written to
-`.../org.eclipse.pde.core/BWApplication/engine.log`.
+Without `--studio-launch`, the command assembles its own configuration from the BW installation's bundle pool and the workspace projects. `--app` substitutes specific BW projects; `--osgi-command`, `--suite-xml` and `--report-out` drive the running engine (see [ENGINE.md](ENGINE.md)).
 
-Without `--studio-launch`, the command builds its own configuration from
-`runtime.target` (this mode is still being hardened).
+`--keep` leaves the engine running; otherwise it stops after the application starts or the timeout expires. The engine log is `<config-dir>/engine.log`; pass `--config-dir` or `--keep-config` to keep it.
+
+`palettekit test -d palette.yaml -o build --bw-home "$BW_HOME" --workspace <ws>` finds the demo application under `demo.appDir`, generates a suite from its `.bwt` tests and runs it through the engine. Without a BW installation it prints Maven/Studio instructions instead.
 
 ## Testing
 
-- `make test` - unit tests for descriptor, schema, generator, SDK generator and
-  engine configuration
+- `make test` - unit tests for descriptor, schema, generator, SDK/shared-resource generator, install and engine configuration
 - `palettekit doctor` - installation sanity check
-- `extensions/junit5` - JUnit 5 design-time tests (`bwdesign` import + validate)
-- `palettekit engine` - headless BW engine (in progress)
+- `palettekit test` - engine-backed `.bwt` suite for the descriptor's demo application
+- `extensions/junit5` - JUnit 5 extension that starts/stops the engine around a test class
+- `npm test` - DOM smoke test of the designer UI
 
 ## Troubleshooting
 
@@ -136,7 +131,8 @@ Without `--studio-launch`, the command builds its own configuration from
 | `prefix cannot be "null"` | genxdm element built with a null prefix | pass `""` for unqualified elements |
 | Input mapping type errors | literal text for typed XSD elements | use `xs:int()`, `xs:decimal()`, `xs:boolean()` |
 | `eAttributes is null` | process saved against an older model | delete and re-import a fresh sample app |
-| Engine WSDL NPE | headless engine bundle wiring | see `SDK.md`; engine is still in progress |
+| Install or repair fails | partial p2 state | run `palettekit repair`; see [install-repair-runbook.md](install-repair-runbook.md) |
+| Engine does not start | stale Studio launch config or port in use | rerun the Studio launch, or pass another `--port` |
 
 ## Where things land
 
@@ -150,7 +146,8 @@ Without `--studio-launch`, the command builds its own configuration from
 
 Run `palettekit <command> --help`, or read:
 
-- [`DESCRIPTOR.md`](DESCRIPTOR.md) - descriptor reference
-- [`SDK.md`](SDK.md) - architecture, activity matrix and roadmap
-- [`ARCHITECTURE.md`](ARCHITECTURE.md) - how the pipeline is put together
-- [`LESSONS.md`](LESSONS.md) - every BW6 gotcha we hit and how it is handled
+- [CLI reference](CLI.md) - every command and option
+- [DESCRIPTOR.md](DESCRIPTOR.md) - descriptor reference
+- [SDK.md](SDK.md) - architecture, activity matrix and roadmap
+- [ARCHITECTURE.md](ARCHITECTURE.md) - how the pipeline is put together
+- [LESSONS.md](LESSONS.md) - every BW6 gotcha we hit and how it is handled

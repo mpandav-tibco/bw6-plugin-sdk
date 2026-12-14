@@ -1,20 +1,14 @@
 # PaletteKit
 
-A descriptor-driven prototype for a simpler **TIBCO BusinessWorks 6 extension
-SDK**, inspired by the Flogo SDK.
+PaletteKit is a descriptor-driven SDK for building TIBCO BusinessWorks 6 palettes. One `palette.yaml` plus the `palettekit` CLI replaces the PDK wizard, target-platform setup and child-Studio choreography: it generates the Eclipse design/model/runtime bundles, compiles and publishes them, installs the palette into Business Studio, and runs the result in a headless BW engine.
 
-One `palette.yaml` + one CLI replaces the PDK wizard, target-platform setup and
-child-Studio choreography.
-
-> **Status:** SDK prototype, verified on BW6 6.12 / Business Studio 4.0
-> (macOS aarch64). Generates multi-activity palettes (starter/sync/async,
-> inline/dynamic schemas), installs them into Studio, and ships working
-> GraphQL and shared-resource examples. The headless engine is still in
-> progress.
+> **Status:** working prototype, verified on BW6 6.12 / Business Studio 4.0
+> (macOS aarch64). It generates multi-activity palettes (starter/sync/async,
+> inline/dynamic schemas, shared resources), installs them into Studio, ships
+> GraphQL and shared-resource examples, and runs BW applications headlessly end
+> to end.
 >
 > New here? Start with the [user guide](docs/USER_GUIDE.md).
-
----
 
 ## Why
 
@@ -26,10 +20,7 @@ child-Studio choreography.
 | no CLI, no CI path | `palettekit build` works headlessly |
 | failures found late in Studio | build-time verification of known integration traps |
 
-The internals stay PDK-compatible: the generated palette is the same
-Eclipse/OSGi bundle structure Studio expects. The SDK layer hides it.
-
----
+The internals stay PDK-compatible: the generated palette is the same Eclipse/OSGi bundle structure Studio expects. The SDK layer hides it.
 
 ## Quick start
 
@@ -41,22 +32,19 @@ cd palettekit
 
 # render + compile + jar + publish p2 + build the demo zip
 ./bin/palettekit build -d examples/demo-tools/palette.yaml \
-  -o examples/demo-tools/build \
-  --bw-home /Users/milindpandav/tibco_home/bw6/6.12 --no-install
+  -o examples/demo-tools/build --bw-home "$BW_HOME" --no-install
 
 # install the palette into BW6 and Business Studio
 ./bin/palettekit install -d examples/demo-tools/palette.yaml \
-  -o examples/demo-tools/build \
-  --bw-home /Users/milindpandav/tibco_home/bw6/6.12
+  -o examples/demo-tools/build --bw-home "$BW_HOME"
 ```
 
-Set `BW_HOME` instead of passing `--bw-home` if preferred.
-
----
+Set `BW_HOME` instead of passing `--bw-home` if preferred. `palettekit init my-tools`
+creates a starter descriptor for a new palette.
 
 ## Descriptor
 
-`palette.yaml` is the single source of truth.
+`palette.yaml` is the single source of truth for a palette.
 
 ```yaml
 palette:
@@ -66,9 +54,6 @@ palette:
   namespace: http://ns.acme.com/bw/palette/demotools
   version: 1.0.0
   provider: ACME Corp
-
-demo:
-  appDir: bwapp
 
 activities:
   - name: PriceOrder
@@ -81,31 +66,15 @@ activities:
       tooltip: Sales tax percentage applied to the discounted subtotal.
 ```
 
-A palette can contain **multiple activities** - `sync`, `async` or `starter`
-(event source) - each with inline or dynamic schemas.
-
+A palette can contain multiple activities - `sync`, `async` or `starter`
+(event source) - each with inline or dynamic schemas, plus shared resources.
 Input, output and fault schemas are declared in the same descriptor and
-generated as XSD - see [`docs/DESCRIPTOR.md`](docs/DESCRIPTOR.md).
+generated as XSD. The full vocabulary is in
+[`docs/DESCRIPTOR.md`](docs/DESCRIPTOR.md).
 
----
-
-## The demo activity
-
-`PriceOrder` is modelled like a real connector activity, not a toy echo:
-
-| Aspect | Definition |
-|---|---|
-| **Input** | `orderId`, nested `customer` (`customerId`, `name`, enum `segment`), repeating `items/item` (`sku`, `quantity:int`, `unitPrice:decimal`), optional `discountCode`, nested `shipping` (`country`, `zip`, optional `express:boolean`) |
-| **Output** | `orderId`, `customerSegment`, repeating `lineItems/lineItem` (+ `extendedPrice`), `subtotal`, `discount`, `tax`, `shipping`, `total`, `currency` |
-| **Fault** | `errorCode`, `errorMsg`, optional `sku` |
-| **Property** | `Tax Rate (%)` bound to the EMF activity model and edited in the General tab |
-| **Logic** | validates line items, applies discount code + customer segment, computes tax and shipping, returns a structured priced order |
-
-For the sample order the Studio run should produce:
-
-```
-subtotal 325.73  discount 48.86  tax 22.84  shipping 25.00  total 324.71
-```
+`examples/demo-tools` contains `PriceOrder`, a connector-shaped activity with
+structured input/output/fault schemas, a General-tab property and real pricing
+logic. The [demo script](docs/DEMO.md) shows the expected values.
 
 ## Dynamic Input/Output Editors
 
@@ -121,25 +90,21 @@ The select-root dialog, add/remove actions and QName round-trip are verified in
 Business Studio. The full recipe and its pitfalls are in
 [`docs/LESSONS.md`](docs/LESSONS.md).
 
----
-
 ## CLI
+
+`palettekit --help` lists every command; the generated
+[CLI reference](docs/CLI.md) documents each option. Common options are
+`-d/--descriptor`, `-o/--out` and `--bw-home` (or `BW_HOME`).
 
 | Command | What it does |
 |---|---|
-| `palettekit init` | create a starter `palette.yaml` |
-| `palettekit doctor` | check the BW/Studio installation and palette links |
-| `palettekit plan` | show the generation plan for a descriptor (activities, kinds, schema modes, resources) |
-| `palettekit generate` | render the design/model/runtime Eclipse projects |
-| `palettekit build` | generate, compile, jar, publish the p2 repo, assemble the demo zip |
-| `palettekit install` | copy the palette into BW6, write the palette link, install/refresh Studio |
-| `palettekit uninstall` | remove the palette from Studio (optionally purge files) |
-| `palettekit dev` | rebuild/reinstall when descriptor or templates change |
-| `palettekit engine` | run a BW application in a local headless engine |
-| `palettekit test` | run the descriptor's demo app `.bwt` tests through the engine (or print Maven/Studio instructions) |
-| `palettekit clean` | delete build output |
-
-Common options: `-d/--descriptor`, `-o/--out`, `--bw-home`.
+| `plan` / `validate` | show the generation plan / check a descriptor |
+| `generate` | render the design/model/runtime Eclipse projects |
+| `build` | generate, compile, jar, publish the p2 repo, assemble the demo zip |
+| `install` / `uninstall` / `repair` | manage the palette in BW6 and Studio |
+| `engine` / `test` | run a BW application or its `.bwt` suite headlessly |
+| `dev` | rebuild/reinstall when descriptor or templates change |
+| `ui` | open the browser-based descriptor designer |
 
 ## SDK mode
 
@@ -151,40 +116,36 @@ The descriptor already understands a full palette - multiple activities,
 ```
 
 `build` generates all activities in the descriptor as independent bundles and
-merges them into one palette. Shared-resource definitions are parsed and shown by
-`plan`, but shared-resource project generation is not implemented yet (the CLI
-fails fast if `sharedResources` are present during generate/build/install).
-
-The product design, artifact matrix and roadmap are in [`docs/SDK.md`](docs/SDK.md).
-
----
+merges them into one palette. Each shared resource gets its own
+model/design/runtime feature set. The product design and roadmap are in
+[`docs/SDK.md`](docs/SDK.md).
 
 ## What gets generated
 
 ```
 build/workspace/
-  <pkg>.palette.<name>.design/          palette drawer, activity type, signature,
-  <pkg>.palette.<name>.model/           property section, input/output XSD
-  <pkg>.palette.<name>.runtime/         EMF activity configuration model
+  <pkg>.palette.<name>.design/          palette drawer, activity types, signatures,
+                                       property sections, input/output XSD
+  <pkg>.palette.<name>.model/           EMF activity configuration model
+  <pkg>.palette.<name>.runtime/         activity implementation + SCR component
   <pkg>.palette.<name>.{design,model,runtime}.feature/
-                                       the activity implementation + SCR component
+                                       feature definitions
+  <pkg>.sharedresource.<sr>.{model,design,runtime}/
+                                       per shared resource (plus features)
 
 build/dist/
-  palette/1.0.0/                       installable palette (design, runtime, p2 repo)
+  palette/<version>/                   installable palette (design, runtime, p2 repo)
   demo/                                Studio projects + sample BW application
-  DemoTools-1.0.0.zip                  shareable package
+  <Name>-<version>.zip                 shareable package
 ```
 
-`palettekit build` verifies the generated workspace and palette before finishing:
-
-- no unresolved template placeholders or `.qualifier` values
-- no duplicate global XSD elements
-- SCR factory PIDs match BW's ActivityManager filter
-- `ActivityTypeConfigEMF` references a real ecore class/namespace
-- runtime palette contains both model and runtime bundles
-- `lib/bwextension.ini` and p2 features are present
-
----
+`palettekit build` verifies the generated workspace and palette before
+finishing and fails on known BW integration traps: unresolved template
+placeholders or `.qualifier` values, duplicate global XSD elements, SCR factory
+PIDs that do not match BW's ActivityManager filter, `ActivityTypeConfigEMF`
+references to a missing ecore class/namespace, a runtime palette missing the
+model or runtime bundle, and missing `lib/bwextension.ini` or p2 features.
+[`docs/LESSONS.md`](docs/LESSONS.md) maps each trap to its fix.
 
 ## Install pipeline
 
@@ -192,98 +153,59 @@ build/dist/
 external palette:
 
 1. copy the palette to `<BW_HOME>/bw/palettes/<name>/<version>/`
-2. write `<BW_HOME>/bw/6.12/ext/palettes/<package>.<name>.link`
+2. write `<BW_HOME>/bw/<version>/ext/palettes/<package>.<name>.link`
 3. uninstall the previous version and p2-install the new one into the Studio
    profile (each build gets a fresh timestamp qualifier)
 4. re-run BW's `setup-bwthor-launch` so Studio's runtime target and launch
    configuration include the palette's runtime bundles
 
----
+p2 profile changes are not fully transactional. See the
+[install/repair runbook](docs/install-repair-runbook.md) for recovery.
 
 ## Verified
 
-Done on this machine:
-
-- [x] descriptor render, compile, jar, p2 publish
-- [x] p2 install into the Business Studio profile
-- [x] palette + `bw.demotools.priceorder` visible in BW design-time
-- [x] Studio-created app with structured input validates with 0 errors
-- [x] EAR export containing the module jar
-- [x] runtime execution in Studio for the simple activity
-- [x] headless engine: `Started BW Application [GraphQLDemo]` with the GraphQL activity executing (mock server `POST /graphql 200`)
-- [x] multi-activity palette (Alpha inline + Beta dynamic) built, installed and both activities visible in BW design-time
-- [x] runtime execution of the structured `PriceOrder` activity in Studio:
-      `subtotal 325.73`, `discount 48.86`, `tax 22.84`, `shipping 25.00`,
-      `total 324.71`
-- [x] Input/Output Editor sections generated and the editor QName attributes
-      round-trip in the model
-- [x] selecting a custom root element in the Studio Editor tabs (verified)
-
-See [`docs/DEMO.md`](docs/DEMO.md) for the demo script and the integration
-gotchas this prototype encodes.
-
----
+The design-time, runtime and headless-engine paths all work on BW6 6.12 /
+Business Studio 4.0: palette install and activity visibility in Studio,
+structured activity execution, and headless engine runs with sync, starter and
+async activities, `.bwt` suites, OSGi console commands, clean exit and the
+JUnit 5 extension. Details are in [DEMO.md](docs/DEMO.md),
+[SDK-VALIDATION.md](docs/SDK-VALIDATION.md) and [ENGINE.md](docs/ENGINE.md).
 
 ## Limitations / roadmap
 
-- custom shared-resource codegen is not implemented yet (activities can declare a resource)
-- multi-activity has been validated for sync activities in Studio; starter/async multi-activity builds compile but still need the Studio run matrix
+- multi-activity Studio run coverage: sync activities are validated in Studio;
+  starter/async multi-activity palettes are verified in the headless engine but
+  still need the full Studio run matrix
+- `palettekit dev` watches and rebuilds but does not start the engine yet, so
+  there is no hot reload
 - EMF is still used internally for the activity configuration model
-- no hot reload yet: an embedded-engine `palettekit dev` command is the next step
-- descriptor-driven property UI covers text controls; combo/checkbox/table next
-- JUnit 5 test extension, contribution registry and a legacy PDK importer later
-
----
+- activity property UI covers text, password, combo, checkbox and radio fields;
+  shared-resource UI additionally covers spinners, key/value tables and
+  conditional rules
+- contribution registry and legacy PDK importer are still to come
 
 ## Documentation
 
-- [User guide](docs/USER_GUIDE.md)
-- [CLI reference](docs/CLI.md)
-- [Descriptor reference](docs/DESCRIPTOR.md)
-- [Local designer UI](docs/UI.md)
-- [SDK design and roadmap](docs/SDK.md)
-- [SDK validation](docs/SDK-VALIDATION.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [BW6 lessons](docs/LESSONS.md)
+Full index: [`docs/README.md`](docs/README.md). Start with:
 
----
+- [User guide](docs/USER_GUIDE.md)
+- [Descriptor reference](docs/DESCRIPTOR.md)
+- [CLI reference](docs/CLI.md)
+- [Architecture](docs/ARCHITECTURE.md)
 
 ## Layout
 
 ```
-bin/palettekit                     CLI entry point
-palettekit/
-  descriptor.py                palette.yaml model
-  schema.py                    XSD generation
-  generator.py                 template renderer
-  build.py                     compile / jar / p2 / install
-  verify.py                    BW integration checks
-  sdk_generator.py             multi-activity palette generation
-  engine.py                    headless BW engine harness
-  bwinstall.py                 BW/Studio path discovery
-  doctor.py                    installation checks
-  scaffold.py                  `palettekit init`
-  plan.py                      `palettekit plan`
-  cli.py                       command line interface
-  templates/palette/           Eclipse project templates (from the PDK GSON sample)
-  templates/variants/          runtime variants (sync/async/starter/graphql)
-examples/demo-tools/           demo descriptor, sample BW app, generated output
-examples/sdk-palette/          full SDK-mode descriptor (5 activity shapes)
-examples/graphql-connector/    GraphQL palette descriptor
-examples/graphql-query/        working GraphQL Query activity + mock server
-examples/sharedresource-apiconnection/  custom shared-resource palette
-extensions/junit5/             JUnit 5 design-time test extension
-tests/                         unittest suite
-docs/
-  README.md                    documentation index
-  USER_GUIDE.md                end-user guide
-  DEMO.md                      team demo script
-  CLI.md                       generated CLI reference
-  DESCRIPTOR.md                palette.yaml reference
-  SDK.md                       SDK product design and roadmap
-  ENGINE.md                    headless engine requirements
-  ARCHITECTURE.md              pipeline and module map
-  LESSONS.md                   every BW6 gotcha and where it is handled
-Makefile                       test / generate / build / install shortcuts
-pyproject.toml                 package metadata and palettekit entry point
+bin/palettekit                  CLI entry point
+palettekit/                     Python package: descriptor, generators, build/install,
+                                headless engine, designer UI
+  templates/                    Eclipse project templates and runtime variants
+examples/                       demo palettes, SDK descriptor, GraphQL and shared-resource examples
+extensions/junit5/              JUnit 5 engine test extension
+tests/                          unittest suite
+docs/                           documentation (see docs/README.md)
+Makefile                        test / generate / build / install shortcuts
+pyproject.toml                  package metadata and palettekit entry point
 ```
+
+The module map is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).

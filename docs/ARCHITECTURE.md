@@ -1,5 +1,7 @@
 # Architecture
 
+How a descriptor becomes an installed palette, and which module owns each step.
+
 ## Pipeline
 
 ```
@@ -9,7 +11,8 @@ palette.yaml
 descriptor.py  ──►  generator.py  ──►  build/workspace/
                        │                  design / model / runtime
                        │                  plugins + features
-                       │
+                       │                  (+ sharedresource_generator.py
+                       │                     for shared resources)
                        ▼
                   schema.py            XSD for input / output / fault
    │
@@ -21,15 +24,19 @@ build.py
    └─ assemble palette
         design/  runtime/  p2repos/  lib/bwextension.ini
    │
-   ▼
-install
-   ├─ copy to <BW_HOME>/bw/palettes/<name>/<version>/
-   ├─ write <BW_HOME>/bw/6.12/ext/palettes/<pkg>.<name>.link
-   ├─ p2 uninstall previous version + p2 install new version
-   └─ run BW's setup-bwthor-launch Ant target
+   ├──► install (install.py)
+   │      ├─ copy to <BW_HOME>/bw/palettes/<name>/<version>/
+   │      ├─ write <BW_HOME>/bw/<version>/ext/palettes/<pkg>.<name>.link
+   │      ├─ p2 uninstall previous version + p2 install new version
+   │      └─ run BW's setup-bwthor-launch Ant target
    │
-   ▼
-Business Studio (design time)  +  BW app node (runtime)
+   └──► engine (engine.py + engine_*.py)
+          ├─ reuse a Studio launch config or assemble a runtime from the workspace
+          ├─ start Equinox/BW, wait for the application
+          ├─ OSGi console + /bwut test execution
+          └─ stop cleanly
+
+Business Studio (design time)  +  BW app node / headless engine (runtime)
 ```
 
 ## Modules
@@ -37,18 +44,34 @@ Business Studio (design time)  +  BW app node (runtime)
 | Module | Responsibility |
 |---|---|
 | `palettekit/descriptor.py` | parse and validate `palette.yaml` into dataclasses |
+| `palettekit/descriptor_schema.py` | JSON Schema and semantic validation for descriptors |
 | `palettekit/schema.py` | generate the activity XSD from field definitions |
 | `palettekit/generator.py` | render the Eclipse project tree from templates, relocate Java sources by package, generate icons and the XSD |
+| `palettekit/generator_sections.py` | generate General/Advanced/editor property sections |
+| `palettekit/generator_model.py` | generate EMF model artifacts |
+| `palettekit/render_model.py` | normalized render model shared by the generators |
+| `palettekit/java_emitter.py` | small Java source emitter used by the generators |
+| `palettekit/runtime_templates.py` | runtime activity templates (sync/async/starter/GraphQL variants) |
 | `palettekit/sdk_generator.py` | merge per-activity renders into one multi-activity palette workspace |
-| `palettekit/build.py` | javac, jar, p2 publish, palette assembly, p2 install/uninstall, target refresh |
+| `palettekit/sharedresource_generator.py` | generate shared-resource model/design/runtime bundles and features |
+| `palettekit/build.py` | javac, jar, p2 publish, palette assembly, EMF codegen orchestration |
+| `palettekit/install.py` | p2 install/uninstall, target refresh, install report, repair |
 | `palettekit/verify.py` | fail-fast checks for known BW integration traps |
 | `palettekit/plan.py` | human-readable generation plan for a descriptor |
 | `palettekit/doctor.py` | BW/Studio installation preflight checks |
 | `palettekit/bwinstall.py` | locate BW/Studio directories inside a TIBCO home |
 | `palettekit/scaffold.py` | create a starter descriptor/project |
 | `palettekit/manifest.py` | OSGi manifest read/merge/write helpers |
-| `palettekit/engine.py` | headless BW engine launch/config/test orchestration |
-| `palettekit/cli.py` | CLI entrypoint (`init`, `doctor`, `plan`, `generate`, `build`, `install`, `uninstall`, `dev`, `engine`, `clean`) |
+| `palettekit/engine.py` | headless engine facade |
+| `palettekit/engine_discovery.py` | find BW, launcher, JRE, Studio sources and projects |
+| `palettekit/engine_config.py` | build `config.ini`/`dev.properties`, stage app projects, EMF bootstrap |
+| `palettekit/engine_launch.py` | VM arguments, launcher command and start levels |
+| `palettekit/engine_control.py` | readiness detection, OSGi console and `/bwut` HTTP control |
+| `palettekit/engine_suite.py` | turn `.bwt` files into the engine's `TestSuiteDTO` XML |
+| `palettekit/engine_test.py` | `palettekit test` command |
+| `palettekit/cliref.py` | render the CLI reference from argparse |
+| `palettekit/cli.py` | CLI entrypoint (`init`, `validate`, `plan`, `generate`, `build`, `install`, `uninstall`, `repair`, `dev`, `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference`) |
+| `palettekit/ui/` | local designer server and frontend |
 
 ## Generated projects
 
@@ -63,13 +86,13 @@ com.acme.bw.demotools.palette.demotools.model.feature
 com.acme.bw.demotools.palette.demotools.runtime.feature
 ```
 
-- **design**: palette drawer, activity type, signature, property section, XSD
+Shared resources add a parallel `<package>.sharedresource.<name>.{model,design,runtime}` set with features.
+
+- **design**: palette drawer, activity type, signature, property sections, XSD, editor sections
 - **model**: EMF activity configuration model (`ecore`, `genmodel`, generated code)
 - **runtime**: activity implementation and SCR component
 
-The model bundle is installed both at design time and at runtime; the runtime
-bundle provides the `com.tibco.bw.palette; name=bw.<palette>` capability the BW
-module requires.
+The model bundle is installed both at design time and at runtime; the runtime bundle provides the `com.tibco.bw.palette; name=bw.<palette>` capability the BW module requires.
 
 ## Extension points used in Studio
 
@@ -81,8 +104,10 @@ module requires.
 
 ## Where to extend
 
-- new descriptor features -> `descriptor.py` + `docs/DESCRIPTOR.md`
+- new descriptor features -> `descriptor.py`, `descriptor_schema.py` + `docs/DESCRIPTOR.md`
 - new generated schema shapes -> `schema.py` + `tests/test_schema.py`
 - new integration checks -> `verify.py`
-- install/Studio behaviour -> `build.py`
+- install/Studio behaviour -> `install.py` / `build.py`
+- engine behaviour -> `engine*.py` + `tests/test_engine*.py`
+- shared-resource shapes -> `sharedresource_generator.py`
 - project scaffolding -> `palettekit/templates/palette/`

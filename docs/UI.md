@@ -9,6 +9,8 @@ palettekit ui -d palette.yaml            # opens http://127.0.0.1:8765/
 palettekit ui -d palette.yaml --port 9000 --no-browser
 ```
 
+`--host` changes the bind address (default `127.0.0.1`).
+
 If the descriptor does not exist yet, the designer starts from a small valid
 starter descriptor and lets you save it.
 
@@ -21,7 +23,7 @@ starter descriptor and lets you save it.
 | YAML (right) | The exact document that will be saved, edited with CodeMirror (YAML highlighting, line numbers). Press **Apply YAML** to re-parse; **Save** (or Ctrl/Cmd-S) validates and writes the file. |
 | Preview UI | Approximate rendering of the Studio sections and fields the descriptor produces: evaluated visibility/enablement against current values, module-property markers, group boxes, resource links, and clickable activity tabs (General / Advanced / Input / Output). |
 | Workspace | The **Files** explorer lists the palette project directory (where `palette.yaml` and the rest of the plugin work live), previews any text file and opens it in the editor; new files can be created from here. |
-| Pipeline | Runs Validate / Plan / Generate / Build / Install against the saved descriptor. Generate/Build/Install run as a background CLI job with streamed log output; BW home and output dir are configurable (BW home remembered). |
+| Pipeline | Runs Validate / Plan / Generate / Build / Install / Test against the saved descriptor. Generate/Build/Install/Test run as a background CLI job with streamed log output; BW home and output dir are configurable (BW home remembered). |
 | Templates | Sample descriptors from the SDK examples (plus the built-in starter), previewed and loadable into the editor. |
 | Reference | The descriptor reference (`docs/DESCRIPTOR.md`) with the supported keys and constraints, available offline in the UI. |
 
@@ -45,6 +47,8 @@ could reuse:
 | Endpoint | Body | Result |
 |---|---|---|
 | `GET /api/state` | - | `{path, yaml, model, ok, error}` |
+| `GET /api/config` | - | `{ok, bwHome}` - detected BW home for pipeline runs |
+| `GET /api/schema` | - | `{ok, schema}` - descriptor JSON Schema |
 | `POST /api/parse` | `{yaml}` | `{ok, model}` or `{ok: false, error}` |
 | `POST /api/render` | `{model}` | `{ok, error, yaml, preview}` |
 | `POST /api/validate` | `{yaml}` | `{ok, error}` |
@@ -55,7 +59,7 @@ could reuse:
 | `POST /api/plan` | `{model}` | `{ok, plan}` - the SDK plan text |
 | `GET /api/templates` | - | `{ok, templates: [{name, path, yaml}]}` |
 | `GET /api/reference` | - | `{ok, markdown}` - descriptor reference |
-| `POST /api/run` | `{action, bwHome, out}` | starts `generate`/`build`/`install` as a background CLI job |
+| `POST /api/run` | `{action, bwHome, out}` | starts `generate`/`build`/`install`/`test` as a background CLI job |
 | `GET /api/job` | - | `{running, log, ok, action}` - poll job state and output |
 
 ## Notes
@@ -63,8 +67,7 @@ could reuse:
 - The preview is structural, not pixel-accurate: it shows sections, field
   order, controls, groups and conditional rules. Real SWT rendering is verified
   by building and installing the palette into Studio.
-- The UI is read/write on the descriptor only; it does not run builds. Use
-  `palettekit build` / `palettekit dev` alongside it.
+- The UI is read/write on the descriptor and shells out to the CLI for pipeline actions; it does not embed the build. Use `palettekit build` / `palettekit dev` alongside it.
 
 ## Tests
 

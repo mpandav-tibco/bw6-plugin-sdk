@@ -8,10 +8,10 @@ Descriptor-driven BusinessWorks 6 extension prototype
 
 ```
 palettekit [-h]
-                  {generate,plan,build,install,engine,dev,uninstall,init,doctor,clean,reference} ...
+                  {generate,plan,validate,ui,build,install,engine,test,dev,uninstall,repair,init,doctor,clean,reference,schema} ...
 ```
 
-Commands: `generate`, `plan`, `build`, `install`, `engine`, `dev`, `uninstall`, `init`, `doctor`, `clean`, `reference`
+Commands: `generate`, `plan`, `validate`, `ui`, `build`, `install`, `engine`, `test`, `dev`, `uninstall`, `repair`, `init`, `doctor`, `clean`, `reference`, `schema`
 
 ### `palettekit generate`
 
@@ -28,13 +28,39 @@ palettekit generate [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
 ### `palettekit plan`
 
 ```
-palettekit plan [-h] [-d DESCRIPTOR] [-o OUT]
+palettekit plan [-h] [-d DESCRIPTOR] [-o OUT] [--json]
 ```
 
 | Argument | Description |
 |---|---|
 | `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
 | `-o, --out OUT` | output directory |
+| `--json` | emit machine-readable JSON |
+
+### `palettekit validate`
+
+```
+palettekit validate [-h] [-d DESCRIPTOR] [--json]
+```
+
+| Argument | Description |
+|---|---|
+| `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
+| `--json` | emit machine-readable JSON |
+
+### `palettekit ui`
+
+```
+palettekit ui [-h] [-d DESCRIPTOR] [--host HOST] [--port PORT]
+                     [--no-browser]
+```
+
+| Argument | Description |
+|---|---|
+| `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
+| `--host HOST` |  |
+| `--port PORT` |  |
+| `--no-browser` | do not open a browser window |
 
 ### `palettekit build`
 
@@ -73,6 +99,8 @@ palettekit engine [-h] [--bw-home BW_HOME] [-w WORKSPACE] [--app APP]
                          [--studio-launch] [--port PORT] [--timeout TIMEOUT]
                          [--osgi-command OSGI_COMMAND] [--suite-xml SUITE_XML]
                          [--report-out REPORT_OUT] [--keep]
+                         [--config-dir CONFIG_DIR]
+                         [--custom-args-file CUSTOM_ARGS_FILE] [--keep-config]
 ```
 
 | Argument | Description |
@@ -87,6 +115,30 @@ palettekit engine [-h] [--bw-home BW_HOME] [-w WORKSPACE] [--app APP]
 | `--suite-xml SUITE_XML` | BW test suite XML posted to /bwut/tests/runtest |
 | `--report-out REPORT_OUT` | write the test report to this file |
 | `--keep` | leave the engine running |
+| `--config-dir CONFIG_DIR` | write the generated OSGi config/logs here (default: a temp dir) |
+| `--custom-args-file CUSTOM_ARGS_FILE` | extra JVM/engine arguments file (one per line) |
+| `--keep-config` | keep the generated OSGi config dir/logs |
+
+### `palettekit test`
+
+```
+palettekit test [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
+                       [--workspace WORKSPACE] [--port PORT]
+                       [--timeout TIMEOUT] [--suite-xml SUITE_XML]
+                       [--report-out REPORT_OUT] [--dry-run]
+```
+
+| Argument | Description |
+|---|---|
+| `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
+| `-o, --out OUT` | output directory |
+| `--bw-home BW_HOME` |  |
+| `--workspace, -w WORKSPACE` | Studio workspace with a BWApplication launch configuration |
+| `--port PORT` |  |
+| `--timeout TIMEOUT` | seconds to wait for the application to be ready |
+| `--suite-xml SUITE_XML` | use this suite XML instead of generating one |
+| `--report-out REPORT_OUT` | write the engine test report here |
+| `--dry-run` | prepare the suite and print the command without starting the engine |
 
 ### `palettekit dev`
 
@@ -121,6 +173,21 @@ palettekit uninstall [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
 | `--no-studio` | skip p2 removal from Studio |
 | `--purge` | also delete the palette files |
 
+### `palettekit repair`
+
+```
+palettekit repair [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
+                         [--no-studio] [--json]
+```
+
+| Argument | Description |
+|---|---|
+| `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
+| `-o, --out OUT` | output directory |
+| `--bw-home BW_HOME` |  |
+| `--no-studio` | skip Studio p2 repair |
+| `--json` | emit machine-readable JSON |
+
 ### `palettekit init`
 
 ```
@@ -139,12 +206,13 @@ palettekit init [-h] [--name NAME] [--package PACKAGE] directory
 ### `palettekit doctor`
 
 ```
-palettekit doctor [-h] [--bw-home BW_HOME]
+palettekit doctor [-h] [--bw-home BW_HOME] [--json]
 ```
 
 | Argument | Description |
 |---|---|
 | `--bw-home BW_HOME` |  |
+| `--json` | emit machine-readable JSON |
 
 ### `palettekit clean`
 
@@ -161,4 +229,14 @@ palettekit clean [-h] [-o OUT]
 ```
 palettekit reference [-h]
 ```
+
+### `palettekit schema`
+
+```
+palettekit schema [-h] [-o OUT]
+```
+
+| Argument | Description |
+|---|---|
+| `-o, --out OUT` | write the schema to this file instead of stdout |
 

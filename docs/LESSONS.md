@@ -1,6 +1,6 @@
 # Lessons encoded in the prototype
 
-Every issue found while building the first palette, and where it is handled now.
+Every issue found while building the first palette, and where it is handled now. Engine-specific debugging conclusions live in [ENGINE-HANDOFF.md](ENGINE-HANDOFF.md).
 
 | # | Symptom | Root cause | Fix in prototype | Guard |
 |---|---|---|---|---|
@@ -14,7 +14,7 @@ Every issue found while building the first palette, and where it is handled now.
 | 8 | `NullPointerException: ... "eAttributes" is null` during activity init | Process saved against an older model lost its `<value ...>` activity config | regenerate/re-import a fresh sample app | documented in `DEMO.md` |
 | 9 | `Invalid conversion from string to int/decimal/boolean` | Studio mapping used literal text for typed XSD elements | sample app uses `xs:int()`, `xs:decimal()`, `xs:boolean()` | sample app |
 | 10 | Design bundle compiles against an old model | Installed palette jar was earlier on the javac classpath | workspace bundles are placed first on the classpath | `build.py` compile order |
-| 11 | EMF model annotations drift from the ecore | Generated model Java is adapted by substitution, not regenerated | annotations aligned once; EMF codegen is a roadmap item | review |
+| 11 | EMF model annotations drift from the ecore | Generated model Java was adapted by substitution instead of regenerated | EMF codegen now generates the model Java from ecore/genmodel (`--no-emf-codegen` reuses the template) | build default |
 | 12 | Interactive Studio testing is slow | UI-only workflow | `bwdesign` console (import, listActivityTypes, validate, export) | `docs/DEMO.md` |
 
 ## Automated by `palettekit build`
@@ -116,8 +116,8 @@ These are the connector UI rules we learned the hard way:
 
 ## Still manual / next
 
-- regenerate EMF model Java from `ecore`/`genmodel` instead of adapting it
-- multiple activities and multiple properties per activity
-- starter / event-source activities and shared resources
-- embedded-engine `palettekit dev` with hot reload
-- JUnit 5 extension for activity tests
+- Studio run matrix for multi-activity starter/async palettes (the headless engine already covers them)
+- `palettekit dev` hot reload backed by the engine
+- activity property controls beyond text/password/combo/checkbox/radio (shared-resource UI already has spinner, key/value table and file controls)
+- cross-section visibility rules
+- contribution registry and legacy PDK importer

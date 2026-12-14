@@ -3,7 +3,7 @@
 This runbook covers PaletteKit's BW6/Studio installation behavior and the operator steps for recovery when p2 state is partially changed.
 
 ## Why repair exists
-PaletteKit copies palette files/link atomically where possible, but Studio installation uses Eclipse p2 (`p2 director`). p2 profile changes are **external/stateful** and not fully transactional. PaletteKit now provides:
+PaletteKit copies palette files/link atomically where possible, but Studio installation uses Eclipse p2 (`p2 director`). p2 profile changes are **external/stateful** and not fully transactional. PaletteKit provides:
 - preflight checks
 - staged filesystem copy + link swap
 - filesystem rollback on failure
@@ -13,8 +13,8 @@ PaletteKit copies palette files/link atomically where possible, but Studio insta
 
 ## Normal install / upgrade
 ```bash
-python3 -m palettekit.cli build -d palette.yaml -o build --bw-home <BW_HOME>
-python3 -m palettekit.cli install -d palette.yaml -o build --bw-home <BW_HOME>
+palettekit build -d palette.yaml -o build --bw-home <BW_HOME>
+palettekit install -d palette.yaml -o build --bw-home <BW_HOME>
 ```
 
 Idempotent behavior:
@@ -22,8 +22,8 @@ Idempotent behavior:
 
 ## Inspect / repair
 ```bash
-python3 -m palettekit.cli repair -d palette.yaml -o build --bw-home <BW_HOME>
-python3 -m palettekit.cli repair -d palette.yaml -o build --bw-home <BW_HOME> --json
+palettekit repair -d palette.yaml -o build --bw-home <BW_HOME>
+palettekit repair -d palette.yaml -o build --bw-home <BW_HOME> --json
 ```
 
 Repair checks:
@@ -42,9 +42,9 @@ If repair reports `manual_repair_required`:
 1. Read the stable report:
    - `<BW_HOME>/bw/palettes/<palette>/install-report.json`
 2. Rebuild dist if missing:
-   - `python3 -m palettekit.cli build -d palette.yaml -o build --bw-home <BW_HOME>`
+   - `palettekit build -d palette.yaml -o build --bw-home <BW_HOME>`
 3. Re-run install:
-   - `python3 -m palettekit.cli install -d palette.yaml -o build --bw-home <BW_HOME>`
+   - `palettekit install -d palette.yaml -o build --bw-home <BW_HOME>`
 4. If p2 is inconsistent and previous version must be restored:
    - use `previous_repo` and `previous_ius` from install-report.json
    - run p2 director with the same BW Studio profile/bundlepool arguments used by PaletteKit

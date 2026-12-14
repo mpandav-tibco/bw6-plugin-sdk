@@ -1,6 +1,6 @@
 # Descriptor reference
 
-`palette.yaml` is the single source of truth for a palette.
+`palette.yaml` is the single source of truth for a palette: activities, their properties and schemas, shared resources and the optional demo application all come from one document.
 
 A machine-readable JSON Schema of this vocabulary is available:
 
@@ -9,9 +9,7 @@ palettekit schema            # print the schema
 palettekit schema -o palette.schema.json
 ```
 
-Editors can use it for YAML autocomplete and validation (for example with the
-VS Code YAML extension), the designer UI serves it at `/api/schema`, and future
-MCP clients can read the same schema to describe the available keys.
+Editors can use it for YAML autocomplete and validation (for example with the VS Code YAML extension), the designer UI serves it at `/api/schema`, and MCP clients can read the same schema to describe the available keys.
 
 ```yaml
 palette:
@@ -30,14 +28,16 @@ activities:
     ...
 ```
 
+Top-level keys are `palette` (required), `activities` (required, at least one), `sharedResources`, `demo` and `schemaVersion`. `schemaVersion: 1` is the only supported version and may be omitted. Entries in `activities` and `sharedResources` can be inlined or loaded from another file with `ref: ./path/to/entry.yaml`.
+
 ## `palette`
 
 | Key | Required | Used for |
 |---|---|---|
 | `name` | yes | palette IDs, class prefixes, `bw.<name>` activity IDs |
-| `displayName` | no | label in the Studio palette drawer |
 | `package` | yes | Java package and Eclipse bundle IDs |
-| `namespace` | no | EMF package URI and activity schema namespace |
+| `displayName` | no | label in the Studio palette drawer |
+| `namespace` | no | EMF package URI and activity schema namespace (defaults to `http://ns.example.com/bw/palette/<name>`) |
 | `version` | no | base version (a build timestamp is appended as the qualifier) |
 | `provider` | no | bundle/feature vendor |
 
@@ -45,11 +45,11 @@ activities:
 
 | Key | Used for |
 |---|---|
-| `appDir` | folder with the sample BW application and `.application` project |
+| `appDir` | folder with the sample BW application and `.application` project; `palettekit test` reads its `.bwt` tests |
 
 ## `sharedResources[]`
 
-Optional shared resources that activities can bind to:
+Optional shared resources that activities can bind to. Multiple resources are supported; each generates its own model/design/runtime feature set.
 
 ```yaml
 sharedResources:
@@ -69,7 +69,7 @@ Fields drive both the EMF model and the generated design UI. Supported keys:
 |---|---|
 | `name`, `type`, `label`, `tooltip`, `default`, `optional` | model attribute and basic UI |
 | `section` | UI section (group) the field belongs to |
-| `control` | `text`, `password`, `combo`, `checkbox`, `spinner`, `keyvalue` (auto when omitted) |
+| `control` | `text`, `password`, `combo`, `checkbox`, `spinner`, `keyvalue` or `file` (auto when omitted) |
 | `enum` | inline string enumeration; renders a read-only combo |
 | `hidden` | keep the EMF attribute but do not render it in the UI |
 | `placeholder` | hint text shown in an empty text/password control |
@@ -85,13 +85,11 @@ Fields drive both the EMF model and the generated design UI. Supported keys:
 | `resourceType`, `resourceFileExtension`, `resourceViewer` | native BW shared-resource reference (`resource` or `identity` viewer) |
 | `moduleProperty` | `false` for plain (non-module-property) controls |
 
-Rules (`visibleWhen`, `enabledWhen`, `requiredWhen`) share one grammar and
-re-evaluate when the controlling field changes.
+Rules (`visibleWhen`, `enabledWhen`, `requiredWhen`) share one grammar and re-evaluate when the controlling field changes. `notEquals`/`not_equals`, `in`/`inValues`/`values` and `showWhen` are accepted aliases.
 
 ## `activities[]`
 
-The descriptor accepts a full activity list. `palettekit build` currently emits one
-activity per palette; `palettekit plan` renders all of them.
+Each activity in the list is generated as its own bundle set and merged into the palette.
 
 | Key | Required | Used for |
 |---|---|---|
@@ -100,7 +98,8 @@ activity per palette; `palettekit plan` renders all of them.
 | `kind` | no | `sync` (default), `async` or `starter` (event source) |
 | `schema` | no | `inline` (default) or `dynamic` (Input/Output Editor) |
 | `resource` | no | shared resource name declared in `sharedResources`; valid for every kind |
-| `property` / `properties` | no | activity properties shown in the General tab |
+| `runtimeTemplate` | no | override the runtime template (built-in variant name such as `graphql-query`, or a template directory) |
+| `property` / `properties` | no | activity properties shown in the General and Advanced tabs |
 | `input` | no | input schema fields |
 | `output` | no | output schema fields |
 | `fault` | no | fault schema fields |
@@ -116,11 +115,7 @@ property:
   tooltip: Sales tax percentage applied to the discounted subtotal.
 ```
 
-`name` drives the EMF attribute (`TaxRate`), `label` the UI label, `default`
-the value used when the activity is created.
-
-`property` creates one General-tab field. Use the `properties` list for more
-than one field and set `tab: advanced` for the Advanced tab:
+`name` drives the EMF attribute (`TaxRate`), `label` the UI label and `default` the value used when the activity is created. `property` creates one field; use `properties` for a list:
 
 ```yaml
 properties:
@@ -128,8 +123,7 @@ properties:
   - { name: retryCount, label: Retry Count, default: "3", tab: advanced }
 ```
 
-The descriptor and `plan` already model advanced fields; generating the
-Advanced property section and its EMF features is the next codegen step.
+Properties accept `string`, `password`, `int`/`integer`, `long`, `short`, `boolean`/`bool`, `double`, `float`, `decimal`, or a resource reference (`resourceref`, `resource`, `sharedresource`). `tab: advanced` places the field in the generated Advanced section. `control` can be `text`, `password`, `combo`, `checkbox` or `radio`; `enum`/`options` supply combo/radio values. `visibleWhen` is supported on properties as well.
 
 ### Schema fields
 
@@ -137,7 +131,7 @@ Advanced property section and its EMF features is the next codegen step.
 
 ```yaml
 - name: items            # element name
-  type: array            # string | int | long | boolean | decimal | date | object | array
+  type: array            # string | int | long | boolean | decimal | date | object | array | ...
   itemName: item         # array item element name
   optional: true         # minOccurs=0
   enum: [A, B]           # inline string enumeration
@@ -145,19 +139,15 @@ Advanced property section and its EMF features is the next codegen step.
     - { name: sku, type: string }
 ```
 
-The generator turns this into `PriceOrderInput`, `PriceOrderOutput` and
-`PriceOrderFault` global elements in `<namespace>/<activity>`:
+Supported field types are `string`, `password`, `int`/`integer`, `long`, `short`, `boolean`/`bool`, `decimal`, `double`, `float`, `date`, `datetime`, `time`, `anyuri`, `object`, `array` and `file`. `password` and `file` render as `xsd:string`.
 
-Every activity also gets **Input Editor** and **Output Editor** tabs. The
-selected root element is stored in the activity model and used by the activity
-signature when present; no descriptor key is required.
+The generator turns this into `PriceOrderInput`, `PriceOrderOutput` and `PriceOrderFault` global elements in `<namespace>/<activity>`:
 
 - `object` becomes an inline `complexType/sequence`
 - `array` becomes a container element with a repeating `itemName` child
 - `enum` becomes an inline `simpleType/restriction`
 - `optional` becomes `minOccurs="0"`
-- scalar types map to `xsd:string`, `xsd:int`, `xsd:long`, `xsd:boolean`,
-  `xsd:decimal`, `xsd:date`, `xsd:dateTime`, ...
+- scalar types map to `xsd:string`, `xsd:int`, `xsd:long`, `xsd:boolean`, `xsd:decimal`, `xsd:date`, `xsd:dateTime`, ...
 
 Example:
 
@@ -179,17 +169,20 @@ input:
   - { name: discountCode, type: string, optional: true }
 ```
 
+Every activity also gets **Input Editor** and **Output Editor** tabs. The selected root element is stored in the activity model and used by the activity signature when present; no descriptor key is required. The runtime activity is responsible for honouring a custom element.
+
 ## Current limits
 
-- multiple activities per palette are supported; each activity is generated as
-  its own bundle set and merged into the palette
+- multiple activities and multiple shared resources per palette are supported
 - `starter`, `sync` and `async` activity kinds are supported
-- each activity has one General-tab property plus a free-form Advanced
-  configuration field
-- shared resources can be declared and bound through Java Global Instance; a
-  fully custom shared-resource palette is available as an example
-- the runtime Java logic is a template; the schema, wiring and project layout
-  are generated
-- the embedded engine is still in progress
+- activity properties support the General and Advanced tabs with text, password,
+  combo, checkbox and radio controls
+- shared resources can be declared, generated and bound through a Java
+  Global Instance or a native BW resource reference; see the
+  [shared-resource example](../examples/sharedresource-apiconnection/README.md)
+- the runtime Java logic comes from templates; the schema, wiring and project
+  layout are generated
+- cross-section visibility rules are not supported (a rule can only reference
+  fields in the same section)
 
-See the README roadmap and `SDK.md` for the full status.
+See [SDK.md](SDK.md) for the design and roadmap.
