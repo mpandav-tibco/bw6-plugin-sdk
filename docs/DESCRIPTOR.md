@@ -241,10 +241,10 @@ activities:
     schema: inline      # inline (default) | dynamic
 ```
 
-- `inline`: the `input`/`output`/`fault` lists below are the schema.
+- `inline`: the `input`/`output`/`fault` lists below are the schema; no Input/Output Editor tabs are generated.
 - `dynamic`: the activity is meant to be shaped at design time in the Input/Output Editor; the selected root element is stored in the activity model as a QName, and `palettekit plan` lists the input/output editor artifacts.
 
-Every activity also gets Input Editor and Output Editor tabs. The selection is design-time only: the runtime activity must honour a custom element itself.
+`schema` really does switch the generated design artifacts: `dynamic` generates the Input Editor, Output Editor, schema tree and creation strategy classes and registers the two property tabs in `plugin.xml`; `inline` skips them. The `InputElementQName`/`OutputElementQName` model attributes exist in both modes because the activity signature reads them before falling back to the descriptor XSD. The editor selection is design-time only: the runtime activity must honour a custom element itself.
 
 ### Properties
 
@@ -255,17 +255,24 @@ activities:
     properties:
       - { name: strictMode, label: Strict mode, type: boolean, default: "true" }
       - { name: legacyMode, label: Legacy mode, type: boolean, moduleProperty: false }
-      - { name: retryCount, label: Retry Count, default: "3", tab: advanced }
-      - { name: mode, label: Mode, enum: [Fast, Safe], control: radio }
+      - { name: retryCount, label: Retry Count, type: int, control: spinner, default: "3",
+          validation: { min: 0, max: 10 }, tab: advanced }
+      - { name: mode, label: Mode, enum: [Fast, Safe] }
       - { name: connection, type: resourceref, resource: ApiConnection }
 ```
 
 - `property` is one field; `properties` is a list. Both accept a mapping or a list.
 - `tab: advanced` puts the field in the generated Advanced section instead of General.
 - `type` is `string`, `password`, `int`/`integer`, `long`, `short`, `boolean`/`bool`, `double`, `float`, `decimal`, or a resource reference (`resourceref`, `resource`, `sharedresource`).
-- `moduleProperty` (default `true`) allows a BW module property; `false` renders a plain control.
-- `control` is `text`, `password`, `combo`, `checkbox` or `radio`; `enum`/`options` supply combo or radio values.
-- `resource`/`resourceRef` binds the property to a declared shared resource; `resourceType` references an external BW resource QName.
+- `moduleProperty` (default `true`) wraps the control with the native BW module-property binding (the module-property and clear icons next to it). It applies to every scalar control: text, password, combo, checkbox, spinner and enum radio.
+- `control` is `text`, `password`, `combo`, `checkbox`, `radio` or `spinner`; it is inferred when omitted: boolean -> checkbox, `int`/`integer`/`short` -> spinner, `enum`/`valuesFrom` -> combo, `password` -> password, otherwise text (including `long`, which a SWT spinner cannot hold).
+- `validation: { min, max }` sets the bounds of a spinner.
+- `enum`/`options` supply static combo or radio values.
+- `valuesFrom` fills a combo at design time from another activity property or from a shared-resource field:
+  `valuesFrom: { property: operations }` or
+  `valuesFrom: { resource: GraphQLClient, field: operations }`.
+  The referenced property must be declared in the same activity; the resource and its field must be declared in `sharedResources`. A scalar field (or a collection) is read; string values are split on commas, semicolons and newlines. Values are computed when the section is created.
+- `resource`/`resourceRef` binds the property to a declared shared resource; `resourceType` references an external BW resource QName. An explicit control (`combo`, `spinner`, ...) always wins over the activity-level `resource` shorthand.
 - `visibleWhen` is accepted on properties, but conditional rules are currently generated for shared-resource fields only.
 
 ### Schema fields
@@ -321,8 +328,16 @@ For `sync` activities the same fields become the typed `Input`/`Output` Java cla
 - Conditional rules (`visibleWhen`, `enabledWhen`, `requiredWhen`) are generated
   for shared-resource fields only; a rule cannot reference a field in another
   section.
-- Activity property controls are text, password, combo, checkbox and radio;
-  shared-resource fields add spinner, key/value table and file.
+- Activity property controls are text, password, combo, checkbox, radio and
+  spinner. `radio` defaults to `moduleProperty: false`; if you explicitly set
+  `moduleProperty: true` it is rendered as a combo because BW has no
+  module-property radio primitive. Shared-resource fields additionally support
+  the key/value table and file controls.
+- `valuesFrom` reads a shared-resource field by name with
+  `BWResourceUtil.getSharedResourceEObject`; it does not resolve nested fields,
+  and it does not refresh while a shared-resource editor is open. It lists
+  scalars (or a collection of scalars); an object-valued field renders its
+  `toString`.
 - The Input/Output Editor selection is design-time only: the runtime activity
   must honour a custom element itself.
 - Runtime Java logic comes from templates; the schema, wiring and project layout

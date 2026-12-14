@@ -119,6 +119,8 @@ function propertyTable(props) {
   if (!props.length) return '<div class="hint">No properties</div>';
   return `<table class="pv-table"><tr><th>Name</th><th>Type</th></tr>
     ${props.map((p) => `<tr><td>${esc(p.label || p.name)}</td><td>${esc(p.type)}
+      ${p.control ? `<span class="pv-badge">${esc(p.control)}</span>` : ''}
+      ${p.valuesFrom ? '<span class="pv-badge">values</span>' : ''}
       ${p.moduleProperty ? '<span class="pv-mp" title="module property">MP</span>' : ''}</td></tr>`).join('')}</table>`;
 }
 

@@ -56,6 +56,19 @@ def descriptor_schema() -> dict:
             "values": {"type": "object", "additionalProperties": _SCALAR},
         },
     }
+    value_source = {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {
+            "property": _IDENTIFIER,
+            "resource": _IDENTIFIER,
+            "field": _IDENTIFIER,
+        },
+        "oneOf": [
+            {"required": ["property"]},
+            {"required": ["resource", "field"]},
+        ],
+    }
     column = {
         "type": "object",
         "required": ["name"],
@@ -126,9 +139,11 @@ def descriptor_schema() -> dict:
             "resourceType": {"type": "string"},
             "resource_type": {"type": "string"},
             "qname": {"type": "string"},
-            "control": {"enum": ["text", "password", "combo", "checkbox", "radio"]},
+            "control": {"enum": ["text", "password", "combo", "checkbox", "radio", "spinner"]},
             "enum": {"type": "array", "items": {"type": "string"}},
             "options": {"type": "array", "items": {"type": "string"}},
+            "valuesFrom": {"$ref": "#/$defs/valueSource"},
+            "validation": {"$ref": "#/$defs/validation"},
             "visibleWhen": {"$ref": "#/$defs/rule"},
         },
     }
@@ -216,6 +231,7 @@ def descriptor_schema() -> dict:
             "validation": validation,
             "group": group,
             "valueMap": value_map,
+            "valueSource": value_source,
             "column": column,
             "field": field,
             "property": prop,

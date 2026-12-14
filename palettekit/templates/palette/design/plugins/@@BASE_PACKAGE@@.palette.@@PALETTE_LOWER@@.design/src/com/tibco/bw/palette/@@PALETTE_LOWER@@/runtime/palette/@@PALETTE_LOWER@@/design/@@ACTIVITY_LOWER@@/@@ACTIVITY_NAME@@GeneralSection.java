@@ -5,9 +5,12 @@ import javax.xml.namespace.QName;
 import org.eclipse.swt.custom.CCombo;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Spinner;
 import org.eclipse.swt.widgets.Text;
 
+import com.tibco.bw.design.field.AttributeBindingField;
 import com.tibco.bw.design.field.BWFieldFactory;
+import com.tibco.bw.design.field.PasswordField;
 import com.tibco.bw.design.field.PropertyField;
 import com.tibco.bw.design.propertysection.AbstractBWTransactionalSection;
 import com.tibco.bw.design.util.BWDesignConstants;
@@ -23,6 +26,7 @@ public class @@ACTIVITY_NAME@@GeneralSection extends AbstractBWTransactionalSect
 @@GENERAL_QNAME_DECLS@@
 
 @@GENERAL_FIELD_DECL@@
+@@GENERAL_HELPERS@@
 
     @Override
     protected Class<?> getModelClass() {

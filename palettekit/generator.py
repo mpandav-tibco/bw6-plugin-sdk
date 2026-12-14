@@ -19,6 +19,10 @@ from .schema import generate_activity_xsd
 PLACEHOLDER = re.compile(r"@@[A-Z0-9_]+@@")
 TEMPLATE_ROOT = Path(__file__).resolve().parent / "templates" / "palette"
 BINARY_EXT = {".png", ".gif", ".jpg", ".jpeg", ".jar", ".zip", ".class", ".ico"}
+# Input/Output Editor tabs only exist in dynamic schema mode.
+_DYNAMIC_ONLY_TEMPLATES = (
+    "InputEditorSection", "OutputEditorSection", "SchemaEditorTree", "SchemaCreationStrategy",
+)
 
 
 def context_for(rm: RenderModel | Descriptor) -> dict[str, str]:
@@ -77,10 +81,17 @@ def context_for(rm: RenderModel | Descriptor) -> dict[str, str]:
     ctx["GENERAL_FIELD_DECL"] = general["decl"]
     ctx["GENERAL_FIELD_BIND"] = general["bind"]
     ctx["GENERAL_FIELD_CREATE"] = general["create"]
+    ctx["GENERAL_HELPERS"] = general["helpers"]
     ctx["ADVANCED_QNAME_DECLS"] = advanced["qnames"]
     ctx["ADVANCED_FIELD_DECL"] = advanced["decl"]
     ctx["ADVANCED_FIELD_BIND"] = advanced["bind"]
     ctx["ADVANCED_FIELD_CREATE"] = advanced["create"]
+    ctx["ADVANCED_HELPERS"] = advanced["helpers"]
+    editor_sections = ""
+    if a.schema == "dynamic":
+        fragment = (TEMPLATE_ROOT.parent / "common" / "input-output-editor-sections.xml").read_text()
+        editor_sections = _subst(fragment, ctx).rstrip("\n")
+    ctx["INPUT_OUTPUT_EDITOR_SECTIONS"] = editor_sections
     return ctx
 
 
@@ -408,6 +419,9 @@ def render(d: Descriptor | RenderModel, out_dir: str | Path, template_root: str 
 
     for dirpath, _dirnames, filenames in os.walk(template_root):
         for name in filenames:
+            if rm.activity.schema != "dynamic" and any(
+                    marker in name for marker in _DYNAMIC_ONLY_TEMPLATES):
+                continue
             src = Path(dirpath) / name
             rel = src.relative_to(template_root)
             rendered_rel = _subst_path(rel, ctx)

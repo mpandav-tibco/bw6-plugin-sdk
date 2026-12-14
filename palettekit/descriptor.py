@@ -11,6 +11,12 @@ import yaml
 ACTIVITY_KINDS = {"starter", "sync", "async"}
 SCHEMA_MODES = {"inline", "dynamic"}
 PROPERTY_TABS = {"general", "advanced"}
+PROPERTY_TYPES = {
+    "string", "password", "int", "integer", "long", "short", "boolean", "bool",
+    "double", "float", "decimal",
+}
+PROPERTY_CONTROLS = {"text", "password", "combo", "checkbox", "radio", "spinner"}
+SPINNER_PROPERTY_TYPES = {"int", "integer", "short"}
 FIELD_TYPES = {
     "string", "password", "int", "integer", "long", "short", "boolean", "bool",
     "decimal", "double", "float", "date", "datetime", "time", "anyuri",
@@ -43,6 +49,19 @@ class VisibilityRule:
 
 
 @dataclass
+class ValueSource:
+    """Dynamic values for a combo property.
+
+    Exactly one form is used: ``property`` (another activity property holding
+    the values) or ``resource`` + ``field`` (a field of a shared resource the
+    activity references).
+    """
+    property: str | None = None
+    resource: str | None = None
+    field: str | None = None
+
+
+@dataclass
 class Property:
     name: str
     label: str
@@ -53,8 +72,10 @@ class Property:
     module_property: bool = True  # allow BW module property substitution
     resource: str | None = None   # shared resource name for resourceRef properties
     resource_type: str | None = None  # external BW SR QName, e.g. {http://...}TypeName
-    control: str | None = None    # text|password|combo|checkbox|radio (auto when None)
+    control: str | None = None    # text|password|combo|checkbox|radio|spinner (auto when None)
     enum: list[str] = field(default_factory=list)  # options for combo/radio
+    values_from: ValueSource | None = None  # dynamic combo values
+    validation: dict | None = None          # min/max for integer controls
     visible_when: VisibilityRule | None = None
 
 
@@ -275,6 +296,28 @@ def _parse_fields(raw: list | None, *, xsd_only: bool = False) -> list[Field]:
     return out
 
 
+def _parse_value_source(raw, owner: str) -> ValueSource | None:
+    if raw is None:
+        return None
+    if isinstance(raw, str):
+        return ValueSource(property=_require_identifier(raw, f"{owner} valuesFrom"))
+    if not isinstance(raw, dict):
+        raise ValueError(f"{owner}: valuesFrom must be a property name or a mapping")
+    prop = raw.get("property")
+    resource = raw.get("resource")
+    field_name = raw.get("field")
+    if prop is not None and (resource is not None or field_name is not None):
+        raise ValueError(f"{owner}: valuesFrom takes either 'property' or 'resource' + 'field', not both")
+    if prop is not None:
+        return ValueSource(property=_require_identifier(str(prop), f"{owner} valuesFrom property"))
+    if resource is not None or field_name is not None:
+        if resource is None or field_name is None:
+            raise ValueError(f"{owner}: valuesFrom needs both 'resource' and 'field'")
+        return ValueSource(resource=_require_identifier(str(resource), f"{owner} valuesFrom resource"),
+                           field=_require_identifier(str(field_name), f"{owner} valuesFrom field"))
+    raise ValueError(f"{owner}: valuesFrom needs 'property' or 'resource' + 'field'")
+
+
 def _parse_properties(raw: dict | list | None) -> list[Property]:
     if not raw:
         return []
@@ -290,20 +333,34 @@ def _parse_properties(raw: dict | list | None) -> list[Property]:
         if tab not in PROPERTY_TABS:
             raise ValueError(f"property {name}: tab must be one of {sorted(PROPERTY_TABS)}")
         ptype = str(item.get("type", "string")).lower()
-        module_property = bool(item.get("moduleProperty", item.get("module_property", True)))
+        control = str(item.get("control", "")).lower().strip() or None
+        # A plain radio has no module-property primitive; only opt in explicitly.
+        module_default = control != "radio"
+        module_property = bool(item.get("moduleProperty", item.get("module_property", module_default)))
         resource_ref = item.get("resource") or item.get("resourceRef")
         resource_type = item.get("resourceType") or item.get("resource_type") or item.get("qname")
-        control = str(item.get("control", "")).lower().strip() or None
         enum = list(item.get("enum") or item.get("options") or [])
+        values_from = _parse_value_source(item.get("valuesFrom"), f"property {name}")
+        validation = item.get("validation")
+        if validation is not None and not isinstance(validation, dict):
+            raise ValueError(f"property {name}: validation must be a mapping")
         if ptype in ("resourceref", "resource", "sharedresource"):
             ptype = "string"
-        allowed = {"string", "password", "int", "integer", "long", "short", "boolean", "bool", "double", "float", "decimal"}
-        if ptype not in allowed:
+        if ptype not in PROPERTY_TYPES:
             raise ValueError(f"property {name}: unsupported type {ptype!r}")
         if enum and ptype not in ("string",):
             raise ValueError(f"property {name}: enum/options are supported only for string type")
-        if control and control not in {"text", "password", "combo", "checkbox", "radio"}:
+        if control and control not in PROPERTY_CONTROLS:
             raise ValueError(f"property {name}: unsupported control {control!r}")
+        if control == "spinner" and ptype not in SPINNER_PROPERTY_TYPES:
+            raise ValueError(f"property {name}: control 'spinner' needs an integer type "
+                             f"({', '.join(sorted(SPINNER_PROPERTY_TYPES))})")
+        if control == "spinner" and enum:
+            raise ValueError(f"property {name}: control 'spinner' cannot use enum")
+        if enum and values_from:
+            raise ValueError(f"property {name}: use enum or valuesFrom, not both")
+        if values_from and control not in (None, "combo"):
+            raise ValueError(f"property {name}: valuesFrom is only supported for combo controls")
         out.append(
             Property(
                 name=name,
@@ -317,6 +374,8 @@ def _parse_properties(raw: dict | list | None) -> list[Property]:
                 resource_type=str(resource_type) if resource_type else None,
                 control=control,
                 enum=[str(x) for x in enum],
+                values_from=values_from,
+                validation=dict(validation) if isinstance(validation, dict) else None,
                 visible_when=_parse_visible_when(item, f"property {name}"),
             )
         )
@@ -334,6 +393,16 @@ def _parse_activity(raw: dict) -> Activity:
     resource = raw.get("resource")
     if resource is not None:
         resource = _require_identifier(resource, f"activity {name} resource")
+    properties = _parse_properties(raw.get("properties") or raw.get("property"))
+    prop_names = {p.name for p in properties}
+    for prop in properties:
+        source = prop.values_from
+        if source and source.property:
+            if source.property not in prop_names:
+                raise ValueError(f"activity {name}: property {prop.name}: valuesFrom property "
+                                 f"'{source.property}' is not declared in this activity")
+            if source.property == prop.name:
+                raise ValueError(f"activity {name}: property {prop.name}: valuesFrom cannot reference itself")
     return Activity(
         name=name,
         description=str(raw.get("description", name)),
@@ -341,7 +410,7 @@ def _parse_activity(raw: dict) -> Activity:
         schema=schema,
         resource=resource,
         runtime_template=raw.get("runtimeTemplate"),
-        properties=_parse_properties(raw.get("properties") or raw.get("property")),
+        properties=properties,
         input=_parse_fields(raw.get("input"), xsd_only=True),
         output=_parse_fields(raw.get("output"), xsd_only=True),
         fault=_parse_fields(raw.get("fault"), xsd_only=True),
@@ -433,6 +502,7 @@ def load(path: str | Path) -> Descriptor:
     # Multiple shared resources are supported (e.g. client + server/listener).
     # Each SR generates its own model/design/runtime feature set.
     shared_names = {r.name for r in shared}
+    shared_fields = {r.name: {f.name for f in r.fields} for r in shared}
     for a in activities:
         if a.resource and a.resource not in shared_names:
             raise ValueError(
@@ -444,6 +514,16 @@ def load(path: str | Path) -> Descriptor:
                 raise ValueError(
                     f"{path}: activity {a.name}.property '{prop.name}': resource '{prop.resource}' is not declared under sharedResources"
                 )
+            source = prop.values_from
+            if source and source.resource:
+                if source.resource not in shared_names:
+                    raise ValueError(
+                        f"{path}: activity {a.name}.property '{prop.name}': valuesFrom resource "
+                        f"'{source.resource}' is not declared under sharedResources")
+                if source.field not in shared_fields[source.resource]:
+                    raise ValueError(
+                        f"{path}: activity {a.name}.property '{prop.name}': valuesFrom field "
+                        f"'{source.field}' is not declared on shared resource '{source.resource}'")
 
     name = _require_identifier(p.get("name"), "palette.name", lowercased=True)
     package = _require_segment(p.get("package"), "palette.package")

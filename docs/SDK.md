@@ -126,7 +126,7 @@ Open work, not yet scheduled:
 - Studio run matrix for multi-activity starter/async palettes (the headless
   engine already covers them).
 - Engine-backed `palettekit dev` (hot reload).
-- Activity property table/spinner/file controls and conditional rules;
+- Activity property table/file controls and conditional rules;
   cross-section rules for shared-resource fields.
 - A typed wrapper for `async` and `starter` activities (their user-owned class
   still uses the raw BW runtime API), and honouring dynamic schema selections at

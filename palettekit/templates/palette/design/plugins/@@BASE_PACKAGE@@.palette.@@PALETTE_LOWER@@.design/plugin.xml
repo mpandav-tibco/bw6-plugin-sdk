@@ -78,18 +78,7 @@
                id="bw.@@PALETTE_LOWER@@.@@ACTIVITY_LOWER@@.advanced"
                tab="tibco.bw.activity.property.tab.advanced">
          </propertySection>
-         <propertySection
-               class="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.design.@@ACTIVITY_LOWER@@.@@ACTIVITY_NAME@@InputEditorSection"
-               filter="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.design.@@ACTIVITY_LOWER@@.@@ACTIVITY_NAME@@InputEditorSection"
-               id="bw.@@PALETTE_LOWER@@.@@ACTIVITY_LOWER@@.inputEditor"
-               tab="tibco.bw.activity.property.tab.inputEditor">
-         </propertySection>
-         <propertySection
-               class="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.design.@@ACTIVITY_LOWER@@.@@ACTIVITY_NAME@@OutputEditorSection"
-               filter="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.design.@@ACTIVITY_LOWER@@.@@ACTIVITY_NAME@@OutputEditorSection"
-               id="bw.@@PALETTE_LOWER@@.@@ACTIVITY_LOWER@@.outputEditor"
-               tab="tibco.bw.activity.property.tab.outputEditor">
-         </propertySection>
+@@INPUT_OUTPUT_EDITOR_SECTIONS@@
       </propertySections>
    </extension>
    
