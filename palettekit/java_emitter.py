@@ -712,16 +712,21 @@ class Method:
 @dataclass(frozen=True)
 class TypeDecl:
     name: str
-    members: tuple["Field | Method", ...] = ()
+    members: tuple["Field | Method | TypeDecl", ...] = ()
     kind: str = "class"  # "class" | "interface"
     modifiers: tuple[str, ...] = ("public",)
     extends: str | None = None
     implements: tuple[str, ...] = ()
     annotations: tuple[str, ...] = ()
+    doc: str | None = None
 
     def render_lines(self, ctx: _Ctx, level: int) -> list[str]:
         pad = INDENT * level
         out = [pad + _annotation(a, ctx) for a in self.annotations]
+        if self.doc:
+            out.append(pad + "/**")
+            out.extend((pad + " * " + line).rstrip() for line in self.doc.splitlines())
+            out.append(pad + " */")
         header = " ".join((*self.modifiers, self.kind, self.name))
         if self.extends:
             header += f" extends {ctx.type(self.extends)}"
@@ -748,11 +753,11 @@ class TypeDecl:
         return out
 
 
-def Class(name: str, members: Iterable[Field | Method] = (), **kwargs) -> TypeDecl:
+def Class(name: str, members: Iterable["Field | Method | TypeDecl"] = (), **kwargs) -> TypeDecl:
     return TypeDecl(name=name, members=tuple(members), kind="class", **kwargs)
 
 
-def Interface(name: str, members: Iterable[Field | Method] = (), **kwargs) -> TypeDecl:
+def Interface(name: str, members: Iterable["Field | Method | TypeDecl"] = (), **kwargs) -> TypeDecl:
     kwargs.pop("implements", None)
     return TypeDecl(name=name, members=tuple(members), kind="interface", **kwargs)
 

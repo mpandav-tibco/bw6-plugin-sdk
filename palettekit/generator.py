@@ -362,29 +362,36 @@ def render(d: Descriptor | RenderModel, out_dir: str | Path, template_root: str 
 
     _generate_icons(out_dir, ctx)
 
-    # Runtime activity class comes from the variant for the activity kind.
-    variant_dir = TEMPLATE_ROOT.parent / "variants" / rm.activity.kind
-    if rm.activity.runtime_template:
-        variant_dir = Path(rm.activity.runtime_template)
-        if not variant_dir.is_absolute():
-            variant_dir = TEMPLATE_ROOT.parent / "variants" / variant_dir
+    # Runtime activity classes: emitter-backed for built-in variants, with the
+    # legacy template path kept for user-supplied runtimeTemplate directories.
+    from .runtime_templates import build_runtime_sources
     runtime_pkg = f"{rm.palette.package}.palette.{rm.palette.name.lower()}.runtime"
     runtime_project = out_dir / f"{rm.palette.package}.palette.{rm.palette.name.lower()}.runtime"
     target_dir = runtime_project / "src"
     target_dir = target_dir.joinpath(*runtime_pkg.split("."))
     target_dir.mkdir(parents=True, exist_ok=True)
-    for src in sorted(variant_dir.glob("*.java")):
-        target = target_dir / _subst(src.name, ctx)
-        target.write_text(_subst(src.read_text(errors="surrogateescape"), ctx, suffix=src.suffix),
-                          errors="surrogateescape")
-
-    # Shared helpers used by every GraphQL activity template.
-    if rm.activity.runtime_template and rm.activity.runtime_template.startswith("graphql"):
-        common_dir = TEMPLATE_ROOT.parent / "variants" / "graphql-common"
-        for src in sorted(common_dir.glob("*.java")):
+    emitter_sources = build_runtime_sources(rm)
+    if emitter_sources is not None:
+        for source in emitter_sources:
+            (target_dir / source.filename).write_text(source.render(), errors="surrogateescape")
+    else:
+        variant_dir = TEMPLATE_ROOT.parent / "variants" / rm.activity.kind
+        if rm.activity.runtime_template:
+            variant_dir = Path(rm.activity.runtime_template)
+            if not variant_dir.is_absolute():
+                variant_dir = TEMPLATE_ROOT.parent / "variants" / variant_dir
+        for src in sorted(variant_dir.glob("*.java")):
             target = target_dir / _subst(src.name, ctx)
             target.write_text(_subst(src.read_text(errors="surrogateescape"), ctx, suffix=src.suffix),
                               errors="surrogateescape")
+
+        # Shared helpers used by every GraphQL activity template.
+        if rm.activity.runtime_template and rm.activity.runtime_template.startswith("graphql"):
+            common_dir = TEMPLATE_ROOT.parent / "variants" / "graphql-common"
+            for src in sorted(common_dir.glob("*.java")):
+                target = target_dir / _subst(src.name, ctx)
+                target.write_text(_subst(src.read_text(errors="surrogateescape"), ctx, suffix=src.suffix),
+                                  errors="surrogateescape")
 
         # The activity schema is generated from the descriptor, not templated.
     if rm.activity.input or rm.activity.output or rm.activity.fault:
