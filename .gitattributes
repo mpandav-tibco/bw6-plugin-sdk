@@ -1,0 +1,3 @@
+# Keep golden snapshots byte-identical on every checkout: the tests compare
+# LF-normalised text, and Windows would otherwise check them out as CRLF.
+tests/golden/** text eol=lf

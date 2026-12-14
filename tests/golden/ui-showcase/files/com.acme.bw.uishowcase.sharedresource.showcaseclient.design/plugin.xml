@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+<plugin>
+   <extension point="com.tibco.amf.design.sr.core.sharedResourceExtension">
+      <srExtension fileExtension="showcaseclientResource" name="ShowcaseClient"
+            typeQName="{http://ns.acme.com/bw/palette/uishowcase/sharedresource/showcaseclient}ShowcaseClient">
+      </srExtension>
+   </extension>
+   <extension point="com.tibco.amf.design.sr.core.sharedResourceCreator">
+      <sharedResourceCreator sharedResourceType="showcaseclientResource"
+            wizard="com.acme.bw.uishowcase.sharedresource.showcaseclient.design.wizard.ShowcaseClientWizard">
+      </sharedResourceCreator>
+   </extension>
+   <extension point="com.tibco.bw.design.propertyType">
+      <propertyTypeToITBinding implementationTypeID="implementation.bw"
+            supportedPropertyType="{http://ns.acme.com/bw/palette/uishowcase/sharedresource/showcaseclient}ShowcaseClient">
+      </propertyTypeToITBinding>
+      <propertyType QName="{http://ns.acme.com/bw/palette/uishowcase/sharedresource/showcaseclient}ShowcaseClient"
+            cellEditor="com.tibco.bw.sharedresource.common.design.internal.picker.SharedResourceCellEditor:showcaseclientResource"
+            editControl="com.tibco.amf.design.sr.ui.internal.picker.SharedResourcePropertyValueViewer:showcaseclientResource"
+            icon="icons/obj16/showcaseclient.png"
+            typeDescription="UI Showcase Client Shared Resource"
+            typeLabel="UI Showcase Client">
+      </propertyType>
+   </extension>
+   <extension point="com.tibco.bw.sharedresource.common.design.BWSharedResource">
+      <resourcetype resourceQName="{http://ns.acme.com/bw/palette/uishowcase/sharedresource/showcaseclient}ShowcaseClient"></resourcetype>
+   </extension>
+   <extension point="com.tibco.xpd.resources.workingCopyIndexer">
+      <indexer filePattern="showcaseclientResource" indexID="sr.index.showcaseclientResource"
+            indexerClass="com.tibco.amf.design.sr.core.internal.wc.GenericSharedResourceIndexProvider">
+      </indexer>
+   </extension>
+   <extension point="org.eclipse.ui.newWizards">
+      <wizard category="com.tibco.new"
+            class="com.acme.bw.uishowcase.sharedresource.showcaseclient.design.wizard.ShowcaseClientWizard"
+            descriptionImage="icons/obj48/showcaseclient.png"
+            icon="icons/obj16/showcaseclient.png"
+            id="com.acme.bw.uishowcase.sharedresource.showcaseclient.design.wizard"
+            name="UI Showcase Client">
+      </wizard>
+   </extension>
+   <extension point="org.eclipse.ui.editors">
+      <editor
+            class="com.acme.bw.uishowcase.sharedresource.showcaseclient.design.editor.ShowcaseClientEditor"
+            contributorClass="com.tibco.bw.sharedresource.common.design.forms.SREditorContributor"
+            default="true"
+            extensions="showcaseclientResource"
+            icon="icons/obj16/showcaseclient.png"
+            id="com.acme.bw.uishowcase.sharedresource.showcaseclient.design.editor.ShowcaseClientEditor"
+            name="UI Showcase Client">
+      </editor>
+   </extension>
+   <extension point="org.eclipse.ui.navigator.navigatorContent">
+      <commonWizard associatedExtensionId="com.tibco.xpd.projectExplorer.compositeContent"
+            menuGroupId="shared-resources" type="new"
+            wizardId="com.acme.bw.uishowcase.sharedresource.showcaseclient.design.wizard">
+         <enablement>
+            <or>
+               <and>
+                  <instanceof value="com.tibco.xpd.resources.projectconfig.SpecialFolder"></instanceof>
+                  <test property="com.tibco.xpd.resources.specialfolder.isOfKind"
+                        value="com.tibco.amx.zion.resource"></test>
+               </and>
+               <and>
+                  <instanceof value="org.eclipse.core.resources.IResource"></instanceof>
+                  <test property="com.tibco.xpd.resources.specialfolder.isRootSpecialFolder"
+                        value="com.tibco.amx.zion.resource"></test>
+               </and>
+            </or>
+         </enablement>
+      </commonWizard>
+   </extension>
+</plugin>

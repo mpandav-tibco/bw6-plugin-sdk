@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<xsd:schema xmlns:tns="http://ns.acme.com/bw/palette/eventwatcher/WatchEvents" xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+            targetNamespace="http://ns.acme.com/bw/palette/eventwatcher/WatchEvents">
+
+  <xsd:element name="WatchEventsOutput">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="eventId" type="xsd:string"/>
+        <xsd:element name="payload" type="xsd:string"/>
+        <xsd:element name="receivedAt" type="xsd:dateTime"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+
+  <xsd:element name="WatchEventsFault">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="errorCode" minOccurs="0" type="xsd:string"/>
+        <xsd:element name="errorMessage" minOccurs="0" type="xsd:string"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+</xsd:schema>

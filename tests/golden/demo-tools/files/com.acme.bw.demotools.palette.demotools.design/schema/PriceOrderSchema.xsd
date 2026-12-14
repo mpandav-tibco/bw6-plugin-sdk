@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<xsd:schema xmlns:tns="http://ns.acme.com/bw/palette/demotools/PriceOrder" xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+            targetNamespace="http://ns.acme.com/bw/palette/demotools/PriceOrder">
+
+  <xsd:element name="PriceOrderInput">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="orderId" type="xsd:string"/>
+        <xsd:element name="customer">
+          <xsd:complexType>
+            <xsd:sequence>
+              <xsd:element name="customerId" type="xsd:string"/>
+              <xsd:element name="name" type="xsd:string"/>
+              <xsd:element name="segment">
+                <xsd:simpleType>
+                  <xsd:restriction base="xsd:string">
+                    <xsd:enumeration value="GOLD"/>
+                    <xsd:enumeration value="SILVER"/>
+                    <xsd:enumeration value="BRONZE"/>
+                  </xsd:restriction>
+                </xsd:simpleType>
+              </xsd:element>
+            </xsd:sequence>
+          </xsd:complexType>
+        </xsd:element>
+        <xsd:element name="items">
+          <xsd:complexType>
+            <xsd:sequence>
+              <xsd:element name="item" maxOccurs="unbounded">
+                <xsd:complexType>
+                  <xsd:sequence>
+                    <xsd:element name="sku" type="xsd:string"/>
+                    <xsd:element name="quantity" type="xsd:int"/>
+                    <xsd:element name="unitPrice" type="xsd:decimal"/>
+                  </xsd:sequence>
+                </xsd:complexType>
+              </xsd:element>
+            </xsd:sequence>
+          </xsd:complexType>
+        </xsd:element>
+        <xsd:element name="discountCode" minOccurs="0" type="xsd:string"/>
+        <xsd:element name="shipping">
+          <xsd:complexType>
+            <xsd:sequence>
+              <xsd:element name="country" type="xsd:string"/>
+              <xsd:element name="zip" type="xsd:string"/>
+              <xsd:element name="express" minOccurs="0" type="xsd:boolean"/>
+            </xsd:sequence>
+          </xsd:complexType>
+        </xsd:element>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+
+  <xsd:element name="PriceOrderOutput">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="orderId" type="xsd:string"/>
+        <xsd:element name="customerSegment" type="xsd:string"/>
+        <xsd:element name="lineItems">
+          <xsd:complexType>
+            <xsd:sequence>
+              <xsd:element name="lineItem" maxOccurs="unbounded">
+                <xsd:complexType>
+                  <xsd:sequence>
+                    <xsd:element name="sku" type="xsd:string"/>
+                    <xsd:element name="quantity" type="xsd:int"/>
+                    <xsd:element name="unitPrice" type="xsd:decimal"/>
+                    <xsd:element name="extendedPrice" type="xsd:decimal"/>
+                  </xsd:sequence>
+                </xsd:complexType>
+              </xsd:element>
+            </xsd:sequence>
+          </xsd:complexType>
+        </xsd:element>
+        <xsd:element name="subtotal" type="xsd:decimal"/>
+        <xsd:element name="discount" type="xsd:decimal"/>
+        <xsd:element name="tax" type="xsd:decimal"/>
+        <xsd:element name="shipping" type="xsd:decimal"/>
+        <xsd:element name="total" type="xsd:decimal"/>
+        <xsd:element name="currency" type="xsd:string"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+
+  <xsd:element name="PriceOrderFault">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="errorCode" minOccurs="0" type="xsd:string"/>
+        <xsd:element name="errorMsg" minOccurs="0" type="xsd:string"/>
+        <xsd:element name="sku" minOccurs="0" type="xsd:string"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+</xsd:schema>

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+
+   <extension
+         point="com.tibco.bw.design.Palette">
+      <paletteDrawer
+            expanded="false"
+            largeIcon="icons/obj32/demotools_32x32.png"
+            name="%demotools.palette.name"
+            paletteID="bw.demotools"
+            priority="500"
+            productID="bw.demotools.product"
+            smallIcon="icons/obj16/demotools_16x16.png"
+            tooltip="%demotools.palette.tooltip">
+      </paletteDrawer>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.demotools.priceorder"
+            name="%demotools.activity.priceorder.name"
+            
+            type="Standard"
+            priority="100"
+            tooltip="%demotools.activity.priceorder.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.demotools">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.demotools.priceorder"
+            signatureClass="com.acme.bw.demotools.palette.demotools.design.priceorder.PriceOrderSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.demotools.priceorder"
+            eClassName="PriceOrder"
+            ePackageNSURI="http://ns.acme.com/bw/palette/demotools"
+            instanceName="%demotools.activity.default.priceorder.name"
+            modelHelperClass="com.acme.bw.demotools.palette.demotools.design.priceorder.PriceOrderModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.acme.bw.demotools.palette.demotools.design.priceorder.PriceOrderGeneralSection"
+               filter="com.acme.bw.demotools.palette.demotools.design.priceorder.PriceOrderGeneralSection"
+               id="bw.demotools.priceorder.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.demotools.palette.demotools.design.priceorder.PriceOrderAdvancedSection"
+               filter="com.acme.bw.demotools.palette.demotools.design.priceorder.PriceOrderAdvancedSection"
+               id="bw.demotools.priceorder.advanced"
+               tab="tibco.bw.activity.property.tab.advanced">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.demotools.palette.demotools.design.priceorder.PriceOrderInputEditorSection"
+               filter="com.acme.bw.demotools.palette.demotools.design.priceorder.PriceOrderInputEditorSection"
+               id="bw.demotools.priceorder.inputEditor"
+               tab="tibco.bw.activity.property.tab.inputEditor">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.demotools.palette.demotools.design.priceorder.PriceOrderOutputEditorSection"
+               filter="com.acme.bw.demotools.palette.demotools.design.priceorder.PriceOrderOutputEditorSection"
+               id="bw.demotools.priceorder.outputEditor"
+               tab="tibco.bw.activity.property.tab.outputEditor">
+         </propertySection>
+      </propertySections>
+   </extension>
+   
+</plugin>

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.graphql.graphqlasyncrequest"
+            name="%graphql.activity.graphqlasyncrequest.name"
+            
+            type="Standard"
+            priority="100"
+            tooltip="%graphql.activity.graphqlasyncrequest.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.graphql">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.graphql.graphqlasyncrequest"
+            signatureClass="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest.GraphQLAsyncRequestSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.graphql.graphqlasyncrequest"
+            eClassName="GraphQLAsyncRequest"
+            ePackageNSURI="http://ns.tibco.com/bw/palette/graphql/GraphQLAsyncRequest"
+            instanceName="%graphql.activity.default.graphqlasyncrequest.name"
+            modelHelperClass="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest.GraphQLAsyncRequestModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest.GraphQLAsyncRequestGeneralSection"
+               filter="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest.GraphQLAsyncRequestGeneralSection"
+               id="bw.graphql.graphqlasyncrequest.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+         <propertySection
+               class="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest.GraphQLAsyncRequestAdvancedSection"
+               filter="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest.GraphQLAsyncRequestAdvancedSection"
+               id="bw.graphql.graphqlasyncrequest.advanced"
+               tab="tibco.bw.activity.property.tab.advanced">
+         </propertySection>
+         <propertySection
+               class="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest.GraphQLAsyncRequestInputEditorSection"
+               filter="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest.GraphQLAsyncRequestInputEditorSection"
+               id="bw.graphql.graphqlasyncrequest.inputEditor"
+               tab="tibco.bw.activity.property.tab.inputEditor">
+         </propertySection>
+         <propertySection
+               class="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest.GraphQLAsyncRequestOutputEditorSection"
+               filter="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest.GraphQLAsyncRequestOutputEditorSection"
+               id="bw.graphql.graphqlasyncrequest.outputEditor"
+               tab="tibco.bw.activity.property.tab.outputEditor">
+         </propertySection>
+      </propertySections>
+   </extension>
+   
+</plugin>

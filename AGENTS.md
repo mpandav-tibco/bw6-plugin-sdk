@@ -22,6 +22,9 @@ Conventions every contributor (human or agent) must follow in this repo.
 - `python3 -m unittest discover -s tests` passes.
 - `npm test` passes when frontend files changed.
 - `ruff check palettekit tests --select E9,F63,F7,F82` is clean.
+- If your change alters generated output, run
+  `UPDATE_GOLDEN=1 python3 -m unittest tests.test_snapshots` and review the
+  golden diff (see "Golden tests" in `docs/ARCHITECTURE.md`).
 - Generated output changed by a codegen fix is rebuilt and compiled
   (`./bin/palettekit build ... --no-install`).
 

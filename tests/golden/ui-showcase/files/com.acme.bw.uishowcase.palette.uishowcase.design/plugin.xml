@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+
+   <extension
+         point="com.tibco.bw.design.Palette">
+      <paletteDrawer
+            expanded="false"
+            largeIcon="icons/obj32/uishowcase_32x32.png"
+            name="%uishowcase.palette.name"
+            paletteID="bw.uishowcase"
+            priority="500"
+            productID="bw.uishowcase.product"
+            smallIcon="icons/obj16/uishowcase_16x16.png"
+            tooltip="%uishowcase.palette.tooltip">
+      </paletteDrawer>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.uishowcase.runshowcase"
+            name="%uishowcase.activity.runshowcase.name"
+            
+            type="Standard"
+            priority="100"
+            tooltip="%uishowcase.activity.runshowcase.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.uishowcase">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.uishowcase.runshowcase"
+            signatureClass="com.acme.bw.uishowcase.palette.uishowcase.design.runshowcase.RunShowcaseSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.uishowcase.runshowcase"
+            eClassName="RunShowcase"
+            ePackageNSURI="http://ns.acme.com/bw/palette/uishowcase"
+            instanceName="%uishowcase.activity.default.runshowcase.name"
+            modelHelperClass="com.acme.bw.uishowcase.palette.uishowcase.design.runshowcase.RunShowcaseModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.acme.bw.uishowcase.palette.uishowcase.design.runshowcase.RunShowcaseGeneralSection"
+               filter="com.acme.bw.uishowcase.palette.uishowcase.design.runshowcase.RunShowcaseGeneralSection"
+               id="bw.uishowcase.runshowcase.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.uishowcase.palette.uishowcase.design.runshowcase.RunShowcaseAdvancedSection"
+               filter="com.acme.bw.uishowcase.palette.uishowcase.design.runshowcase.RunShowcaseAdvancedSection"
+               id="bw.uishowcase.runshowcase.advanced"
+               tab="tibco.bw.activity.property.tab.advanced">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.uishowcase.palette.uishowcase.design.runshowcase.RunShowcaseInputEditorSection"
+               filter="com.acme.bw.uishowcase.palette.uishowcase.design.runshowcase.RunShowcaseInputEditorSection"
+               id="bw.uishowcase.runshowcase.inputEditor"
+               tab="tibco.bw.activity.property.tab.inputEditor">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.uishowcase.palette.uishowcase.design.runshowcase.RunShowcaseOutputEditorSection"
+               filter="com.acme.bw.uishowcase.palette.uishowcase.design.runshowcase.RunShowcaseOutputEditorSection"
+               id="bw.uishowcase.runshowcase.outputEditor"
+               tab="tibco.bw.activity.property.tab.outputEditor">
+         </propertySection>
+      </propertySections>
+   </extension>
+   
+</plugin>
