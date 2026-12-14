@@ -83,7 +83,12 @@ activities:
             text = factory.read_text()
             self.assertIn("ResourceReferenceDescriptorBuilder", text)
             self.assertIn("new ResourceDependencyHandler(descriptor)", text)
-            self.assertNotIn("return context.getDependencyHandler();", text)
+            # SharedResourceContext.getDependencyHandler() exists in BW 6.12 but was removed
+            # in 6.13, so generated code must not call it (it would not compile there).
+            self.assertNotIn("getDependencyHandler", text)
+            self.assertEqual(text.count("new ResourceDependencyHandler(descriptor)"), 1)
+            self.assertIn("handler = this.buildHandler(context, resource);", text)
+            self.assertIn("context.getSharedResourceInstance()", text)
             manifest = (out / "com.example.demo.sharedresource.clientconn.runtime"
                         / "META-INF" / "MANIFEST.MF").read_text().replace("\n ", "")
             self.assertIn("com.tibco.bw.sharedresource.runtime.builder", manifest)

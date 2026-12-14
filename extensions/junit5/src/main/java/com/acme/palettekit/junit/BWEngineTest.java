@@ -31,9 +31,19 @@ public @interface BWEngineTest {
     /** Optional report output file. */
     String reportOut() default "";
 
-    int port() default 8090;
+    /** Engine port; 0 (the default) means {@code -Dbw.port}, else 8090. */
+    int port() default 0;
 
     int timeout() default 300;
+
+    /**
+     * Run the engine in BW test mode. Needed for {@link BWEngineExtension#runSuite} (it registers
+     * the {@code /bwut} service); in this mode process starters such as timers do not fire.
+     */
+    boolean testMode() default false;
+
+    /** Extra arguments for {@code palettekit engine}, e.g. {@code "--custom-args-file", "args.txt"}. */
+    String[] engineArgs() default {};
 
     /** PaletteKit executable; defaults to {@code $palettekit.bin} or {@code palettekit} on PATH. */
     String palettekit() default "";
