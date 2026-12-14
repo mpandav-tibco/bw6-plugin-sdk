@@ -173,7 +173,7 @@ def _add_palette_link_bundles(tibco_home: Path, bw_home: str, builder: list, bun
 def ensure_emf_bootstrap_bundle(config_dir: Path, tibco_home: Path, bw_home: str) -> Path | None:
     """Build a small bootstrap bundle that registers EMF generated packages into the
     OSGiEnabledPackageRegistry singleton fallback. Fixes headless deserialization where
-    the deploy thread has no bundle thread-local set (WSL/graphql package-not-found NPE)."""
+    the deploy thread has no bundle thread-local set (package-not-found NPE for generated EMF packages)."""
     src_dir = config_dir / "_bootstrap_src" / "com" / "palettekit" / "engine" / "bootstrap"
     src_dir.mkdir(parents=True, exist_ok=True)
     java_src = r"""
@@ -362,7 +362,7 @@ public class Activator implements BundleActivator, SynchronousBundleListener {
           };
           singletonMap.put(uri, desc);
           added++;
-          // alias base URI (e.g. .../palette/graphql/Query -> .../palette/graphql) for BWP configs that use base ns
+          // alias base URI (e.g. .../palette/<name>/Query -> .../palette/<name>) for BWP configs that use base ns
           int slash = uri.lastIndexOf('/');
           if (slash > "http://".length()) {
             String base = uri.substring(0, slash);
@@ -465,7 +465,7 @@ def generate_config(config_dir: Path, tibco_home: Path, bw_home: str, module_dir
     # 1b) installed palette bundles (spec 3.3)
     _add_palette_link_bundles(tibco_home, bw_home, builder, bundle_names)
 
-    # 1c) EMF bootstrap (fixes headless WSDL/GraphQL package-registry issue)
+    # 1c) EMF bootstrap (fixes headless WSDL package-registry issue)
     boot = ensure_emf_bootstrap_bundle(config_dir, tibco_home, bw_home)
     if boot:
         builder.append(",reference:file:" + boot.resolve().as_posix() + "@4:start")

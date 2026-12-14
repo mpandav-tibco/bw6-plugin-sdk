@@ -70,7 +70,7 @@ class DescriptorSchemaTest(unittest.TestCase):
 
     @unittest.skipIf(jsonschema is None, "jsonschema not installed")
     def test_semantic_errors(self):
-        good = yaml.safe_load((ROOT / "examples" / "graphql-query" / "palette.yaml").read_text())
+        good = yaml.safe_load((ROOT / "examples" / "demo-tools" / "palette.yaml").read_text())
         self.assertEqual(semantic_errors(good), [])
         bad = {"palette": {"name": "X"}, "activities": [{"name": "A", "kind": "nope"}]}
         errors = semantic_errors(bad)

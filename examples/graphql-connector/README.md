@@ -1,5 +1,10 @@
 # GraphQL Connector
 
+> **This is an example, not part of the SDK.** PaletteKit contains no GraphQL
+> code. Everything GraphQL-specific lives in this folder, and the SDK only
+> turns `palette.yaml` into a BW palette. See
+> [What the SDK does and what you write](#what-the-sdk-does-and-what-you-write).
+
 **Motive:** a complete connector built on PaletteKit, with its logic in plain
 Java under `logic/`. One `GraphQLClient` shared resource drives four activities:
 
@@ -63,10 +68,10 @@ connection pool and fetch one token.
 
 ## Limits
 
-- A shared resource cannot reference other shared resources (SSL client,
-  Identity, OAuth configuration) yet; see
-  [support matrix](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/support-matrix.md). TLS, user/password and OAuth
-  settings are therefore plain fields of this resource.
+- Only the **SSL Client** shared resource is wired to a BW shared resource so
+  far; Identity, OAuth configuration and Proxy are still plain fields of this
+  resource. See the
+  [support matrix](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/support-matrix.md).
 - Advanced-tab properties are `null` until edited in Studio; the logic treats
   `null` as the default.
 - Logging goes through `ActivityLogger.debug` (BW's `info`/`warn` need message
@@ -96,3 +101,37 @@ the headless engine, create the test application with `bwdesign`
 `system:createActivity <module> <process> bw.graphql.graphqlquery` and
 `system:linkActivity` build the processes, then run it with
 `palettekit engine`. Application creation is deliberately not part of the SDK.
+
+## What the SDK does and what you write
+
+A connector is two things: a **descriptor** that says what the palette looks
+like, and **logic** that says what it does. PaletteKit generates all the BW
+plumbing between them.
+
+| | You write (this folder) | PaletteKit generates (`build`) |
+| --- | --- | --- |
+| Palette | `palette.yaml`: name, icon, the `GraphQLClient` resource, four activities with their properties, inputs, outputs and faults | The Eclipse/OSGi bundles for the palette: model, design (Studio UI), runtime and feature; plugin and manifest files; the activity XSDs |
+| Shared resource | The fields, sections, `visibleWhen` rules, the `sslClient` reference field | The resource's model, Studio editor, runtime factory and implementation, the bind/unbind code for the referenced SSL Client, and `getSharedState()` |
+| Activity runtime | `logic/GraphQLQuerySynchronousActivity.java`, `GraphQLMutation...`, `GraphQLAsyncRequest...`, `GraphQLSubscription...`: what each activity does with its input | The typed base class for each sync activity (input reading, output writing, fault classes, resource injection) and the starter/async skeletons on first build |
+| GraphQL itself | `GraphQLRequest`, `GraphQLTransport`, `GraphQLWebSocket`, `GraphQLJson`, `GraphQLXml`, `GraphQLResult`, `GraphQLConfig`, `GraphQLOps`, `GraphQLTls`, `GraphQLException`: HTTP/WebSocket calls, retries, auth modes, OAuth token cache, JSON parsing, TLS | Nothing |
+| Build and install | Nothing | Compile, package, verify, the link file and the Studio install |
+| Tests | `tests/GraphQLConnectorSelfTest.java` for the logic | The SDK's own unit tests cover the generated code |
+
+How the pieces meet at run time:
+
+1. You pick a **GraphQL Client** resource on an activity. BW injects the
+   resource object into the generated `@Property` field of your activity.
+2. Your logic calls `r.getHost()`, `r.getAuthType()` and so on. These getters
+   are generated from the fields in `palette.yaml`.
+3. For a field with `resourceType` (here `sslClient`), the SDK generates
+   `r.getSslClientReference()`; your code reads BW's own SSL Client through it
+   (see `GraphQLTls.java`).
+4. A failure is thrown as the generated fault type with `errorCode`,
+   `errorMessage` and `details`.
+
+Rule of thumb: if it would be the same for a REST, Kafka or any other connector,
+it is the SDK's job. If it mentions GraphQL, HTTP semantics or your product, it
+is yours, and it goes in `logic/`.
+
+The folder `logic/` is yours after the first build: PaletteKit never overwrites
+a file there.

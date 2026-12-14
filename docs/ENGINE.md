@@ -49,7 +49,7 @@ The engine runs a plain Equinox JVM in local mode: no Domain database, no `bwage
 
 ### Application selection
 
-`--app` projects are staged and substituted into the runtime configuration. Without `--app`, the workspace projects are used. The application name used for readiness matching is the `.application` project name (for example `GraphQLDemo.application`).
+`--app` projects are staged and substituted into the runtime configuration. Without `--app`, the workspace projects are used. The application name used for readiness matching is the `.application` project name (for example `MyApp.application`).
 
 ### Test mode
 
@@ -118,12 +118,12 @@ Once ready, the engine exposes the BW HTTP endpoints used by the Maven plugin:
 
 | # | Criterion | Status |
 |---|---|---|
-| 1 | `palettekit engine --bw-home "$BW_HOME" --app GraphQLDemo --app GraphQLDemo.application` prints `Started BW Application [GraphQLDemo...]` | done, deterministic over repeated runs |
-| 2 | GraphQL Query executes against the mock endpoint and output contains `status=200` | done (`POST /graphql 200`) |
+| 1 | `palettekit engine --bw-home "$BW_HOME" --app <module> --app <module>.application` prints `Started BW Application [<module>...]` | done, deterministic over repeated runs |
+| 2 | An activity executes against a mock endpoint and the output is as expected | done (GraphQL example: `POST /graphql 200`) |
 | 3 | `--osgi-command "ss com.acme.bw.graphql"` returns bundle state | done |
 | 4 | A `.bwt` suite runs through `/bwut/tests/runtest` and produces a report | done (`TestSuiteResultDTO`) |
 | 5 | Engine exits within 10 seconds of Ctrl+C or completion | done |
-| 6 | Same command works for starter and async activities | done (`TimerEventSource`, GraphQL async request with shared resource) |
+| 6 | Same command works for starter and async activities | done (`TimerEventSource`, async activity with a shared resource) |
 | 7 | No Maven and no Business Studio GUI required at run time | done |
 | 8 | JUnit 5 extension can start and stop the engine | done (`extensions/junit5`) |
 

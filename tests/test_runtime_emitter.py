@@ -24,8 +24,7 @@ class RuntimeEmitterTest(unittest.TestCase):
         return sorted(p for p in workspace.rglob("*.java")
                       if p.name.endswith(("SynchronousActivity.java",
                                           "AsynchronousActivity.java",
-                                          "EventSource.java",
-                                          "GraphQLSupport.java")))
+                                          "EventSource.java")))
 
     def test_builtin_variants_are_emitter_files(self):
         for example in ("demo-tools", "graphql-connector", "sdk-palette"):
@@ -37,7 +36,7 @@ class RuntimeEmitterTest(unittest.TestCase):
                     self.assertIsNotNone(sources)
                     self.assertTrue(sources)
                     for source in sources:
-                        # GraphQL/async/starter are emitter ASTs; the typed sync
+                        # async/starter are emitter ASTs; the typed sync
                         # logic files are rendered text (see logic_codegen).
                         if source.java_file is not None:
                             self.assertIsInstance(source.java_file, JavaFile)
@@ -59,8 +58,7 @@ class RuntimeEmitterTest(unittest.TestCase):
                 for path in sources:
                     text = path.read_text()
                     self.assertNotIn("@@", text, str(path))
-                    if path.name != "GraphQLSupport.java":
-                        self.assertIn("@Property", text, str(path))
+                    self.assertIn("@Property", text, str(path))
 
     def test_generic_activity_structure(self):
         descriptor = load(ROOT / "examples" / "sdk-palette" / "palette.yaml")

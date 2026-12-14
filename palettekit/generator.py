@@ -513,14 +513,6 @@ def render(d: Descriptor | RenderModel, out_dir: str | Path, template_root: str 
             target.write_text(_subst(src.read_text(errors="surrogateescape"), ctx, suffix=src.suffix),
                               errors="surrogateescape")
 
-        # Shared helpers used by every GraphQL activity template.
-        if rm.activity.runtime_template and rm.activity.runtime_template.startswith("graphql"):
-            common_dir = TEMPLATE_ROOT.parent / "variants" / "graphql-common"
-            for src in sorted(common_dir.glob("*.java")):
-                target = target_dir / _subst(src.name, ctx)
-                target.write_text(_subst(src.read_text(errors="surrogateescape"), ctx, suffix=src.suffix),
-                                  errors="surrogateescape")
-
         # The activity schema is generated from the descriptor, not templated.
     if rm.activity.input or rm.activity.output or rm.activity.fault:
         design = out_dir / f"{rm.palette.package}.palette.{rm.palette.name.lower()}.design"
