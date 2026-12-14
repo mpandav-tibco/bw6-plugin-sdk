@@ -86,7 +86,7 @@ def _dev_loop(descriptor, bw_home: Path, out: Path, interval: float, once: bool,
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="palettekit",
-        description="Descriptor-driven BusinessWorks 6 extension prototype",
+        description="Descriptor-driven BusinessWorks 6 extension SDK",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
