@@ -15,6 +15,8 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from . import fsutil
+from . import javac_classpath
 from .descriptor import Descriptor
 from .bwinstall import bw_dir, studio_dir, studio_profile_name
 from .manifest import get as manifest_get, headers as manifest_headers
@@ -210,6 +212,50 @@ def _classpath(bw_home: Path) -> list[str]:
     return out
 
 
+def _entry_identity(entry: str) -> str:
+    """Bundle name of a classpath entry (versions of one bundle share it)."""
+    match = _JAR_NAME.match(Path(entry).name)
+    return match.group("name") if match else entry
+
+
+def _package_index(bw_home: Path, entries: list[str]) -> dict[str, list[int]]:
+    """Package -> classpath indices, cached per BW install (and classpath scheme)."""
+    key = hashlib.sha256(repr((_classpath_stamp(bw_home), len(entries))).encode()).hexdigest()[:16]
+    cache = _cache_root() / f"pkgindex-{key}.json"
+    if cache.is_file():
+        try:
+            data = json.loads(cache.read_text())
+            if data.get("entries") == len(entries):
+                return data["index"]
+        except (OSError, ValueError, KeyError):
+            pass
+    index = javac_classpath.build_index(entries)
+    try:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps({"entries": len(entries), "index": index}))
+    except OSError:
+        pass
+    return index
+
+
+_EXTENDED = "\\\\?\\"          # \\?\
+_EXTENDED_UNC = _EXTENDED + "UNC\\"   # \\?\UNC\
+
+
+def _strip_extended_prefix(path: str) -> str:
+    """Drop the Windows extended-length prefix (backslash-backslash-?-backslash)."""
+    if path.startswith(_EXTENDED_UNC):
+        return "\\\\" + path[len(_EXTENDED_UNC):]
+    if path.startswith(_EXTENDED):
+        return path[len(_EXTENDED):]
+    return path
+
+
+def _native_path(path: Path) -> Path:
+    """Absolute path in the plain form Eclipse launchers accept for -data and output dirs."""
+    return Path(_strip_extended_prefix(str(path.resolve())))
+
+
 def _codegen_cache_key(project: Path) -> str:
     digest = hashlib.sha256()
     for path in sorted((project / "model").rglob("*")):
@@ -234,6 +280,7 @@ def run_emf_codegen(workspace: Path, bw_home: Path, work: Path, jobs: int = 2) -
     configuration = paths["studio"] / "configuration"
     cache_root = _emf_cache_root()
     cache_root.mkdir(parents=True, exist_ok=True)
+    (work / "emf").mkdir(parents=True, exist_ok=True)
 
     tasks = []
     for project in sorted(workspace.iterdir()):
@@ -254,21 +301,34 @@ def run_emf_codegen(workspace: Path, bw_home: Path, work: Path, jobs: int = 2) -
             shutil.copytree(cache / "src", project / "src")
             return
 
-        target = (work / "emf" / project.name).resolve()
-        data = (work / "emf" / ("ws-" + project.name)).resolve()
+        # Create the directories first and only then resolve them: resolving a
+        # path that does not exist yet can return a "\\?\C:\..." form on
+        # Windows, which Eclipse rejects for -data ("metadata area could not be
+        # written"). That made parallel cold-cache builds fail intermittently.
+        target = work / "emf" / project.name
+        data = work / "emf" / ("ws-" + project.name)
         for path in (target, data):
             if path.exists():
-                shutil.rmtree(path)
+                fsutil.rmtree(path)
             path.mkdir(parents=True)
+        target, data = _native_path(target), _native_path(data)
+        # A private configuration area on top of Studio's (shared, read-only):
+        # parallel launches then share no state, and nothing is written into
+        # the Studio installation (it used to collect a log file per build).
+        private = work / "emf" / ("cfg-" + project.name)
+        private.mkdir(parents=True, exist_ok=True)
+        private = _native_path(private)
 
         print(f"[palettekit] EMF codegen {project.name} ({key})")
         proc = subprocess.run(
             [
-                str(paths["java"]), "-jar", str(launcher),
-                "-configuration", str(configuration),
+                str(paths["java"]),
+                f"-Dosgi.sharedConfiguration.area={configuration.resolve().as_uri()}",
+                "-jar", str(launcher),
+                "-configuration", str(private),
                 "-data", str(data),
                 "-application", "org.eclipse.emf.codegen.ecore.Generator",
-                "-model", str(genmodel.resolve()), str(target),
+                "-model", str(_native_path(genmodel)), str(target),
             ],
             capture_output=True, text=True,
         )
@@ -291,46 +351,128 @@ def run_emf_codegen(workspace: Path, bw_home: Path, work: Path, jobs: int = 2) -
                 future.result()
 
 
-def compile_projects(workspace: Path, bw_home: Path, work: Path) -> None:
+_JAVAC_RETRIES = 8
+
+
+def _learned_path(bw_home: Path) -> Path:
+    stamp = hashlib.sha256(repr(_classpath_stamp(bw_home)).encode()).hexdigest()[:16]
+    return _cache_root() / f"learned-classpath-{stamp}.json"
+
+
+def _load_learned(bw_home: Path) -> dict[str, list[str]]:
+    """Packages that earlier compiles needed beyond their imports, per project kind.
+
+    javac names one missing supertype at a time, so the first compile of a
+    generated bundle needs several widenings. They are the same for every
+    palette (the generated code has the same shape), so they are remembered.
+    """
+    try:
+        data = json.loads(_learned_path(bw_home).read_text())
+        return {k: list(v) for k, v in data.items()}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_learned(bw_home: Path, learned: dict[str, list[str]]) -> None:
+    try:
+        path = _learned_path(bw_home)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({k: sorted(set(v)) for k, v in learned.items()}))
+    except OSError:
+        pass
+
+
+def _run_javac(javac: Path, work: Path, project: Path, sources: list[str],
+               classpath: list[str]) -> subprocess.CompletedProcess:
+    argfile = work / f"javac-{project.name}.args"
+    lines = ["-nowarn", "-proc:none", "-source", "8", "-target", "8", "-encoding", "UTF-8",
+             "-cp", os.pathsep.join(classpath), "-d", str(project), *sources]
+    argfile.write_text("\n".join(lines))
+    return subprocess.run([str(javac), f"@{argfile}"], capture_output=True, text=True)
+
+
+def compile_projects(workspace: Path, bw_home: Path, work: Path, jobs: int = 1) -> None:
+    """Compile model, design and runtime bundles with the BW jars.
+
+    Each project gets a classpath narrowed to what it imports (see
+    ``javac_classpath``): javac's start-up cost grows with the number of
+    classpath entries, and the full BW list has thousands. If javac still
+    reports something missing after a few widenings, the project is compiled
+    with the full classpath, so the result is the same as before, only faster.
+    ``PALETTEKIT_FULL_CLASSPATH=1`` skips the narrowing.
+
+    Kinds still compile in order (model, design, runtime), and shared-resource
+    projects before the palette projects that reference them. Within one of
+    those groups the projects do not depend on each other, so up to ``jobs``
+    of them compile at the same time.
+    """
     paths = _bw_paths(bw_home)
     base_classpath = _classpath(bw_home)
+    narrow = os.environ.get("PALETTEKIT_FULL_CLASSPATH", "") in ("", "0")
+    selector = None
+    if narrow:
+        selector = javac_classpath.Selector(
+            base_classpath, _package_index(bw_home, base_classpath), identity=_entry_identity)
+    learned = _load_learned(bw_home) if selector is not None else {}
+    learned_before = {k: set(v) for k, v in learned.items()}
     workspace_classpath: list[str] = []
 
+    def compile_one(project: Path, sources: list[str], kind: str, upstream: list[str]) -> list[str]:
+        """Compile one project; returns packages that had to be added to its classpath."""
+        print(f"[palettekit] javac {project.name} ({len(sources)} files)")
+        found: list[str] = []
+        proc = None
+        if selector is not None:
+            names = javac_classpath.source_packages(sources) | set(learned.get(kind, ()))
+            chosen = selector.initial(names)
+            for _attempt in range(_JAVAC_RETRIES + 1):
+                proc = _run_javac(paths["javac"], work, project, sources,
+                                  upstream + selector.classpath(chosen))
+                if proc.returncode == 0:
+                    break
+                missing = selector.missing_from_errors(proc.stdout + proc.stderr)
+                if not selector.add(chosen, missing):
+                    break
+                found.extend(missing)
+            if proc.returncode != 0:
+                proc = None  # narrow classpath did not converge: use the full one
+        if proc is None:
+            proc = _run_javac(paths["javac"], work, project, sources, upstream + base_classpath)
+        if proc.returncode != 0:
+            sys.stdout.write(proc.stdout)
+            sys.stderr.write(proc.stderr)
+            raise subprocess.CalledProcessError(proc.returncode, "javac")
+        return found
+
     # Model first: the design and runtime bundles depend on it.
-    # Shared-resource projects must compile before palette projects that reference them.
-    order = ["model", "design", "runtime"]
-    for kind in order:
+    for kind in ("model", "design", "runtime"):
         projects = [p for p in sorted(workspace.iterdir()) if p.is_dir() and f".{kind}" in p.name]
-        projects.sort(key=lambda p: (0 if ".sharedresource." in p.name else 1, p.name))
-        for project in projects:
-            sources = []
-            for root in ("src", "src-custom"):
-                if (project / root).exists():
-                    sources.extend(str(p) for p in sorted((project / root).rglob("*.java")))
-            if not sources:
-                continue
-            classpath = os.pathsep.join(workspace_classpath + base_classpath)
-            out = project
-            argfile = work / f"javac-{project.name}.args"
-            lines = [
-                "-nowarn",
-                "-proc:none",
-                "-source",
-                "8",
-                "-target",
-                "8",
-                "-encoding",
-                "UTF-8",
-                "-cp",
-                classpath,
-                "-d",
-                str(out),
-            ]
-            lines.extend(sources)
-            argfile.write_text("\n".join(lines))
-            print(f"[palettekit] javac {project.name} ({len(sources)} files)")
-            subprocess.run([str(paths["javac"]), f"@{argfile}"], check=True)
-            workspace_classpath.append(str(project))
+        groups = [
+            [p for p in projects if ".sharedresource." in p.name],
+            [p for p in projects if ".sharedresource." not in p.name],
+        ]
+        for group in groups:
+            work_items = []
+            for project in group:
+                sources = []
+                for root in ("src", "src-custom"):
+                    if (project / root).exists():
+                        sources.extend(str(p) for p in sorted((project / root).rglob("*.java")))
+                if sources:
+                    work_items.append((project, sources))
+            upstream = list(workspace_classpath)
+            if jobs > 1 and len(work_items) > 1:
+                with ThreadPoolExecutor(max_workers=jobs) as pool:
+                    results = list(pool.map(lambda item: compile_one(item[0], item[1], kind, upstream),
+                                            work_items))
+            else:
+                results = [compile_one(project, sources, kind, upstream)
+                           for project, sources in work_items]
+            for found in results:
+                learned.setdefault(kind, []).extend(found)
+            workspace_classpath.extend(str(project) for project, _ in work_items)
+    if selector is not None and {k: set(v) for k, v in learned.items()} != learned_before:
+        _save_learned(bw_home, learned)
 
 
 def _bundle_version(project: Path, version: str) -> str:
@@ -641,7 +783,7 @@ def build(descriptor: Descriptor, bw_home: Path, out: Path, emf_codegen: bool = 
     if emf_codegen:
         run_emf_codegen(workspace, bw_home, work, jobs=jobs)
 
-    compile_projects(workspace, bw_home, work)
+    compile_projects(workspace, bw_home, work, jobs=jobs)
     jar_plugins(workspace, dist, version)
     copy_features(workspace, dist, version)
     publish_p2(dist, bw_home)
