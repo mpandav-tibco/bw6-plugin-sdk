@@ -1,59 +1,97 @@
 # GraphQL Connector
 
-**Motive:** a realistic shared-resource-heavy palette. One `GraphQLClient`
-resource drives four activities (sync query/mutation, async request, starter
-subscription) and shows the SR UI vocabulary in the wild: sections, hidden
-transport fields, enums, `visibleWhen` rules, `valueMap`, native BW resource
-viewers (resource and identity), the keyvalue control and activity properties
-in General and Advanced tabs.
+**Motive:** a complete connector built on PaletteKit, with its logic in plain
+Java under `logic/`. One `GraphQLClient` shared resource drives four activities:
+
+| Activity | Kind | What it does |
+| --- | --- | --- |
+| `GraphQLQuery` | sync | Runs a query; idempotent, so transient failures are retried |
+| `GraphQLMutation` | sync | Runs a mutation; never retried after the request was sent |
+| `GraphQLAsyncRequest` | async | Same request, but the engine thread is released while waiting |
+| `GraphQLSubscription` | starter | Starts a process per event, over `graphql-transport-ws` or by polling |
 
 Set `BW_HOME` to your BusinessWorks 6 installation and run everything from the
 repository root.
 
-## 1. Validate
+## Build and install
 
 ```bash
 ./bin/palettekit validate -d examples/graphql-connector/palette.yaml
-```
-
-## 2. Generate and build
-
-```bash
-./bin/palettekit generate -d examples/graphql-connector/palette.yaml -o /tmp/graphql-connector
 ./bin/palettekit build    -d examples/graphql-connector/palette.yaml -o /tmp/graphql-connector \
   --bw-home "$BW_HOME" --no-install
-```
-
-## 3. Install
-
-```bash
-./bin/palettekit install -d examples/graphql-connector/palette.yaml -o /tmp/graphql-connector \
+./bin/palettekit install  -d examples/graphql-connector/palette.yaml -o /tmp/graphql-connector \
   --bw-home "$BW_HOME"
 ```
 
-## 4. Open in Studio
+Restart Studio, create a **GraphQL Client** shared resource and drop the
+activities from the **GraphQL** drawer onto a process.
 
-Restart Studio, create a BW application, then create a **GraphQL Client**
-shared resource (Shared Resources -> New). Expand the **GraphQL Connector**
-drawer for the four activities.
+## The shared resource
 
-## 5. What to see and try
+| Section | Fields |
+| --- | --- |
+| Connection | scheme, host, port (follows the scheme), base path, endpoint path, connect and request timeouts, follow redirects, WebSocket switch and path |
+| SSL/TLS (HTTPS only) | validate server certificate, trust store and key store with passwords |
+| Authentication | `NONE`, `BASIC`, `BEARER_TOKEN`, `API_KEY`, `OAUTH2_CLIENT_CREDENTIALS`, each showing only its own fields |
+| Advanced | default headers (name/value table), max retries, retry backoff, proxy |
 
-In the shared resource, switch Authentication Type between `NONE`, `BASIC`,
-`BEARER_TOKEN`, `API_KEY` and `OAUTH2_CLIENT_CREDENTIALS` and watch the matching
-fields appear. Change Scheme and see the port field follow via the value map.
-Enable SSL/TLS to reveal the SSL Client resource viewer, and try the Identity
-Provider viewer under BASIC. The Default Headers field is a name/value table.
-Host, port and several timeouts are intentionally hidden - they still exist in
-the model. Drop `GraphQLQuery` and `GraphQLAsyncRequest` in a process and
-compare their property tabs.
+The HTTP client, the OAuth token and its expiry are kept in the resource's
+`getSharedState()`, so all activities that use one resource instance share one
+connection pool and fetch one token.
 
-## 6. Look for in the generated workspace
+## Behaviour worth knowing
 
-- `...graphqlclient.design/.../GraphQLClientConnectionSection.java`,
-  `GraphQLClientAuthenticationSection.java`, `GraphQLClientSSLTLSSection.java`
-- `...graphqlquery/GraphQLQuerySynchronousActivity.java` and
-  `...graphqlasyncrequest/GraphQLAsyncRequestAsynchronousActivity.java`
-- `...graphqlsubscription/GraphQLSubscriptionEventSource.java`
-- the generated `graphqlclient.sharedresource.ecore` model: hidden host/port
-  attributes are still there even though the UI does not render them
+- **Faults carry data.** Every failure is a fault with `errorCode`,
+  `errorMessage` and `details`; read them in an error branch as
+  `$_error_GraphQLQuery//errorCode`. Codes: `INVALID_REQUEST`,
+  `NOT_CONFIGURED`, `CONNECTION_FAILED`, `TIMEOUT`, `AUTH_FAILED`,
+  `HTTP_ERROR`, `INVALID_RESPONSE`, `GRAPHQL_ERRORS`, `CANCELLED`.
+- **GraphQL errors.** With *Fail On GraphQL Errors* on (the default) an `errors`
+  array faults. Switch it off to receive partial `data` together with
+  `errorsJson`.
+- **Retries.** Queries retry connection failures and HTTP 429/502/503/504 with
+  exponential backoff, jitter and `Retry-After`. Mutations retry only when the
+  connection was never established. A 500 is not retried.
+- **OAuth 2.0.** The client-credentials token is cached and renewed 30 seconds
+  before it expires; one `401` triggers a single refresh and retry.
+- **Subscriptions.** With WebSocket on, the starter speaks `graphql-transport-ws`
+  (subprotocol, `connection_init`/`connection_ack`, ping/pong) and reconnects
+  after *Reconnect Delay*. Otherwise it polls over HTTP and, by default, emits
+  only when the data changed.
+- **Per-call headers** go in the `headersJson` input and win over the resource's
+  default headers.
+
+## Limits
+
+- A shared resource cannot reference other shared resources (SSL client,
+  Identity, OAuth configuration) yet; see
+  [support matrix](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/support-matrix.md). TLS, user/password and OAuth
+  settings are therefore plain fields of this resource.
+- Advanced-tab properties are `null` until edited in Studio; the logic treats
+  `null` as the default.
+- Logging goes through `ActivityLogger.debug` (BW's `info`/`warn` need message
+  bundles); enable *Log Payload* and a debug logger to see requests.
+
+## Tests
+
+The connector's logic is plain Java, so its pure parts need neither BW nor
+JUnit. `tests/GraphQLConnectorSelfTest.java` covers the JSON parser, settings,
+request building and the HTTP transport (headers, every auth mode, retries,
+timeouts, OAuth caching, one client per resource) against a throw-away local
+server:
+
+```bash
+GEN=/tmp/graphql-connector            # output of the build above
+SR="$(ls -d $GEN/workspace/*graphqlclient.runtime)"
+mkdir -p /tmp/gql-test
+javac -d /tmp/gql-test -cp "$SR" examples/graphql-connector/logic/GraphQL{Json,Config,Result,Request,Exception,Transport,Ops}.java \
+  examples/graphql-connector/tests/GraphQLConnectorSelfTest.java
+java -cp "/tmp/gql-test:$SR" com.tibco.bw.palette.graphql.palette.graphql.runtime.GraphQLConnectorSelfTest
+```
+
+(use `;` instead of `:` in the classpath on Windows). For an end-to-end test in
+the headless engine, create the test application with `bwdesign`
+(`$BW_HOME/bw/<version>/bin/bwdesign`): `system:createBWApplicationModule`,
+`system:createActivity <module> <process> bw.graphql.graphqlquery` and
+`system:linkActivity` build the processes, then run it with
+`palettekit engine`. Application creation is deliberately not part of the SDK.

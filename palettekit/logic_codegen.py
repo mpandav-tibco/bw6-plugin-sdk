@@ -335,15 +335,28 @@ _BANNER = [
 def render_sync_logic(*, package: str, activity: str, constants: str, model_type: str,
                       runtime_class: str, input_fields: list[Field],
                       output_fields: list[Field], property_getters: list[str],
-                      stub_body: str | None = None) -> LogicSources:
-    """Render the typed logic files for a default ``sync`` activity."""
+                      stub_body: str | None = None,
+                      shared_resource: tuple[str, str, str] | None = None,
+                      fault_fields: list[Field] | None = None) -> LogicSources:
+    """Render the typed logic files for a default ``sync`` activity.
+
+    ``shared_resource`` is ``(runtime class, model attribute, field name)`` for an
+    activity bound to a shared resource; the stub then declares the field BW injects.
+    ``fault_fields`` are the descriptor's ``fault:`` fields; when present the activity gets a
+    typed ``<Activity>Fault`` bean and ``<Activity>FaultException`` that logic can throw to raise
+    a fault whose data the process can read.
+    """
     in_name, out_name = f"{activity}Input", f"{activity}Output"
     base_name = f"{activity}ActivityBase"
     xml_class = f"{activity}Xml"   # per activity: several activities may share one package
     # Top-level names that a nested class must not shadow.
+    fault_name, fault_exc = f"{activity}Fault", f"{activity}FaultException"
     reserved = {xml_class, in_name, out_name, base_name}
+    if fault_fields:
+        reserved |= {fault_name, fault_exc}
     in_cls = _build_class(in_name, input_fields, reserved)
     out_cls = _build_class(out_name, output_fields, reserved)
+    fault_cls = _build_class(fault_name, fault_fields, reserved) if fault_fields else None
 
     xml_text = "\n".join(
         _header(package, ["org.genxdm.Model", "org.genxdm.io.FragmentBuilder"]) + _BANNER + [
@@ -377,6 +390,43 @@ def render_sync_logic(*, package: str, activity: str, constants: str, model_type
         body = _render_class(cls, read=read, write=write, outer=True, x=xml_class)
         return "\n".join(_header(package, imports) + _BANNER + body) + "\n"
 
+    def fault_exception() -> str:
+        lines = _header(package, []) + _BANNER + [
+            "/**",
+            f" * Throw this from {{@code execute}} to raise a {activity} fault whose data ({fault_name})",
+            " * the process can read from the fault variable.",
+            " */",
+            f"public class {fault_exc} extends Exception {{",
+            "    private static final long serialVersionUID = 1L;",
+            "",
+            "    private final String code;",
+            f"    private final transient {fault_name} data;",
+            "",
+            f"    public {fault_exc}(final String code, final String message, final {fault_name} data) {{",
+            "        this(code, message, data, null);",
+            "    }",
+            "",
+            f"    public {fault_exc}(final String code, final String message, final {fault_name} data,",
+            "            final Throwable cause) {",
+            "        super(message, cause);",
+            "        this.code = code;",
+            "        this.data = data;",
+            "    }",
+            "",
+            "    /** Short fault code shown by the engine (for example an error identifier). */",
+            "    public String getCode() {",
+            "        return code;",
+            "    }",
+            "",
+            f"    /** The fault data the process sees, or null. */",
+            f"    public {fault_name} getData() {{",
+            "        return data;",
+            "    }",
+            "}",
+            "",
+        ]
+        return "\n".join(lines)
+
     out_ns_guard = (
         "final String ns = activityContext.getActivityOutputType() == null ? \"\"\n"
         "                    : activityContext.getActivityOutputType().getTargetNamespace();")
@@ -384,6 +434,7 @@ def render_sync_logic(*, package: str, activity: str, constants: str, model_type
         "org.genxdm.Model", "org.genxdm.ProcessingContext", "org.genxdm.io.FragmentBuilder",
         "com.tibco.bw.runtime.ActivityFault", "com.tibco.bw.runtime.ActivityLifecycleFault",
         "com.tibco.bw.runtime.ProcessContext", "com.tibco.bw.runtime.SyncActivity",
+        *(["javax.xml.namespace.QName"] if fault_cls else []),
     ]
     base = _header(package, base_imports) + _BANNER + [
         "/**",
@@ -420,6 +471,10 @@ def render_sync_logic(*, package: str, activity: str, constants: str, model_type
         "            b.endElement();",
         "            b.endDocument();",
         "            return model.getFirstChildElement(b.getNode());",
+        *([
+            f"        }} catch ({fault_exc} e) {{",
+            "            throw toActivityFault(e, processContext);",
+        ] if fault_cls else []),
         "        } catch (ActivityFault e) {",
         "            throw e;",
         "        } catch (Exception e) {",
@@ -427,6 +482,28 @@ def render_sync_logic(*, package: str, activity: str, constants: str, model_type
         "                    e.getMessage() == null ? e.getClass().getName() : e.getMessage(), e);",
         "        }",
         "    }",
+        "",
+        *([
+            "",
+            f"    /** Encodes the fault data of a thrown {fault_exc} so the process can read it. */",
+            f"    private ActivityFault toActivityFault(final {fault_exc} e,",
+            "            final ProcessContext<N> processContext) {",
+            "        final ProcessingContext<N> pc = processContext.getXMLProcessingContext();",
+            "        final Model<N> model = pc.getModel();",
+            "        final FragmentBuilder<N> b = pc.newFragmentBuilder();",
+            "        final String ns = activityContext.getActivityOutputType() == null ? \"\"",
+            "                : activityContext.getActivityOutputType().getTargetNamespace();",
+            "        b.startDocument(null, \"xml\");",
+            f"        b.startElement(ns, \"{fault_name}\", \"ns0\");",
+            "        if (e.getData() != null) {",
+            "            e.getData().writeFields(b);",
+            "        }",
+            "        b.endElement();",
+            "        b.endDocument();",
+            f"        return new ActivityFault(activityContext, e.getCode(), e.getMessage(),",
+            f"                model.getFirstChildElement(b.getNode()), new QName(ns, \"{fault_name}\"), e.getCause());",
+            "    }",
+        ] if fault_cls else []),
         "",
         "    /** Implement the activity: map the typed input to the typed output. */",
         f"    protected abstract {out_name} execute({in_name} input) throws Exception;",
@@ -450,10 +527,19 @@ def render_sync_logic(*, package: str, activity: str, constants: str, model_type
         f"{out_hints}\n"
         "        //\n"
         "        // Throw any exception to raise an activity fault.\n"
-        "        return output;")
+        + (f"        // To give the process fault data, build a {fault_name} and throw a\n"
+           f"        // {fault_exc}(code, message, fault).\n" if fault_cls else "")
+        + "        return output;")
+    resource_imports = [f"import {shared_resource[0]};"] if shared_resource else []
+    resource_field = (
+        ["    /** The shared resource picked in this activity's resource property; injected by BW. */",
+         f'    @Property(name = "{shared_resource[1]}")',
+         f"    public {shared_resource[0].rsplit('.', 1)[-1]} {shared_resource[2]};",
+         ""] if shared_resource else [])
     stub = "\n".join(
         [f"package {package};", "",
          f"import {model_type};",
+         *resource_imports,
          "import com.tibco.bw.runtime.annotation.Property;", "",
          "/**",
          f" * Logic of the {activity} activity - YOURS to edit.",
@@ -471,6 +557,7 @@ def render_sync_logic(*, package: str, activity: str, constants: str, model_type
          "    @Property",
          f"    public {model_type.rsplit('.', 1)[-1]} activityConfig;",
          "",
+         *resource_field,
          "    @Override",
          f"    protected {out_name} execute(final {in_name} input) throws Exception {{",
          body,
@@ -484,6 +571,9 @@ def render_sync_logic(*, package: str, activity: str, constants: str, model_type
             f"{in_name}.java": pojo(in_cls, read=True, write=False),
             f"{out_name}.java": pojo(out_cls, read=False, write=True),
             f"{base_name}.java": "\n".join(base),
+            **({f"{fault_name}.java": pojo(fault_cls, read=False, write=True),
+                f"{fault_exc}.java": fault_exception(),
+                } if fault_cls else {}),
         },
         stub_name=f"{runtime_class}.java",
         stub=stub,

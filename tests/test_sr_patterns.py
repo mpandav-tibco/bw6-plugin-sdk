@@ -7,7 +7,7 @@ from palettekit.generator import render
 from palettekit.sharedresource_generator import generate_shared_resources
 
 ROOT = Path(__file__).resolve().parent.parent
-EXAMPLE = ROOT / "examples" / "graphql-connector" / "palette.yaml"
+EXAMPLE = ROOT / "examples" / "ui-showcase" / "palette.yaml"
 
 
 class SharedResourcePatternTest(unittest.TestCase):
@@ -31,28 +31,27 @@ class SharedResourcePatternTest(unittest.TestCase):
         return path.read_text()
 
     def test_string_fields_use_native_binding_text(self):
-        text = self.section("GraphQLClientConnectionSection")
+        text = self.section("ShowcaseClientConnectionSection")
         self.assertIn("BWSRFieldFactory.createAttributeBindingText", text)
-        self.assertIn("getBindingManager().bind(basePathBindingField", text)
+        self.assertIn("getBindingManager().bind(endpointBindingField", text)
 
     def test_hidden_transport_fields_are_not_rendered(self):
-        text = self.section("GraphQLClientConnectionSection")
-        self.assertNotIn("hostBindingField", text)
-        self.assertNotIn("portBindingField", text)
+        text = self.section("ShowcaseClientConnectionSection")
+        self.assertNotIn("legacyHostBindingField", text)
+        self.assertIn("endpointBindingField", text)
 
     def test_boolean_fields_use_native_check_button(self):
-        text = self.section("GraphQLClientConnectionSection")
+        text = self.section("ShowcaseClientTLSSection")
         self.assertIn("BWSRFieldFactory.createAttributeBindingCheckButton", text)
-        self.assertIn("useWebSocketBindingField", text)
+        self.assertIn("useTlsBindingField", text)
 
     def test_resource_fields_use_native_viewers(self):
-        ssl = self.section("GraphQLClientSSLTLSSection")
-        self.assertIn("BWResourceReferenceViewer", ssl)
-        self.assertIn("bindBWNamedResourceReference", ssl)
-        self.assertNotIn("createPropertyField", ssl)
-        auth = self.section("GraphQLClientAuthenticationSection")
-        self.assertIn("IdentityReferenceViewer", auth)
-        self.assertIn("bindIndentityReference", auth)
+        tls = self.section("ShowcaseClientTLSSection")
+        self.assertIn("BWResourceReferenceViewer", tls)
+        self.assertIn("bindBWNamedResourceReference", tls)
+        self.assertNotIn("createPropertyField", tls)
+        self.assertIn("IdentityReferenceViewer", tls)
+        self.assertIn("bindIndentityReference", tls)
 
     def test_every_binding_field_has_layout_data(self):
         for path in self.out.glob("**/*.java"):

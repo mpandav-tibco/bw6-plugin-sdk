@@ -78,6 +78,37 @@ Edit `input:` / `output:` in `palette.yaml` and rebuild. The typed classes
 change, your file does not, and the compiler lists exactly the lines of your
 logic that no longer match. Nothing is silently dropped.
 
+## Using a shared resource
+
+An activity that declares `resource: <Name>` gets the resource injected by BW.
+The generated stub already contains the field:
+
+```java
+@Property(name = "GraphqlClient")          // the activity property, first letter upper-cased
+public GraphQLClientResource graphqlClient;
+```
+
+It is the object your resource factory registered, with a getter per resource
+field (passwords are already decrypted). Every activity has its own runtime
+bundle, so `static` fields are not shared between activities; use
+`resource.getSharedState()` (a `ConcurrentMap`) for an HTTP client, a token cache
+or anything else all activities of the same resource instance should share.
+
+## Faults with data
+
+If the descriptor declares `fault:` fields, the generated code includes
+`<Activity>FaultException` and a write-only `<Activity>Fault` bean. Throw the
+exception from `execute` and the process sees the fault with that data (readable
+in the error branch as `$_error_<Activity>//<field>`):
+
+```java
+final XFault data = new XFault();
+data.setErrorCode("HTTP_ERROR");
+throw new XFaultException("HTTP_ERROR", "The endpoint answered HTTP 401", data);
+```
+
+Any other exception still becomes a plain fault carrying its message.
+
 ## `async` and `starter` activities
 
 These are still a single class (there is no typed wrapper yet). PaletteKit
@@ -114,8 +145,8 @@ one). Rules:
 
 ## Not covered
 
-- Connector palettes that use a `runtimeTemplate` (for example the GraphQL
-  variants) keep their runtime class fully generated; connector-specific logic
-  belongs in the connector (see [SDK validation](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/SDK-VALIDATION.md)).
+- Activities that still name a `runtimeTemplate` (the `graphql-query` example)
+  keep their runtime class fully generated; connector-specific logic belongs in
+  the connector, as `examples/graphql-connector` does (see [SDK validation](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/SDK-VALIDATION.md)).
 - Descriptors that are not loaded from a file (embedded use of the Python API)
   have no `logic/` folder; the stub is rendered into the build only.

@@ -435,6 +435,9 @@ def _validate(resource: SharedResource) -> None:
                 "(supported: " + ", ".join(sorted(JAVA_TYPE)) + ", object, array(scalar))")
 
     for f in resource.fields:
+        if f.name == "sharedState":
+            raise ValueError(f"shared resource {resource.name}: field name 'sharedState' is reserved "
+                             "(the generated resource exposes getSharedState())")
         _validate_field(f, f.name)
 
 
@@ -1940,6 +1943,12 @@ public class {name}Section {{
                 return b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b"")
             dest.write_bytes(_png(int(size), int(size)))
 
+# Activities of one palette live in separate bundles, so a static in shared code exists once per bundle.
+# The resource object is the one thing they all hold, so it carries the state they must share
+# (an HTTP client and its connection pool, a cached token). Keep only JDK types in it.
+_SHARED_STATE_TYPE = "java.util.concurrent.ConcurrentMap<String, Object>"
+
+
 def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
     d = rm.descriptor
     pkg = _pkg(d.palette.package, r)
@@ -1954,10 +1963,10 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
     factory = f"{name}ResourceFactory"
 
     # interface
-    methods = tuple(
+    methods = (*(
         Method(JAVA_TYPE[f.type], f"get{_cap(fname)}", body=None)
         for fname, f in _flatten_fields(r.fields)
-    )
+    ), Method(_SHARED_STATE_TYPE, "getSharedState", body=None))
     _write(rdir / f"{iface}.java", JavaFile(
         package=runtime_pkg,
         types=(JavaInterface(iface, members=methods),),
@@ -1973,7 +1982,11 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
         impl_fields.append(JavaField(jt, fname, modifiers=("private", "final")))
         if f.type in ("string", "password"):
             dval = (f.default if getattr(f, "default", "") else "")
-            ctor_assigns.append(Assign(Ref(f"this.{fname}"), Call(None, "string", [Ref("config"), Lit(fname), Lit(dval)])))
+            value = Call(None, "string", [Ref("config"), Lit(fname), Lit(dval)])
+            if f.type == "password":
+                # Studio stores passwords obfuscated (#!...); plain text passes through unchanged.
+                value = Call(Ref("context"), "getDecryptedPasswordValue", [value])
+            ctor_assigns.append(Assign(Ref(f"this.{fname}"), value))
         elif f.type in ("int","integer","short","long"):
             dval = (f.default if getattr(f, "default", "") else "0")
             ctor_assigns.append(Assign(Ref(f"this.{fname}"), Call(None, "integer", [Ref("config"), Lit(fname), Ref(str(dval))])))
@@ -2064,6 +2077,10 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                              Call(Ref("context"), "getSharedResourceConfiguration", [])),
                         *ctor_assigns),
                   modifiers=("public",))
+    shared_state_field = JavaField(_SHARED_STATE_TYPE, "sharedState", modifiers=("private", "final"),
+                                   init=New("java.util.concurrent.ConcurrentHashMap<String, Object>", []))
+    shared_state_getter = Method(_SHARED_STATE_TYPE, "getSharedState", body=(Return(Ref("sharedState")),),
+                                 modifiers=("public",), annotations=("Override",))
     to_string_method = Method("String", "toString", body=(Return(to_string),),
                               modifiers=("public",), annotations=("Override",))
     _write(rdir / f"{impl}.java", JavaFile(
@@ -2071,7 +2088,8 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
         imports=("java.util.Map",
                  "com.tibco.bw.sharedresource.runtime.configuration.SharedResourceContext"),
         types=(JavaClass(impl, modifiers=("public",), implements=(iface,),
-                         members=(*impl_fields, ctor, *helpers, *getters, to_string_method)),),
+                         members=(*impl_fields, shared_state_field, ctor, *helpers, *getters,
+                                  shared_state_getter, to_string_method)),),
     ).render())
 
     # factory
