@@ -13,6 +13,9 @@ Conventions every contributor (human or agent) must follow in this repo.
 5. Review the diff (and the CI result) before merging.
 6. Merge the PR into `main` (squash or merge commit), then delete the branch
    and update the local checkout.
+7. **Never merge a PR yourself** (agent or contributor). The repository owner
+   reviews and approves first, then merges. Opening the PR is the end of the
+   contributing agent's job.
 
 ## Before opening a PR
 
