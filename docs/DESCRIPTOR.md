@@ -136,7 +136,7 @@ fields:
 - `enabledWhen` keeps the field visible but enables/disables it recursively.
 - `requiredWhen` appends ` *` to the label while the rule matches.
 
-Rules re-evaluate when the controlling field changes. They can only reference another field in the same section. `notEquals`/`not_equals`, `in`/`inValues`/`values` and `showWhen` are accepted aliases.
+Rules re-evaluate when the controlling field changes. They can only reference another visible field in the same section: the generated section code only sees its own fields, so a rule pointing at a field in another section (or at a hidden or unknown field) is rejected when the descriptor loads instead of being silently ignored. `notEquals`/`not_equals`, `in`/`inValues`/`values` and `showWhen` are accepted aliases.
 
 #### Validation, read-only and hidden
 
@@ -185,14 +185,14 @@ fields:
   - name: sslClient
     type: string
     resourceType: "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/sslclient}SSLClientConfiguration"
-    resourceFileExtension: sslclientResource
+    resourceFileExtension: sslClientResource
     resourceViewer: resource
 ```
 
-- `resourceType` is the QName of an external BW shared resource; the UI shows the native BW resource picker bound to that type (`qname` is an alias).
+- `resourceType` is the QName of an external BW shared resource; the UI shows the native BW resource picker bound to that type (`qname` is an alias). It must have the `{namespace}LocalName` shape with a non-empty namespace and local name.
+- `resourceFileExtension` is the native file extension the picker filters on (for example `sslClientResource`). It is required when `resourceType` is set and may not be set on its own; it is not guessed from the QName.
 - `resourceViewer` is `resource` (default, named-resource viewer) or `identity` (identity-reference viewer).
-- At runtime the generated resource gets the picked resource from BW: `get<Field>Reference()` returns a `com.tibco.bw.sharedresource.runtime.ResourceReference` (or `null` while it is unbound), and `getResource()` on it is BW's own object (for an SSL Client, `getIdentityTrust().getSSLContext()`). Mark the field `optional: true` if the shared resource can work without it; otherwise BW holds the resource back until the pick is available.
-- `resourceFileExtension` filters the picker; it defaults to the lower-cased local name plus `Resource`.
+- At runtime the generated resource gets the picked resource from BW: `get<Field>Reference()` returns a `com.tibco.bw.sharedresource.runtime.ResourceReference` (or `null` while it is unbound), and `getResource()` on it is BW's own object (for an SSL Client, `getIdentityTrust().getSSLContext()`). `optional: true` generates an `OPTIONAL_SINGULAR` BW dependency, so the resource works without a pick; the default (`optional: false`) generates `MANDATORY_SINGULAR`, so BW holds the resource back until the pick is available.
 
 ## `activities[]`
 
