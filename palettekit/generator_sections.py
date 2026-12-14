@@ -283,11 +283,23 @@ def resource_runtime_ctx(rm: RenderModel | Descriptor) -> dict[str, str]:
     if ref_prop is None and a.properties:
         ref_prop = a.properties[0]
     getter = "get" + (ref_prop.name[:1].upper() + ref_prop.name[1:]) if ref_prop else "getProperty"
+    # A resource that lets the user pick other BW shared resources hands them to the activity as
+    # com.tibco.bw.sharedresource.runtime.ResourceReference, so the activity bundle must see that package.
+    shared = next((r for r in getattr(descriptor, "shared_resources", []) or [] if r.name == rname), None)
+    picks_resources = shared is not None and any(getattr(f, "resource_type", None) for f in _all_fields(shared.fields))
+    sr_runtime_import = ',\n com.tibco.bw.sharedresource.runtime;version="[6.0.0,7.0.0)"' if picks_resources else ""
     return {
         "RESOURCE_CLASS": cls,
         "RESOURCE_PACKAGE": pkg,
         "RESOURCE_IMPORT": f"import {pkg}.{cls};" if pkg and cls else "",
-        "RESOURCE_RUNTIME_IMPORT": f',\n {pkg};version="[{descriptor.palette.version},2.0.0)"' if pkg else "",
+        "RESOURCE_RUNTIME_IMPORT": (f',\n {pkg};version="[{descriptor.palette.version},2.0.0)"' if pkg else "") + sr_runtime_import,
         "RESOURCE_PROPERTY_GETTER": getter,
         "RESOURCE_NAME": rname,
     }
+
+
+def _all_fields(fields):
+    """Fields of a shared resource including those nested in object fields."""
+    for f in fields:
+        yield f
+        yield from _all_fields(getattr(f, "fields", None) or [])

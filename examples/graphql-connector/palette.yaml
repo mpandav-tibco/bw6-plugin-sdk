@@ -14,9 +14,8 @@ sharedResources:
     displayName: GraphQL Client
     fields:
       # Connection
-      - { name: scheme, type: string, label: Scheme, default: "HTTPS", enum: [HTTP, HTTPS], section: "Connection", tooltip: "HTTP protocol scheme" }
       - { name: host, type: string, label: Host, default: "localhost", section: "Connection", tooltip: "GraphQL server host name or IP" }
-      - { name: port, type: int, label: Port, default: "443", section: "Connection", tooltip: "GraphQL server port", valueMap: { field: scheme, values: { HTTP: 80, HTTPS: 443 } } }
+      - { name: port, type: int, label: Port, default: "443", section: "Connection", tooltip: "GraphQL server port (443 for HTTPS, 80 for HTTP)" }
       - { name: basePath, type: string, label: Base Path, default: "", optional: true, section: "Connection", tooltip: "Optional path prefix in front of the GraphQL path (for example /api)" }
       - { name: endpointPath, type: string, label: GraphQL Path, default: "/graphql", section: "Connection", tooltip: "GraphQL endpoint path" }
       - { name: connectionTimeoutMs, type: int, label: Connection Timeout (ms), default: "10000", section: "Connection", tooltip: "TCP connect timeout in milliseconds" }
@@ -25,12 +24,22 @@ sharedResources:
       - { name: useWebSocket, type: boolean, label: Use WebSocket For Subscriptions, default: "false", section: "Connection", tooltip: "Subscriptions use the graphql-transport-ws protocol instead of polling over HTTP" }
       - { name: wsPath, type: string, label: WebSocket Path, default: "/graphql", optional: true, section: "Connection", tooltip: "WebSocket subscription path", visibleWhen: { field: useWebSocket, equals: true } }
 
-      # TLS (HTTPS only)
-      - { name: validateServerCertificate, type: boolean, label: Validate Server Certificate, default: "true", section: "SSL/TLS", tooltip: "Verify the server certificate and host name. Turn off only for trusted development servers.", visibleWhen: { field: scheme, equals: HTTPS } }
-      - { name: trustStorePath, type: string, label: Trust Store, default: "", optional: true, section: "SSL/TLS", tooltip: "PKCS12 or JKS file with the CA certificates to trust. Empty uses the JVM trust store.", visibleWhen: { field: scheme, equals: HTTPS } }
-      - { name: trustStorePassword, type: password, label: Trust Store Password, default: "", optional: true, section: "SSL/TLS", tooltip: "Password of the trust store", visibleWhen: { field: scheme, equals: HTTPS } }
-      - { name: keyStorePath, type: string, label: Key Store, default: "", optional: true, section: "SSL/TLS", tooltip: "PKCS12 or JKS file with the client certificate for mutual TLS", visibleWhen: { field: scheme, equals: HTTPS } }
-      - { name: keyStorePassword, type: password, label: Key Store Password, default: "", optional: true, section: "SSL/TLS", tooltip: "Password of the key store (and of its key)", visibleWhen: { field: scheme, equals: HTTPS } }
+      # TLS
+      - { name: useTls, type: boolean, label: Enable SSL/TLS, default: "true", section: "SSL/TLS", tooltip: "Use HTTPS (and wss for WebSocket subscriptions). Turn off for a plain HTTP endpoint." }
+      - name: sslClient
+        type: string
+        label: SSL Client
+        optional: true
+        section: "SSL/TLS"
+        tooltip: "A BW SSL Client shared resource: its trust store, identity and protocol settings are used for the connection. Overrides the trust and key store fields below."
+        resourceType: "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/sslclient}SSLClientConfiguration"
+        resourceFileExtension: sslClientResource
+        visibleWhen: { field: useTls, equals: true }
+      - { name: validateServerCertificate, type: boolean, label: Validate Server Certificate, default: "true", section: "SSL/TLS", tooltip: "Verify the server certificate and host name. Turn off only for trusted development servers.", visibleWhen: { field: useTls, equals: true } }
+      - { name: trustStorePath, type: string, label: Trust Store, default: "", optional: true, section: "SSL/TLS", tooltip: "PKCS12 or JKS file with the CA certificates to trust. Empty uses the JVM trust store. Ignored when an SSL Client is selected.", visibleWhen: { field: useTls, equals: true } }
+      - { name: trustStorePassword, type: password, label: Trust Store Password, default: "", optional: true, section: "SSL/TLS", tooltip: "Password of the trust store", visibleWhen: { field: useTls, equals: true } }
+      - { name: keyStorePath, type: string, label: Key Store, default: "", optional: true, section: "SSL/TLS", tooltip: "PKCS12 or JKS file with the client certificate for mutual TLS. Ignored when an SSL Client is selected.", visibleWhen: { field: useTls, equals: true } }
+      - { name: keyStorePassword, type: password, label: Key Store Password, default: "", optional: true, section: "SSL/TLS", tooltip: "Password of the key store (and of its key)", visibleWhen: { field: useTls, equals: true } }
 
       # Authentication
       - { name: authType, type: string, label: Authentication Type, default: "NONE", enum: [NONE, BASIC, BEARER_TOKEN, API_KEY, OAUTH2_CLIENT_CREDENTIALS], section: "Authentication", tooltip: "How requests authenticate" }

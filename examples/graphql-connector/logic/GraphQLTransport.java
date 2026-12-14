@@ -277,6 +277,9 @@ final class GraphQLTransport {
 
     /** A context for custom trust/key stores or for skipping verification; null keeps the JVM defaults. */
     static SSLContext sslContext(final GraphQLConfig cfg) throws GraphQLException {
+        if (cfg.sslContext != null) {
+            return cfg.sslContext;
+        }
         final boolean custom = !GraphQLConfig.blank(cfg.trustStorePath) || !GraphQLConfig.blank(cfg.keyStorePath);
         if (cfg.validateServerCertificate && !custom) {
             return null;

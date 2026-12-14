@@ -1947,6 +1947,56 @@ public class {name}Section {{
 # The resource object is the one thing they all hold, so it carries the state they must share
 # (an HTTP client and its connection pool, a cached token). Keep only JDK types in it.
 _SHARED_STATE_TYPE = "java.util.concurrent.ConcurrentMap<String, Object>"
+_RESOURCE_REFERENCE = "com.tibco.bw.sharedresource.runtime.ResourceReference"
+
+
+def _reference_dependency_code(fname: str, f: Field, impl: str) -> str:
+    """Statements that make BW hand the shared resource picked in `fname` to the resource.
+
+    This is how TIBCO's own HTTP Client resource receives its SSL Client, Identity and OAuth resources: a
+    dependency filtered on the picked resource's name, with bind/unbind methods on the resource object.
+    """
+    rtype = str(f.resource_type)
+    cap = _cap(fname)
+    # a reference the user must fill in is mandatory; BW then reports the resource as unresolved without it
+    cardinality = "OPTIONAL_SINGULAR" if getattr(f, "optional", False) else "MANDATORY_SINGULAR"
+    code = f"""final String {fname}Name = {impl}.referenceName(config, "{rtype}", "{fname}");
+                if (!{fname}Name.isEmpty()) {{
+                    builder.withReference(ResourceDependencyBuilder.builder()
+                            .withName("{fname}")
+                            .withInterface(ResourceReference.class)
+                            .withTargetFilter("(.name=" + {fname}Name + ")")
+                            .withBindMethod("bind{cap}Reference")
+                            .withUnbindMethod("unbind{cap}Reference")
+                            .withCardinality(ResourceDependencyDescriptor.Cardinality.{cardinality})
+                            .withUpdatePolicy(ResourceDependencyDescriptor.UpdatePolicy.DYNAMIC)
+                            .build());
+                }}"""
+    return "\n".join(line[16:] if line.startswith(" " * 16) else line for line in code.splitlines())
+
+
+# The name of the resource picked in a reference field. Studio stores it either in the list of identity
+# references (typed by resource type) or as `.resourceref.<attribute>.value`.
+_REFERENCE_NAME_CODE = (
+    "final Object identities = config.get(\".identityReferences\");\n"
+    "        if (identities instanceof Iterable) {\n"
+    "            for (Object entry : (Iterable<?>) identities) {\n"
+    "                if (entry instanceof String[]) {\n"
+    "                    final String[] pair = (String[]) entry;\n"
+    "                    if (pair.length > 1 && type.equals(pair[0]) && pair[1] != null && !pair[1].isEmpty()) {\n"
+    "                        return pair[1];\n"
+    "                    }\n"
+    "                }\n"
+    "            }\n"
+    "        }\n"
+    "        final String capital = Character.toUpperCase(attribute.charAt(0)) + attribute.substring(1);\n"
+    "        for (String key : new String[] {\".resourceref.\" + attribute + \".value\", \".resourceref.\" + capital + \".value\"}) {\n"
+    "            final Object value = config.get(key);\n"
+    "            if (value instanceof String && !((String) value).isEmpty()) {\n"
+    "                return (String) value;\n"
+    "            }\n"
+    "        }\n"
+    "        return \"\";")
 
 
 def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
@@ -1963,9 +2013,14 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
     factory = f"{name}ResourceFactory"
 
     # interface
+    ref_fields = [(fname, f) for fname, f in _flatten_fields(r.fields) if getattr(f, "resource_type", None)]
     methods = (*(
         Method(JAVA_TYPE[f.type], f"get{_cap(fname)}", body=None)
         for fname, f in _flatten_fields(r.fields)
+    ), *(
+        # the BW shared resource picked in this field, once BW has bound it (null while unbound)
+        Method(_RESOURCE_REFERENCE, f"get{_cap(fname)}Reference", body=None)
+        for fname, _f in ref_fields
     ), Method(_SHARED_STATE_TYPE, "getSharedState", body=None))
     _write(rdir / f"{iface}.java", JavaFile(
         package=runtime_pkg,
@@ -1983,6 +2038,9 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
         if f.type in ("string", "password"):
             dval = (f.default if getattr(f, "default", "") else "")
             value = Call(None, "string", [Ref("config"), Lit(fname), Lit(dval)])
+            if getattr(f, "resource_type", None):
+                # the picked resource's name is stored as `.resourceref.<Attribute>.value`, not under the field name
+                value = Call(None, "referenceName", [Ref("config"), Lit(str(f.resource_type)), Lit(fname)])
             if f.type == "password":
                 # Studio stores passwords obfuscated (#!...); plain text passes through unchanged.
                 value = Call(Ref("context"), "getDecryptedPasswordValue", [value])
@@ -2072,6 +2130,11 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                modifiers=("private", "static")),
     )
 
+    if ref_fields:
+        helpers = (*helpers, Method(
+            "String", "referenceName",
+            params=(Param("Map<String, ?>", "config"), Param("String", "type"), Param("String", "attribute")),
+            body=(Raw(_REFERENCE_NAME_CODE),), modifiers=("static",)))
     ctor = Method(None, impl, params=(Param("SharedResourceContext", "context"),),
                   body=(Decl("Map<String, ?>", "config",
                              Call(Ref("context"), "getSharedResourceConfiguration", [])),
@@ -2081,6 +2144,20 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                                    init=New("java.util.concurrent.ConcurrentHashMap<String, Object>", []))
     shared_state_getter = Method(_SHARED_STATE_TYPE, "getSharedState", body=(Return(Ref("sharedState")),),
                                  modifiers=("public",), annotations=("Override",))
+    reference_members = []
+    for fname, _f in ref_fields:
+        cap = _cap(fname)
+        reference_members += [
+            JavaField(_RESOURCE_REFERENCE, f"{fname}Reference", modifiers=("private", "volatile")),
+            # called by BW (named in the dependency the factory declares) when the picked resource appears,
+            # changes or goes away
+            Method("void", f"bind{cap}Reference", params=(Param(_RESOURCE_REFERENCE, "reference"),),
+                   body=(Assign(Ref(f"this.{fname}Reference"), Ref("reference")),), modifiers=("public",)),
+            Method("void", f"unbind{cap}Reference",
+                   body=(Assign(Ref(f"this.{fname}Reference"), Lit(None)),), modifiers=("public",)),
+            Method(_RESOURCE_REFERENCE, f"get{cap}Reference", body=(Return(Ref(f"{fname}Reference")),),
+                   modifiers=("public",), annotations=("Override",)),
+        ]
     to_string_method = Method("String", "toString", body=(Return(to_string),),
                               modifiers=("public",), annotations=("Override",))
     _write(rdir / f"{impl}.java", JavaFile(
@@ -2088,7 +2165,7 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
         imports=("java.util.Map",
                  "com.tibco.bw.sharedresource.runtime.configuration.SharedResourceContext"),
         types=(JavaClass(impl, modifiers=("public",), implements=(iface,),
-                         members=(*impl_fields, shared_state_field, ctor, *helpers, *getters,
+                         members=(*impl_fields, shared_state_field, *reference_members, ctor, *helpers, *getters,
                                   shared_state_getter, to_string_method)),),
     ).render())
 
@@ -2101,7 +2178,10 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                  "org.osgi.framework.BundleContext", "org.osgi.framework.FrameworkUtil",
                  "org.osgi.framework.ServiceRegistration",
                  "com.tibco.bw.sharedresource.runtime.ResourceDependencyHandler",
+                 "com.tibco.bw.sharedresource.runtime.ResourceDependencyDescriptor",
+                 "com.tibco.bw.sharedresource.runtime.ResourceReference",
                  "com.tibco.bw.sharedresource.runtime.ResourceReferenceDescriptor",
+                 "com.tibco.bw.sharedresource.runtime.builder.ResourceDependencyBuilder",
                  "com.tibco.bw.sharedresource.runtime.builder.ResourceReferenceDescriptorBuilder",
                  "com.tibco.bw.sharedresource.runtime.configuration.SharedResourceContext",
                  "com.tibco.bw.sharedresource.runtime.configuration.SharedResourceFactory",
@@ -2149,17 +2229,20 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                        modifiers=("private",),
                        body=(Try(
                            body=(
-                               Decl("ResourceReferenceDescriptor", "descriptor",
-                                    Call(Call(Call(Call(Call(Call(
+                               Decl("Map<String, Object>", "config", Cast(
+                                   "Map<String, Object>",
+                                   Call(Ref("context"), "getSharedResourceConfiguration", []))),
+                               Decl("ResourceReferenceDescriptorBuilder", "builder",
+                                    Call(Call(Call(Call(Call(
                                         Call(Ref("ResourceReferenceDescriptorBuilder"), "builder", []),
                                         "withName", [Call(Ref("context"), "getSharedResourceName", [])]),
                                         "withType", [Ref("RESOURCE_TYPE")]),
                                         "withResource", [Ref("resource")]),
-                                        "withConfiguration", [Cast(
-                                            "Map<String, Object>",
-                                            Call(Ref("context"), "getSharedResourceConfiguration", []))]),
+                                        "withConfiguration", [Ref("config")]),
                                         "withBusinessInterface",
-                                        [Call(Access(Ref(iface), "class"), "getName", [])]), "build", [])),
+                                        [Call(Access(Ref(iface), "class"), "getName", [])])),
+                               *(Raw(_reference_dependency_code(fname, f, impl)) for fname, f in ref_fields),
+                               Decl("ResourceReferenceDescriptor", "descriptor", Call(Ref("builder"), "build", [])),
                                Return(New("ResourceDependencyHandler", [Ref("descriptor")])),
                            ),
                            catches=(Catch("ResourceException e",

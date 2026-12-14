@@ -14,7 +14,8 @@ final class GraphQLOps {
                     "No GraphQL Client shared resource is selected for this activity");
         }
         final GraphQLConfig c = new GraphQLConfig();
-        c.scheme = r.getScheme();
+        c.scheme = r.getUseTls() ? "HTTPS" : "HTTP";
+        c.sslContext = GraphQLTls.contextOf(r);
         c.host = r.getHost();
         c.port = r.getPort();
         c.basePath = r.getBasePath();

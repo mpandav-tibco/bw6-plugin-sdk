@@ -1,5 +1,8 @@
 """Generated shared-resource runtime: shared state, password decryption, reserved names."""
 
+import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -77,3 +80,98 @@ class SharedResourceRuntimeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+REFERENCE_DESCRIPTOR = DESCRIPTOR.replace("%s\n", """      - name: sslClient
+        type: string
+        label: SSL Client
+        optional: true
+        resourceType: "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/sslclient}SSLClientConfiguration"
+        resourceFileExtension: sslClientResource
+      - name: identity
+        type: string
+        label: Identity
+        resourceType: "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/identity/subject}SubjectConfiguration"
+        resourceFileExtension: userIdResource
+        resourceViewer: identity
+""")
+
+
+def _bw_jars() -> list[str]:
+    home = os.environ.get("BW_HOME")
+    if not home or not shutil.which("javac"):
+        return []
+    jars = [str(p) for shared in Path(home).glob("bw/*/system/shared") for p in shared.glob("*.jar")]
+    jars += [str(p) for lib in Path(home).glob("bw/*/system/lib/common") for p in lib.glob("org.eclipse.osgi_*.jar")]
+    return jars
+
+
+class ResourceReferenceTest(unittest.TestCase):
+    """A field that picks another BW shared resource is bound by BW and handed to the connector."""
+
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        (root / "palette.yaml").write_text(REFERENCE_DESCRIPTOR, encoding="utf8")
+        descriptor = load(root / "palette.yaml")
+        cls.out = root / "ws"
+        render(descriptor, cls.out)
+        generate_shared_resources(descriptor, cls.out)
+        cls.interface = next(cls.out.glob("**/runtime/LinkResource.java")).read_text()
+        cls.impl = next(cls.out.glob("**/runtime/LinkResourceImpl.java")).read_text()
+        cls.factory = next(cls.out.glob("**/runtime/LinkResourceFactory.java")).read_text()
+
+    def test_resource_exposes_the_bound_reference(self):
+        self.assertIn("ResourceReference getSslClientReference()", self.interface)
+        self.assertIn("ResourceReference getIdentityReference()", self.interface)
+
+    def test_resource_receives_bind_and_unbind_calls(self):
+        self.assertIn("public void bindSslClientReference(ResourceReference reference)", self.impl)
+        self.assertIn("public void unbindSslClientReference()", self.impl)
+        self.assertIn("volatile ResourceReference sslClientReference", self.impl)
+
+    def test_factory_declares_one_dependency_per_reference(self):
+        self.assertEqual(self.factory.count("ResourceDependencyBuilder.builder()"), 2)
+        self.assertIn('.withBindMethod("bindSslClientReference")', self.factory)
+        self.assertIn('.withTargetFilter("(.name=" + sslClientName + ")")', self.factory)
+        self.assertIn("ResourceReference.class", self.factory)
+
+    def test_optional_reference_does_not_block_the_resource(self):
+        before_identity = self.factory.split('.withName("identity")')[0]
+        self.assertIn("Cardinality.OPTIONAL_SINGULAR", before_identity.split('.withName("sslClient")')[1])
+        self.assertIn("Cardinality.MANDATORY_SINGULAR", self.factory.split('.withName("identity")')[1])
+
+    def test_picked_name_comes_from_the_reference_not_the_plain_field(self):
+        # Studio stores it as `.resourceref.<Attribute>.value` (or in the identity references)
+        self.assertIn("referenceName(config,", self.impl)
+        self.assertIn(".resourceref.", self.impl)
+        self.assertIn(".identityReferences", self.impl)
+
+    def test_activity_bundle_imports_the_package_of_the_reference_type(self):
+        manifest = next(self.out.glob("*.runtime/META-INF/MANIFEST.MF"), None)
+        manifests = [p.read_text() for p in self.out.glob("**/META-INF/MANIFEST.MF")
+                     if ".palette." in str(p) and "sharedresource" not in str(p)]
+        self.assertTrue(any('com.tibco.bw.sharedresource.runtime;version="[6.0.0,7.0.0)"' in m for m in manifests),
+                        manifest)
+
+    def test_a_resource_without_references_does_not_get_the_extra_import(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "palette.yaml").write_text(DESCRIPTOR % "", encoding="utf8")
+            descriptor = load(root / "palette.yaml")
+            render(descriptor, root / "ws")
+            generate_shared_resources(descriptor, root / "ws")
+            manifests = [p.read_text() for p in (root / "ws").glob("**/META-INF/MANIFEST.MF")
+                         if ".palette." in str(p) and "sharedresource" not in str(p)]
+        self.assertFalse(any('com.tibco.bw.sharedresource.runtime;version="[6.0.0,7.0.0)"' in m for m in manifests))
+
+    @unittest.skipUnless(_bw_jars(), "needs BW_HOME and javac")
+    def test_generated_resource_compiles_against_bw(self):
+        sources = [str(p) for p in self.out.glob("**/sharedresource/**/runtime/*.java")]
+        self.assertTrue(sources)
+        with tempfile.TemporaryDirectory() as td:
+            result = subprocess.run(["javac", "-proc:none", "-d", td, "-cp", os.pathsep.join(_bw_jars()), *sources],
+                                    capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
