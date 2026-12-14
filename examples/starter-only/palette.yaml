@@ -1,0 +1,25 @@
+# Starter-only palette: a single event-source activity. Starters have no
+# input schema; the process instance is created when the event arrives.
+palette:
+  name: EventWatcher
+  displayName: Event Watcher
+  package: com.acme.bw.eventwatcher
+  namespace: http://ns.acme.com/bw/palette/eventwatcher
+  version: 1.0.0
+  provider: ACME Corp
+
+activities:
+  - name: WatchEvents
+    kind: starter
+    schema: inline
+    description: Watches an event stream and starts a process for every event.
+    properties:
+      - { name: eventName, label: Event Name, default: "orders" }
+      - { name: correlationKey, label: Correlation Key, tab: advanced, tooltip: "Optional field used to correlate process instances." }
+    output:
+      - { name: eventId, type: string }
+      - { name: payload, type: string }
+      - { name: receivedAt, type: datetime }
+    fault:
+      - { name: errorCode, type: string, optional: true }
+      - { name: errorMessage, type: string, optional: true }

@@ -181,6 +181,12 @@ def descriptor_schema() -> dict:
             "app_dir": {"type": "string"},
         },
     }
+    ref = {
+        "type": "object",
+        "required": ["ref"],
+        "additionalProperties": False,
+        "properties": {"ref": {"type": "string"}},
+    }
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$id": "https://palettekit.dev/schema/palette-descriptor.json",
@@ -188,11 +194,22 @@ def descriptor_schema() -> dict:
         "type": "object",
         "required": ["palette", "activities"],
         "properties": {
+            "schemaVersion": {"type": ["integer", "string"]},
             "palette": {"$ref": "#/$defs/palette"},
             "demo": {"$ref": "#/$defs/demo"},
-            "sharedResources": {"type": "array", "items": {"$ref": "#/$defs/sharedResource"}},
-            "shared_resources": {"type": "array", "items": {"$ref": "#/$defs/sharedResource"}},
-            "activities": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/activity"}},
+            "sharedResources": {
+                "type": "array",
+                "items": {"oneOf": [ref, {"$ref": "#/$defs/sharedResource"}]},
+            },
+            "shared_resources": {
+                "type": "array",
+                "items": {"oneOf": [ref, {"$ref": "#/$defs/sharedResource"}]},
+            },
+            "activities": {
+                "type": "array",
+                "minItems": 1,
+                "items": {"oneOf": [ref, {"$ref": "#/$defs/activity"}]},
+            },
         },
         "$defs": {
             "rule": rule,

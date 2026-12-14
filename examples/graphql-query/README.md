@@ -1,39 +1,54 @@
-# GraphQL Query activity
+# GraphQL Query
 
-A working BW6 activity that executes a GraphQL operation over HTTP.
+**Motive:** the smallest end-to-end runnable activity: one sync `Query`
+activity with a `graphql-query` runtime template, a General property
+(endpoint), input/output/fault schemas, a mock server and a bundled demo
+application.
 
-## Try it
+Set `BW_HOME` to your BusinessWorks 6 installation and run everything from the
+repository root.
 
-1. Start the mock endpoint:
+## 1. Validate
 
-   ```bash
-   python3 examples/graphql-query/mock_server.py 8080
-   ```
+```bash
+./bin/palettekit validate -d examples/graphql-query/palette.yaml
+```
 
-2. Install the palette and restart Business Studio:
+## 2. Generate and build
 
-   ```bash
-   ./bin/palettekit install -d examples/graphql-query/palette.yaml \
-     -o examples/graphql-query/build --bw-home <BW_HOME>
-   ```
+```bash
+./bin/palettekit generate -d examples/graphql-query/palette.yaml -o /tmp/graphql-query
+./bin/palettekit build    -d examples/graphql-query/palette.yaml -o /tmp/graphql-query \
+  --bw-home "$BW_HOME" --no-install
+```
 
-3. Import `GraphQLDemo` and `GraphQLDemo.application` from the demo zip
-   (`demo/bw-app/`).
+## 3. Install
 
-4. Run `MainProcess`. The Timer triggers `Query` with:
+```bash
+./bin/palettekit install -d examples/graphql-query/palette.yaml -o /tmp/graphql-query \
+  --bw-home "$BW_HOME"
+```
 
-   ```graphql
-   query { orders { id customer total } }
-   ```
+## 4. Open in Studio
 
-5. Expected output (`Query` output variable):
+1. Start the mock endpoint: `python3 examples/graphql-query/mock_server.py 8080`
+2. Restart Studio and import `GraphQLDemo` and `GraphQLDemo.application` from
+   the demo zip (`/tmp/graphql-query/dist/.../demo/bw-app/`).
+3. Open `GraphQLDemo/Processes/graphqldemo/MainProcess.bwp`.
 
-   ```xml
-   <ns0:QueryOutput>
-     <status>200</status>
-     <response>{"data":{"orders":[...]}}</response>
-   </ns0:QueryOutput>
-   ```
+## 5. What to see and try
 
-The endpoint is the activity's General property (`http://127.0.0.1:8080/graphql`
-by default) and can be overridden by the optional input field `endpoint`.
+The **GraphQL** drawer contains **Query**. The Timer feeds it
+`query { orders { id customer total } }`. Run `MainProcess` with the mock
+server up: the output variable contains `<status>200</status>` and the mock
+JSON response. The Endpoint property defaults to
+`http://127.0.0.1:8080/graphql`; the optional `endpoint` input field overrides it
+per invocation. Stop the server and run again to see the fault path.
+
+## 6. Look for in the generated workspace
+
+- `...design.query/QueryGeneralSection.java` and the input/output editor sections
+- `...design/schema/QuerySchema.xsd` with `QueryInput`, `QueryOutput` and `QueryFault`
+- `...runtime/QuerySynchronousActivity.java` rendered from the
+  `graphql-query` runtime template
+- `...runtime/OSGI-INF/query.xml` SCR component wiring

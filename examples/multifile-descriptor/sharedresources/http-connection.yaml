@@ -1,0 +1,8 @@
+name: HTTPConnection
+displayName: HTTP Connection
+fields:
+  - { name: host, type: string, label: Host, default: "localhost", section: Connection }
+  - { name: port, type: int, label: Port, default: "8080", section: Connection }
+  - { name: basePath, type: string, label: Base Path, default: "/", section: Connection }
+  - { name: useTls, type: boolean, label: Use TLS, default: "false", section: Connection }
+  - { name: timeoutMs, type: int, label: Timeout (ms), default: "30000", section: Advanced }

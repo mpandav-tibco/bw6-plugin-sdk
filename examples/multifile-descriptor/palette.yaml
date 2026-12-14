@@ -1,0 +1,21 @@
+# Multi-file descriptor: palette.yaml is the manifest, everything else lives
+# in activities/ and sharedresources/. `ref:` paths resolve relative to this
+# file's directory, so a fragment can even come from another example (here the
+# OAuth2 client from sr-packs).
+schemaVersion: 1
+
+palette:
+  name: FileSplit
+  displayName: File Split
+  package: com.acme.bw.filesplit
+  namespace: http://ns.acme.com/bw/palette/filesplit
+  version: 1.0.0
+  provider: ACME Corp
+
+sharedResources:
+  - ref: ./sharedresources/http-connection.yaml
+  - ref: ../sr-packs/sharedresources/oauth2-client.yaml
+
+activities:
+  - ref: ./activities/call-api.yaml
+  - ref: ./activities/poll-events.yaml

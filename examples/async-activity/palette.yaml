@@ -1,0 +1,26 @@
+# Async activity palette: the runtime returns immediately and resumes the
+# process later through the BW async callback.
+palette:
+  name: AsyncTools
+  displayName: Async Tools
+  package: com.acme.bw.asynctools
+  namespace: http://ns.acme.com/bw/palette/asynctools
+  version: 1.0.0
+  provider: ACME Corp
+
+activities:
+  - name: SubmitJob
+    kind: async
+    schema: inline
+    description: Submits a long-running job and resumes when it completes.
+    properties:
+      - { name: pollIntervalMs, label: Poll Interval (ms), type: int, default: "1000" }
+      - { name: timeoutSec, label: Timeout (s), type: int, default: "60", tab: advanced }
+    input:
+      - { name: jobPayload, type: string }
+    output:
+      - { name: jobId, type: string }
+      - { name: result, type: string }
+    fault:
+      - { name: errorCode, type: string, optional: true }
+      - { name: errorMessage, type: string, optional: true }

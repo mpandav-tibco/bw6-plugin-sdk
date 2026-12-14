@@ -4,8 +4,17 @@ from pathlib import Path
 
 from palettekit.descriptor import load
 
+ROOT = Path(__file__).resolve().parent.parent
+
 
 class MultiFileDescriptorTest(unittest.TestCase):
+    def test_example_descriptor(self):
+        d = load(ROOT / "examples" / "multifile-descriptor" / "palette.yaml")
+        self.assertEqual([a.name for a in d.activities], ["CallApi", "PollEvents"])
+        self.assertEqual([r.name for r in d.shared_resources], ["HTTPConnection", "OAuth2Client"])
+        self.assertEqual(d.activities[1].kind, "starter")
+        self.assertEqual(d.activities[1].resource, "OAuth2Client")
+
     def test_main_manifest_refs(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

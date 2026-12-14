@@ -1,0 +1,22 @@
+# Dynamic-schema palette: input/output are not fixed in the descriptor. The
+# generated Input/Output Editors let the designer pick the schema per activity
+# instance, and the activity signature follows the selection.
+palette:
+  name: DynamicTools
+  displayName: Dynamic Tools
+  package: com.acme.bw.dynamictools
+  namespace: http://ns.acme.com/bw/palette/dynamictools
+  version: 1.0.0
+  provider: ACME Corp
+
+activities:
+  - name: RouteMessage
+    kind: sync
+    schema: dynamic
+    description: Routes a message using a schema chosen in the Input/Output Editor.
+    properties:
+      - { name: routingKey, label: Routing Key, default: "default" }
+      - { name: failOnUnknown, label: Fail On Unknown, type: boolean, default: "false", tab: advanced }
+    fault:
+      - { name: errorCode, type: string, optional: true }
+      - { name: errorMessage, type: string, optional: true }

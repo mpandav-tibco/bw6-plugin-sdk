@@ -40,6 +40,24 @@ class DescriptorSchemaTest(unittest.TestCase):
                 jsonschema.validate(yaml.safe_load(path.read_text(encoding="utf-8")), schema)
 
     @unittest.skipIf(jsonschema is None, "jsonschema not installed")
+    def test_ref_entries_and_schema_version_validate(self):
+        schema = descriptor_schema()
+        good = {
+            "schemaVersion": 1,
+            "palette": {"name": "X", "package": "com.acme.x"},
+            "sharedResources": [{"ref": "./sharedresources/conn.yaml"}],
+            "activities": [
+                {"ref": "./activities/a.yaml"},
+                {"name": "B", "output": [{"name": "ok", "type": "string"}]},
+            ],
+        }
+        jsonschema.validate(good, schema)
+        bad = {"palette": {"name": "X", "package": "com.acme.x"},
+               "activities": [{"ref": "./a.yaml", "bogus": True}]}
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate(bad, schema)
+
+    @unittest.skipIf(jsonschema is None, "jsonschema not installed")
     def test_invalid_descriptors_are_rejected(self):
         schema = descriptor_schema()
         for bad in (

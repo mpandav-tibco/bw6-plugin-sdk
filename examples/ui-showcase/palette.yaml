@@ -1,0 +1,121 @@
+# Shared-resource UI showcase: every field key the descriptor understands is
+# used at least once. Build it, install it, then create "UI Showcase Client" in
+# a BW project and try the fields (see README.md for the guided tour).
+palette:
+  name: UIShowcase
+  displayName: UI Showcase
+  package: com.acme.bw.uishowcase
+  namespace: http://ns.acme.com/bw/palette/uishowcase
+  version: 1.0.0
+  provider: ACME Corp
+
+sharedResources:
+  - name: ShowcaseClient
+    displayName: UI Showcase Client
+    fields:
+      # Connection: priority ordering, enum, placeholder, validation, valueMap,
+      # readOnly, rules and the keyvalue control.
+      - name: scheme
+        type: string
+        label: Scheme
+        default: HTTPS
+        enum: [HTTP, HTTPS]
+        section: Connection
+        priority: 100
+        tooltip: Changing the scheme updates the port through valueMap.
+      - name: endpoint
+        type: string
+        label: Endpoint
+        default: https://api.example.com
+        placeholder: https://api.example.com
+        section: Connection
+        priority: 90
+        validation: { regex: "^https?://", message: "Endpoint must start with http:// or https://" }
+      - name: port
+        type: int
+        label: Port
+        default: "443"
+        section: Connection
+        priority: 80
+        validation: { min: 1, max: 65535 }
+        valueMap: { field: scheme, values: { HTTP: 8080, HTTPS: 443 } }
+      - { name: region, type: string, label: Region, default: us-east-1, section: Connection, priority: 70, readOnly: true, tooltip: "Populated from the environment and not editable." }
+      - name: mode
+        type: string
+        label: Mode
+        default: NONE
+        enum: [NONE, TOKEN]
+        section: Connection
+        priority: 60
+      - name: token
+        type: password
+        label: Token
+        section: Connection
+        priority: 50
+        requiredWhen: { field: mode, equals: TOKEN }
+      - name: manualHint
+        type: string
+        label: Manual Hint
+        section: Connection
+        priority: 45
+        placeholder: Shown for every mode except NONE
+        visibleWhen: { field: mode, notEquals: NONE }
+      - { name: headers, type: string, label: Default Headers, control: keyvalue, section: Connection, priority: 40, tooltip: "Name/value pairs, stored as JSON." }
+      - name: notes
+        type: string
+        label: Notes
+        section: Connection
+        priority: 30
+        placeholder: Only editable in TOKEN mode
+        enabledWhen: { field: mode, equals: TOKEN }
+      - { name: retries, type: int, label: Retries, control: spinner, default: "3", section: Connection, priority: 20 }
+      - { name: certificate, type: string, label: Certificate File, control: file, optional: true, section: Connection, priority: 10 }
+      - { name: legacyHost, type: string, label: Legacy Host, default: "old.example.com", section: Connection, hidden: true }
+      - { name: tenant, type: string, label: Tenant, default: default, section: Connection, moduleProperty: false }
+
+      # TLS: native BW resource viewers (resource and identity).
+      - { name: useTls, type: boolean, label: Use TLS, default: "true", section: TLS }
+      - name: sslClient
+        type: string
+        label: SSL Client
+        optional: true
+        section: TLS
+        resourceType: "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/sslclient}SSLClientConfiguration"
+        resourceFileExtension: sslClientResource
+        visibleWhen: { field: useTls, equals: true }
+      - name: identityProvider
+        type: string
+        label: Identity Provider
+        optional: true
+        section: TLS
+        resourceType: "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/identity/subject}SubjectConfiguration"
+        resourceFileExtension: userIdResource
+        resourceViewer: identity
+
+      # Advanced: collapsible groups and an array edited with column metadata.
+      - { name: auditPath, type: string, label: Audit Path, section: Advanced, group: { name: audit, label: Audit Trail, collapsed: true } }
+      - { name: auditUser, type: string, label: Audit User, section: Advanced, group: { name: audit, label: Audit Trail, collapsed: true } }
+      - name: tags
+        type: array
+        itemName: tag
+        label: Tags
+        section: Advanced
+        columns:
+          - { name: tagName, label: Tag, width: 220 }
+          - { name: enabled, label: Enabled, editor: checkbox, width: 80 }
+        fields:
+          - { name: tagName, type: string }
+          - { name: enabled, type: boolean, default: "true" }
+
+activities:
+  - name: RunShowcase
+    description: Opens the UI Showcase Client shared resource.
+    kind: sync
+    schema: inline
+    resource: ShowcaseClient
+    properties:
+      - { name: showcaseClient, label: Showcase Client, moduleProperty: true }
+    input:
+      - { name: request, type: string }
+    output:
+      - { name: response, type: string }

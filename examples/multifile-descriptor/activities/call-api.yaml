@@ -1,0 +1,18 @@
+# Plain activity fragment: the file content is the activity mapping itself.
+name: CallApi
+description: Calls an HTTP endpoint through the shared HTTP connection.
+kind: sync
+schema: inline
+resource: HTTPConnection
+properties:
+  - { name: httpConnection, label: HTTP Connection, moduleProperty: true }
+  - { name: path, label: Path, default: "/orders" }
+  - { name: method, label: Method, default: GET, enum: [GET, POST, PUT, DELETE] }
+input:
+  - { name: requestBody, type: string, optional: true }
+output:
+  - { name: statusCode, type: int }
+  - { name: responseBody, type: string }
+fault:
+  - { name: errorCode, type: string, optional: true }
+  - { name: errorMessage, type: string, optional: true }

@@ -1,0 +1,66 @@
+# UI Showcase
+
+**Motive:** exercise every shared-resource field key in one descriptor, so the
+generated Studio UI can be inspected field by field.
+
+| Area | Keys demonstrated |
+|---|---|
+| Layout | `section`, `priority`, `group` (collapsible), `hidden` |
+| Controls | `control: spinner`, `control: keyvalue`, `control: file`, `enum`, `password`, `boolean`, `moduleProperty: false` |
+| Rules | `visibleWhen` (`notEquals`), `enabledWhen`, `requiredWhen` |
+| Validation | `validation: { regex, message }` and `{ min, max }` |
+| Native BW | `resourceType`, `resourceFileExtension`, `resourceViewer: resource` and `identity` |
+| Behaviour | `valueMap`, `readOnly`, `placeholder` |
+| Arrays | `columns` with label, width and checkbox editor |
+
+Set `BW_HOME` to your BusinessWorks 6 installation and run everything from the
+repository root.
+
+## 1. Validate
+
+```bash
+./bin/palettekit validate -d examples/ui-showcase/palette.yaml
+```
+
+## 2. Generate and build
+
+```bash
+./bin/palettekit generate -d examples/ui-showcase/palette.yaml -o /tmp/ui-showcase
+./bin/palettekit build    -d examples/ui-showcase/palette.yaml -o /tmp/ui-showcase \
+  --bw-home "$BW_HOME" --no-install
+```
+
+## 3. Install
+
+```bash
+./bin/palettekit install -d examples/ui-showcase/palette.yaml -o /tmp/ui-showcase \
+  --bw-home "$BW_HOME"
+```
+
+## 4. Open in Studio
+
+Restart Studio, create a BW application and then a **UI Showcase Client**
+shared resource. Expand the **UI Showcase** drawer for the `RunShowcase`
+activity.
+
+## 5. What to see and try
+
+- `Scheme` changes `Port` (value map) and `Endpoint` rejects values that do not
+  start with `http` (validation tooltip); `Port` is bounded 1-65535.
+- `Region` is read-only; `Retries` is a spinner; `Certificate File` opens a file
+  chooser; `Default Headers` is a name/value table.
+- `Mode` controls the rest: `Token` gains a ` *` in `TOKEN` mode, `Manual Hint`
+  appears when mode is not `NONE`, and `Notes` is only editable in `TOKEN` mode.
+- `Tenant` has no module-property marker; `Legacy Host` is hidden entirely.
+- Sections are ordered by `priority` (Scheme first), and the **Audit Trail**
+  group in Advanced starts collapsed.
+- Under TLS, toggle `Use TLS` to show/hide the SSL Client resource viewer; the
+  Identity Provider uses the identity viewer.
+- `Tags` is an array with a two-column table (text and checkbox editors).
+
+## 6. Look for in the generated workspace
+
+`...showcaseclient.design/.../sections/ShowcaseClientConnectionSection.java`,
+`ShowcaseClientTLSSection.java`, `ShowcaseClientAdvancedSection.java` and
+`ShowcaseClientTagsSection.java`. The `.ecore` model still contains
+`legacyHost` even though the UI hides it.

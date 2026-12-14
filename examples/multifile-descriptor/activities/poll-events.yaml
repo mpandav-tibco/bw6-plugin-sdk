@@ -1,0 +1,17 @@
+# Wrapped activity fragment: `activity:` is unwrapped by the loader, which is
+# handy when the file is also usable as a standalone document.
+activity:
+  name: PollEvents
+  description: Starter that polls for events using the shared OAuth2 client.
+  kind: starter
+  schema: inline
+  resource: OAuth2Client
+  properties:
+    - { name: oauth2Client, label: OAuth2 Client, moduleProperty: true }
+    - { name: intervalSec, label: Poll Interval (s), type: int, default: "30", tab: advanced }
+  output:
+    - { name: eventId, type: string }
+    - { name: payload, type: string }
+    - { name: receivedAt, type: datetime }
+  fault:
+    - { name: errorCode, type: string, optional: true }
