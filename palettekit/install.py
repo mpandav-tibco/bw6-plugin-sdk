@@ -139,6 +139,20 @@ def _p2_uninstall(descriptor: Descriptor, bw_home: Path, strict: bool = False) -
             raise
 
 
+def _remove_palette_folder_if_empty(folder: Path) -> None:
+    """Drop ``bw/palettes/<name>/`` once its last version is gone.
+
+    The folder still holds the install report that ``repair`` reads; that report
+    describes the install that was just removed, so it goes with it. Another
+    installed version keeps both the report and the folder.
+    """
+    if not folder.is_dir():
+        return
+    if any(child.name != "install-report.json" for child in folder.iterdir()):
+        return
+    shutil.rmtree(folder, ignore_errors=True)
+
+
 def uninstall(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = True, purge: bool = False) -> None:
     from .build import _bw_paths
     paths = _bw_paths(bw_home)
@@ -157,6 +171,7 @@ def uninstall(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = T
     if purge and palette_dst.exists():
         shutil.rmtree(palette_dst)
         print(f"[palettekit] removed {palette_dst}")
+        _remove_palette_folder_if_empty(palette_dst.parent)
 
 
 def _refresh_studio_launch(bw_home: Path) -> None:
