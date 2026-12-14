@@ -23,6 +23,7 @@ repository.
 | [SDK validation](SDK-VALIDATION.md) | what the GraphQL connector proved about the SDK |
 | [Lessons](LESSONS.md) | BW6 integration gotchas and how the generators handle them |
 | [BW6 native integration](bw6-native-integration.md) | connector design notes for BW-native resources and SSL |
+| [BW shared-resource references plan](BW-SR-REFERENCES-PLAN.md) | hand-off plan for reusing BW resources (SSL Client prototype done; Identity, OAuth, Proxy next) |
 | [Demo script](DEMO.md) | presenting the prototype |
 
 Related code-level docs: the
