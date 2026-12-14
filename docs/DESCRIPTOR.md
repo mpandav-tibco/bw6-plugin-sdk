@@ -123,7 +123,7 @@ properties:
   - { name: retryCount, label: Retry Count, default: "3", tab: advanced }
 ```
 
-Properties accept `string`, `password`, `int`/`integer`, `long`, `short`, `boolean`/`bool`, `double`, `float`, `decimal`, or a resource reference (`resourceref`, `resource`, `sharedresource`). `tab: advanced` places the field in the generated Advanced section. `control` can be `text`, `password`, `combo`, `checkbox` or `radio`; `enum`/`options` supply combo/radio values. `visibleWhen` is supported on properties as well.
+Properties accept `string`, `password`, `int`/`integer`, `long`, `short`, `boolean`/`bool`, `double`, `float`, `decimal`, or a resource reference (`resourceref`, `resource`, `sharedresource`). `tab: advanced` places the field in the generated Advanced section. `control` can be `text`, `password`, `combo`, `checkbox` or `radio`; `enum`/`options` supply combo/radio values. `visibleWhen` is accepted on properties, but conditional rules are currently generated for shared-resource fields only.
 
 ### Schema fields
 
@@ -173,16 +173,17 @@ Every activity also gets **Input Editor** and **Output Editor** tabs. The select
 
 ## Current limits
 
-- multiple activities and multiple shared resources per palette are supported
-- `starter`, `sync` and `async` activity kinds are supported
-- activity properties support the General and Advanced tabs with text, password,
-  combo, checkbox and radio controls
-- shared resources can be declared, generated and bound through a Java
-  Global Instance or a native BW resource reference; see the
-  [shared-resource example](../examples/sharedresource-apiconnection/README.md)
-- the runtime Java logic comes from templates; the schema, wiring and project
-  layout are generated
-- cross-section visibility rules are not supported (a rule can only reference
-  fields in the same section)
+- `schemaVersion: 1` is the only supported descriptor version.
+- Conditional rules (`visibleWhen`, `enabledWhen`, `requiredWhen`) are generated
+  for shared-resource fields only; a rule cannot reference a field in another
+  section.
+- Activity property controls are text, password, combo, checkbox and radio;
+  shared-resource fields add spinner, key/value table and file.
+- The Input/Output Editor selection is design-time only: the runtime activity
+  must honour a custom element itself.
+- Runtime Java logic comes from templates; the schema, wiring and project layout
+  are generated.
 
-See [SDK.md](SDK.md) for the design and roadmap.
+Platform, packaging and validation limits are in
+[support-matrix.md](support-matrix.md); the roadmap is in
+[SDK.md](SDK.md#roadmap).

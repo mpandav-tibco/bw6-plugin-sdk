@@ -87,8 +87,4 @@ The non-obvious requirements a "simpler SDK" has to hide - `lib/bwextension.ini`
 
 ## Next milestones
 
-1. Studio run matrix for multi-activity starter/async palettes
-2. `palettekit dev` hot reload backed by the engine
-3. activity property table/spinner controls and cross-section visibility rules
-4. contribution registry (search/add palettes like Flogo contributions)
-5. legacy PDK project importer
+See [SDK.md](SDK.md#roadmap) for the current roadmap.

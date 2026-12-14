@@ -14,11 +14,11 @@ dependencies = ["PyYAML>=6"]
 palettekit = "palettekit.cli:main"
 
 [tool.setuptools]
-packages = ["palettekit"]
+packages = ["palettekit", "palettekit.ui"]
 include-package-data = true
 
 [tool.setuptools.package-data]
-palettekit = ["templates/**/*", "ui/static/*", "ui/static/vendor/*"]
+palettekit = ["templates/palette/**/*", "templates/variants/*/*", "templates/common/*", "ui/static/*", "ui/static/vendor/*"]
 
 [project.optional-dependencies]
 dev = ["ruff>=0.5", "mypy>=1.8"]

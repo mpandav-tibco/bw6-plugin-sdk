@@ -1,0 +1,2 @@
+recursive-include palettekit/templates *
+recursive-include palettekit/ui/static *

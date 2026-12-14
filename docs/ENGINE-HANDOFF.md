@@ -24,11 +24,7 @@ Earlier experiments that did not fix it: the full Studio bundle pool, the AppNod
 
 ## Known risks
 
-- multiple bundle versions with the same symbolic name from palette/hotfix directories
-- start-level ordering of BW framework bundles
-- port 8090 collisions with a running Studio or mock server
-- stale Studio launch configurations after a palette upgrade
-- regression of the `--add-opens`/`--add-exports` flags (JAXB failure, HTTP 500 from `/bwut`)
+See [ENGINE.md](ENGINE.md#known-risks).
 
 ## Pointers
 

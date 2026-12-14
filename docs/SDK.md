@@ -107,9 +107,31 @@ The core is in **Python** because it is a build-time code generator: YAML/XML/zi
 | 9 | `palettekit dev` | partial: watch/rebuild loop done, engine-backed run/hot reload not wired |
 | 10 | browser designer UI (`palettekit ui`) | done |
 
-## Open questions
+## Limitations
 
-- how much runtime logic to scaffold (templates vs a `Logic` interface)
-- how dynamic schemas are honoured at runtime for each activity kind
-- distribution: signing, marketplace and a contribution registry
-- legacy PDK project import
+The full capability and platform list is in [support-matrix.md](support-matrix.md);
+engine-specific risks are in [ENGINE.md](ENGINE.md#known-risks). SDK-level limits:
+
+- Runtime logic is scaffolded from templates - there is no stable `Logic`
+  interface yet.
+- Dynamic Input/Output element selections are stored in the model but not
+  honoured by the generated runtime.
+- Activity property sections do not generate conditional rules; shared-resource
+  fields do.
+
+## Roadmap
+
+Open work, not yet scheduled:
+
+- Studio run matrix for multi-activity starter/async palettes (the headless
+  engine already covers them).
+- Engine-backed `palettekit dev` (hot reload).
+- Activity property table/spinner/file controls and conditional rules;
+  cross-section rules for shared-resource fields.
+- Decide the runtime logic boundary (templates vs a `Logic` interface) and
+  honour dynamic schema selections at runtime.
+- Release packaging and distribution of PaletteKit itself, plus signing,
+  marketplace and a contribution registry.
+- Legacy PDK project import.
+- Wire the existing AppNode/Maven engine discovery hooks into the CLI; a
+  smaller AppNode-derived bundle set remains a design goal.

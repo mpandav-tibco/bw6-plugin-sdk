@@ -173,16 +173,15 @@ JUnit 5 extension. Details are in [DEMO.md](docs/DEMO.md),
 
 ## Limitations / roadmap
 
-- multi-activity Studio run coverage: sync activities are validated in Studio;
-  starter/async multi-activity palettes are verified in the headless engine but
-  still need the full Studio run matrix
-- `palettekit dev` watches and rebuilds but does not start the engine yet, so
-  there is no hot reload
-- EMF is still used internally for the activity configuration model
-- activity property UI covers text, password, combo, checkbox and radio fields;
-  shared-resource UI additionally covers spinners, key/value tables and
-  conditional rules
-- contribution registry and legacy PDK importer are still to come
+PaletteKit is a working prototype, not a released product. The authoritative
+lists are kept in one place each:
+
+- **Limitations** - supported platforms, Studio run coverage, optional
+  dependencies and packaging: [docs/support-matrix.md](docs/support-matrix.md)
+- **Roadmap** - open SDK work (Studio run matrix, dev hot reload, distribution,
+  PDK import): [docs/SDK.md#roadmap](docs/SDK.md#roadmap)
+- **Engine risks** - bundle/start-level ordering, port collisions and stale
+  launch configs: [docs/ENGINE.md#known-risks](docs/ENGINE.md#known-risks)
 
 ## Documentation
 

@@ -116,8 +116,5 @@ These are the connector UI rules we learned the hard way:
 
 ## Still manual / next
 
-- Studio run matrix for multi-activity starter/async palettes (the headless engine already covers them)
-- `palettekit dev` hot reload backed by the engine
-- activity property controls beyond text/password/combo/checkbox/radio (shared-resource UI already has spinner, key/value table and file controls)
-- cross-section visibility rules
-- contribution registry and legacy PDK importer
+See the [support matrix](support-matrix.md) for current limitations and
+[SDK.md](SDK.md#roadmap) for open work.

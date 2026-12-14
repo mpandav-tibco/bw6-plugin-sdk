@@ -14,18 +14,51 @@ What the prototype supports today, and where validation stops. The target is a d
 | Shared resources | multiple per palette; model/design/runtime/features generated; activities can bind them by name, and fields can reference native BW resources |
 | Shared-resource field types | string, password, int, long, short, boolean, float, double, decimal, object, array, file |
 | Shared-resource features | default, label, tooltip, required/optional, moduleProperty, enum, section, control, hidden, placeholder, readOnly, priority, columns, group, valueMap, resource reference, `visibleWhen`/`enabledWhen`/`requiredWhen`, validation |
-| Activity properties | General and Advanced tabs; text, password, combo, checkbox, radio |
+| Activity properties | General and Advanced tabs; text, password, combo, checkbox, radio (see Limitations) |
 | Descriptors | single-file and multi-file (`ref`) composition, `schemaVersion: 1` |
-| Commands | `init`, `validate`, `plan`, `generate`, `build`, `install`, `uninstall`, `repair`, `dev`, `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference` |
+| Commands | `init`, `validate`, `plan`, `generate`, `build`, `install`, `uninstall`, `repair`, `dev` (watch/rebuild only), `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference` |
 | Headless engine | sync/starter/async activities, shared resources, `.bwt` suites, OSGi console, clean exit, JUnit 5 extension |
 
-## Known limits
+## Limitations
 
-- Studio run coverage: multi-activity starter/async palettes are verified in the headless engine but still need the full Studio run matrix.
-- Activity property UI is limited to text, password, combo, checkbox and radio; shared-resource fields support more controls (spinner, key/value table, file). Visibility rules cannot cross sections.
-- Product-specific built-in TIBCO shared resources (JMS/JDBC/HTTP/SSL/Identity etc.) are not reimplemented; custom SR template packs follow the BW6 SR patterns instead.
-- p2 profile operations are external and stateful. Install has preflight, filesystem rollback and best-effort restore; use `palettekit repair` and the [runbook](install-repair-runbook.md).
-- Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
+These are the current limits; open work is in the [SDK roadmap](SDK.md#roadmap).
+
+- **Studio run coverage.** Sync activities are validated in Studio;
+  multi-activity starter/async palettes are verified in the headless engine but
+  still need the full Studio run matrix.
+- **Activity property UI.** General/Advanced tabs generate text, password, combo,
+  checkbox and radio controls. Shared-resource fields additionally generate
+  spinner, key/value table and file controls plus
+  `visibleWhen`/`enabledWhen`/`requiredWhen` rules. Property-level rules are
+  parsed but not generated, and rules cannot cross sections.
+- **Dynamic schema selections are design-time only.** The Input/Output Editor
+  stores the selected QName in the activity model; the generated runtime does
+  not consume it, so activity logic must honour a custom element itself.
+- **Platform validation.** Verified on macOS aarch64 with BW6 6.12 / Business
+  Studio 4.0. Linux runs unit tests in CI; Windows path/JRE handling exists but
+  is unvalidated. Real BW Studio install E2E validation is environment-dependent
+  (on-prem/gated).
+- **Engine runs need BW.** End-to-end engine runs require a local BW
+  installation, so CI without BW only covers unit-level engine tests and the
+  BW6 E2E workflow is gated on a self-hosted runner. `palettekit test` prints
+  Maven/Studio instructions when no BW installation is available.
+- **Install is not transactional.** p2 profile operations are external and
+  stateful. Install has preflight, filesystem rollback and best-effort restore;
+  use `palettekit repair` and the [runbook](install-repair-runbook.md).
+- **Optional dependencies.** `ruamel.yaml` (comment-preserving designer edits,
+  installed with `palettekit[roundtrip]`) and `jsonschema` (descriptor schema
+  enforcement) are optional, not required dependencies. Without them the
+  designer drops comments and `validate` skips schema checks; the fallback paths
+  are only covered by a mocked test (`ruamel.yaml`) or not at all
+  (`jsonschema`).
+- **No release packaging.** PaletteKit is installed from the checkout; no
+  wheel/sdist is published. A locally built wheel is incomplete: it ships the
+  top-level `palettekit` package (templates and UI static assets) but not the
+  `palettekit.ui` server modules, examples or docs.
+- **Native TIBCO shared resources** (JMS/JDBC/HTTP/SSL/Identity etc.) are not
+  reimplemented; custom SR template packs follow the BW6 SR patterns instead.
+- **Designer preview is approximate** - it shows the structural Studio UI, not
+  SWT rendering; see [UI.md](UI.md).
 
 ## Compatibility contract
 
