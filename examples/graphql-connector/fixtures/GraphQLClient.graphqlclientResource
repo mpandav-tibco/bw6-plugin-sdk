@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jndi:namedResource xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:graphqlclient="http://ns.tibco.com/bw/palette/graphql/sharedresource/graphqlclient" xmlns:id="http://www.tibco.com/ws/2013/11/identity" xmlns:jndi="http://xsd.tns.tibco.com/amf/models/sharedresource/jndi" xmlns:sca_ext="http://www.tibco.com/ns/sca/201311" xmlns:subject="http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/identity/subject" xmi:id="_GraphQLClient" name="GraphQLClient" type="graphqlclient:GraphQLClient">
+  <identitySet xmi:id="_GraphQLClientIdentitySet" name="Identity1">
+    <sca_ext:intentMap xmi:id="_GraphQLClientIntentMap" provides="sca_ext:confidentiality">
+      <sca_ext:qualifier xmi:id="_GraphQLClientQualifier">
+        <id:IdentityReference xmi:id="_GraphQLClientIdentityReference" URI="Identity1" type="subject:SubjectConfiguration"/>
+      </sca_ext:qualifier>
+    </sca_ext:intentMap>
+  </identitySet>
+  <jndi:configuration xsi:type="graphqlclient:GraphQLClient" xmi:id="_GraphQLClientConfiguration" host="localhost" port="8089" authType="BASIC" identity="Identity1"/>
+</jndi:namedResource>
