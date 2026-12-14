@@ -7,6 +7,7 @@ import re
 import shutil
 from pathlib import Path
 
+from . import fsutil
 from .descriptor import Descriptor
 from .java_emitter import (
     Access, ArrayInit, Assign, BinOp, Call, CallStmt, Comment, Decl, If, Lit, Raw, Ref,
@@ -290,7 +291,7 @@ def render(d: Descriptor | RenderModel, out_dir: str | Path, template_root: str 
     ctx.update(_resource_runtime_ctx(rm))
     out_dir = Path(out_dir)
     if out_dir.exists():
-        shutil.rmtree(out_dir)
+        fsutil.rmtree(out_dir)
     out_dir.mkdir(parents=True)
 
     template_root = Path(template_root)
