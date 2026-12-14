@@ -1,6 +1,6 @@
 # Plan: support for BW shared resources (SSL Client, Identity, OAuth, Proxy, HTTP Client)
 
-Status: SSL Client prototype done (PR #19). Remaining types not started.
+Status: SSL Client support done (PR #19). Remaining types not started.
 Audience: an engineer picking this up with no prior context.
 
 ## 1. Goal
