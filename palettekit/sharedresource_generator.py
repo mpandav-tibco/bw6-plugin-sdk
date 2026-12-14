@@ -685,22 +685,18 @@ public class @@NAME@@ConfigPropsProviderFactory extends SharedResourceConfigProp
     _write(proj / "build.properties", "bin.includes = META-INF/,\\n               .\\n               plugin.xml,\\n               OSGI-INF/,\\n               model/\\nsource.. = src/,\\n               src-custom/\\n")
 
 
-def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
-    d = rm.descriptor
-    pkg = _pkg(d.palette.package, r)
-    name = r.name
-    lower = name.lower()
-    ns = _ns(d, r)
-    proj = ws / f"{pkg}.design"
-    file_ext = f"{lower}Resource"
-    wizard_class = f"{pkg}.design.wizard.{name}Wizard"
-    wizard_pkg = f"{pkg}.design.wizard"
-    wizard_dir = proj / "src" / wizard_pkg.replace(".", "/")
-    section_pkg = f"{pkg}.design.sections"
-    section_dir = proj / "src" / section_pkg.replace(".", "/")
-    editor_pkg = f"{pkg}.design.editor"
-    editor_dir = proj / "src" / editor_pkg.replace(".", "/")
-
+def _write_wizard(
+    r: SharedResource,
+    *,
+    pkg: str,
+    name: str,
+    lower: str,
+    ns: str,
+    file_ext: str,
+    wizard_pkg: str,
+    wizard_dir: Path,
+) -> None:
+    """Write the `<Name>Wizard.java` design wizard."""
     # wizard
     setters = []
     array_object_names = {f.name for f in r.fields if f.type == "array" and f.fields}
@@ -769,6 +765,267 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
             ),
         ),),
     ).render())
+
+
+def _write_page(
+    r: SharedResource,
+    *,
+    name: str,
+    lower: str,
+    section_pkg: str,
+    section_dir: Path,
+    scalar_section_classes: list[str],
+    table_section_classes: list[str],
+) -> None:
+    """Write the `<Name>Page.java` design form page."""
+    # page
+    section_adds = tuple(
+        CallStmt(Call(None, "addSectionControl", [Ref("body"), New(sc)]))
+        for sc in (*scalar_section_classes, *table_section_classes)
+    )
+    _write(section_dir / f"{name}Page.java", JavaFile(
+        package=section_pkg,
+        imports=("org.eclipse.swt.widgets.Composite",
+                 "org.eclipse.ui.forms.editor.FormEditor",
+                 "com.tibco.bw.sharedresource.common.design.sr.AbstractBWSharedResourceFormPage"),
+        types=(JavaClass(
+            f"{name}Page", modifiers=("public",), extends="AbstractBWSharedResourceFormPage",
+            members=(
+                Method(None, f"{name}Page", params=(Param("FormEditor", "editor"),),
+                       body=(CallStmt(Call(None, "super", [
+                           Ref("editor"), Lit(f"{lower}.main"), Lit(r.display_name)])),),
+                       modifiers=("public",)),
+                Method("void", "addSections", params=(Param("Composite", "body"),),
+                       body=section_adds, modifiers=("protected",), annotations=("Override",)),
+                Method("String", "getSharedResourcePageHeader",
+                       body=(Return(Lit(r.display_name)),),
+                       modifiers=("public",), annotations=("Override",)),
+            ),
+        ),),
+    ).render())
+
+
+def _write_editor(
+    *,
+    editor_pkg: str,
+    editor_dir: Path,
+    section_pkg: str,
+    name: str,
+) -> str:
+    """Write the `<Name>Editor.java` design editor and return its class name."""
+    # editor
+    editor_class = f"{editor_pkg}.{name}Editor"
+    _write(editor_dir / f"{name}Editor.java", JavaFile(
+        package=editor_pkg,
+        imports=("org.eclipse.ui.PartInitException",
+                 "com.tibco.bw.sharedresource.common.design.forms.AbstractSREditor",
+                 f"{section_pkg}.{name}Page"),
+        types=(JavaClass(
+            f"{name}Editor", modifiers=("public",), extends="AbstractSREditor",
+            members=(
+                Method("void", "addPages", modifiers=("protected",), annotations=("Override",),
+                       body=(Try(
+                           body=(CallStmt(Call(None, "addPage", [New(f"{name}Page", [Ref("this")])])),),
+                           catches=(Catch("PartInitException e", (Raw("throw new RuntimeException(e);"),)),),
+                       ),)),
+            ),
+        ),),
+    ).render())
+    return editor_class
+
+
+def _plugin_xml(
+    r: SharedResource,
+    *,
+    file_ext: str,
+    name: str,
+    ns: str,
+    wizard_class: str,
+    lower: str,
+    wizard_pkg: str,
+    editor_class: str,
+    editor_pkg: str,
+) -> str:
+    """Return the design `plugin.xml` contents."""
+    return f'''<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+<plugin>
+   <extension point="com.tibco.amf.design.sr.core.sharedResourceExtension">
+      <srExtension fileExtension="{file_ext}" name="{name}"
+            typeQName="{{{ns}}}{name}">
+      </srExtension>
+   </extension>
+   <extension point="com.tibco.amf.design.sr.core.sharedResourceCreator">
+      <sharedResourceCreator sharedResourceType="{file_ext}"
+            wizard="{wizard_class}">
+      </sharedResourceCreator>
+   </extension>
+   <extension point="com.tibco.bw.design.propertyType">
+      <propertyTypeToITBinding implementationTypeID="implementation.bw"
+            supportedPropertyType="{{{ns}}}{name}">
+      </propertyTypeToITBinding>
+      <propertyType QName="{{{ns}}}{name}"
+            cellEditor="com.tibco.bw.sharedresource.common.design.internal.picker.SharedResourceCellEditor:{file_ext}"
+            editControl="com.tibco.amf.design.sr.ui.internal.picker.SharedResourcePropertyValueViewer:{file_ext}"
+            icon="icons/obj16/{lower}.png"
+            typeDescription="{_jesc(r.display_name)} Shared Resource"
+            typeLabel="{_jesc(r.display_name)}">
+      </propertyType>
+   </extension>
+   <extension point="com.tibco.bw.sharedresource.common.design.BWSharedResource">
+      <resourcetype resourceQName="{{{ns}}}{name}"></resourcetype>
+   </extension>
+   <extension point="com.tibco.xpd.resources.workingCopyIndexer">
+      <indexer filePattern="{file_ext}" indexID="sr.index.{file_ext}"
+            indexerClass="com.tibco.amf.design.sr.core.internal.wc.GenericSharedResourceIndexProvider">
+      </indexer>
+   </extension>
+   <extension point="org.eclipse.ui.newWizards">
+      <wizard category="com.tibco.new"
+            class="{wizard_class}"
+            descriptionImage="icons/obj48/{lower}.png"
+            icon="icons/obj16/{lower}.png"
+            id="{wizard_pkg}"
+            name="{_jesc(r.display_name)}">
+      </wizard>
+   </extension>
+   <extension point="org.eclipse.ui.editors">
+      <editor
+            class="{editor_class}"
+            contributorClass="com.tibco.bw.sharedresource.common.design.forms.SREditorContributor"
+            default="true"
+            extensions="{file_ext}"
+            icon="icons/obj16/{lower}.png"
+            id="{editor_pkg}.{name}Editor"
+            name="{_jesc(r.display_name)}">
+      </editor>
+   </extension>
+   <extension point="org.eclipse.ui.navigator.navigatorContent">
+      <commonWizard associatedExtensionId="com.tibco.xpd.projectExplorer.compositeContent"
+            menuGroupId="shared-resources" type="new"
+            wizardId="{wizard_pkg}">
+         <enablement>
+            <or>
+               <and>
+                  <instanceof value="com.tibco.xpd.resources.projectconfig.SpecialFolder"></instanceof>
+                  <test property="com.tibco.xpd.resources.specialfolder.isOfKind"
+                        value="com.tibco.amx.zion.resource"></test>
+               </and>
+               <and>
+                  <instanceof value="org.eclipse.core.resources.IResource"></instanceof>
+                  <test property="com.tibco.xpd.resources.specialfolder.isRootSpecialFolder"
+                        value="com.tibco.amx.zion.resource"></test>
+               </and>
+            </or>
+         </enablement>
+      </commonWizard>
+   </extension>
+</plugin>
+'''
+
+
+def _write_design_templates(
+    r: SharedResource,
+    *,
+    proj: Path,
+    pkg: str,
+    name: str,
+) -> None:
+    """Write `build.properties` and the design-time section templates."""
+    _write(proj / "build.properties", "bin.includes = META-INF/,\\n               .\\n               plugin.xml,\\n               icons/\\nsource.. = src/\\n")
+
+
+    # Optional starter template (non-compiled) for custom SR UI section/table editor.
+    array_fields = [f for f in r.fields if f.type == "array" and f.fields]
+    table_hint = ""
+    if array_fields:
+        af = array_fields[0]
+        cols = ", ".join(cf.name for cf in af.fields)
+        table_hint = f"""
+// Array-of-objects field detected: {af.name}
+// Suggested columns: {cols}
+// Use a TableViewer with add/remove buttons and bind to EMF containment list.
+"""
+    _write(proj / "templates" / "SRSectionTemplate.java.txt", f"""// Optional starter template for a custom SR property section (BW design-time).
+// Copy/rename into src and register via plugin.xml when you need custom UI.
+// Non-registered by default (safe). Register in plugin.xml when ready.
+package {pkg}.design.section;
+{table_hint}
+public class {name}Section {{
+    // TODO: extend the appropriate BW SR section base class for your BW version
+    // and bind fields from the SR EMF model.
+    // For scalar fields: use BWFieldFactory/Text/PropertyField bindings.
+    // For array-of-objects: TableViewer + EMF containment list ({', '.join(f.name for f in array_fields) if array_fields else 'none'}).
+}}
+""")
+    _write(proj / "templates" / "plugin-xml-section-snippet.xml.txt", f"""<!-- Optional: register custom SR section (adjust extension point/class for BW version) -->
+<!--
+<extension point="org.eclipse.ui.views.properties.tabbed.propertySections">
+  <propertySections contributorId="com.tibco.bw.core.design.process.editor">
+    <propertySection
+        class="{pkg}.design.section.{name}Section"
+        id="{pkg}.design.section.{name}Section"
+        tab="tibco.bw.activity.property.tab.general">
+    </propertySection>
+  </propertySections>
+</extension>
+-->
+""")
+
+
+def _write_design_icons(
+    *,
+    proj: Path,
+    lower: str,
+) -> None:
+    """Copy the example icons, or write minimal placeholders."""
+    # copy icons from existing template if present? generate simple placeholders by reusing generator icons
+    # Create minimal png icons by copying from the apiconnection example if available at runtime is not possible.
+    # We'll generate via generator._generate_icons-like approach by writing a tiny valid PNG? Easier: copy from example in repo.
+    for size in ("16", "48"):
+        dest = proj / "icons" / f"obj{size}" / f"{lower}.png"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        # try to reuse example icon if names match-ish else copy any existing
+        src_icon = Path(__file__).resolve().parent.parent / "examples" / "sharedresource-apiconnection" / "design" / "icons" / f"obj{size}" / "apiconnection.png"
+        if src_icon.exists():
+            shutil.copyfile(src_icon, dest)
+        else:
+            # minimal 1x1 transparent png
+            import base64, zlib, struct
+            def _png(w,h):
+                raw = b"".join(b"\x00" + b"\xff\x00\x00\xff"*w for _ in range(h))
+                def chunk(t,d):
+                    c=struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff); return c
+                return b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b"")
+            dest.write_bytes(_png(int(size), int(size)))
+
+
+def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
+    d = rm.descriptor
+    pkg = _pkg(d.palette.package, r)
+    name = r.name
+    lower = name.lower()
+    ns = _ns(d, r)
+    proj = ws / f"{pkg}.design"
+    file_ext = f"{lower}Resource"
+    wizard_class = f"{pkg}.design.wizard.{name}Wizard"
+    wizard_pkg = f"{pkg}.design.wizard"
+    wizard_dir = proj / "src" / wizard_pkg.replace(".", "/")
+    section_pkg = f"{pkg}.design.sections"
+    section_dir = proj / "src" / section_pkg.replace(".", "/")
+    editor_pkg = f"{pkg}.design.editor"
+    editor_dir = proj / "src" / editor_pkg.replace(".", "/")
+
+    _write_wizard(
+        r=r,
+        pkg=pkg,
+        name=name,
+        lower=lower,
+        ns=ns,
+        file_ext=file_ext,
+        wizard_pkg=wizard_pkg,
+        wizard_dir=wizard_dir,
+    )
 
     # --- sections / editor generation (auto-registered) ---
     array_fields = [f for f in r.fields if f.type == "array" and f.fields]
@@ -1733,126 +1990,34 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                              )),),
         ).render())
 
-    # page
-    section_adds = tuple(
-        CallStmt(Call(None, "addSectionControl", [Ref("body"), New(sc)]))
-        for sc in (*scalar_section_classes, *table_section_classes)
+    _write_page(
+        r=r,
+        name=name,
+        lower=lower,
+        section_pkg=section_pkg,
+        section_dir=section_dir,
+        scalar_section_classes=scalar_section_classes,
+        table_section_classes=table_section_classes,
     )
-    _write(section_dir / f"{name}Page.java", JavaFile(
-        package=section_pkg,
-        imports=("org.eclipse.swt.widgets.Composite",
-                 "org.eclipse.ui.forms.editor.FormEditor",
-                 "com.tibco.bw.sharedresource.common.design.sr.AbstractBWSharedResourceFormPage"),
-        types=(JavaClass(
-            f"{name}Page", modifiers=("public",), extends="AbstractBWSharedResourceFormPage",
-            members=(
-                Method(None, f"{name}Page", params=(Param("FormEditor", "editor"),),
-                       body=(CallStmt(Call(None, "super", [
-                           Ref("editor"), Lit(f"{lower}.main"), Lit(r.display_name)])),),
-                       modifiers=("public",)),
-                Method("void", "addSections", params=(Param("Composite", "body"),),
-                       body=section_adds, modifiers=("protected",), annotations=("Override",)),
-                Method("String", "getSharedResourcePageHeader",
-                       body=(Return(Lit(r.display_name)),),
-                       modifiers=("public",), annotations=("Override",)),
-            ),
-        ),),
-    ).render())
 
-    # editor
-    editor_class = f"{editor_pkg}.{name}Editor"
-    _write(editor_dir / f"{name}Editor.java", JavaFile(
-        package=editor_pkg,
-        imports=("org.eclipse.ui.PartInitException",
-                 "com.tibco.bw.sharedresource.common.design.forms.AbstractSREditor",
-                 f"{section_pkg}.{name}Page"),
-        types=(JavaClass(
-            f"{name}Editor", modifiers=("public",), extends="AbstractSREditor",
-            members=(
-                Method("void", "addPages", modifiers=("protected",), annotations=("Override",),
-                       body=(Try(
-                           body=(CallStmt(Call(None, "addPage", [New(f"{name}Page", [Ref("this")])])),),
-                           catches=(Catch("PartInitException e", (Raw("throw new RuntimeException(e);"),)),),
-                       ),)),
-            ),
-        ),),
-    ).render())
+    editor_class = _write_editor(
+        editor_pkg=editor_pkg,
+        editor_dir=editor_dir,
+        section_pkg=section_pkg,
+        name=name,
+    )
 
-    _write(proj / "plugin.xml", f'''<?xml version="1.0" encoding="UTF-8"?>
-<?eclipse version="3.0"?>
-<plugin>
-   <extension point="com.tibco.amf.design.sr.core.sharedResourceExtension">
-      <srExtension fileExtension="{file_ext}" name="{name}"
-            typeQName="{{{ns}}}{name}">
-      </srExtension>
-   </extension>
-   <extension point="com.tibco.amf.design.sr.core.sharedResourceCreator">
-      <sharedResourceCreator sharedResourceType="{file_ext}"
-            wizard="{wizard_class}">
-      </sharedResourceCreator>
-   </extension>
-   <extension point="com.tibco.bw.design.propertyType">
-      <propertyTypeToITBinding implementationTypeID="implementation.bw"
-            supportedPropertyType="{{{ns}}}{name}">
-      </propertyTypeToITBinding>
-      <propertyType QName="{{{ns}}}{name}"
-            cellEditor="com.tibco.bw.sharedresource.common.design.internal.picker.SharedResourceCellEditor:{file_ext}"
-            editControl="com.tibco.amf.design.sr.ui.internal.picker.SharedResourcePropertyValueViewer:{file_ext}"
-            icon="icons/obj16/{lower}.png"
-            typeDescription="{_jesc(r.display_name)} Shared Resource"
-            typeLabel="{_jesc(r.display_name)}">
-      </propertyType>
-   </extension>
-   <extension point="com.tibco.bw.sharedresource.common.design.BWSharedResource">
-      <resourcetype resourceQName="{{{ns}}}{name}"></resourcetype>
-   </extension>
-   <extension point="com.tibco.xpd.resources.workingCopyIndexer">
-      <indexer filePattern="{file_ext}" indexID="sr.index.{file_ext}"
-            indexerClass="com.tibco.amf.design.sr.core.internal.wc.GenericSharedResourceIndexProvider">
-      </indexer>
-   </extension>
-   <extension point="org.eclipse.ui.newWizards">
-      <wizard category="com.tibco.new"
-            class="{wizard_class}"
-            descriptionImage="icons/obj48/{lower}.png"
-            icon="icons/obj16/{lower}.png"
-            id="{wizard_pkg}"
-            name="{_jesc(r.display_name)}">
-      </wizard>
-   </extension>
-   <extension point="org.eclipse.ui.editors">
-      <editor
-            class="{editor_class}"
-            contributorClass="com.tibco.bw.sharedresource.common.design.forms.SREditorContributor"
-            default="true"
-            extensions="{file_ext}"
-            icon="icons/obj16/{lower}.png"
-            id="{editor_pkg}.{name}Editor"
-            name="{_jesc(r.display_name)}">
-      </editor>
-   </extension>
-   <extension point="org.eclipse.ui.navigator.navigatorContent">
-      <commonWizard associatedExtensionId="com.tibco.xpd.projectExplorer.compositeContent"
-            menuGroupId="shared-resources" type="new"
-            wizardId="{wizard_pkg}">
-         <enablement>
-            <or>
-               <and>
-                  <instanceof value="com.tibco.xpd.resources.projectconfig.SpecialFolder"></instanceof>
-                  <test property="com.tibco.xpd.resources.specialfolder.isOfKind"
-                        value="com.tibco.amx.zion.resource"></test>
-               </and>
-               <and>
-                  <instanceof value="org.eclipse.core.resources.IResource"></instanceof>
-                  <test property="com.tibco.xpd.resources.specialfolder.isRootSpecialFolder"
-                        value="com.tibco.amx.zion.resource"></test>
-               </and>
-            </or>
-         </enablement>
-      </commonWizard>
-   </extension>
-</plugin>
-''')
+    _write(proj / "plugin.xml", _plugin_xml(
+        r=r,
+        file_ext=file_ext,
+        name=name,
+        ns=ns,
+        wizard_class=wizard_class,
+        lower=lower,
+        wizard_pkg=wizard_pkg,
+        editor_class=editor_class,
+        editor_pkg=editor_pkg,
+    ))
     _manifest(proj / "META-INF" / "MANIFEST.MF", [
         "Manifest-Version: 1.0",
         "Bundle-ManifestVersion: 2",
@@ -1884,64 +2049,16 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
         " org.eclipse.emf.common.util;version=\"[2.0.0,3.0.0)\",",
         " org.eclipse.xsd;version=\"[2.0.0,3.0.0)\"",
     ])
-    _write(proj / "build.properties", "bin.includes = META-INF/,\\n               .\\n               plugin.xml,\\n               icons/\\nsource.. = src/\\n")
-
-
-    # Optional starter template (non-compiled) for custom SR UI section/table editor.
-    array_fields = [f for f in r.fields if f.type == "array" and f.fields]
-    table_hint = ""
-    if array_fields:
-        af = array_fields[0]
-        cols = ", ".join(cf.name for cf in af.fields)
-        table_hint = f"""
-// Array-of-objects field detected: {af.name}
-// Suggested columns: {cols}
-// Use a TableViewer with add/remove buttons and bind to EMF containment list.
-"""
-    _write(proj / "templates" / "SRSectionTemplate.java.txt", f"""// Optional starter template for a custom SR property section (BW design-time).
-// Copy/rename into src and register via plugin.xml when you need custom UI.
-// Non-registered by default (safe). Register in plugin.xml when ready.
-package {pkg}.design.section;
-{table_hint}
-public class {name}Section {{
-    // TODO: extend the appropriate BW SR section base class for your BW version
-    // and bind fields from the SR EMF model.
-    // For scalar fields: use BWFieldFactory/Text/PropertyField bindings.
-    // For array-of-objects: TableViewer + EMF containment list ({', '.join(f.name for f in array_fields) if array_fields else 'none'}).
-}}
-""")
-    _write(proj / "templates" / "plugin-xml-section-snippet.xml.txt", f"""<!-- Optional: register custom SR section (adjust extension point/class for BW version) -->
-<!--
-<extension point="org.eclipse.ui.views.properties.tabbed.propertySections">
-  <propertySections contributorId="com.tibco.bw.core.design.process.editor">
-    <propertySection
-        class="{pkg}.design.section.{name}Section"
-        id="{pkg}.design.section.{name}Section"
-        tab="tibco.bw.activity.property.tab.general">
-    </propertySection>
-  </propertySections>
-</extension>
--->
-""")
-    # copy icons from existing template if present? generate simple placeholders by reusing generator icons
-    # Create minimal png icons by copying from the apiconnection example if available at runtime is not possible.
-    # We'll generate via generator._generate_icons-like approach by writing a tiny valid PNG? Easier: copy from example in repo.
-    for size in ("16", "48"):
-        dest = proj / "icons" / f"obj{size}" / f"{lower}.png"
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        # try to reuse example icon if names match-ish else copy any existing
-        src_icon = Path(__file__).resolve().parent.parent / "examples" / "sharedresource-apiconnection" / "design" / "icons" / f"obj{size}" / "apiconnection.png"
-        if src_icon.exists():
-            shutil.copyfile(src_icon, dest)
-        else:
-            # minimal 1x1 transparent png
-            import base64, zlib, struct
-            def _png(w,h):
-                raw = b"".join(b"\x00" + b"\xff\x00\x00\xff"*w for _ in range(h))
-                def chunk(t,d):
-                    c=struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff); return c
-                return b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b"")
-            dest.write_bytes(_png(int(size), int(size)))
+    _write_design_templates(
+        r=r,
+        proj=proj,
+        pkg=pkg,
+        name=name,
+    )
+    _write_design_icons(
+        proj=proj,
+        lower=lower,
+    )
 
 # Activities of one palette live in separate bundles, so a static in shared code exists once per bundle.
 # The resource object is the one thing they all hold, so it carries the state they must share
