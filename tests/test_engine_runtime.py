@@ -81,8 +81,8 @@ class ExtendBaseConfigTest(unittest.TestCase):
         path.write_text(
             "# studio config\n"
             "osgi.bundles="
-            rf"reference\:file\:{workspace}/OldApp.application@start,"
-            rf"reference\:file\:{workspace}/OldApp,"
+            rf"reference\:file\:{workspace.as_posix()}/OldApp.application@start,"
+            rf"reference\:file\:{workspace.as_posix()}/OldApp,"
             r"reference\:file\:/tmp/system/com.acme.platform_1.0.0.jar@start" "\n"
             "osgi.bundles.defaultStartLevel=5\n"
             "osgi.configuration.cascaded=false\n"
@@ -104,7 +104,7 @@ class ExtendBaseConfigTest(unittest.TestCase):
             links = bw / "ext" / "palettes"
             links.mkdir(parents=True)
             (links / "com.acme.graphql.graphql.link").write_text(
-                f"name=GraphQL\nlocation=file:{palette_root}/\n"
+                f"name=GraphQL\nlocation={palette_root.resolve().as_uri()}/\n"
             )
 
             app = make_project(root / "apps" / "GraphQLDemo", "GraphQLDemo",
@@ -278,7 +278,7 @@ class EngineTestCommandTest(unittest.TestCase):
     def test_instructions_mention_engine_and_maven(self):
         from palettekit.engine_test import instructions
         text = instructions(Path("palette.yaml"), Path("build/suite.xml"), Path("/opt/tibco"))
-        self.assertIn("palettekit engine --bw-home /opt/tibco", text)
+        self.assertIn(f"palettekit engine --bw-home {Path('/opt/tibco')}", text)
         self.assertIn("mvn bw:bwtest", text)
         self.assertIn("Business Studio", text)
 

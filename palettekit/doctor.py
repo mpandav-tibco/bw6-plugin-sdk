@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from .bwinstall import bw_dir, studio_dir
+from .bwinstall import bw_dir, link_location, studio_dir
 
 
 @dataclass
@@ -13,6 +13,15 @@ class Check:
     name: str
     ok: bool
     detail: str = ""
+
+
+def _find_executable(directory: Path, name: str) -> Path | None:
+    """Locate ``name`` in ``directory`` honouring Windows executable suffixes."""
+    for suffix in ("", ".exe", ".bat", ".cmd"):
+        candidate = directory / f"{name}{suffix}"
+        if candidate.is_file():
+            return candidate
+    return None
 
 
 def _find_jre_bin(bw_home: Path, name: str) -> Path | None:
@@ -63,10 +72,12 @@ def run(bw_home: Path) -> tuple[list[Check], list[Check]]:
     add("p2 director launcher", bool(launcher), str(launcher[-1]) if launcher else str(p2_dir))
 
     if bw is not None:
-        for rel in ("system/shared", "system/hotfix/shared", "scripts/build.xml",
-                    "bin/bwdesign"):
+        for rel in ("system/shared", "system/hotfix/shared", "scripts/build.xml"):
             path = bw / rel
             add(f"BW {rel}", path.exists(), str(path))
+        bwdesign = _find_executable(bw / "bin", "bwdesign")
+        add("BW bin/bwdesign", bwdesign is not None,
+            str(bwdesign) if bwdesign else str(bw / "bin" / "bwdesign"))
 
     if studio is not None:
         from .bwinstall import studio_profile_name
@@ -84,8 +95,7 @@ def run(bw_home: Path) -> tuple[list[Check], list[Check]]:
                 props = dict(
                     line.split("=", 1) for line in link.read_text().splitlines() if "=" in line
                 )
-                location = props.get("location", "").replace("file:", "")
-                target = Path(location)
+                target = link_location(props.get("location", ""))
                 add(f"Palette link {link.name}", target.is_dir(), str(target))
                 if target.is_dir():
                     add(f"  bwextension.ini in {link.stem}",

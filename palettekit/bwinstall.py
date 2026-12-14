@@ -66,3 +66,21 @@ def studio_profile_name(bw_home: Path) -> str:
         f"[palettekit] could not auto-detect Studio p2 profile under {bw_home}. "
         "Expected eclipse-platform/bundlepool/1.0/org.eclipse.equinox.p2.engine/profileRegistry/TIBCOBusinessStudio-*.profile"
     )
+
+
+def link_location(value: str) -> Path:
+    """Turn a ``.link`` ``location=`` value (a file URL) into a local path.
+
+    Handles ``file:/opt/x``, ``file:///opt/x`` and Windows ``file:///C:/x``
+    (where a naive ``replace("file:", "")`` leaves ``///C:/x``).
+    """
+    from urllib.parse import unquote, urlparse
+
+    value = value.strip()
+    if not value.lower().startswith("file:"):
+        return Path(value)
+    path = unquote(urlparse(value).path)
+    # "/C:/tibco/x" -> "C:/tibco/x"
+    if len(path) >= 3 and path[0] == "/" and path[2] == ":" and path[1].isalpha():
+        path = path[1:]
+    return Path(path)

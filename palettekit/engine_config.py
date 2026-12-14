@@ -11,6 +11,7 @@ import zipfile
 from pathlib import Path
 
 from . import manifest as manifestlib
+from .bwinstall import link_location
 from .engine_control import eprint
 from .engine_discovery import (collect_module_dirs, discover_osgi_framework,
                                _is_java_project, _module_property)
@@ -159,7 +160,7 @@ def _add_palette_link_bundles(tibco_home: Path, bw_home: str, builder: list, bun
                 if '=' in line:
                     k, v = line.split('=', 1)
                     props[k.strip()] = v.strip()
-            location = Path(props.get('location', '').replace('file:', ''))
+            location = link_location(props.get('location', ''))
             plugins = location / 'runtime' / 'plugins'
             if plugins.is_dir():
                 before = len(bundle_names)
@@ -654,7 +655,7 @@ def _extend_base_config(base_config: Path, config_dir: Path, app_projects: list[
                 if '=' in line:
                     k, v = line.split('=', 1)
                     props[k.strip()] = v.strip()
-            location = Path(props.get('location', '').replace('file:', ''))
+            location = link_location(props.get('location', ''))
             plugins = location / 'runtime' / 'plugins'
             if plugins.is_dir():
                 for item in sorted(plugins.iterdir()):
