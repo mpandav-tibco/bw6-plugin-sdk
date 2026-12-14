@@ -38,14 +38,19 @@ These are the current limits; open work is in the [SDK roadmap](SDK.md#roadmap).
   Studio 4.0 and, for the build/install pipeline, on Windows 11 with BW 6.12
   hotfix 4. Linux runs unit tests in CI. Real BW Studio install E2E validation is environment-dependent
   (on-prem/gated).
-- **Headless engine on Windows.** The engine now starts and stays up, and the
-  palette runtime bundles are added to its configuration, but without a Studio
-  launch configuration (`--studio-launch`) the application does not finish
-  deploying: the REST/SOAP binding and governance bundles stay unresolved
-  (`com.tibco.amf.sca.model.componenttype` 1.901.1001 is exported by
-  `com.tibco.amf.sca.model.eclipse`, which the default bundle set omits). Use
-  `--studio-launch` or Studio's *Run As > BW Application* on Windows until the
-  default bundle set is completed.
+- **Headless engine on Windows.** Without a Studio launch configuration the
+  engine starts, stays up, loads the palette's model and runtime bundles (the
+  activity type is registered with the ActivityManager) and begins deploying
+  the application, but the application stays in `Deploying: creating
+  bw-application` and never logs `Started BW Application`; `palettekit engine`
+  now prints that state when the start times out. Verified on BW 6.12 hf4 /
+  Windows 11 against the DemoTools sample. These explanations were tried and
+  ruled out, so they are not the cause: the unresolved REST/SOAP binding and
+  governance bundles (removing them changes nothing), the missing
+  `com.tibco.amf.sca.model.eclipse` bundle (it cannot resolve at runtime),
+  Studio's `-Dcom.tibco.pvm.genxdm*` JVM flags, and logging (DEBUG shows no
+  suppressed error). The root cause is still open. Use `--studio-launch` (the
+  macOS-validated path) or Studio's *Run As > BW Application* on Windows.
 - **Engine runs need BW.** End-to-end engine runs require a local BW
   installation, so CI without BW only covers unit-level engine tests and the
   BW6 E2E workflow is gated on a self-hosted runner. `palettekit test` prints

@@ -17,7 +17,8 @@ from pathlib import Path
 from .engine_config import generate_config, stage_app_projects, _bundle_name_for_path, _extend_base_config
 from .engine_control import (
     READY_TOKEN, READY_TEXT, IMPAIRED_TOKEN, eprint,
-    run_osgi_command, run_tests_via_rest, wait_for_ready_app,
+    fetch_osgi, run_osgi_command, run_tests_via_rest, summarize_applications,
+    wait_for_ready_app,
 )
 from .engine_discovery import (
     auto_detect_bw_home, auto_detect_tibco_home, detect_os,
@@ -81,6 +82,25 @@ def _stop_process(proc: subprocess.Popen) -> None:
         proc.wait(timeout=10)
     except Exception:
         proc.kill()
+
+
+def _print_application_states(port: int) -> None:
+    """Explain a start that timed out by asking the still-running engine."""
+    output = fetch_osgi(port, "la")
+    if output is None:
+        eprint("[palettekit] the engine console is not reachable; it may have exited")
+        return
+    states = summarize_applications(output)
+    if not states:
+        eprint("[palettekit] the engine reports no deployed applications")
+        return
+    eprint("[palettekit] application state reported by the engine:")
+    for line in states:
+        eprint(f"  {line}")
+    if any("Deploying" in line or "Resolved" in line for line in states):
+        eprint("[palettekit] the application was deployed but never started. If this engine "
+               "was assembled without a Studio launch configuration, retry with --studio-launch "
+               "(see docs/support-matrix.md, 'Headless engine on Windows').")
 
 
 def _print_failure_tail(config_dir: Path, lines: int = 40) -> None:
@@ -210,6 +230,7 @@ def main(argv: list[str] | None = None) -> int:
             eprint("[palettekit] engine did not become ready")
             if ready_line:
                 eprint(f"[palettekit] last ready line: {ready_line}")
+            _print_application_states(args.port)
             _print_failure_tail(config_dir)
             return 1
         eprint(f"[palettekit] engine ready: {ready_line}")
