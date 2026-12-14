@@ -30,8 +30,8 @@ activities from the **GraphQL** drawer onto a process.
 
 | Section | Fields |
 | --- | --- |
-| Connection | scheme, host, port (follows the scheme), base path, endpoint path, connect and request timeouts, follow redirects, WebSocket switch and path |
-| SSL/TLS (HTTPS only) | validate server certificate, trust store and key store with passwords |
+| Connection | host, port, base path, endpoint path, connect and request timeouts, follow redirects, WebSocket switch and path |
+| SSL/TLS | *Enable SSL/TLS*, a BW **SSL Client** shared resource (its trust store, identity and protocol settings are used), or plain trust and key store fields when no SSL Client is chosen; validate server certificate |
 | Authentication | `NONE`, `BASIC`, `BEARER_TOKEN`, `API_KEY`, `OAUTH2_CLIENT_CREDENTIALS`, each showing only its own fields |
 | Advanced | default headers (name/value table), max retries, retry backoff, proxy |
 
@@ -84,9 +84,10 @@ server:
 GEN=/tmp/graphql-connector            # output of the build above
 SR="$(ls -d $GEN/workspace/*graphqlclient.runtime)"
 mkdir -p /tmp/gql-test
-javac -d /tmp/gql-test -cp "$SR" examples/graphql-connector/logic/GraphQL{Json,Config,Result,Request,Exception,Transport,Ops}.java \
+SRRT="$(ls $BW_HOME/bw/*/system/shared/com.tibco.bw.sharedresource.runtime_*.jar | head -1)"
+javac -d /tmp/gql-test -cp "$SR:$SRRT" examples/graphql-connector/logic/GraphQL{Json,Config,Result,Request,Exception,Transport,Ops,Tls}.java \
   examples/graphql-connector/tests/GraphQLConnectorSelfTest.java
-java -cp "/tmp/gql-test:$SR" com.tibco.bw.palette.graphql.palette.graphql.runtime.GraphQLConnectorSelfTest
+java -cp "/tmp/gql-test:$SR:$SRRT" com.tibco.bw.palette.graphql.palette.graphql.runtime.GraphQLConnectorSelfTest
 ```
 
 (use `;` instead of `:` in the classpath on Windows). For an end-to-end test in

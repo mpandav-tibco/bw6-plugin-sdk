@@ -191,6 +191,7 @@ fields:
 
 - `resourceType` is the QName of an external BW shared resource; the UI shows the native BW resource picker bound to that type (`qname` is an alias).
 - `resourceViewer` is `resource` (default, named-resource viewer) or `identity` (identity-reference viewer).
+- At runtime the generated resource gets the picked resource from BW: `get<Field>Reference()` returns a `com.tibco.bw.sharedresource.runtime.ResourceReference` (or `null` while it is unbound), and `getResource()` on it is BW's own object (for an SSL Client, `getIdentityTrust().getSSLContext()`). Mark the field `optional: true` if the shared resource can work without it; otherwise BW holds the resource back until the pick is available.
 - `resourceFileExtension` filters the picker; it defaults to the lower-cased local name plus `Resource`.
 
 ## `activities[]`

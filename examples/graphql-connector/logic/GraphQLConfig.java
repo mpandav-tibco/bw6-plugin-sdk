@@ -20,6 +20,8 @@ final class GraphQLConfig {
     boolean followRedirects = true;
 
     boolean validateServerCertificate = true;
+    /** TLS settings of a BW SSL Client shared resource; wins over the trust and key store fields. */
+    javax.net.ssl.SSLContext sslContext;
     String trustStorePath = "";
     String trustStorePassword = "";
     String keyStorePath = "";
@@ -133,6 +135,7 @@ final class GraphQLConfig {
         return String.join("\u0001", scheme(), String.valueOf(host), String.valueOf(port), String.valueOf(connectTimeoutMs),
                 String.valueOf(followRedirects), String.valueOf(validateServerCertificate),
                 String.valueOf(trustStorePath), String.valueOf(trustStorePassword),
+                String.valueOf(sslContext == null ? 0 : System.identityHashCode(sslContext)),
                 String.valueOf(keyStorePath), String.valueOf(keyStorePassword),
                 String.valueOf(proxyHost), String.valueOf(proxyPort), String.valueOf(authType), String.valueOf(oauthTokenUrl),
                 String.valueOf(oauthClientId), String.valueOf(oauthClientSecret), String.valueOf(oauthScope));
