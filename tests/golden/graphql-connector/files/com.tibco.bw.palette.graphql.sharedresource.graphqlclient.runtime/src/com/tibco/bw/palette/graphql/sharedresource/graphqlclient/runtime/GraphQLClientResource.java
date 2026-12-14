@@ -44,6 +44,8 @@ public interface GraphQLClientResource {
 
     String getPassword();
 
+    String getIdentity();
+
     String getBearerToken();
 
     String getApiKeyHeaderName();
@@ -69,6 +71,8 @@ public interface GraphQLClientResource {
     int getProxyPort();
 
     ResourceReference getSslClientReference();
+
+    ResourceReference getIdentityReference();
 
     ConcurrentMap<String, Object> getSharedState();
 }

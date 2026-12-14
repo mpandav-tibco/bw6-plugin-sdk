@@ -55,6 +55,18 @@ public class GraphQLClientResourceFactory implements SharedResourceFactory {
                         .withUpdatePolicy(ResourceDependencyDescriptor.UpdatePolicy.DYNAMIC)
                         .build());
             }
+            final String identityName = GraphQLClientResourceImpl.referenceName(config, "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/identity/subject}SubjectConfiguration", "identity");
+            if (!identityName.isEmpty()) {
+                builder.withReference(ResourceDependencyBuilder.builder()
+                        .withName("identity")
+                        .withInterface(ResourceReference.class)
+                        .withTargetFilter("(.name=" + identityName + ")")
+                        .withBindMethod("bindIdentityReference")
+                        .withUnbindMethod("unbindIdentityReference")
+                        .withCardinality(ResourceDependencyDescriptor.Cardinality.OPTIONAL_SINGULAR)
+                        .withUpdatePolicy(ResourceDependencyDescriptor.UpdatePolicy.DYNAMIC)
+                        .build());
+            }
             ResourceReferenceDescriptor descriptor = builder.build();
             return new ResourceDependencyHandler(descriptor);
         } catch (ResourceException e) {
