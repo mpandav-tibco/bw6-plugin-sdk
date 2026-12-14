@@ -93,6 +93,5 @@ The site is built from `docs/` and `mkdocs.yml`; preview it with
 `pip install -r requirements-docs.txt && mkdocs serve` (CI runs
 `mkdocs build --strict` and redeploys on every push to `main`).
 
-Platform and version coverage is in the
-[support matrix](https://mpandav-tibco.github.io/bw6-plugin-sdk/support-matrix/);
-verified on BW 6.12 with macOS (end to end) and Windows 11 (build/install).
+Supported platforms and BW versions, and what is verified where, are tracked in
+the [support matrix](https://mpandav-tibco.github.io/bw6-plugin-sdk/support-matrix/).
