@@ -184,6 +184,14 @@ def _refresh_studio_launch(bw_home: Path) -> None:
     )
 
 
+
+def _discard_backups(backup_palette, backup_link) -> None:
+    """Remove the ``.bak`` copies made before an install replaced the palette and link."""
+    if backup_palette and backup_palette.exists():
+        shutil.rmtree(backup_palette, ignore_errors=True)
+    if backup_link and backup_link.exists():
+        backup_link.unlink(missing_ok=True)
+
 def install(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = True) -> None:
     from .build import _bw_paths, _require_path, _p2_launcher, _run_p2
     paths = _bw_paths(bw_home)
@@ -281,10 +289,7 @@ def install(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = Tru
     }
 
     if not studio:
-        if backup_palette and backup_palette.exists():
-            shutil.rmtree(backup_palette, ignore_errors=True)
-        if backup_link and backup_link.exists():
-            backup_link.unlink(missing_ok=True)
+        _discard_backups(backup_palette, backup_link)
         report["status"] = "installed_no_studio"
         _write_install_report(descriptor, bw_home, palette_dst, report)
         print("[palettekit] skipped Studio p2 installation (--no-studio)")
@@ -320,6 +325,7 @@ def install(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = Tru
             report["post_palette_ius"] = pre_palette_ius
             report["post_palette_ius_versioned"] = pre_palette_ius_versioned
             _write_install_report(descriptor, bw_home, palette_dst, report)
+            _discard_backups(backup_palette, backup_link)
             return
         _p2_uninstall(descriptor, bw_home)
         cmd = [
@@ -388,10 +394,7 @@ def install(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = Tru
         _write_install_report(descriptor, bw_home, palette_dst, report)
         raise
 
-    if backup_palette and backup_palette.exists():
-        shutil.rmtree(backup_palette, ignore_errors=True)
-    if backup_link and backup_link.exists():
-        backup_link.unlink(missing_ok=True)
+    _discard_backups(backup_palette, backup_link)
     print("[palettekit] restart Business Studio to see the palette")
 
 
