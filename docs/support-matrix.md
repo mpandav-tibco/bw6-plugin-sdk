@@ -37,8 +37,8 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   class under `logic/` ([guide](ACTIVITY-LOGIC.md)); `async` and `starter`
   activities get a user-owned skeleton on the raw BW runtime API. The generated
   reader/writer is verified on Windows by compiling against BW 6.12 and by
-  running it against the genxdm DOM bridge; running an activity inside the
-  engine is not possible on Windows (see the headless-engine limit below).
+  running it against the genxdm DOM bridge; the headless engine runs activities
+  on Windows with BW 6.13 (see the headless-engine note below).
 
 - **Studio run coverage.** Sync activities are validated in Studio;
   multi-activity starter/async palettes are verified in the headless engine but
@@ -55,19 +55,19 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   Studio 4.0 and, for the build/install pipeline, on Windows 11 with BW 6.12
   hotfix 4. Linux runs unit tests in CI. Real BW Studio install E2E validation is environment-dependent
   (on-prem/gated).
-- **Headless engine on Windows.** Without a Studio launch configuration the
-  engine starts, stays up, loads the palette's model and runtime bundles (the
-  activity type is registered with the ActivityManager) and begins deploying
-  the application, but the application stays in `Deploying: creating
-  bw-application` and never logs `Started BW Application`; `palettekit engine`
-  now prints that state when the start times out. Verified on BW 6.12 hf4 /
-  Windows 11 against the DemoTools sample. These explanations were tried and
-  ruled out, so they are not the cause: the unresolved REST/SOAP binding and
-  governance bundles (removing them changes nothing), the missing
-  `com.tibco.amf.sca.model.eclipse` bundle (it cannot resolve at runtime),
-  Studio's `-Dcom.tibco.pvm.genxdm*` JVM flags, and logging (DEBUG shows no
-  suppressed error). The root cause is still open. Use `--studio-launch` (the
-  macOS-validated path) or Studio's *Run As > BW Application* on Windows.
+- **Headless engine on Windows.** Verified on a fresh BW 6.13 / Windows 11
+  install: `palettekit engine` starts a stock application and applications that
+  use a PaletteKit palette, and timer-started processes run the palette's
+  activities. On the BW 6.12 hotfix 4 install used earlier, the application
+  stayed in `Deploying: creating bw-application` and never started, and
+  Studio's own *Run As > BW Application* stalled the same way. A stock
+  application with no custom palette stalled identically, so that install, not
+  the palette or the engine harness, was the cause. `palettekit engine` prints
+  the application state when a start times out, which makes this recognisable.
+- **`.bwt` suites on BW 6.13.** The `/bwut` service needs test mode, which also
+  stops process starters from firing (`--test-mode`, implied by `--suite-xml`).
+  With test mode on, the BW 6.13 runner answers `this.system is null` and no
+  suite runs. The cause is not found.
 - **Engine runs need BW.** End-to-end engine runs require a local BW
   installation, so CI without BW only covers unit-level engine tests and the
   BW6 E2E workflow is gated on a self-hosted runner. `palettekit test` prints

@@ -146,6 +146,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_engine.add_argument("--keep", action="store_true", help="leave the engine running")
     p_engine.add_argument("--config-dir",
                           help="write the generated OSGi config/logs here (default: a temp dir)")
+    p_engine.add_argument("--test-mode", action="store_true",
+                          help="run in BW test mode, needed for /bwut; process starters do not "
+                               "fire in this mode (implied by --suite-xml)")
     p_engine.add_argument("--custom-args-file",
                           help="extra JVM/engine arguments file (one per line)")
     p_engine.add_argument("--keep-config", action="store_true",
@@ -266,6 +269,8 @@ def main(argv: list[str] | None = None) -> int:
             argv += ["--osgi-command", command]
         if args.suite_xml:
             argv += ["--suite-xml", args.suite_xml]
+        if args.test_mode:
+            argv.append("--test-mode")
         if args.report_out:
             argv += ["--report-out", args.report_out]
         if args.keep:
