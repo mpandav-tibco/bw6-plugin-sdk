@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import shutil
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from . import manifest as manifestlib
 from .engine_discovery import discover_bw_projects
@@ -206,6 +208,104 @@ def _generate_demo(*, model, out: Path, bw_home: Path | None,
     return 0, target
 
 
+@dataclass(frozen=True)
+class _DemoProjects:
+    demo_dir: Path
+    module: Path
+    application: Path
+
+
+def _generated_demo(*, model: Any, out: Path, bw_home: Path | None, demo_dir: Path | None,
+                    demo_export: bool, bwdesign_timeout: int, dry_run: bool,
+                    force: bool) -> tuple[int | None, Path | None]:
+    """Generate the demo app; returns ``(early_exit_code, demo_dir)``."""
+    # demo.appDir is only a read location: generation defaults to
+    # <out>/demo-bwapp unless --demo-dir was passed explicitly.
+    explicit_demo = Path(demo_dir).expanduser().resolve() if demo_dir else None
+    rc, generated = _generate_demo(
+        model=model, out=out, bw_home=bw_home, demo_dir=explicit_demo,
+        demo_export=demo_export, bwdesign_timeout=bwdesign_timeout,
+        dry_run=dry_run, force=force)
+    if rc != 0:
+        return rc, None
+    if dry_run:
+        return 0, None
+    return None, generated
+
+
+def _resolve_demo(*, model: Any, out: Path, bw_home: Path | None, demo_dir: Path | None,
+                  demo_export: bool, bwdesign_timeout: int, dry_run: bool,
+                  generate_demo: bool, force: bool) -> tuple[int | None, Path | None]:
+    """Return ``(early_exit_code, demo_dir)`` for the requested demo app."""
+    if generate_demo:
+        return _generated_demo(
+            model=model, out=out, bw_home=bw_home, demo_dir=demo_dir,
+            demo_export=demo_export, bwdesign_timeout=bwdesign_timeout,
+            dry_run=dry_run, force=force)
+    demo = Path(demo_dir).expanduser().resolve() if demo_dir else model.demo_app_dir
+    return None, demo
+
+
+def _load_demo_projects(demo: Path | None, descriptor: Path) -> _DemoProjects | int:
+    """Validate *demo* and find its projects, or return an exit code to stop with."""
+    if not demo or not Path(demo).is_dir():
+        print(f"[palettekit] {descriptor} has no demo.appDir (or it does not exist)")
+        return 2
+    demo_dir = Path(demo)
+    module, application = find_demo_projects(demo_dir)
+    if module is None or application is None:
+        print(f"[palettekit] could not find a BW module + application under {demo_dir}")
+        return 2
+    return _DemoProjects(demo_dir=demo_dir, module=module, application=application)
+
+
+def _select_suite(*, module: Path, application: Path, out: Path,
+                  suite_xml: Path | None) -> tuple[int | None, Path | None]:
+    """Build/select the suite XML and print the demo/suite lines."""
+    suite = Path(suite_xml).expanduser() if suite_xml else build_demo_suite(
+        module, application, Path(out) / "test-suite.xml")
+    if suite and not suite.exists():
+        print(f"[palettekit] suite XML not found: {suite}")
+        return 2, None
+    print(f"[palettekit] demo module: {module}")
+    print(f"[palettekit] demo application: {application}")
+    if suite:
+        print(f"[palettekit] test suite: {suite}")
+    return None, suite
+
+
+def _bw_relative_home(bw_home: Path, descriptor: Path,
+                      suite: Path | None) -> tuple[int | None, str]:
+    """Return ``(early_exit_code, bw_home_relative_to_tibco)``."""
+    from .bwinstall import bw_dir
+
+    try:
+        bw = bw_dir(bw_home)
+    except SystemExit as ex:
+        print(f"[palettekit] {ex}")
+        print(instructions(descriptor, suite, bw_home))
+        return 0, ""
+    try:
+        return None, str(bw.relative_to(bw_home))
+    except ValueError:
+        return None, str(bw)
+
+
+def _build_engine_argv(bw_home: Path, bw_rel: str, port: int, timeout: int,
+                       projects: _DemoProjects, workspace: Path | None,
+                       suite: Path | None, report_out: Path | None) -> list[str]:
+    argv = ["engine", "--tibco-home", str(bw_home), "--bw-home", bw_rel,
+            "--port", str(port), "--timeout", str(timeout),
+            "--app", str(projects.module), "--app", str(projects.application)]
+    if workspace:
+        argv += ["--workspace", str(Path(workspace).expanduser()), "--source", "studio"]
+    if suite:
+        argv += ["--suite-xml", str(suite)]
+    if report_out:
+        argv += ["--report-out", str(Path(report_out).expanduser())]
+    return argv
+
+
 def run_test_command(*, descriptor: Path, out: Path, bw_home: Path | None,
                      workspace: Path | None = None, port: int = 8090,
                      timeout: int = 300, suite_xml: Path | None = None,
@@ -216,69 +316,36 @@ def run_test_command(*, descriptor: Path, out: Path, bw_home: Path | None,
                      force: bool = False) -> int:
     """Implementation of ``palettekit test``. Returns a process exit code."""
     from . import engine as engine_module
-    from .bwinstall import bw_dir
 
     descriptor = Path(descriptor).expanduser().resolve()
     model = descriptor_model(descriptor)
-    if generate_demo:
-        # demo.appDir is only a read location: generation defaults to
-        # <out>/demo-bwapp unless --demo-dir was passed explicitly.
-        explicit_demo = Path(demo_dir).expanduser().resolve() if demo_dir else None
-        rc, generated = _generate_demo(
-            model=model, out=Path(out),
-            bw_home=Path(bw_home) if bw_home is not None else None,
-            demo_dir=explicit_demo, demo_export=demo_export,
-            bwdesign_timeout=bwdesign_timeout, dry_run=dry_run, force=force)
-        if rc != 0:
-            return rc
-        if dry_run:
-            return 0
-        demo = generated
-    else:
-        demo = Path(demo_dir).expanduser().resolve() if demo_dir else model.demo_app_dir
-    if not demo or not Path(demo).is_dir():
-        print(f"[palettekit] {descriptor} has no demo.appDir (or it does not exist)")
-        return 2
-    demo_dir = Path(demo)
-    module, application = find_demo_projects(demo_dir)
-    if module is None or application is None:
-        print(f"[palettekit] could not find a BW module + application under {demo_dir}")
-        return 2
-
-    suite = Path(suite_xml).expanduser() if suite_xml else build_demo_suite(module, application, Path(out) / "test-suite.xml")
-    if suite and not suite.exists():
-        print(f"[palettekit] suite XML not found: {suite}")
-        return 2
-    print(f"[palettekit] demo module: {module}")
-    print(f"[palettekit] demo application: {application}")
-    if suite:
-        print(f"[palettekit] test suite: {suite}")
+    early, demo = _resolve_demo(
+        model=model, out=Path(out),
+        bw_home=Path(bw_home) if bw_home is not None else None,
+        demo_dir=demo_dir, demo_export=demo_export,
+        bwdesign_timeout=bwdesign_timeout, dry_run=dry_run,
+        generate_demo=generate_demo, force=force)
+    if early is not None:
+        return early
+    projects = _load_demo_projects(demo, descriptor)
+    if isinstance(projects, int):
+        return projects
+    early, suite = _select_suite(
+        module=projects.module, application=projects.application,
+        out=Path(out), suite_xml=suite_xml)
+    if early is not None:
+        return early
 
     if bw_home is None or dry_run:
         print(instructions(descriptor, suite, bw_home))
         return 0
 
-    bw_home = Path(bw_home).expanduser().resolve()
-    try:
-        bw = bw_dir(bw_home)
-    except SystemExit as ex:
-        print(f"[palettekit] {ex}")
-        print(instructions(descriptor, suite, bw_home))
-        return 0
-    try:
-        bw_rel = str(bw.relative_to(bw_home))
-    except ValueError:
-        bw_rel = str(bw)
-
-    argv = ["engine", "--tibco-home", str(bw_home), "--bw-home", bw_rel,
-            "--port", str(port), "--timeout", str(timeout),
-            "--app", str(module), "--app", str(application)]
-    if workspace:
-        argv += ["--workspace", str(Path(workspace).expanduser()), "--source", "studio"]
-    if suite:
-        argv += ["--suite-xml", str(suite)]
-    if report_out:
-        argv += ["--report-out", str(Path(report_out).expanduser())]
+    bw_home_path = Path(bw_home).expanduser().resolve()
+    early, bw_rel = _bw_relative_home(bw_home_path, descriptor, suite)
+    if early is not None:
+        return early
+    argv = _build_engine_argv(bw_home_path, bw_rel, port, timeout, projects,
+                              workspace, suite, report_out)
     return engine_module.main(argv)
 
 

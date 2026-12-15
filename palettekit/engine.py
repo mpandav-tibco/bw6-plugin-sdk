@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 from .engine_config import (
@@ -127,159 +128,265 @@ def _print_failure_tail(config_dir: Path, lines: int = 40) -> None:
     eprint("[palettekit] --- end engine log ---")
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = _build_parser()
-    args = parser.parse_args(argv[1:] if argv and argv[0] == "engine" else argv)
+@dataclass(frozen=True)
+class _Homes:
+    tibco_home: Path
+    bw_home: str
 
+
+@dataclass(frozen=True)
+class _SourceSelection:
+    workspace: Path | None
+    source_info: dict[str, str]
+    use_studio: bool
+
+
+def _parse_engine_args(argv: list[str] | None) -> argparse.Namespace:
+    parser = _build_parser()
+    return parser.parse_args(argv[1:] if argv and argv[0] == "engine" else argv)
+
+
+def _resolve_homes(args: argparse.Namespace) -> _Homes | int:
     tibco_home = args.tibco_home or auto_detect_tibco_home() or ""
     if not tibco_home:
         eprint("ERROR: could not determine TIBCO_HOME; pass --tibco-home")
         return 2
     tibco_home_p = Path(tibco_home).expanduser().resolve()
-
     bw_home_rel = auto_detect_bw_home(str(tibco_home_p), args.bw_home or "")
     if not bw_home_rel:
         eprint("ERROR: could not auto-detect BW home; pass --bw-home (e.g. bw/6.x)")
         return 2
     args.tibco_home = str(tibco_home_p)
     args.bw_home = bw_home_rel
+    return _Homes(tibco_home=tibco_home_p, bw_home=bw_home_rel)
 
+
+def _prepare_config_dir(args: argparse.Namespace) -> tuple[bool, Path]:
     auto_config_dir = not args.config_dir
     config_dir = Path(args.config_dir).expanduser().resolve() if args.config_dir else Path(tempfile.mkdtemp(prefix="palettekit-engine-"))
     config_dir.mkdir(parents=True, exist_ok=True)
+    return auto_config_dir, config_dir
 
-    # Source selection
-    ws = Path(args.workspace).expanduser().resolve() if args.workspace else None
-    source_info = {}
-    use_studio = False
+
+def _lookup_studio_source(args: argparse.Namespace,
+                          ws: Path | None) -> tuple[dict[str, str], bool] | int:
+    """Return ``(source_info, use_studio)`` for studio/auto modes, or an exit code."""
     if args.source == "studio":
         if not ws:
             eprint("ERROR: --source studio requires --workspace")
             return 2
-        source_info = {k: str(v) for k, v in find_studio_sources(ws).items() if v}
-        use_studio = True
-    elif args.source == "auto" and ws:
+        info = {k: str(v) for k, v in find_studio_sources(ws).items() if v}
+        return info, True
+    if args.source == "auto" and ws:
         found = find_studio_sources(ws)
         if found.get("config"):
-            source_info = {k: str(v) for k, v in found.items() if v}
-            use_studio = True
-    if use_studio:
-        if not source_info.get("config"):
-            eprint(f"ERROR: no Studio launch config found under {ws} "
-                   "(expected .metadata/.plugins/org.eclipse.pde.core/BWApplication/config.ini)")
-            return 2
-        eprint(f"[palettekit] using studio config: {source_info['config']}")
+            return {k: str(v) for k, v in found.items() if v}, True
+    return {}, False
 
-    # Collect app/module dirs (accept project names relative to --workspace too)
+
+def _select_engine_source(args: argparse.Namespace) -> _SourceSelection | int:
+    ws = Path(args.workspace).expanduser().resolve() if args.workspace else None
+    lookup = _lookup_studio_source(args, ws)
+    if isinstance(lookup, int):
+        return lookup
+    source_info, use_studio = lookup
+    if not use_studio:
+        return _SourceSelection(workspace=ws, source_info=source_info, use_studio=False)
+    if not source_info.get("config"):
+        eprint(f"ERROR: no Studio launch config found under {ws} "
+               "(expected .metadata/.plugins/org.eclipse.pde.core/BWApplication/config.ini)")
+        return 2
+    eprint(f"[palettekit] using studio config: {source_info['config']}")
+    return _SourceSelection(workspace=ws, source_info=source_info, use_studio=True)
+
+
+def _resolve_app_entries(args: argparse.Namespace, ws: Path | None) -> list[str]:
+    # Accept project names relative to --workspace too.
     module_dirs = []
     for entry in args.app:
         candidate = Path(entry).expanduser()
         if not candidate.exists() and ws is not None and (ws / entry).exists():
             candidate = ws / entry
         module_dirs.append(str(candidate.resolve()))
-    if ws and not module_dirs:
-        for p in sorted(ws.iterdir()):
-            if p.is_dir() and ((p / "META-INF" / "MANIFEST.MF").exists() or (p / ".project").exists()):
-                module_dirs.append(str(p))
-    session_projects = [Path(m) for m in module_dirs if Path(m).is_dir()]
+    return module_dirs
 
+
+def _discover_workspace_projects(ws: Path) -> list[str]:
+    found = []
+    for p in sorted(ws.iterdir()):
+        if p.is_dir() and ((p / "META-INF" / "MANIFEST.MF").exists() or (p / ".project").exists()):
+            found.append(str(p))
+    return found
+
+
+def _collect_module_dirs(args: argparse.Namespace, ws: Path | None) -> list[str]:
+    module_dirs = _resolve_app_entries(args, ws)
+    if ws and not module_dirs:
+        module_dirs = _discover_workspace_projects(ws)
+    return module_dirs
+
+
+def _stage_projects(module_dirs: list[str], config_dir: Path) -> tuple[list[Path], list[Path]]:
+    session_projects = [Path(m) for m in module_dirs if Path(m).is_dir()]
+    if not session_projects:
+        return session_projects, []
     # Stage application projects so headless BPEL init gets the WSDL/core-model
     # wiring it needs (a bare Equinox runtime does not have Studio's EMF setup).
-    if session_projects:
-        staged_projects = stage_app_projects(session_projects, config_dir / "apps")
-    else:
-        staged_projects = []
+    staged_projects = stage_app_projects(session_projects, config_dir / "apps")
+    return session_projects, staged_projects
 
-    config_ini = config_dir / "config.ini"
-    if use_studio:
-        _extend_base_config(Path(source_info["config"]), config_dir, staged_projects,
-                            tibco_home_p, bw_home_rel, workspace=ws)
+
+def _generate_engine_config(selection: _SourceSelection, config_dir: Path, homes: _Homes,
+                            session_projects: list[Path], staged_projects: list[Path]) -> None:
+    if selection.use_studio:
+        _extend_base_config(Path(selection.source_info["config"]), config_dir, staged_projects,
+                            homes.tibco_home, homes.bw_home, workspace=selection.workspace)
     else:
         projects = staged_projects or session_projects
-        generate_config(config_dir, tibco_home_p, bw_home_rel, [str(p) for p in projects],
+        generate_config(config_dir, homes.tibco_home, homes.bw_home, [str(p) for p in projects],
                         session_projects=projects)
 
+
+def _build_launch_config_or_error(args: argparse.Namespace,
+                                  config_dir: Path) -> tuple[list[str], dict] | int:
     try:
-        argv_cmd, meta = build_launch_config(args, config_dir)
+        return build_launch_config(args, config_dir)
     except Exception as ex:  # noqa: BLE001 - engine command boundary: report launch-config failures as exit 2
         eprint(f"ERROR: {type(ex).__name__}: {ex}")
         return 2
 
+
+def _write_engine_description(args: argparse.Namespace, selection: _SourceSelection, homes: _Homes,
+                              config_dir: Path, module_dirs: list[str],
+                              argv_cmd: list[str]) -> dict:
     desc = {
         "version": 1,
         "source": args.source,
-        "source_info": source_info,
-        "tibco_home": str(tibco_home_p),
-        "bw_home": bw_home_rel,
+        "source_info": selection.source_info,
+        "tibco_home": str(homes.tibco_home),
+        "bw_home": homes.bw_home,
         "port": args.port,
         "config_dir": str(config_dir),
-        "config_ini": str(config_ini),
+        "config_ini": str(config_dir / "config.ini"),
         "dev_properties": str(config_dir / "dev.properties"),
         "launch_argv": argv_cmd,
         "apps": module_dirs,
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
     }
     (config_dir / "engine.json").write_text(json.dumps(desc, indent=2) + "\n", encoding="utf-8")
+    return desc
+
+
+def _announce_launch(args: argparse.Namespace, config_dir: Path, meta: dict) -> None:
+    eprint(f"[palettekit] starting BW engine (port {args.port})")
+    eprint(f"[palettekit] java: {meta.get('java')}")
+    eprint(f"[palettekit] launcher: {meta.get('launcher')}")
+    eprint(f"[palettekit] engine log: {config_dir / 'engine.log'}")
+
+
+def _report_not_ready(args: argparse.Namespace, config_dir: Path, ready_line: str) -> None:
+    eprint("[palettekit] engine did not become ready")
+    if ready_line:
+        eprint(f"[palettekit] last ready line: {ready_line}")
+    _print_application_states(args.port)
+    _print_failure_tail(config_dir)
+
+
+def _run_osgi_commands(args: argparse.Namespace) -> None:
+    for cmd in (args.osgi_command or []):
+        eprint(f"[palettekit] osgi: {cmd}")
+        run_osgi_command(args.port, cmd)
+
+
+def _emit_suite_report(args: argparse.Namespace, report: str) -> None:
+    if args.report_out:
+        Path(args.report_out).expanduser().write_text(report, encoding="utf-8")
+        eprint(f"[palettekit] report written: {args.report_out}")
+    else:
+        sys.stdout.write(report)
+        if not report.endswith("\n"):
+            sys.stdout.write("\n")
+
+
+def _run_suite(args: argparse.Namespace, config_dir: Path) -> int | None:
+    test_rc, report = run_tests_via_rest(args.port, args.suite_xml)
+    if report:
+        _emit_suite_report(args, report)
+    if test_rc != 0:
+        _print_failure_tail(config_dir)
+        return 2
+    return None
+
+
+def _run_engine_session(args: argparse.Namespace, config_dir: Path,
+                        proc: subprocess.Popen, app_names: list[str]) -> int:
+    ready, impaired, ready_line, impaired_line = wait_for_ready_app(
+        proc, args.timeout, app_names, log_path=config_dir / "engine.log")
+    if impaired:
+        eprint(f"[palettekit] IMPAIRED: {impaired_line}")
+    if not ready:
+        _report_not_ready(args, config_dir, ready_line)
+        return 1
+    eprint(f"[palettekit] engine ready: {ready_line}")
+    _run_osgi_commands(args)
+    if args.suite_xml:
+        suite_rc = _run_suite(args, config_dir)
+        if suite_rc is not None:
+            return suite_rc
+    if args.keep:
+        eprint(f"[palettekit] --keep set; engine left running (pid {proc.pid}, "
+               f"http://localhost:{args.port}); press Ctrl-C to stop")
+        proc.wait()
+        return 0
+    return 0
+
+
+def _cleanup_engine(args: argparse.Namespace, config_dir: Path, auto_config_dir: bool,
+                    proc: subprocess.Popen, interrupted: bool) -> None:
+    if not args.keep or interrupted:
+        _stop_process(proc)
+    if auto_config_dir and not args.keep_config and not args.keep:
+        import shutil
+        shutil.rmtree(config_dir, ignore_errors=True)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parse_engine_args(argv)
+    homes = _resolve_homes(args)
+    if isinstance(homes, int):
+        return homes
+    auto_config_dir, config_dir = _prepare_config_dir(args)
+
+    selection = _select_engine_source(args)
+    if isinstance(selection, int):
+        return selection
+
+    module_dirs = _collect_module_dirs(args, selection.workspace)
+    session_projects, staged_projects = _stage_projects(module_dirs, config_dir)
+    _generate_engine_config(selection, config_dir, homes, session_projects, staged_projects)
+
+    launch = _build_launch_config_or_error(args, config_dir)
+    if isinstance(launch, int):
+        return launch
+    argv_cmd, meta = launch
+    desc = _write_engine_description(args, selection, homes, config_dir, module_dirs, argv_cmd)
 
     if args.dry_run:
         print(json.dumps(desc, indent=2))
         return 0
 
-    eprint(f"[palettekit] starting BW engine (port {args.port})")
-    eprint(f"[palettekit] java: {meta.get('java')}")
-    eprint(f"[palettekit] launcher: {meta.get('launcher')}")
-    eprint(f"[palettekit] engine log: {config_dir / 'engine.log'}")
+    _announce_launch(args, config_dir, meta)
     proc = _spawn_engine(argv_cmd, keep=bool(args.keep))
     app_names = [Path(m).name for m in module_dirs]
     interrupted = False
     try:
-        ready, impaired, ready_line, impaired_line = wait_for_ready_app(
-            proc, args.timeout, app_names, log_path=config_dir / "engine.log")
-        if impaired:
-            eprint(f"[palettekit] IMPAIRED: {impaired_line}")
-        if not ready:
-            eprint("[palettekit] engine did not become ready")
-            if ready_line:
-                eprint(f"[palettekit] last ready line: {ready_line}")
-            _print_application_states(args.port)
-            _print_failure_tail(config_dir)
-            return 1
-        eprint(f"[palettekit] engine ready: {ready_line}")
-
-        for cmd in (args.osgi_command or []):
-            eprint(f"[palettekit] osgi: {cmd}")
-            run_osgi_command(args.port, cmd)
-
-        if args.suite_xml:
-            test_rc, report = run_tests_via_rest(args.port, args.suite_xml)
-            if report:
-                if args.report_out:
-                    Path(args.report_out).expanduser().write_text(report, encoding="utf-8")
-                    eprint(f"[palettekit] report written: {args.report_out}")
-                else:
-                    sys.stdout.write(report)
-                    if not report.endswith("\n"):
-                        sys.stdout.write("\n")
-            if test_rc != 0:
-                _print_failure_tail(config_dir)
-                return 2
-
-        if args.keep:
-            eprint(f"[palettekit] --keep set; engine left running (pid {proc.pid}, "
-                   f"http://localhost:{args.port}); press Ctrl-C to stop")
-            proc.wait()
-            return 0
-        return 0
+        return _run_engine_session(args, config_dir, proc, app_names)
     except KeyboardInterrupt:
         interrupted = True
         eprint("\n[palettekit] stopping engine")
         return 130
     finally:
-        if not args.keep or interrupted:
-            _stop_process(proc)
-        if auto_config_dir and not args.keep_config and not args.keep:
-            import shutil
-            shutil.rmtree(config_dir, ignore_errors=True)
+        _cleanup_engine(args, config_dir, auto_config_dir, proc, interrupted)
 
 
 __all__ = [

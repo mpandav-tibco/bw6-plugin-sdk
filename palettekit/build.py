@@ -12,6 +12,7 @@ import sys
 import tempfile
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 
 from . import fsutil, javac_classpath
@@ -414,6 +415,113 @@ def remap_to_logic(output: str, logic_dir: Path | None) -> str:
     return _JAVAC_FILE.sub(replace, output)
 
 
+@dataclass
+class _CompileContext:
+    javac: Path
+    work: Path
+    base_classpath: list[str]
+    selector: javac_classpath.Selector | None
+    learned: dict[str, list[str]]
+    logic_dir: Path | None = None
+
+
+def _make_selector(bw_home: Path, base_classpath: list[str]) -> javac_classpath.Selector | None:
+    if os.environ.get("PALETTEKIT_FULL_CLASSPATH", "") not in ("", "0"):
+        return None
+    return javac_classpath.Selector(
+        base_classpath, _package_index(bw_home, base_classpath), identity=_entry_identity)
+
+
+def _compile_narrowed(ctx: _CompileContext, project: Path, sources: list[str], kind: str,
+                      upstream: list[str]) -> tuple[subprocess.CompletedProcess | None, list[str]]:
+    """Try the narrowed classpath; ``(None, found)`` means use the full classpath."""
+    selector = ctx.selector
+    if selector is None:
+        return None, []
+    names = javac_classpath.source_packages(sources) | set(ctx.learned.get(kind, ()))
+    chosen = selector.initial(names)
+    found: list[str] = []
+    proc: subprocess.CompletedProcess | None = None
+    for _attempt in range(_JAVAC_RETRIES + 1):
+        proc = _run_javac(ctx.javac, ctx.work, project, sources,
+                          upstream + selector.classpath(chosen))
+        if proc.returncode == 0:
+            break
+        missing = selector.missing_from_errors(proc.stdout + proc.stderr)
+        if not selector.add(chosen, missing):
+            break
+        found.extend(missing)
+    if proc is not None and proc.returncode != 0:
+        proc = None  # narrow classpath did not converge: use the full one
+    return proc, found
+
+
+def _compile_one_project(ctx: _CompileContext, project: Path, sources: list[str],
+                         kind: str, upstream: list[str]) -> list[str]:
+    """Compile one project; returns packages that had to be added to its classpath."""
+    print(f"[palettekit] javac {project.name} ({len(sources)} files)")
+    found: list[str] = []
+    proc: subprocess.CompletedProcess | None = None
+    if ctx.selector is not None:
+        proc, found = _compile_narrowed(ctx, project, sources, kind, upstream)
+    if proc is None:
+        proc = _run_javac(ctx.javac, ctx.work, project, sources, upstream + ctx.base_classpath)
+    if proc.returncode != 0:
+        sys.stdout.write(remap_to_logic(proc.stdout, ctx.logic_dir))
+        sys.stderr.write(remap_to_logic(proc.stderr, ctx.logic_dir))
+        raise BuildError(f"javac failed for {project.name}; the errors are listed above"
+                         + (f" (paths under {ctx.logic_dir} are your own files)" if ctx.logic_dir else ""))
+    return found
+
+
+def _project_sources(project: Path) -> list[str]:
+    sources: list[str] = []
+    for root in ("src", "src-custom"):
+        if (project / root).exists():
+            sources.extend(str(p) for p in sorted((project / root).rglob("*.java")))
+    return sources
+
+
+def _work_items(group: list[Path]) -> list[tuple[Path, list[str]]]:
+    items: list[tuple[Path, list[str]]] = []
+    for project in group:
+        sources = _project_sources(project)
+        if sources:
+            items.append((project, sources))
+    return items
+
+
+def _compile_work_items(ctx: _CompileContext, kind: str,
+                        work_items: list[tuple[Path, list[str]]],
+                        upstream: list[str], jobs: int) -> list[list[str]]:
+    if jobs > 1 and len(work_items) > 1:
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            return list(pool.map(
+                lambda item, kind=kind, upstream=upstream: _compile_one_project(
+                    ctx, item[0], item[1], kind, upstream),
+                work_items))
+    return [_compile_one_project(ctx, project, sources, kind, upstream)
+            for project, sources in work_items]
+
+
+def _compile_kind_group(ctx: _CompileContext, kind: str, group: list[Path],
+                        workspace_classpath: list[str], jobs: int) -> None:
+    work_items = _work_items(group)
+    upstream = list(workspace_classpath)
+    results = _compile_work_items(ctx, kind, work_items, upstream, jobs)
+    for found in results:
+        ctx.learned.setdefault(kind, []).extend(found)
+    workspace_classpath.extend(str(project) for project, _ in work_items)
+
+
+def _kind_groups(workspace: Path, kind: str) -> list[list[Path]]:
+    projects = [p for p in sorted(workspace.iterdir()) if p.is_dir() and f".{kind}" in p.name]
+    return [
+        [p for p in projects if ".sharedresource." in p.name],
+        [p for p in projects if ".sharedresource." not in p.name],
+    ]
+
+
 def compile_projects(workspace: Path, bw_home: Path, work: Path, jobs: int = 1,
                      logic_dir: Path | None = None) -> None:
     """Compile model, design and runtime bundles with the BW jars.
@@ -432,72 +540,17 @@ def compile_projects(workspace: Path, bw_home: Path, work: Path, jobs: int = 1,
     """
     paths = _bw_paths(bw_home)
     base_classpath = _classpath(bw_home)
-    narrow = os.environ.get("PALETTEKIT_FULL_CLASSPATH", "") in ("", "0")
-    selector = None
-    if narrow:
-        selector = javac_classpath.Selector(
-            base_classpath, _package_index(bw_home, base_classpath), identity=_entry_identity)
+    selector = _make_selector(bw_home, base_classpath)
     learned = _load_learned(bw_home) if selector is not None else {}
     learned_before = {k: set(v) for k, v in learned.items()}
     workspace_classpath: list[str] = []
-
-    def compile_one(project: Path, sources: list[str], kind: str, upstream: list[str]) -> list[str]:
-        """Compile one project; returns packages that had to be added to its classpath."""
-        print(f"[palettekit] javac {project.name} ({len(sources)} files)")
-        found: list[str] = []
-        proc = None
-        if selector is not None:
-            names = javac_classpath.source_packages(sources) | set(learned.get(kind, ()))
-            chosen = selector.initial(names)
-            for _attempt in range(_JAVAC_RETRIES + 1):
-                proc = _run_javac(paths["javac"], work, project, sources,
-                                  upstream + selector.classpath(chosen))
-                if proc.returncode == 0:
-                    break
-                missing = selector.missing_from_errors(proc.stdout + proc.stderr)
-                if not selector.add(chosen, missing):
-                    break
-                found.extend(missing)
-            if proc is not None and proc.returncode != 0:
-                proc = None  # narrow classpath did not converge: use the full one
-        if proc is None:
-            proc = _run_javac(paths["javac"], work, project, sources, upstream + base_classpath)
-        if proc.returncode != 0:
-            sys.stdout.write(remap_to_logic(proc.stdout, logic_dir))
-            sys.stderr.write(remap_to_logic(proc.stderr, logic_dir))
-            raise BuildError(f"javac failed for {project.name}; the errors are listed above"
-                             + (f" (paths under {logic_dir} are your own files)" if logic_dir else ""))
-        return found
+    ctx = _CompileContext(javac=paths["javac"], work=work, base_classpath=base_classpath,
+                          selector=selector, learned=learned, logic_dir=logic_dir)
 
     # Model first: the design and runtime bundles depend on it.
     for kind in ("model", "design", "runtime"):
-        projects = [p for p in sorted(workspace.iterdir()) if p.is_dir() and f".{kind}" in p.name]
-        groups = [
-            [p for p in projects if ".sharedresource." in p.name],
-            [p for p in projects if ".sharedresource." not in p.name],
-        ]
-        for group in groups:
-            work_items = []
-            for project in group:
-                sources: list[str] = []
-                for root in ("src", "src-custom"):
-                    if (project / root).exists():
-                        sources.extend(str(p) for p in sorted((project / root).rglob("*.java")))
-                if sources:
-                    work_items.append((project, sources))
-            upstream = list(workspace_classpath)
-            if jobs > 1 and len(work_items) > 1:
-                with ThreadPoolExecutor(max_workers=jobs) as pool:
-                    results = list(pool.map(
-                        lambda item, kind=kind, upstream=upstream: compile_one(
-                            item[0], item[1], kind, upstream),
-                        work_items))
-            else:
-                results = [compile_one(project, sources, kind, upstream)
-                           for project, sources in work_items]
-            for found in results:
-                learned.setdefault(kind, []).extend(found)
-            workspace_classpath.extend(str(project) for project, _ in work_items)
+        for group in _kind_groups(workspace, kind):
+            _compile_kind_group(ctx, kind, group, workspace_classpath, jobs)
     if selector is not None and {k: set(v) for k, v in learned.items()} != learned_before:
         _save_learned(bw_home, learned)
 
