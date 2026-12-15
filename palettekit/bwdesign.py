@@ -235,7 +235,8 @@ def demo_app_from_descriptor(descriptor, *, name: str | None = None) -> DemoApp:
     names give the QName, ``kind`` says starter vs activity, properties and
     input fields give the values to configure.  Table properties are skipped:
     they hold typed containment rows, not a scalar sample value, and no
-    validator requires a row to be present.
+    validator requires a row to be present. Button properties are skipped
+    too: they are design-time actions with no model value to configure.
     """
     activities = []
     for activity in descriptor.activities:
@@ -248,7 +249,7 @@ def demo_app_from_descriptor(descriptor, *, name: str | None = None) -> DemoApp:
                                          control=prop.control,
                                          options=prop.enum or ()))
                 for prop in activity.properties
-                if str(prop.control or "").lower() != "table"
+                if str(prop.control or "").strip().lower() not in ("table", "button")
             ),
             inputs=_simple_inputs(activity.input),
             outputs=tuple(field.name for field in activity.output),

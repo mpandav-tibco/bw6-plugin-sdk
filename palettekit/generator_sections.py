@@ -36,6 +36,7 @@ from .java_emitter import (
     render_statements,
 )
 from .java_emitter import Field as JavaField
+from .property_buttons import handler_class_name
 from .render_model import RenderModel, as_render_model
 from .sharedresource.sections import _scalar_enable_helper, _scalar_rule_condition
 
@@ -109,14 +110,15 @@ def _property_kind(prop) -> str:
     Precedence is unchanged: a boolean type is a checkbox even when another
     control is declared, a declared checkbox/radio/spinner/combo beats enum
     ``combo``, and a numeric type with no declared control is a spinner
-    ahead of ``combo``. Table/activity-reference controls are structural
-    (a row list / an activity name), never a checkbox, so they win first.
+    ahead of ``combo``. Table/activity-reference/button controls are
+    structural (a row list / an activity name / a click action), never a
+    checkbox, so they win first.
     """
     ptype = getattr(prop, "type", "string")
     control = _control_name(prop)
     enum = list(getattr(prop, "enum", []) or [])
     values_from = getattr(prop, "values_from", None)
-    if control in ("table", "activityReference"):
+    if control in ("table", "activityReference", "button"):
         return control
     if ptype in ("boolean", "bool"):
         return "checkbox"
@@ -1123,6 +1125,59 @@ def _emit_activity_reference(ctx: _SectionContext, pc: _PropContext) -> None:
     ctx.creates.append(ctx.statements(Raw(code)))
 
 
+def _button_click_method(ctx: _SectionContext, pc: _PropContext) -> Method:
+    """``on<Property>Clicked`` dispatching to the user-owned button handler.
+
+    The handler receives the button's shell and the model (``getInput()``
+    cast to the activity type). When the section has a transactional editing
+    domain the call runs inside a recording command, so plain model setters
+    in the handler are transactional and undoable; without a domain (no
+    workbench editing context) the handler is called directly.
+    """
+    prop = pc.prop
+    activity = ctx.rm.activity.name
+    handler = handler_class_name(activity, prop.name)
+    invoke = CallStmt(Call(New(handler), "onClick", [Ref("shell"), Ref("model")]))
+    command = AnonClass(
+        "org.eclipse.emf.transaction.RecordingCommand",
+        args=(Ref("domain"),),
+        members=(Method("void", "doExecute", body=(invoke,),
+                        modifiers=("protected",), annotations=("Override",)),))
+    body = (
+        If(BinOp(Call(None, "getInput", []), "==", Lit(None)), then=(Return(),)),
+        If(Not(BinOp(Call(None, "getInput", []), "instanceof", Ref(activity))),
+           then=(Return(),)),
+        Decl(activity, "model", Cast(activity, Call(None, "getInput", [])), final=True),
+        Decl("org.eclipse.swt.widgets.Shell", "shell",
+             Call(Ref(prop.name), "getShell", []), final=True),
+        Decl("org.eclipse.emf.transaction.TransactionalEditingDomain", "domain",
+             Call(None, "getEditingDomain", []), final=True),
+        If(BinOp(Ref("domain"), "!=", Lit(None)),
+           then=(CallStmt(Call(Call(Ref("domain"), "getCommandStack", []),
+                               "execute", [command])),),
+           else_=(invoke,)),
+    )
+    return Method("void", f"on{pc.camel}Clicked", body=body, modifiers=("private",))
+
+
+def _emit_button(ctx: _SectionContext, pc: _PropContext) -> None:
+    """SWT push button: its label is the button text, its tooltip the hover text."""
+    prop = pc.prop
+    ctx.decls.append(ctx.field_decl("org.eclipse.swt.widgets.Button", prop.name))
+    ctx.creates.append(ctx.statements(
+        Assign(Ref(prop.name), Call(
+            Ref("BWFieldFactory.getInstance()"), "createButton",
+            [Ref(pc.parent_name), Lit(prop.label), Lit(prop.tooltip), Lit(None)])),
+        CallStmt(Call(Ref(prop.name), "setLayoutData", [New(
+            "org.eclipse.swt.layout.GridData",
+            [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"),
+             Lit(True), Lit(False), Lit(2), Lit(1)])])),
+        CallStmt(Call(Ref(prop.name), "addSelectionListener",
+                      [_button_listener(f"on{pc.camel}Clicked")])),
+    ))
+    ctx.helpers.append(render_member(_button_click_method(ctx, pc), level=1))
+
+
 # One emitter per plain control kind; add an entry here for a new kind.
 _PLAIN_EMITTERS = {
     "checkbox": _emit_checkbox,
@@ -1134,13 +1189,18 @@ _PLAIN_EMITTERS = {
     "datetime": _emit_datetime,
     "table": _emit_table,
     "activityReference": _emit_activity_reference,
+    "button": _emit_button,
 }
 
 
 def _emit_plain_control(ctx: _SectionContext, pc: _PropContext) -> None:
-    """Label plus the control for a non-resource, non-radio property."""
-    ctx.creates.append(
-        ctx.label_create(pc.prop, pc.module_prop, pc.parent_name, pc.hold_label))
+    """Label plus the control for a non-resource, non-radio property.
+
+    A button has no separate label: the property label is the button text.
+    """
+    if pc.kind != "button":
+        ctx.creates.append(
+            ctx.label_create(pc.prop, pc.module_prop, pc.parent_name, pc.hold_label))
     _PLAIN_EMITTERS.get(pc.kind, _emit_text)(ctx, pc)
 
 
@@ -1160,6 +1220,8 @@ def _emit_datetime_binding(ctx: _SectionContext, pc: _PropContext) -> None:
 
 def _emit_binding(ctx: _SectionContext, pc: _PropContext) -> None:
     prop = pc.prop
+    if pc.kind == "button":
+        return  # no model attribute to bind; clicks go to the handler
     if pc.kind == "datetime":
         _emit_datetime_binding(ctx, pc)
         return
@@ -1200,6 +1262,11 @@ def _emit_property(ctx: _SectionContext, pc: _PropContext) -> None:
         return
     if pc.kind == "radio":
         _emit_radio(ctx, pc)
+        return
+    if pc.kind == "button":
+        # The tooltip is the createButton argument; nothing else to emit.
+        _emit_plain_control(ctx, pc)
+        _emit_binding(ctx, pc)
         return
     _emit_plain_control(ctx, pc)
     tip = ctx.tooltip(pc.prop.name, pc.prop)

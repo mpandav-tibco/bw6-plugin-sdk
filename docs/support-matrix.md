@@ -24,7 +24,7 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 | Shared resources | multiple per palette; model/design/runtime/features generated; activities can bind them by name, and fields can reference native BW resources |
 | Shared-resource field types | string, password, int, long, short, boolean, float, double, decimal, object, array, file |
 | Shared-resource features | default, label, tooltip, required/optional, moduleProperty, enum, section, control, hidden, placeholder, readOnly, priority, columns, group, valueMap, resource reference, `visibleWhen`/`enabledWhen`/`requiredWhen`, validation, user-owned custom sections (`customSections`, see Limitations) |
-| Activity properties | General tab (always) and Advanced tab (generated only when the activity declares `tab: advanced` properties); text, password, combo, checkbox, radio, spinner, file picker, directory picker, datetime, table (typed rows), activity reference; extra custom tabs (`customTabs`) with a hand-written, user-owned section class under `logic/design/` (see Limitations) |
+| Activity properties | General tab (always) and Advanced tab (generated only when the activity declares `tab: advanced` properties); text, password, combo, checkbox, radio, spinner, file picker, directory picker, datetime, table (typed rows), activity reference, button (click calls a user-owned handler under `logic/design/`); extra custom tabs (`customTabs`) with a hand-written, user-owned section class under `logic/design/` (see Limitations) |
 | Descriptors | single-file and multi-file (`ref`) composition, `schemaVersion: 1` |
 | Icons | optional PNG `icon` on the palette, on activities and on shared resources (path relative to `palette.yaml`, at most 1 MiB); the 16/32 palette, 16/32/48 activity and 16/48 shared-resource variants are derived from the one file - see Limitations for SVG and scaling |
 | Commands | `init`, `validate`, `plan`, `generate`, `docs`, `build`, `install` (including `install --package <zip>`), `package`, `uninstall`, `repair`, `dev` (watch/rebuild only), `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference` |
@@ -105,22 +105,30 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   activity declares at least one `tab: advanced` property, so activities
   without advanced properties do not show an empty Advanced tab in Studio.
   General/Advanced tabs generate text, password, combo,
-  checkbox, radio, spinner, file-picker, directory-picker, datetime, table
-  and activity-reference controls. The datetime, table and activity-reference
+  checkbox, radio, spinner, file-picker, directory-picker, datetime, table,
+  activity-reference and button controls. The datetime, table and activity-reference
   controls cannot be module properties (`moduleProperty: true` is rejected at
   load time) because BW's calendar/time field has no databinding value
   property and the table/activity-reference fields are bound manually; a
   datetime value is an ISO-8601 string synced manually (empty means unset,
   but the widget always shows a concrete date/time). Table rows are stored
   as a typed EMF containment list (a generated `<Activity><Property>Entry`
-  row class) and read at runtime through the typed model getters. File,
-  directory, datetime, table and activity-reference widgets compile against
+  row class) and read at runtime through the typed model getters. A button
+  is not a model property at all (no EMF feature, type, default or binding;
+  only `name`/`label`/`tooltip`/`tab`/`visibleWhen`/`enabledWhen` are
+  accepted): clicking it calls your user-owned
+  `logic/design/<Activity><Property>ButtonHandler.java`, created once and
+  never overwritten, as `onClick(Shell, <Activity> model)` from inside a
+  recording command on the section's editing domain, so handler edits to
+  the model are transactional. File,
+  directory, datetime, table, activity-reference and button widgets compile against
   BW but their rendering in Studio is unverified, as is the runtime
   persistence round-trip of table rows. Shared-resource fields additionally
   generate key/value table controls. `visibleWhen`/`enabledWhen`/
   `requiredWhen` rules are generated for shared-resource fields and for
   activity properties (picker/datetime/table/activity-reference properties
-  can be targets but not controllers), but rules cannot cross sections (or
+  and buttons can be targets but not controllers; `requiredWhen` is rejected
+  on a button), but rules cannot cross sections (or
   tabs, for activity properties).
 - **Demo app generation.** `bwdesign` creates the demo application only when
   BW/Studio is installed and the palette is already installed there (the

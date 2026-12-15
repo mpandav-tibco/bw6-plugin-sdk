@@ -373,6 +373,13 @@ def _property_required_html(prop: Any, labels: dict[str, str]) -> str:
     return "No"
 
 
+def _property_type_text(prop: Any) -> str:
+    # A button is not a model attribute, so it has no value type.
+    if str(_attr(prop, "control", "") or "").strip().lower() == "button":
+        return "—"
+    return str(_attr(prop, "type", "string") or "string")
+
+
 def _property_rows(activity: Any, props: list, resource_pages: dict[str, str]) -> list[str]:
     labels = {str(_attr(p, "name", "")): str(_attr(p, "label", "") or _attr(p, "name", ""))
               for p in props}
@@ -383,7 +390,7 @@ def _property_rows(activity: Any, props: list, resource_pages: dict[str, str]) -
         rows.append(_row([
             _text(_attr(prop, "label", "") or _attr(prop, "name", "")),
             f"<code>{_esc(_attr(prop, 'name', ''))}</code>",
-            _text(_attr(prop, "type", "string")),
+            _text(_property_type_text(prop)),
             _text(_property_control(activity, prop)),
             _text(_attr(prop, "default", "")),
             _property_required_html(prop, labels),

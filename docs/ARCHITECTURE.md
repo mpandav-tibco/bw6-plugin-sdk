@@ -53,6 +53,7 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 | `palettekit/icons.py` | validate descriptor `icon` PNGs at load time and derive the palette/activity/shared-resource bundle icon variants at generation (Pillow when installed, stdlib fallback) |
 | `palettekit/custom_tabs.py` | hand-written custom property tabs: the `logic/design/` section skeleton (user-owned, created once) and the `plugin.xml`/`plugin.properties` fragments registering each custom tab |
 | `palettekit/sharedresource/custom_sections.py` | hand-written custom shared-resource sections: the `logic/design/` section skeleton (user-owned, created once) copied into the SR design bundle and registered by the generated form page |
+| `palettekit/property_buttons.py` | `button` activity properties (not model attributes): the user-owned `logic/design/<Activity><Property>ButtonHandler.java` click-handler stub (created once, table-driven handler specs) copied into the design bundle |
 | `palettekit/generator_model.py` | generate EMF model artifacts |
 | `palettekit/render_model.py` | normalized render model shared by the generators |
 | `palettekit/java_emitter.py` | small Java source emitter used by the generators |

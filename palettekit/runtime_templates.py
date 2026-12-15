@@ -87,10 +87,16 @@ def _shared_resource(rm: RenderModel) -> tuple[str, str, str] | None:
 # class written against the raw BW runtime API keeps compiling.
 
 
+def _is_button(prop) -> bool:
+    return str(getattr(prop, "control", None) or "").strip().lower() == "button"
+
+
 def _property_getters(rm: RenderModel) -> list[str]:
     props = [*rm.activity.general_properties, *rm.activity.advanced_properties]
     for tab in getattr(rm.activity, "custom_tabs", []) or []:
         props.extend(rm.activity.custom_properties(tab.name))
+    # Buttons are not model attributes, so there is no getter to list.
+    props = [p for p in props if not _is_button(p)]
     getters = [f"activityConfig.get{_cap(p.name)}()  - {p.label or p.name}" for p in props]
     if rm.activity.schema == "dynamic":
         getters.append(
