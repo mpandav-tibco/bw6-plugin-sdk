@@ -32,10 +32,9 @@ f6a1f875e6e0bd4ee4d1063810900920c033ee25512c58dc74d4451efc0beecc  com.acme.bw.co
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.connect.palette.acmeconnect.design.invokeasync/icons/obj16/acmeconnect_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.connect.palette.acmeconnect.design.invokeasync/icons/obj32/acmeconnect_32x32.png
 8549affdb36db44262bedee76da06baf7fa52b77df972c402c4ef5a1cd8db99f  com.acme.bw.connect.palette.acmeconnect.design.invokeasync/plugin.properties
-af1223d6bea188111790d263f8c8b9e9662efdc4839f5dc0941e60720c1e1d80  com.acme.bw.connect.palette.acmeconnect.design.invokeasync/plugin.xml
+37acb92299731603a1bd2ef86e2d6d8aa71e5e624d0c21cc3a6d4d2e7c754dcb  com.acme.bw.connect.palette.acmeconnect.design.invokeasync/plugin.xml
 b2bef08185ce1766864f5cc8775ea4d5b06629314a23d480d969fbb19fdcfc84  com.acme.bw.connect.palette.acmeconnect.design.invokeasync/schema/InvokeAsyncSchema.xsd
 ece064e68699ef3d747305d9834938fe88d0fbded146252bbb6f40ddb8284552  com.acme.bw.connect.palette.acmeconnect.design.invokeasync/src/com/acme/bw/connect/palette/acmeconnect/design/invokeasync/AcmeConnectActivator.java
-29e4a0ea375839d1a38625ed1ca6d126257164c911382a31b45566379a318c09  com.acme.bw.connect.palette.acmeconnect.design.invokeasync/src/com/acme/bw/connect/palette/acmeconnect/design/invokeasync/InvokeAsyncAdvancedSection.java
 acf80cda5fd209da1c8d9ba6f7fd0ab54a54ab6a346694dbfe6e0c84ab4e093f  com.acme.bw.connect.palette.acmeconnect.design.invokeasync/src/com/acme/bw/connect/palette/acmeconnect/design/invokeasync/InvokeAsyncGeneralSection.java
 1a6e912dc51d9ca65e2c6f6c17276cc2f99801043d91c03795aa626d5dce365e  com.acme.bw.connect.palette.acmeconnect.design.invokeasync/src/com/acme/bw/connect/palette/acmeconnect/design/invokeasync/InvokeAsyncInputEditorSection.java
 57b4b9fa70c925ab6e2347bbff7b0a74cb9f0b551f9ce9ef3913950bca52ed08  com.acme.bw.connect.palette.acmeconnect.design.invokeasync/src/com/acme/bw/connect/palette/acmeconnect/design/invokeasync/InvokeAsyncModelHelper.java
@@ -53,10 +52,9 @@ f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.co
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.connect.palette.acmeconnect.design.lookupcustomer/icons/obj16/acmeconnect_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.connect.palette.acmeconnect.design.lookupcustomer/icons/obj32/acmeconnect_32x32.png
 95f18745b7d19deb920717cfd53eb7c72bf22ef5fbfbad3790c2c32f3d99022b  com.acme.bw.connect.palette.acmeconnect.design.lookupcustomer/plugin.properties
-d9303598941f163e7e4dc1b45481ccd2d3337c1eb349da2cddab27611b2f0875  com.acme.bw.connect.palette.acmeconnect.design.lookupcustomer/plugin.xml
+79555ea3bd8dcbd9c6fbddb90f7cb86a3fa8c3949b50898d05ace02a64459df4  com.acme.bw.connect.palette.acmeconnect.design.lookupcustomer/plugin.xml
 417caff23f237ab36279c6937bc6b99cd2f55652d03e3cbdd3eb1b062461b7b8  com.acme.bw.connect.palette.acmeconnect.design.lookupcustomer/schema/LookupCustomerSchema.xsd
 039dd824caeeab4088ce95aec7b5e32350fd859ed33b504ce6455dfac3d39818  com.acme.bw.connect.palette.acmeconnect.design.lookupcustomer/src/com/acme/bw/connect/palette/acmeconnect/design/lookupcustomer/AcmeConnectActivator.java
-2a18830614b4c2909f80fc93e28a7b7f09e4e3107b16b546784068bf6cde6bb7  com.acme.bw.connect.palette.acmeconnect.design.lookupcustomer/src/com/acme/bw/connect/palette/acmeconnect/design/lookupcustomer/LookupCustomerAdvancedSection.java
 a1af6846d426127f296d2f51af5e95588557b5e9bcc52ebc501d0df2eda19d5d  com.acme.bw.connect.palette.acmeconnect.design.lookupcustomer/src/com/acme/bw/connect/palette/acmeconnect/design/lookupcustomer/LookupCustomerGeneralSection.java
 01fa3df16eec6d70e3f04ab4540bf915a7a9a545990453015856e9ba93fc000a  com.acme.bw.connect.palette.acmeconnect.design.lookupcustomer/src/com/acme/bw/connect/palette/acmeconnect/design/lookupcustomer/LookupCustomerInputEditorSection.java
 7516f7c61d1aa2727eed114bf76360cde740e181258a6ad083766e228f78fd5b  com.acme.bw.connect.palette.acmeconnect.design.lookupcustomer/src/com/acme/bw/connect/palette/acmeconnect/design/lookupcustomer/LookupCustomerModelHelper.java
@@ -91,10 +89,9 @@ e85e9e47af0868eac99fd76b9659e9815b9ce61d0a0d6ea524244c2d23189d77  com.acme.bw.co
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.connect.palette.acmeconnect.design.sendrequest/icons/obj16/acmeconnect_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.connect.palette.acmeconnect.design.sendrequest/icons/obj32/acmeconnect_32x32.png
 c092c2eeac621dce9e0fa330dbe0546bbec7125db2657c9fd34d37625b7b4177  com.acme.bw.connect.palette.acmeconnect.design.sendrequest/plugin.properties
-7b0b0419d4c6a8b9207a7e8ad137eeab86b6944b12ca39e6b969bce4365aec80  com.acme.bw.connect.palette.acmeconnect.design.sendrequest/plugin.xml
+3cc9a381b64a660d58926a3e8926984de32f745775b4ce7e98d8cc7af4eab472  com.acme.bw.connect.palette.acmeconnect.design.sendrequest/plugin.xml
 e19ebc8e4be0dbaa7ef761f93368c5fd85e7f3508dd9224f4fbef21ed8b91e8d  com.acme.bw.connect.palette.acmeconnect.design.sendrequest/schema/SendRequestSchema.xsd
 4668933d31441e05d8c0e8e8da0e7b6af065f16c3a32a43a4c7843a9135a5f6f  com.acme.bw.connect.palette.acmeconnect.design.sendrequest/src/com/acme/bw/connect/palette/acmeconnect/design/sendrequest/AcmeConnectActivator.java
-8c955cc66d312bb7872c740ca4d6557dc15d3493082af97775231e0d0ba175bb  com.acme.bw.connect.palette.acmeconnect.design.sendrequest/src/com/acme/bw/connect/palette/acmeconnect/design/sendrequest/SendRequestAdvancedSection.java
 c19049cc21691a5a78ca976d67928a843df73dbcb79ab0bea7a8c708bc1cc16b  com.acme.bw.connect.palette.acmeconnect.design.sendrequest/src/com/acme/bw/connect/palette/acmeconnect/design/sendrequest/SendRequestGeneralSection.java
 89b7933507c1135c061b1d55b39cf1aa2f04879a89391527571c3082f2bc85d5  com.acme.bw.connect.palette.acmeconnect.design.sendrequest/src/com/acme/bw/connect/palette/acmeconnect/design/sendrequest/SendRequestModelHelper.java
 02b02f2d44b2f5af90c8c5450ca7c52fdbbc2687db4bc41e4d90aa5160fc6077  com.acme.bw.connect.palette.acmeconnect.design.sendrequest/src/com/acme/bw/connect/palette/acmeconnect/design/sendrequest/SendRequestSchema.java

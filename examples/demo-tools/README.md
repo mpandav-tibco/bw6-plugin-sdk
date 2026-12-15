@@ -52,8 +52,10 @@ see the tax and total move.
 
 ## 6. Look for in the generated workspace
 
-- `...design.priceorder/PriceOrderGeneralSection.java`, `...AdvancedSection.java`
-  and the input/output editor sections
+- `...design.priceorder/PriceOrderGeneralSection.java`
+  and the input/output editor sections (no `...AdvancedSection.java`:
+  this activity declares no advanced properties, so no Advanced tab is
+  generated)
 - `...model/model/demotools.activity.ecore` with the typed input/output/fault model
 - `...runtime/PriceOrderInput.java`, `PriceOrderOutput.java` and `PriceOrderActivityBase.java` (generated)
 - `logic/PriceOrderSynchronousActivity.java` next to `palette.yaml`: the pricing code, yours to edit and never overwritten ([guide](../../docs/ACTIVITY-LOGIC.md))

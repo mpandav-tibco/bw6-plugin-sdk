@@ -72,12 +72,6 @@
                id="bw.signaltools.signalreceived.general"
                tab="tibco.bw.activity.property.tab.general">
          </propertySection>
-         <propertySection
-               class="com.acme.bw.signaltools.palette.signaltools.design.signalreceived.SignalReceivedAdvancedSection"
-               filter="com.acme.bw.signaltools.palette.signaltools.design.signalreceived.SignalReceivedAdvancedSection"
-               id="bw.signaltools.signalreceived.advanced"
-               tab="tibco.bw.activity.property.tab.advanced">
-         </propertySection>
 
       </propertySections>
    </extension>

@@ -72,12 +72,6 @@
                id="bw.multitools.alpha.general"
                tab="tibco.bw.activity.property.tab.general">
          </propertySection>
-         <propertySection
-               class="com.acme.bw.multitools.palette.multitools.design.alpha.AlphaAdvancedSection"
-               filter="com.acme.bw.multitools.palette.multitools.design.alpha.AlphaAdvancedSection"
-               id="bw.multitools.alpha.advanced"
-               tab="tibco.bw.activity.property.tab.advanced">
-         </propertySection>
 
       </propertySections>
    </extension>

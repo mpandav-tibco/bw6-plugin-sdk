@@ -49,7 +49,7 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 | `palettekit/descriptor_schema.py` | JSON Schema and semantic validation for descriptors |
 | `palettekit/schema.py` | generate the activity XSD from field definitions |
 | `palettekit/generator.py` | render the Eclipse project tree from templates, relocate Java sources by package, generate icons and the XSD |
-| `palettekit/generator_sections.py` | generate General/Advanced/editor property sections |
+| `palettekit/generator_sections.py` | generate General/Advanced/editor property sections (the Advanced section and its `plugin.xml` registration only when the activity declares `tab: advanced` properties) |
 | `palettekit/custom_tabs.py` | hand-written custom property tabs: the `logic/design/` section skeleton (user-owned, created once) and the `plugin.xml`/`plugin.properties` fragments registering each custom tab |
 | `palettekit/generator_model.py` | generate EMF model artifacts |
 | `palettekit/render_model.py` | normalized render model shared by the generators |

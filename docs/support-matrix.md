@@ -24,7 +24,7 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 | Shared resources | multiple per palette; model/design/runtime/features generated; activities can bind them by name, and fields can reference native BW resources |
 | Shared-resource field types | string, password, int, long, short, boolean, float, double, decimal, object, array, file |
 | Shared-resource features | default, label, tooltip, required/optional, moduleProperty, enum, section, control, hidden, placeholder, readOnly, priority, columns, group, valueMap, resource reference, `visibleWhen`/`enabledWhen`/`requiredWhen`, validation |
-| Activity properties | General and Advanced tabs; text, password, combo, checkbox, radio, spinner, file picker, directory picker, datetime, table (typed rows), activity reference; extra custom tabs (`customTabs`) with a hand-written, user-owned section class under `logic/design/` (see Limitations) |
+| Activity properties | General tab (always) and Advanced tab (generated only when the activity declares `tab: advanced` properties); text, password, combo, checkbox, radio, spinner, file picker, directory picker, datetime, table (typed rows), activity reference; extra custom tabs (`customTabs`) with a hand-written, user-owned section class under `logic/design/` (see Limitations) |
 | Descriptors | single-file and multi-file (`ref`) composition, `schemaVersion: 1` |
 | Commands | `init`, `validate`, `plan`, `generate`, `docs`, `build`, `install` (including `install --package <zip>`), `package`, `uninstall`, `repair`, `dev` (watch/rebuild only), `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference` |
 | Generated documentation | `palettekit docs -d palette.yaml [-o OUT]` renders a self-contained HTML user guide (no network, one shared stylesheet) from the descriptor; `build` also writes it to `dist/palette/<version>/doc/` unless `--no-docs` is given. Palette `documentation` (overview/links) and activity `documentation` feed the pages; all descriptor text is HTML-escaped |
@@ -73,7 +73,11 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   conditional rules) and the hand-written section binds them. The skeleton compiles
   against BW and the `plugin.xml` registration follows the PDK shape, but rendering
   of a custom tab in Studio is not verified.
-- **Activity property UI.** General/Advanced tabs generate text, password, combo,
+- **Activity property UI.** The General tab is always generated; the Advanced
+  tab (section class and `plugin.xml` registration) is generated only when an
+  activity declares at least one `tab: advanced` property, so activities
+  without advanced properties do not show an empty Advanced tab in Studio.
+  General/Advanced tabs generate text, password, combo,
   checkbox, radio, spinner, file-picker, directory-picker, datetime, table
   and activity-reference controls. The datetime, table and activity-reference
   controls cannot be module properties (`moduleProperty: true` is rejected at
