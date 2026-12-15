@@ -16,8 +16,8 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.ui
 2a1f699d204d4e54ba83f418d6cc5dfdef13b24fde67ccf36386d87807269ec9  com.acme.bw.uishowcase.palette.uishowcase.design/schema/RunShowcaseSchema.xsd
 42fb9bf0f79e3263cca1d68b4c7b4e8b1c3621a701b36ff1ceff5c690c22f9e7  com.acme.bw.uishowcase.palette.uishowcase.design/src/com/acme/bw/uishowcase/palette/uishowcase/design/UIShowcaseActivator.java
 62214aaf55a884e6c94bf4a70cbe7bb89c3e841a47f1111ad327975a7ba989ee  com.acme.bw.uishowcase.palette.uishowcase.design/src/com/acme/bw/uishowcase/palette/uishowcase/design/runshowcase/RunShowcaseAdvancedSection.java
-b15474a971d8fc2127c24bcbaf5c4c2f1dff7c4e6b0a1c0873debbfb38b005fd  com.acme.bw.uishowcase.palette.uishowcase.design/src/com/acme/bw/uishowcase/palette/uishowcase/design/runshowcase/RunShowcaseGeneralSection.java
-fb4db188b717a80dc92ef8e91658733ad22d767beba9b5cda70ad86defba193d  com.acme.bw.uishowcase.palette.uishowcase.design/src/com/acme/bw/uishowcase/palette/uishowcase/design/runshowcase/RunShowcaseModelHelper.java
+cde56b4888a3726469be1c98411712b8792623494b37e1fb849a8becbc35a261  com.acme.bw.uishowcase.palette.uishowcase.design/src/com/acme/bw/uishowcase/palette/uishowcase/design/runshowcase/RunShowcaseGeneralSection.java
+17f8696299922e9d9f1606cf960bc767c782a013c8543df502639b2165c19bc7  com.acme.bw.uishowcase.palette.uishowcase.design/src/com/acme/bw/uishowcase/palette/uishowcase/design/runshowcase/RunShowcaseModelHelper.java
 ad2c03fd8d442ce800f4f62e753d86c02441329b55c0464571fb13788d13d622  com.acme.bw.uishowcase.palette.uishowcase.design/src/com/acme/bw/uishowcase/palette/uishowcase/design/runshowcase/RunShowcaseSchema.java
 19930bdba600a4a85d703a54eedc00e5666b3553a5de80d63c2ce89bb6e0078b  com.acme.bw.uishowcase.palette.uishowcase.design/src/com/acme/bw/uishowcase/palette/uishowcase/design/runshowcase/RunShowcaseSignature.java
 e0aef401becd3a91f71bb88b423a5975fbe7cc97ef57fe9647b42783aa478913  com.acme.bw.uishowcase.palette.uishowcase.model.feature/.project
@@ -34,11 +34,11 @@ fe30a545ff3c093e69033f698eca8af3c13e159e1173af6756f30dbf64e88f85  com.acme.bw.ui
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.uishowcase.palette.uishowcase.model/icons/obj16/uishowcase_runshowcase_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.uishowcase.palette.uishowcase.model/icons/obj32/uishowcase_runshowcase_32x32.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.uishowcase.palette.uishowcase.model/icons/obj48/uishowcase_runshowcase_48x48.png
-46e467cfeb0b2d826da69879ab7d7a8ca4c80f5ec7d561762529a6581bb78a69  com.acme.bw.uishowcase.palette.uishowcase.model/model/uishowcase.activity.ecore
-a72b6acbea8a0e640586a5169968fdbe5f8d3db72bffa716d7d35eb79ffc9d7d  com.acme.bw.uishowcase.palette.uishowcase.model/model/uishowcase.activity.genmodel
+64f5ac9216a727546317a9e4074e92f380ea96da00985b38854820fedf4b6556  com.acme.bw.uishowcase.palette.uishowcase.model/model/uishowcase.activity.ecore
+a76b102be2b5d16fdc8e84b939811f58763a35a41c7eec25995ed7c40f3732b6  com.acme.bw.uishowcase.palette.uishowcase.model/model/uishowcase.activity.genmodel
 276c4e8af5fb36b1c413a1f71e8ca4251c6a76bb5feaba97a9fd3628f9da9a57  com.acme.bw.uishowcase.palette.uishowcase.model/plugin.properties
 6c793d074dfa01d03a674069472e49a855af5c2a43a549609456dbc55fb02ca2  com.acme.bw.uishowcase.palette.uishowcase.model/plugin.xml
-0708b07135bc1d3453610dd902c24696abd08079bda5efa938f562d1f35fcf5c  com.acme.bw.uishowcase.palette.uishowcase.model/src-custom/com/acme/bw/uishowcase/palette/uishowcase/model/uishowcase/RunShowcaseValidator.java
+b4800ff2e84bf9139944b8e2dcfbacf0226c155741981d3cfb4d8dd03e6de85c  com.acme.bw.uishowcase.palette.uishowcase.model/src-custom/com/acme/bw/uishowcase/palette/uishowcase/model/uishowcase/RunShowcaseValidator.java
 bc59f09e3dcc03f55d8ff9872e59f787cd940f34ee3bad2d4c533dc5c92fa87f  com.acme.bw.uishowcase.palette.uishowcase.model/src-custom/com/acme/bw/uishowcase/palette/uishowcase/model/utils/MessageCode.java
 21f6e92406fe7533f46dfdcc399263115c9ecef8770b5968abb06e5a64d49087  com.acme.bw.uishowcase.palette.uishowcase.model/src-custom/com/acme/bw/uishowcase/palette/uishowcase/model/utils/Messages.java
 3e228d526756f5a6febec411a1115b305a82bc6bd5abeb190b3360e662f5af05  com.acme.bw.uishowcase.palette.uishowcase.model/src-custom/com/acme/bw/uishowcase/palette/uishowcase/model/utils/messages.properties

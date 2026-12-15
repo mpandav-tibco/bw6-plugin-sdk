@@ -138,7 +138,7 @@ fields:
 
 Rules re-evaluate when the controlling field changes. They can only reference another visible field in the same section: the generated section code only sees its own fields, so a rule pointing at a field in another section (or at a hidden or unknown field) is rejected when the descriptor loads instead of being silently ignored. `notEquals`/`not_equals`, `in`/`inValues`/`values` and `showWhen` are accepted aliases.
 
-The same three rules also apply to activity `properties` (see [Properties](#properties)): a rule there references another property in the same tab (`general` and `advanced` are separate generated sections, so a rule cannot cross tabs), and the controlling property must be a boolean/checkbox, a string with a text control, or a combo/enum string property. Password, spinner, radio and shared-resource-reference properties cannot drive a rule, and `equals` against a boolean controller must be `"true"` or `"false"`; violations are rejected when the descriptor loads.
+The same three rules also apply to activity `properties` (see [Properties](#properties)): a rule there references another property in the same tab (`general` and `advanced` are separate generated sections, so a rule cannot cross tabs), and the controlling property must be a boolean/checkbox, a string with a text control, or a combo/enum string property. Password, spinner, radio, file, directory, datetime and shared-resource-reference properties cannot drive a rule (they can still be rule targets), and `equals` against a boolean controller must be `"true"` or `"false"`; violations are rejected when the descriptor loads.
 
 #### Validation, read-only and hidden
 
@@ -269,8 +269,23 @@ activities:
 - `property` is one field; `properties` is a list. Both accept a mapping or a list.
 - `tab: advanced` puts the field in the generated Advanced section instead of General.
 - `type` is `string`, `password`, `int`/`integer`, `long`, `short`, `boolean`/`bool`, `double`, `float`, `decimal`, or a resource reference (`resourceref`, `resource`, `sharedresource`).
-- `moduleProperty` (default `true`) wraps the control with the native BW module-property binding (the module-property and clear icons next to it). It applies to every scalar control: text, password, combo, checkbox, spinner and enum radio.
-- `control` is `text`, `password`, `combo`, `checkbox`, `radio` or `spinner`; it is inferred when omitted: boolean -> checkbox, `int`/`integer`/`short` -> spinner, `enum`/`valuesFrom` -> combo, `password` -> password, otherwise text (including `long`, which a SWT spinner cannot hold).
+- `moduleProperty` (default `true`) wraps the control with the native BW module-property binding (the module-property and clear icons next to it). It applies to every scalar control: text, password, combo, checkbox, spinner, file and directory, and to enum radio (rendered as a combo, see below). The `datetime` control cannot be a module property: it defaults to `moduleProperty: false` and an explicit `moduleProperty: true` is rejected when the descriptor loads.
+- `control` is `text`, `password`, `combo`, `checkbox`, `radio`, `spinner`, `file`, `directory` or `datetime`; it is inferred when omitted: boolean -> checkbox, `int`/`integer`/`short` -> spinner, `enum`/`valuesFrom` -> combo, `password` -> password, otherwise text (including `long`, which a SWT spinner cannot hold).
+
+  | Control | Widget | Type | `moduleProperty` |
+  |---|---|---|---|
+  | `text` | text box | `string` (any scalar) | yes (default) |
+  | `password` | password field | `password`, `string` | yes (default) |
+  | `combo` | read-only combo (`enum`/`valuesFrom`) | `string` | yes (default) |
+  | `checkbox` | check box | `boolean` | yes (default) |
+  | `radio` | radio group over `enum` | `string` | no; `true` renders a combo instead |
+  | `spinner` | spinner (`validation.min`/`max`) | `int`/`integer`/`short` | yes (default) |
+  | `file` | file picker (text + browse button) | `string` | yes (default) |
+  | `directory` | directory picker (text + browse button) | `string` | yes (default) |
+  | `datetime` | calendar date + time picker | `string` | no (rejected when `true`) |
+
+- `file` and `directory` are string properties edited with BW's native file/directory pickers; the picked path is the model value. `fileExtensions: ["*.json", "*.xml"]` (file control only) sets the file-dialog filter patterns; `fileDialogTitle` (file and directory only) sets the picker dialog title and defaults to the property label. Setting `fileExtensions` on any other control, or `fileDialogTitle` on a non-picker control, is rejected when the descriptor loads, as are `enum`/`valuesFrom` and resource references on picker/datetime properties.
+- `datetime` is a string property holding an ISO-8601 `yyyy-MM-dd'T'HH:mm:ss` value (empty means unset) edited with BW's calendar/time field. The field exposes no databinding value property, so the generated section syncs the model value to the widgets and back manually instead of using the binding manager; that is why it cannot be a module property.
 - `validation: { min, max }` sets the bounds of a spinner.
 - `enum`/`options` supply static combo or radio values.
 - `valuesFrom` fills a combo at design time from another activity property or from a shared-resource field:
@@ -281,7 +296,7 @@ activities:
   resolves to the flattened EMF attribute (`advancedOperations`).
   The referenced property must be declared in the same activity; the resource and its field path must be declared in `sharedResources`. A scalar field (or a collection) is read; string values are split on commas, semicolons and newlines. The combo keeps its current value selected, is repopulated when the section is refreshed, and watches the source property (or the shared-resource reference) in the activity model so picking a different resource updates the list immediately.
 - `resource`/`resourceRef` binds the property to a declared shared resource; `resourceType` references an external BW resource QName. An explicit control (`combo`, `spinner`, ...) always wins over the activity-level `resource` shorthand.
-- `visibleWhen`/`enabledWhen`/`requiredWhen` (and their `visible_when`/`showWhen`/`show_when`/`enabled_when`/`required_when` aliases) are generated on properties too, with the same `field`/`equals`/`notEquals`/`in` shape as shared-resource fields: for example, `username` and `password` can be shown only when `authType` equals `BASIC`. `visibleWhen` hides the property's whole row, `enabledWhen` enables or disables it recursively and `requiredWhen` appends ` *` to its label. A rule must reference another property in the same tab (`tab: general` vs `tab: advanced` never cross); the controlling property must be a boolean/checkbox, a string with a text control or a combo/enum string property (password, spinner, radio and resource-reference controllers are rejected at load time), and `equals` against a boolean controller must be `"true"` or `"false"`.
+- `visibleWhen`/`enabledWhen`/`requiredWhen` (and their `visible_when`/`showWhen`/`show_when`/`enabled_when`/`required_when` aliases) are generated on properties too, with the same `field`/`equals`/`notEquals`/`in` shape as shared-resource fields: for example, `username` and `password` can be shown only when `authType` equals `BASIC`. `visibleWhen` hides the property's whole row, `enabledWhen` enables or disables it recursively and `requiredWhen` appends ` *` to its label. A rule must reference another property in the same tab (`tab: general` vs `tab: advanced` never cross); the controlling property must be a boolean/checkbox, a string with a text control or a combo/enum string property (password, spinner, radio, file, directory, datetime and resource-reference controllers are rejected at load time, though picker/datetime properties can be rule targets), and `equals` against a boolean controller must be `"true"` or `"false"`.
 
 ### Schema fields
 
@@ -336,11 +351,18 @@ For `sync` activities the same fields become the typed `Input`/`Output` Java cla
 - Conditional rules (`visibleWhen`, `enabledWhen`, `requiredWhen`) are generated
   for shared-resource fields and for activity properties; a rule cannot
   reference a field in another section (or a property in another tab).
-- Activity property controls are text, password, combo, checkbox, radio and
-  spinner. `radio` defaults to `moduleProperty: false`; if you explicitly set
-  `moduleProperty: true` it is rendered as a combo because BW has no
-  module-property radio primitive. Shared-resource fields additionally support
-  the key/value table and file controls.
+- Activity property controls are text, password, combo, checkbox, radio,
+  spinner, file, directory and datetime. `radio` defaults to
+  `moduleProperty: false`; if you explicitly set `moduleProperty: true` it is
+  rendered as a combo because BW has no module-property radio primitive.
+  `datetime` cannot be a module property (an explicit
+  `moduleProperty: true` is rejected at load time) because BW's calendar/time
+  field has no databinding value property; its ISO-8601 string value is synced
+  manually, so a rule target's row still works but the widget always shows a
+  concrete date/time even while the model value is empty. File/directory
+  picker/datetime widgets are generated and compile-verified, but their
+  rendering in Studio is not verified. Shared-resource fields additionally
+  support the key/value table and file controls.
 - `valuesFrom` reads a shared-resource field with
   `BWResourceUtil.getSharedResourceEObject`; a dotted path resolves through
   nested object fields to their flattened EMF attribute. It lists scalars (or a
