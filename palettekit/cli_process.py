@@ -68,9 +68,9 @@ def terminate_process_group(proc: subprocess.Popen) -> None:
     process-group id. Signalling the group (rather than just the direct child)
     is what stops grandchildren from surviving a timeout.
     """
-    if os.name == "posix":
+    if sys.platform != "win32":
         with contextlib.suppress(ProcessLookupError, PermissionError):
-            os.killpg(proc.pid, signal.SIGKILL)  # type: ignore[attr-defined]  # POSIX only (guarded by the os.name check above)
+            os.killpg(proc.pid, signal.SIGKILL)
         return
     # Windows has no process-group signal; taskkill /T walks the tree instead.
     if proc.poll() is None:
