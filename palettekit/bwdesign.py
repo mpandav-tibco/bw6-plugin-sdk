@@ -720,7 +720,14 @@ def _combine_results(first: BwDesignResult,
 
 
 def _clear_stale_projects(workspace: Path, app: DemoApp) -> None:
-    """Remove a previous run's same-named projects from the throw-away workspace."""
+    """Remove a previous run's same-named projects from the throw-away workspace.
+
+    The Eclipse ``.metadata`` is cleared too: it remembers the projects, and a
+    re-run would otherwise fail with "Project with same name already exists".
+    """
+    metadata = workspace / ".metadata"
+    if metadata.is_dir():
+        shutil.rmtree(metadata)
     for stale in (workspace / app.name, workspace / app.application):
         if stale.is_dir():
             shutil.rmtree(stale)

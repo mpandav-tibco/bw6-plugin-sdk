@@ -510,6 +510,7 @@ class MaterializeTwoPhaseTest(unittest.TestCase):
             calls.append(list(commands))
             if len(calls) == 1:
                 stale_seen.append((workspace / "DemoApp" / "keep.txt").exists())
+                stale_seen.append((workspace / ".metadata").exists())
                 bwp = (workspace / "DemoApp" / "Processes" / "demoapp"
                        / "MainProcess.bwp")
                 bwp.parent.mkdir(parents=True, exist_ok=True)
@@ -529,9 +530,10 @@ class MaterializeTwoPhaseTest(unittest.TestCase):
             stale = Path(tmp) / "ws" / "DemoApp" / "keep.txt"
             stale.parent.mkdir(parents=True)
             stale.write_text("previous run", encoding="utf-8")
+            (Path(tmp) / "ws" / ".metadata").mkdir()
             build = materialize_demo_app(app, Path(tmp) / "ws",
                                          Path("bwdesign"), timeout=5)
-        self.assertEqual(stale_seen, [False])
+        self.assertEqual(stale_seen, [False, False])
         self.assertTrue(build.ok, build)
         self.assertEqual(len(calls), 3)
         self.assertEqual(calls[1], calls[2])
