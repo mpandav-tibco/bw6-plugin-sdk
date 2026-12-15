@@ -14,7 +14,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from palettekit.bwdesign import DemoActivity, console_commands
+from palettekit.bwdesign import (
+    DemoActivity,
+    configure_process_text,
+    console_commands,
+    demo_app_from_descriptor,
+)
 from palettekit.cli import main as cli_main
 from palettekit.descriptor import load
 from palettekit.descriptor_schema import descriptor_schema, semantic_errors
@@ -201,6 +206,27 @@ class SignalinBwdesignTest(unittest.TestCase):
                       "Timer SignalReceived", commands)
         self.assertIn("system:linkActivity -c Demo demo.MainProcess "
                       "SignalReceived Log", commands)
+
+    def test_example_demo_process_is_runnable_shape(self):
+        # The generated demo for the signalin example must carry the full
+        # Conversation wiring the BW 6.13 compiler/runtime need (set,
+        # Key property definition and alias), not only the correlation
+        # element: without the set the engine faults with
+        # "Parameter 'uri' cannot be null" at the Signal-In task.
+        from tests.test_bwdesign import _bwp_text
+
+        app = demo_app_from_descriptor(load(EXAMPLE))
+        self.assertEqual([a.kind for a in app.activities], ["signalin"])
+        text = _bwp_text("SignalReceived", "bw.signaltools.signalreceived",
+                         value_attrs="", signalin=True)
+        configured = configure_process_text(text, app)
+        self.assertIn('scalable="false"', configured)
+        self.assertIn('set="Conversation"', configured)
+        self.assertIn("<bpws:correlationSets", configured)
+        self.assertIn('properties="pfx:Key"', configured)
+        self.assertIn('<vprop:property name="Key" type="xsd:string"/>', configured)
+        self.assertIn('element="signalreceivedout:SignalReceivedOutput"', configured)
+        self.assertIn('SignalName="order-received"', configured)
 
 
 class SignalinDemoLogicTest(unittest.TestCase):

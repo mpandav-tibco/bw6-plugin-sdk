@@ -452,6 +452,11 @@ def _conversation_correlation(process_ns: str) -> str:
             '</tibex:Initiate></bpws:correlation></bpws:correlations>')
 
 
+def _process_target_namespace(text: str) -> str:
+    match = re.search(r'<bpws:process\b[^>]*\btargetNamespace="([^"]*)"', text)
+    return match.group(1) if match else ""
+
+
 def _add_conversation(text: str, type_id: str) -> str:
     marker = text.find(f'activityTypeID="{type_id}"')
     if marker < 0:
@@ -462,9 +467,92 @@ def _add_conversation(text: str, type_id: str) -> str:
         return text
     if 'set="Conversation"' in text[block_start:source]:
         return text
-    namespace = re.search(r'<bpws:process\b[^>]*\btargetNamespace="([^"]*)"', text)
-    correlation = _conversation_correlation(namespace.group(1) if namespace else "")
+    correlation = _conversation_correlation(_process_target_namespace(text))
     return text[:source] + correlation + text[source:]
+
+
+def _signal_output_namespace(text: str, activity_name: str) -> str:
+    """Namespace of ``<Activity>Output`` from its process variable element."""
+    variable = re.search(
+        rf'<bpws:variable\b[^>]*\belement="([A-Za-z_][\w.-]*):'
+        rf'{re.escape(activity_name)}Output"', text)
+    if not variable:
+        return ""
+    root = re.search(r"<bpws:process\b[^>]*>", text)
+    if not root:
+        return ""
+    declaration = re.search(
+        rf'\bxmlns:{re.escape(variable.group(1))}="([^"]*)"', root.group(0))
+    return declaration.group(1) if declaration else ""
+
+
+def _add_conversation_set(text: str) -> str:
+    """Declare the Conversation set on the process, after its variables.
+
+    Without a ``correlationSets`` declaration the BPEL compiler gives the
+    Signal-In's correlation spec a null scope id and the engine faults
+    evaluating the task (``Parameter 'uri' cannot be null``); bwdesign's
+    headless creation does not write the set (Studio does).
+    """
+    namespace = _process_target_namespace(text)
+    if not namespace or re.search(r"<(?:\w+:)?correlationSets\b", text):
+        return text
+    anchor = "</bpws:variables>"
+    index = text.find(anchor)
+    if index < 0:
+        return text
+    escaped = _escape_xml_attr(namespace)
+    correlation_set = (f'<bpws:correlationSets xmlns:pfx="{escaped}">'
+                       '<bpws:correlationSet name="Conversation" properties="pfx:Key"/>'
+                       '</bpws:correlationSets>')
+    at = index + len(anchor)
+    return text[:at] + correlation_set + text[at:]
+
+
+def _conversation_definitions(namespace: str,
+                              aliases: list[tuple[str, str, str]]) -> str:
+    """WSDL definitions registering the Key property and its per-activity aliases."""
+    declarations = "".join(
+        f' xmlns:{prefix}="{_escape_xml_attr(output_ns)}"'
+        for prefix, output_ns, _local in aliases)
+    alias_xml = "".join(
+        f'<vprop:propertyAlias propertyName="pfx:Key" element="{prefix}:{local}">'
+        '<vprop:query queryLanguage="urn:oasis:names:tc:wsbpel:2.0:sublang:xpath2.0">'
+        '"true"</vprop:query></vprop:propertyAlias>'
+        for prefix, _output_ns, local in aliases)
+    escaped = _escape_xml_attr(namespace)
+    return ('<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" '
+            'xmlns:vprop="http://docs.oasis-open.org/wsbpel/2.0/varprop" '
+            'xmlns:xsd="http://www.w3.org/2001/XMLSchema" '
+            f'xmlns:pfx="{escaped}"{declarations} targetNamespace="{escaped}">'
+            '<vprop:property name="Key" type="xsd:string"/>'
+            f'{alias_xml}</wsdl:definitions>')
+
+
+def _add_conversation_property(text: str,
+                               signalins: list[DemoActivity]) -> str:
+    """Register the Key property (and one alias per Signal-In output) in Types.
+
+    The compiler looks the property up in the BPEL property registry, which
+    is built from the WSDL definitions under ``tibex:Types``; the alias
+    (constant ``"true"``, as in the Initiate query) is how an emitted event
+    is matched to the waiting Signal-In instance.
+    """
+    namespace = _process_target_namespace(text)
+    if not namespace or "<wsdl:definitions" in text:
+        return text
+    anchor = "</tibex:Types>"
+    index = text.find(anchor)
+    if index < 0:
+        return text
+    aliases = []
+    for activity in signalins:
+        output_ns = _signal_output_namespace(text, activity.name)
+        if output_ns:
+            prefix = re.sub(r"[^A-Za-z0-9_.-]", "", activity.name.lower()) + "out"
+            aliases.append((prefix, output_ns, f"{activity.name}Output"))
+    definitions = _conversation_definitions(namespace, aliases)
+    return text[:index] + definitions + text[index:]
 
 
 def _ensure_fault_element(text: str, activity: DemoActivity) -> str:
@@ -510,8 +598,10 @@ def configure_process_text(text: str, app: DemoApp) -> str:
     Sets each demo activity's property attributes on its EMF ``<value>``
     element and its simple inputs as ``xsl:value-of`` cells in the input
     binding, and — for Signal-In activities — Single AppNode activation plus
-    the Conversation correlation.  Values with control characters are
-    rejected, as with console values.
+    the Conversation correlation with its set, Key property definition and
+    per-activity property alias (all three are required for the process to
+    compile and for an emitted event to reach the waiting Signal-In).
+    Values with control characters are rejected, as with console values.
     """
     for activity in app.activities:
         for _name, value in (*activity.properties, *activity.inputs):
@@ -527,6 +617,8 @@ def configure_process_text(text: str, app: DemoApp) -> str:
         text = _set_single_appnode(text)
         for activity in signalins:
             text = _add_conversation(text, activity.type_id)
+        text = _add_conversation_set(text)
+        text = _add_conversation_property(text, signalins)
     return text
 
 

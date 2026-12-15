@@ -12,8 +12,10 @@ design `plugin.xml` the activity type is only `type="Signalin"` (no
 `Process Starter`. Because the activity declares no `tab: advanced`
 property, no Advanced property section is generated or registered for it
 (an empty Advanced tab would otherwise appear in Studio); the General tab
-is always generated. Behaviour inside Studio/the engine is unverified
-beyond mirroring that registration and compiling the demo logic below.
+is always generated. The generated demo process (below) runs on the BW 6.13
+headless engine: the emitted event reaches the waiting Signal-In and the
+process completes. A Studio GUI rerun of the rebuilt palette was not part
+of that verification.
 
 ## What the example logic does
 
@@ -62,6 +64,25 @@ thread emits the demo signal (`signalId` `demo-signal-1`, `payload`
 `signal emitted` log line; it repeats every about 10 seconds until the
 application is stopped. Change **Signal Name** on the SignalReceived
 activity to change the payload.
+
+A Signal-In is correlated to an earlier activity of the same process, and
+the correlation element alone is not runnable: without its correlation
+set the BW 6.13 engine faults at the Signal-In with
+`Parameter 'uri' cannot be null`, and without a property alias an emitted
+event never matches the waiting instance. The headless designer does not
+write that wiring (Studio does), so PaletteKit's `bwdesign` configure step
+adds it to the generated `.bwp` for every Signal-In in the demo: Single
+AppNode activation (`scalable="false"`), the Conversation correlation
+(constant key `"true"`), a process-level `correlationSets` declaration of
+the Conversation set, a WSDL definition in `tibex:Types` registering the
+`Key` property, and a `propertyAlias` extracting `"true"` from the
+`SignalReceivedOutput` element. That is also why the plain `emit(output)`
+in the logic below is enough — no correlation-key argument is needed; the
+alias supplies the constant key for every emitted event. This shape was
+verified on the BW 6.13 headless engine (the shipped Timer -> SignalReceived
+demo runs past the Signal-In without faulting; a temporary variant with a
+Log activity after the Signal-In logged its completion line when the first
+demo signal arrived).
 
 Look for `logic/SignalReceivedEventSource.java`, the generated
 `SignalReceivedActivityBase` / `SignalReceivedOutput` runtime sources, and

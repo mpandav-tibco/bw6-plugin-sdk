@@ -81,6 +81,24 @@ def _bwp_text(activity: str = "FetchReport", type_id: str = "bw.tabtools.fetchre
                 'expressionLanguage="urn:oasis:names:tc:wsbpel:2.0:sublang:xslt1.0"/>'
                 f'</tibex:inputBindings><tibex:config>{config}</tibex:config>'
                 '</tibex:activityExtension></bpws:extensionActivity>')
+    if signalin:
+        # bwdesign's shape for a Signal-In: the output variable typed by the
+        # activity output element, and a tibex:Types section (the real file
+        # also carries the activity schemas there).
+        header = (f'<bpws:process name="demo.MainProcess" '
+                  f'xmlns:ns1="http://example.com/palette/{activity}" '
+                  'targetNamespace="http://xmlns.example.com/1">'
+                  '<tibex:Types>'
+                  f'<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" '
+                  f'targetNamespace="http://example.com/palette/{activity}"/>'
+                  '</tibex:Types>')
+        variables = ('<bpws:variables>'
+                     f'<bpws:variable element="ns1:{activity}Output" name="{activity}"/>'
+                     '</bpws:variables>')
+        return ('<?xml version="1.0" encoding="UTF-8"?>'
+                f'{header}'
+                f'<tibex:ProcessInfo scalable="{scalable}" singleton="true"/>'
+                f'{variables}{body}</bpws:process>')
     return ('<?xml version="1.0" encoding="UTF-8"?>'
             '<bpws:process name="demo.MainProcess" '
             'targetNamespace="http://xmlns.example.com/1">'
@@ -406,6 +424,88 @@ class ConfigureProcessTextTest(unittest.TestCase):
         again = configure_process_text(text, app)
         self.assertEqual(again.count('set="Conversation"'), 1)
 
+    def test_signalin_gets_conversation_set_property_and_alias(self):
+        # The correlation element alone is not runnable: the BW compiler
+        # resolves the Conversation set on the process (scopeId), needs the
+        # Key property definition registered from a WSDL definition in
+        # tibex:Types, and needs a property alias so an emitted event
+        # matches the waiting Signal-In (verified on BW 6.13 headless).
+        activity = DemoActivity(name="SignalReceived",
+                                type_id="bw.signaltools.signalreceived",
+                                kind="signalin",
+                                properties=(("signalName", "orders"),))
+        app = self._app(activity)
+        text = _bwp_text("SignalReceived", "bw.signaltools.signalreceived",
+                         value_attrs="", signalin=True)
+        text = configure_process_text(text, app)
+        self.assertIn('<bpws:correlationSets xmlns:pfx="http://xmlns.example.com/1">'
+                      '<bpws:correlationSet name="Conversation" '
+                      'properties="pfx:Key"/></bpws:correlationSets>', text)
+        self.assertIn('targetNamespace="http://xmlns.example.com/1"', text)
+        self.assertIn('<vprop:property name="Key" type="xsd:string"/>', text)
+        self.assertIn('<vprop:propertyAlias propertyName="pfx:Key" '
+                      'element="signalreceivedout:SignalReceivedOutput">', text)
+        self.assertIn('queryLanguage="urn:oasis:names:tc:wsbpel:2.0:sublang:xpath2.0"',
+                      text)
+        self.assertIn('>"true"</vprop:query>', text)
+        self.assertIn('xmlns:signalreceivedout="http://example.com/palette/SignalReceived"',
+                      text)
+        # definitions land inside tibex:Types, the set after bpws:variables
+        self.assertLess(text.index("wsdl:definitions"), text.index("</tibex:Types>"))
+        self.assertLess(text.index("</bpws:variables>"),
+                        text.index("<bpws:correlationSets"))
+        # idempotent: no stacked sets, definitions or aliases on a second pass
+        again = configure_process_text(text, app)
+        self.assertEqual(again.count("<bpws:correlationSets"), 1)
+        self.assertEqual(again.count("<wsdl:definitions"), 1)
+        self.assertEqual(again.count("<vprop:propertyAlias"), 1)
+
+    def test_multiple_signalins_share_one_set_with_one_alias_each(self):
+        first = DemoActivity(name="SignalReceived",
+                             type_id="bw.signaltools.signalreceived",
+                             kind="signalin")
+        second = DemoActivity(name="OtherSignal",
+                              type_id="bw.signaltools.othersignal",
+                              kind="signalin")
+        app = DemoApp(name="DemoApp", activities=(first, second))
+        text = _bwp_text("SignalReceived", "bw.signaltools.signalreceived",
+                         value_attrs="", signalin=True)
+        # a second Signal-In body + output variable, as bwdesign would emit
+        extra = ('<bpws:extensionActivity><tibex:receiveEvent '
+                 'eventTimeout="60" name="OtherSignal" variable="OtherSignal">'
+                 '<tibex:eventSource>'
+                 '<bwext:BWActivity activityTypeID="bw.signaltools.othersignal">'
+                 '<activityConfig><properties name="config">'
+                 '<value xsi:type="x:OtherSignal"/></properties>'
+                 '</activityConfig></bwext:BWActivity></tibex:eventSource>'
+                 '</tibex:receiveEvent></bpws:extensionActivity>')
+        text = text.replace("</bpws:process>", extra + "</bpws:process>")
+        text = text.replace(
+            "</bpws:variables>",
+            '<bpws:variable element="ns1:OtherSignalOutput" name="OtherSignal"/>'
+            "</bpws:variables>")
+        text = configure_process_text(text, app)
+        self.assertEqual(text.count("<bpws:correlationSets"), 1)
+        self.assertEqual(text.count('<vprop:property name="Key"'), 1)
+        self.assertEqual(text.count("<vprop:propertyAlias"), 2)
+        self.assertIn('element="signalreceivedout:SignalReceivedOutput"', text)
+        self.assertIn('element="othersignalout:OtherSignalOutput"', text)
+
+    def test_signalin_without_output_variable_gets_no_alias(self):
+        # No resolvable output element: set and property are still written
+        # (the process compiles and waits), only the alias is skipped.
+        activity = DemoActivity(name="SignalReceived",
+                                type_id="bw.signaltools.signalreceived",
+                                kind="signalin")
+        app = self._app(activity)
+        text = _bwp_text("SignalReceived", "bw.signaltools.signalreceived",
+                         value_attrs="", signalin=True)
+        text = text.replace('element="ns1:SignalReceivedOutput"', 'element="ns1:Other"')
+        text = configure_process_text(text, app)
+        self.assertIn("<bpws:correlationSets", text)
+        self.assertIn('<vprop:property name="Key" type="xsd:string"/>', text)
+        self.assertNotIn("vprop:propertyAlias", text)
+
     def test_missing_fault_element_is_added_inline(self):
         # bwdesign references <Activity>Fault in its activityerror schema;
         # palettes without fault fields define no such element, which the
@@ -441,6 +541,8 @@ class ConfigureProcessTextTest(unittest.TestCase):
         text = configure_process_text(_bwp_text(), app)
         self.assertIn('scalable="true"', text)
         self.assertNotIn("Conversation", text)
+        self.assertNotIn("correlationSets", text)
+        self.assertNotIn("wsdl:definitions", text)
 
     def test_configure_demo_process_edits_bwp_file(self):
         with tempfile.TemporaryDirectory() as tmp:

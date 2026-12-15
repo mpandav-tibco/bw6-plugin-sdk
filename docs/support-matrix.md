@@ -44,8 +44,13 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   event payload (`emit(...)`), with the BW lifecycle owned by the generated
   base; a Signal-In differs only in its design registration (`type="Signalin"`
   without the starter-only `isEventSource`/`canCreateInstance` attributes, and
-  ecore `activitytype` `Signal-In`), and its behaviour inside Studio/the engine
-  is not verified beyond mirroring that registration. An existing user-owned
+  ecore `activitytype` `Signal-In`). Its generated demo runs on the BW 6.13
+  headless engine: the process-level Conversation correlation set, the `Key`
+  property definition and the property alias that PaletteKit writes into the
+  demo `.bwp` let the plain `emit(output)` event reach the waiting Signal-In
+  and the process complete without faulting (verified with a temporary
+  Log-after-Signal-In demo variant; the Studio GUI run itself was not
+  re-verified). An existing user-owned
   raw-API async/starter class keeps compiling beside the generated base (the
   base is additive). The generated
   reader/writer is verified on Windows by compiling against BW 6.12 and by
@@ -110,7 +115,14 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   validator requires a row. A `signalin` activity is not a process starter:
   the demo process starts with a Timer, is configured for Single AppNode
   activation (`scalable="false"`) and the Signal-In gets a Conversation
-  correlation. Activities declared without fault fields get an empty inline
+  correlation together with the wiring the BW compiler and engine require
+  for it — a process-level `correlationSets` declaration of the Conversation
+  set (property `Key`), a WSDL definition in `tibex:Types` registering that
+  property, and a `propertyAlias` extracting the constant key `"true"` from
+  the Signal-In output element. The correlation element alone is not
+  runnable: without the set the BW 6.13 engine faults at the Signal-In with
+  `Parameter 'uri' cannot be null`, and without the alias an emitted event
+  never matches the waiting instance. Activities declared without fault fields get an empty inline
   `<Activity>Fault` element in the demo `.bwp`, because the runtime cannot
   resolve the fault reference bwdesign emits otherwise.
 - **Dynamic schema selections are design-time only.** The Input/Output Editor
