@@ -144,6 +144,10 @@ activities:
           - { name: retries, label: Retries, type: int }
           - { name: enabled, label: Enabled, type: boolean, editor: checkbox }
       - { name: targetActivity, label: Target Activity, control: activityReference, activityFilter: [Timer, Invoke], tooltip: "Activity this run signals (name stored)." }
+      - name: testConnection
+        label: Test Connection
+        control: button
+        tooltip: "Shows a dialog confirming the button handler runs."
     input:
       - { name: request, type: string }
     output:

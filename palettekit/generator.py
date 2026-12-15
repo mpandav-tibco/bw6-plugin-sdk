@@ -45,7 +45,10 @@ def context_for(rm: RenderModel | Descriptor) -> dict[str, str]:
     rm = as_render_model(rm)
     a = rm.activity
     p = rm.palette
-    prop = a.property
+    # Templates naming the representative property need a model property;
+    # a button (no EMF feature) can never be that property.
+    prop = next((q for q in a.general_properties if not _is_button_property(q)),
+                a.property)
     ctx = {
         "BASE_PACKAGE": p.package,
         "BASE_PACKAGE_PATH": p.package.replace(".", "/"),
@@ -150,7 +153,9 @@ def _properties_escape(value: str) -> str:
 
 
 def _advanced_defaults(a) -> str:
-    lines = [f"{p.name}={p.default}" for p in a.advanced_properties]
+    # Buttons are not model properties, so they contribute no default line.
+    lines = [f"{p.name}={p.default}" for p in a.advanced_properties
+             if not _is_button_property(p)]
     return Lit("\n".join(lines)).render() if lines else Lit(None).render()
 
 
@@ -181,10 +186,20 @@ def _is_table_property(prop) -> bool:
     return str(getattr(prop, "control", None) or "").strip().lower() == "table"
 
 
+def _is_button_property(prop) -> bool:
+    return str(getattr(prop, "control", None) or "").strip().lower() == "button"
+
+
+def _is_non_model_property(prop) -> bool:
+    """Table (row list) and button (no attribute) properties have no getter."""
+    return _is_table_property(prop) or _is_button_property(prop)
+
+
 def _model_helper_defaults(a) -> str:
     # Table properties have no String setter (their model value is the row
-    # list); rows start empty, so they contribute no default line.
-    props = [p for p in a.general_properties if not _is_table_property(p)]
+    # list); rows start empty, so they contribute no default line. Buttons
+    # have no model attribute at all.
+    props = [p for p in a.general_properties if not _is_non_model_property(p)]
     if not props:
         return render_statements([Comment("no properties declared")], level=2)
     return render_statements(
@@ -194,7 +209,7 @@ def _model_helper_defaults(a) -> str:
 
 
 def _runtime_property_getter(a) -> str:
-    props = [p for p in a.general_properties if not _is_table_property(p)]
+    props = [p for p in a.general_properties if not _is_non_model_property(p)]
     if not props:
         return Lit(None).render()
     return Call(Ref("activityConfig"), f"get{_cap(props[0].name)}", []).render()
@@ -202,8 +217,9 @@ def _runtime_property_getter(a) -> str:
 
 def _validator_property_block(a, palette_name: str) -> str:
     """Required-property checks for the validator; a TODO when none exist."""
-    # Table properties hold a row list, not a String: no required-value check.
-    props = [p for p in a.general_properties if not _is_table_property(p)]
+    # Table properties hold a row list, not a String, and buttons hold no
+    # value at all: neither gets a required-value check.
+    props = [p for p in a.general_properties if not _is_non_model_property(p)]
     if not props:
         return render_statements(
             [Comment("no general properties declared - add validation in begin-custom-code")],
@@ -525,6 +541,52 @@ def _design_stub_text(rm: RenderModel, tab) -> str:
     return text
 
 
+def _button_handler_stub_text(rm: RenderModel, prop) -> str:
+    """Source text of a button click handler (design analogue of a tab stub).
+
+    The stub lives once under ``logic/design/`` and is never rewritten; the
+    copy compiled into the design bundle has its ``package`` line (and the
+    model import, which derives from the descriptor) kept in sync.
+    """
+    from .custom_tabs import design_package
+    from .property_buttons import handler_class_name, render_button_handler_stub
+
+    logic = logic_dir_for(rm)
+    if logic is None:
+        return render_button_handler_stub(rm, prop)
+    name = f"{handler_class_name(rm.activity.name, prop.name)}.java"
+    path = logic / "design" / name
+    pkg = design_package(rm)
+    if path.is_file():
+        text = path.read_text(encoding="utf-8", errors="surrogateescape")
+        return _normalise_user_text(text, rm, pkg, helper_pkg=pkg)
+    text = render_button_handler_stub(rm, prop)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", errors="surrogateescape", newline="\n")
+    print(f"[palettekit] created {path} - this file is yours; it is never overwritten")
+    return text
+
+
+def _write_button_handlers(rm: RenderModel, out_dir: Path) -> None:
+    """Copy each user-owned button handler into the design bundle."""
+    from .custom_tabs import design_package
+    from .property_buttons import button_properties, handler_class_name
+
+    props = button_properties(rm.activity)
+    if not props:
+        return
+    palette = rm.palette
+    project = out_dir / f"{palette.package}.palette.{palette.name.lower()}.design"
+    pkg = design_package(rm)
+    target_dir = (project / "src").joinpath(*pkg.split("."))
+    target_dir.mkdir(parents=True, exist_ok=True)
+    for prop in props:
+        text = _button_handler_stub_text(rm, prop)
+        name = f"{handler_class_name(rm.activity.name, prop.name)}.java"
+        (target_dir / name).write_text(
+            text, encoding="utf-8", errors="surrogateescape", newline="\n")
+
+
 def _write_custom_tab_sections(rm: RenderModel, out_dir: Path) -> None:
     """Copy each hand-written custom-tab section into the design bundle."""
     if not rm.activity.custom_tabs:
@@ -720,6 +782,7 @@ def render(d: Descriptor | RenderModel, out_dir: str | Path,
     _apply_descriptor_icons(rm, out)
     _write_runtime_sources(rm, out, ctx)
     _write_custom_tab_sections(rm, out)
+    _write_button_handlers(rm, out)
     _write_activity_schema(rm, out)
     # Regenerate ecore/genmodel for all declared properties (supports multiple properties).
     _write_model_files(rm, out)

@@ -145,7 +145,7 @@ def descriptor_schema() -> dict:
             "qname": {"type": "string"},
             "control": {"enum": ["text", "password", "combo", "checkbox", "radio", "spinner",
                                   "file", "directory", "datetime", "table",
-                                  "activityReference"]},
+                                  "activityReference", "button"]},
             "fileExtensions": {"type": "array", "items": {"type": "string"}},
             "fileDialogTitle": {"type": "string"},
             "columns": {"type": "array", "items": {"$ref": "#/$defs/column"}},

@@ -28,7 +28,17 @@ PROPERTY_TYPES = {
     "double", "float", "decimal",
 }
 PROPERTY_CONTROLS = {"text", "password", "combo", "checkbox", "radio", "spinner",
-                     "file", "directory", "datetime", "table", "activityReference"}
+                     "file", "directory", "datetime", "table", "activityReference",
+                     "button"}
+# A button is not a model attribute: no EMF feature, type, default or binding.
+# It renders a SWT button whose click calls a user-owned handler class; only
+# the keys in _BUTTON_ALLOWED_KEYS may accompany ``control: button``.
+BUTTON_PROPERTY_CONTROLS = {"button"}
+_BUTTON_ALLOWED_KEYS = frozenset({
+    "name", "label", "tooltip", "tab", "control",
+    "visibleWhen", "visible_when", "showWhen", "show_when",
+    "enabledWhen", "enabled_when",
+})
 # String-valued picker/datetime controls. The datetime control cannot be a
 # module property (its BW field exposes no databinding value property).
 PICKER_PROPERTY_CONTROLS = {"file", "directory", "datetime"}
@@ -38,8 +48,10 @@ PICKER_PROPERTY_CONTROLS = {"file", "directory", "datetime"}
 # property. The activity-reference control is canonical camelCase (its
 # descriptor spelling); input is accepted case-insensitively.
 TABLE_REF_PROPERTY_CONTROLS = {"table", "activityReference"}
-_RADIO_AND_PICKER_CONTROLS = (
-    frozenset({"radio"}) | PICKER_PROPERTY_CONTROLS | TABLE_REF_PROPERTY_CONTROLS)
+# Controls whose declared name is also their rule kind (never controllers).
+_VERBATIM_RULE_KIND_CONTROLS = (
+    frozenset({"radio"}) | PICKER_PROPERTY_CONTROLS | TABLE_REF_PROPERTY_CONTROLS
+    | BUTTON_PROPERTY_CONTROLS)
 # Scalar types a table column (one attribute of a generated row) may hold.
 TABLE_COLUMN_TYPES = {
     "string", "password", "int", "integer", "long", "short", "boolean", "bool",
@@ -122,7 +134,7 @@ class Property:
     resource_type: str | None = None  # external BW SR QName, e.g. {http://...}TypeName
     control: str | None = None    # text|password|combo|checkbox|radio|spinner|
                                   # file|directory|datetime|table|
-                                  # activityReference (auto when None)
+                                  # activityReference|button (auto when None)
     file_extensions: list[str] = dataclass_field(default_factory=list)  # file dialog filters
     file_dialog_title: str = ""   # picker dialog title (file/directory controls)
     columns: list[TableColumn] = dataclass_field(default_factory=list)  # table rows
@@ -795,6 +807,44 @@ def _validate_table_ref_control(name: str, *, ptype: str, control: str | None,
         name, control=control, columns=columns, activity_filter=activity_filter)
 
 
+def _validate_button_label(name: str, item: dict) -> None:
+    if "label" not in item:
+        return
+    label = item.get("label")
+    if not isinstance(label, str) or not label.strip():
+        raise ValueError(
+            f"property {name}: control 'button' label must be a non-empty "
+            "string (it is the button text); omit it to default to the name")
+
+
+def _validate_button_property(name: str, item: dict, *, control: str | None,
+                              tab: str) -> None:
+    """A ``button`` is a clickable control, not a model property.
+
+    Only ``name``, ``label``, ``tooltip``, ``tab`` and ``visibleWhen`` /
+    ``enabledWhen`` rules (as a target, never as the controller) may be
+    declared; every other key (``type``, ``default``, ``moduleProperty``,
+    ``enum``, ``valuesFrom``, resource references, ``validation``,
+    ``requiredWhen`` and the other controls' keys) is rejected so a button
+    cannot silently become a model attribute.
+    """
+    if control not in BUTTON_PROPERTY_CONTROLS:
+        return
+    unknown = sorted(set(item) - _BUTTON_ALLOWED_KEYS)
+    if unknown:
+        raise ValueError(
+            f"property {name}: control 'button' does not accept key(s) "
+            f"{unknown}; a button is not a model property (no type, default, "
+            "moduleProperty, enum, valuesFrom or resource reference) and "
+            f"allows only {sorted(_BUTTON_ALLOWED_KEYS)}")
+    if tab not in PROPERTY_TABS:
+        raise ValueError(
+            f"property {name}: control 'button' on tab {tab!r} is not "
+            "supported; a button needs a generated General/Advanced section, "
+            "while custom-tab properties are model attributes only")
+    _validate_button_label(name, item)
+
+
 def _validate_picker_property(name: str, *, ptype: str, control: str | None,
                               enum: list, module_property: bool,
                               resource_ref: object, resource_type: object,
@@ -907,8 +957,10 @@ def _property_item_inputs(item: dict) -> _PropertyItemInputs:
     control = _canonical_control(item.get("control"))
     # A plain radio has no module-property primitive; only opt in explicitly.
     # The datetime, table and activity-reference controls likewise default to
-    # no module property (and reject an explicit true during validation).
-    module_default = control not in ("radio", "datetime", *TABLE_REF_PROPERTY_CONTROLS)
+    # no module property (and reject an explicit true during validation). A
+    # button has no model value at all, so it never is a module property.
+    module_default = control not in (
+        "radio", "datetime", *TABLE_REF_PROPERTY_CONTROLS, *BUTTON_PROPERTY_CONTROLS)
     module_property = bool(item.get("moduleProperty", item.get("module_property", module_default)))
     resource_ref = item.get("resource") or item.get("resourceRef")
     resource_type = item.get("resourceType") or item.get("resource_type") or item.get("qname")
@@ -939,6 +991,7 @@ def _parse_properties(raw: dict | list | None, custom_tabs=()) -> list[Property]
         values_from = _parse_value_source(item.get("valuesFrom"), f"property {name}")
         validation = item.get("validation")
         _validate_property_validation(name, validation)
+        _validate_button_property(name, item, control=inputs.control, tab=tab)
         ptype = _normalize_property_type(name, inputs.ptype, inputs.enum)
         _validate_property_control(name, ptype=ptype, control=inputs.control, enum=inputs.enum)
         _validate_property_values_from(
@@ -972,7 +1025,7 @@ def _property_rule_kind(prop: Property) -> str:
     control = _canonical_control(prop.control) or ""
     if prop.type in ("boolean", "bool") or control == "checkbox":
         return "checkbox"
-    if control in _RADIO_AND_PICKER_CONTROLS:
+    if control in _VERBATIM_RULE_KIND_CONTROLS:
         return control
     if control == "spinner" or (prop.type in SPINNER_PROPERTY_TYPES and not control):
         return "spinner"
@@ -1043,7 +1096,7 @@ def _validate_rule_controller(activity: Activity, target: Property, prefix: str,
             "cannot drive a conditional rule; supported controllers are "
             "boolean/checkbox, string with a text control and combo/enum string "
             "properties (password, spinner, radio, file, directory, datetime, "
-            "table, activityReference and resource references are not supported)")
+            "table, activityReference, button and resource references are not supported)")
     return kind
 
 
@@ -1200,6 +1253,12 @@ def _parse_activity(raw: dict, base_dir: Path | None = None) -> Activity:
                                  f"'{source.property}' is not declared in this activity")
             if source.property == prop.name:
                 raise ValueError(f"activity {name}: property {prop.name}: valuesFrom cannot reference itself")
+            source_prop = next(p for p in properties if p.name == source.property)
+            if source_prop.control in BUTTON_PROPERTY_CONTROLS:
+                raise ValueError(
+                    f"activity {name}: property {prop.name}: valuesFrom property "
+                    f"'{source.property}' is a button, which has no model value "
+                    "to read values from")
     documentation = raw.get("documentation", "")
     if documentation is None:
         documentation = ""

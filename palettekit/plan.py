@@ -20,6 +20,12 @@ def _custom_tab_artifacts(a: Activity) -> list[str]:
     return [f'custom tab "{tab.label}" section (hand-written)' for tab in _custom_tabs(a)]
 
 
+def _button_artifacts(a: Activity) -> list[str]:
+    from .property_buttons import button_properties
+
+    return [f'button "{p.label}" handler (hand-written)' for p in button_properties(a)]
+
+
 def _activity_line(a: Activity) -> str:
     bits = [
         f"{a.name:<18}",
@@ -74,6 +80,7 @@ def format_plan(d: Descriptor) -> str:
         if a.schema == "dynamic":
             artifacts.extend(["input editor", "output editor", "QName model features"])
         artifacts.extend(_custom_tab_artifacts(a))
+        artifacts.extend(_button_artifacts(a))
         lines.append(f"  {a.name}: " + ", ".join(artifacts))
     if d.shared_resources:
         lines.append("")

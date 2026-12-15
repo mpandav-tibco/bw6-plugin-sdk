@@ -201,7 +201,7 @@ fields:
 
 Rules re-evaluate when the controlling field changes. They can only reference another visible field in the same section: the generated section code only sees its own fields, so a rule pointing at a field in another section (or at a hidden or unknown field) is rejected when the descriptor loads instead of being silently ignored. `notEquals`/`not_equals`, `in`/`inValues`/`values` and `showWhen` are accepted aliases.
 
-The same three rules also apply to activity `properties` (see [Properties](#properties)): a rule there references another property in the same tab (`general` and `advanced` are separate generated sections, so a rule cannot cross tabs), and the controlling property must be a boolean/checkbox, a string with a text control, or a combo/enum string property. Password, spinner, radio, file, directory, datetime, table, activityReference and shared-resource-reference properties cannot drive a rule (they can still be rule targets), and `equals` against a boolean controller must be `"true"` or `"false"`; violations are rejected when the descriptor loads.
+The same three rules also apply to activity `properties` (see [Properties](#properties)): a rule there references another property in the same tab (`general` and `advanced` are separate generated sections, so a rule cannot cross tabs), and the controlling property must be a boolean/checkbox, a string with a text control, or a combo/enum string property. Password, spinner, radio, file, directory, datetime, table, activityReference, button and shared-resource-reference properties cannot drive a rule (they can still be rule targets, except that `requiredWhen` is rejected on a button - see [Button](#button) below), and `equals` against a boolean controller must be `"true"` or `"false"`; violations are rejected when the descriptor loads.
 
 #### Validation, read-only and hidden
 
@@ -339,8 +339,8 @@ activities:
 - `property` is one field; `properties` is a list. Both accept a mapping or a list.
 - `tab: advanced` puts the field in the generated Advanced section instead of General. The Advanced tab - its section class and its `plugin.xml` registration - is generated only when at least one property declares `tab: advanced`; an activity without advanced properties gets no Advanced tab in Studio rather than an empty one (the General tab is always generated). `tab: <name>` with a name declared in the activity's `customTabs` puts the property in the model only (no generated control); your hand-written section for that tab binds it (see [Custom tabs](#custom-tabs)). Any other `tab` value is rejected when the descriptor loads.
 - `type` is `string`, `password`, `int`/`integer`, `long`, `short`, `boolean`/`bool`, `double`, `float`, `decimal`, or a resource reference (`resourceref`, `resource`, `sharedresource`).
-- `moduleProperty` (default `true`) wraps the control with the native BW module-property binding (the module-property and clear icons next to it). It applies to every scalar control: text, password, combo, checkbox, spinner, file and directory, and to enum radio (rendered as a combo, see below). The `datetime`, `table` and `activityReference` controls cannot be module properties: they default to `moduleProperty: false` and an explicit `moduleProperty: true` is rejected when the descriptor loads.
-- `control` is `text`, `password`, `combo`, `checkbox`, `radio`, `spinner`, `file`, `directory`, `datetime`, `table` or `activityReference`; it is inferred when omitted: boolean -> checkbox, `int`/`integer`/`short` -> spinner, `enum`/`valuesFrom` -> combo, `password` -> password, otherwise text (including `long`, which a SWT spinner cannot hold).
+- `moduleProperty` (default `true`) wraps the control with the native BW module-property binding (the module-property and clear icons next to it). It applies to every scalar control: text, password, combo, checkbox, spinner, file and directory, and to enum radio (rendered as a combo, see below). The `datetime`, `table` and `activityReference` controls cannot be module properties: they default to `moduleProperty: false` and an explicit `moduleProperty: true` is rejected when the descriptor loads. A `button` has no model value at all, so any `moduleProperty` key on it is rejected (see [Button](#button)).
+- `control` is `text`, `password`, `combo`, `checkbox`, `radio`, `spinner`, `file`, `directory`, `datetime`, `table`, `activityReference` or `button`; it is inferred when omitted: boolean -> checkbox, `int`/`integer`/`short` -> spinner, `enum`/`valuesFrom` -> combo, `password` -> password, otherwise text (including `long`, which a SWT spinner cannot hold). `button` is never inferred - declare it explicitly.
 
   | Control | Widget | Type | `moduleProperty` |
   |---|---|---|---|
@@ -355,6 +355,7 @@ activities:
   | `datetime` | calendar date + time picker | `string` | no (rejected when `true`) |
   | `table` | editable table of typed rows (`columns`) | `string` (see below) | no (rejected when `true`) |
   | `activityReference` | activity picker (`activityFilter`) | `string` | no (rejected when `true`) |
+  | `button` | push button; clicking calls your handler (see below) | none - not a model property | no (any `moduleProperty` key rejected) |
 
 - `file` and `directory` are string properties edited with BW's native file/directory pickers; the picked path is the model value. `fileExtensions: ["*.json", "*.xml"]` (file control only) sets the file-dialog filter patterns; `fileDialogTitle` (file and directory only) sets the picker dialog title and defaults to the property label. Setting `fileExtensions` on any other control, or `fileDialogTitle` on a non-picker control, is rejected when the descriptor loads, as are `enum`/`valuesFrom` and resource references on picker/datetime properties.
 - `datetime` is a string property holding an ISO-8601 `yyyy-MM-dd'T'HH:mm:ss` value (empty means unset) edited with BW's calendar/time field. The field exposes no databinding value property, so the generated section syncs the model value to the widgets and back manually instead of using the binding manager; that is why it cannot be a module property.
@@ -373,6 +374,32 @@ activities:
 
   The model stores the rows as a typed containment list (the same pattern shared resources use for array-of-objects fields): the generator adds a `<Activity><Property>Entry` row class to the activity ecore with one typed attribute per column, and activity logic reads the rows through the typed EMF accessors - `activityConfig.getHeaders()` returns the row list and each row exposes `getName()`/`getRetries()`/`isEnabled()` etc., so logic never parses a string. The property `type` must be `string` (or omitted); `enum`, `valuesFrom`, `resource`/`resourceType` and a `default` are rejected, as is `columns` on any other control. Rows start empty.
 - `activityReference` picks another activity in the same process; the model value is the referenced activity's name (a plain string attribute, so `activityConfig.get<Property>()` returns it at runtime). `activityFilter: [Timer, Invoke]` optionally restricts the picker to activities of those type names (generated `IFilter` compares the candidate activity's EMF type name); omit it or leave it empty to accept every activity. `activityFilter` on any other control, and `enum`/`valuesFrom`/`resource` references on an `activityReference` property, are rejected when the descriptor loads.
+- `button` renders a push button that runs your own design-time code when clicked - for example a connection test or a "fetch defaults" helper next to the fields it acts on. It is not a model property:
+
+  #### Button
+
+  ```yaml
+  - name: testConnection
+    label: Test Connection
+    control: button
+    tooltip: Checks the endpoint now.
+    visibleWhen: { field: useExtras, equals: true }
+  ```
+
+  - Only `name`, `label`, `tooltip`, `tab`, `visibleWhen` and `enabledWhen` may be declared with `control: button`. Every other key - `type`, `default`, `moduleProperty`, `enum`/`options`, `valuesFrom`, `resource`/`resourceType`, `validation`, `requiredWhen`, `columns`, `activityFilter`, `fileExtensions`, `fileDialogTitle` or any unknown key - is rejected when the descriptor loads. `tab` must be `general` (default) or `advanced`; a button on a custom tab is rejected because custom-tab properties are model attributes only.
+  - `label` is the button text (it defaults to the property `name` when omitted) and `tooltip` is the hover text; there is no separate label control next to the button. Because there is no label to mark, `requiredWhen` is rejected, but `visibleWhen`/`enabledWhen` work as on every other property: they show or hide (and enable or disable) the button's whole row. A button cannot drive a rule and cannot feed a `valuesFrom` combo - it has no value to read.
+  - There is no EMF feature, getter, setter, default or validator entry for a button: it never appears in the activity model, the runtime property getters, the model helper defaults or a generated demo application.
+  - Clicking the button calls a handler class you own. `palettekit generate` (and `build`) creates `logic/design/<Activity><PropertyCap>ButtonHandler.java` once - for the example above, `logic/design/RunShowcaseTestConnectionButtonHandler.java` on the `RunShowcase` activity - and never overwrites it; the copy compiled into the design bundle has its `package` line (and model import) kept in sync, exactly like the custom-tab section stubs. The generated stub compiles as-is, shows a commented example setting another property, and is copied into the design bundle's `src/` during generation, so `palettekit build` compiles it (the `logic/design/` handlers are part of the `palettekit dev` fingerprint).
+  - The handler contract is one method:
+
+    ```java
+    public void onClick(org.eclipse.swt.widgets.Shell shell, RunShowcase model) { ... }
+    ```
+
+    `shell` is the clicked button's shell (the parent for dialogs such as `MessageDialog`), and `model` is the activity EMF object - `getInput()` cast to the activity type by the generated section - so the handler can read or modify the activity's other properties. A new handler instance is created per click and `onClick` runs on the UI thread; do not retain the shell or the model beyond the call.
+  - Transactional edits: the generated section invokes `onClick` inside an `org.eclipse.emf.transaction.RecordingCommand` on the section's transactional editing domain (`AbstractBWTransactionalSection.getEditingDomain()`, when one is available; it falls back to a direct call without a workbench editing domain). Plain setters on `model` inside `onClick` are therefore recorded as one undoable command and mark the process dirty - there is no need (and no safe way) to open a second transaction from the handler. The whole `onClick` call runs while that command executes, on the UI thread: keep it simple, do not touch the model from background threads, and note that even a dialog shown from `onClick` (as the ui-showcase example does) opens while the command is executing.
+  - `palettekit plan` lists each button's handler as a hand-written artifact. The generated button and handler compile against BW; rendering in Studio is not verified (see [support-matrix.md](support-matrix.md)).
+
 - `validation: { min, max }` sets the bounds of a spinner.
 - `enum`/`options` supply static combo or radio values.
 - `valuesFrom` fills a combo at design time from another activity property or from a shared-resource field:
@@ -383,7 +410,7 @@ activities:
   resolves to the flattened EMF attribute (`advancedOperations`).
   The referenced property must be declared in the same activity; the resource and its field path must be declared in `sharedResources`. A scalar field (or a collection) is read; string values are split on commas, semicolons and newlines. The combo keeps its current value selected, is repopulated when the section is refreshed, and watches the source property (or the shared-resource reference) in the activity model so picking a different resource updates the list immediately.
 - `resource`/`resourceRef` binds the property to a declared shared resource; `resourceType` references an external BW resource QName. An explicit control (`combo`, `spinner`, ...) always wins over the activity-level `resource` shorthand.
-- `visibleWhen`/`enabledWhen`/`requiredWhen` (and their `visible_when`/`showWhen`/`show_when`/`enabled_when`/`required_when` aliases) are generated on properties too, with the same `field`/`equals`/`notEquals`/`in` shape as shared-resource fields: for example, `username` and `password` can be shown only when `authType` equals `BASIC`. `visibleWhen` hides the property's whole row, `enabledWhen` enables or disables it recursively and `requiredWhen` appends ` *` to its label. A rule must reference another property in the same tab (`tab: general` vs `tab: advanced` never cross); the controlling property must be a boolean/checkbox, a string with a text control or a combo/enum string property (password, spinner, radio, file, directory, datetime, table, activityReference and resource-reference controllers are rejected at load time, though picker/datetime/table/activityReference properties can be rule targets), and `equals` against a boolean controller must be `"true"` or `"false"`.
+- `visibleWhen`/`enabledWhen`/`requiredWhen` (and their `visible_when`/`showWhen`/`show_when`/`enabled_when`/`required_when` aliases) are generated on properties too, with the same `field`/`equals`/`notEquals`/`in` shape as shared-resource fields: for example, `username` and `password` can be shown only when `authType` equals `BASIC`. `visibleWhen` hides the property's whole row, `enabledWhen` enables or disables it recursively and `requiredWhen` appends ` *` to its label. A rule must reference another property in the same tab (`tab: general` vs `tab: advanced` never cross); the controlling property must be a boolean/checkbox, a string with a text control or a combo/enum string property (password, spinner, radio, file, directory, datetime, table, activityReference, button and resource-reference controllers are rejected at load time, though picker/datetime/table/activityReference properties and buttons can be rule targets - `visibleWhen`/`enabledWhen` only, never `requiredWhen`, on a button), and `equals` against a boolean controller must be `"true"` or `"false"`.
 
 ### Custom tabs
 
@@ -461,7 +488,7 @@ For `sync` activities the same fields become the typed `Input`/`Output` Java cla
   for shared-resource fields and for activity properties; a rule cannot
   reference a field in another section (or a property in another tab).
 - Activity property controls are text, password, combo, checkbox, radio,
-  spinner, file, directory, datetime, table and activityReference. `radio`
+  spinner, file, directory, datetime, table, activityReference and button. `radio`
   defaults to `moduleProperty: false`; if you explicitly set
   `moduleProperty: true` it is rendered as a combo because BW has no
   module-property radio primitive. `datetime`, `table` and
@@ -470,8 +497,13 @@ For `sync` activities the same fields become the typed `Input`/`Output` Java cla
   field has no databinding value property and the table/activity-reference
   fields are bound manually; a datetime value is synced manually, so a rule
   target's row still works but the widget always shows a concrete date/time
-  even while the model value is empty. File/directory picker, datetime,
-  table and activity-reference widgets are generated and compile-verified,
+  even while the model value is empty. A `button` holds no value at all:
+  any key beyond `name`/`label`/`tooltip`/`tab`/`visibleWhen`/`enabledWhen`
+  (including `moduleProperty`, `default` and `requiredWhen`) is rejected at
+  load time, and clicking it calls your user-owned
+  `logic/design/<Activity><Property>ButtonHandler.java` (see
+  [Button](#button)). File/directory picker, datetime,
+  table, activity-reference and button widgets are generated and compile-verified,
   but their rendering in Studio (and, for tables, the runtime persistence
   round-trip of the row list) is not verified. Shared-resource fields
   additionally support the key/value table control.

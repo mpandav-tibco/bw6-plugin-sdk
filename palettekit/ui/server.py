@@ -776,10 +776,11 @@ def _preview_activity_property(x: dict) -> dict:
     control = str(x.get("control") or "")
     # Controls bound manually (datetime, table, activityReference, radio)
     # default to no module property in the descriptor; mirror that here.
+    # A button has no model value at all, so it is never a module property.
     module_property = x.get("moduleProperty")
     if module_property is None:
         module_property = control.lower() not in (
-            "datetime", "table", "activityreference", "radio")
+            "datetime", "table", "activityreference", "radio", "button")
     return {
         "name": str(x.get("name") or ""),
         "label": str(x.get("label") or x.get("name") or ""),

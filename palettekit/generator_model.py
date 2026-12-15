@@ -37,6 +37,11 @@ def _is_table(prop) -> bool:
     return (getattr(prop, "control", None) or "").lower() == "table"
 
 
+def _is_button(prop) -> bool:
+    # A button is a design-time action, not a model attribute: no feature.
+    return (getattr(prop, "control", None) or "").strip().lower() == "button"
+
+
 def _column_value(column, key: str, default: str = "") -> str:
     value = column.get(key, default) if isinstance(column, dict) else getattr(column, key, default)
     return str(value or default)
@@ -106,6 +111,8 @@ def _ecore_lines(activity_name: str, props: list, activity_type: str,
         '    </eAnnotations>',
     ]
     for prop in props:
+        if _is_button(prop):
+            continue
         if _is_table(prop):
             lines.append(_table_feature_line(activity_name, prop))
         else:
@@ -137,6 +144,8 @@ def _ecore_lines(activity_name: str, props: list, activity_type: str,
 def _genmodel_feature_lines(palette_lower: str, activity_name: str, props: list) -> list[str]:
     gen = []
     for prop in props:
+        if _is_button(prop):
+            continue
         camel = prop.name[:1].upper() + prop.name[1:]
         if _is_table(prop):
             gen.append(
