@@ -186,6 +186,64 @@ for the cancelled job is ignored rather than stored. The
 `@Property activityConfig` field and the shared-resource field work exactly
 as for `sync`.
 
+## The process context (`sync` and `async` activities)
+
+The generated base classes for `sync` and `async` activities expose the
+`com.tibco.bw.runtime.ProcessContext<N>` the engine passes to them through
+one accessor, without changing the typed method signatures above:
+
+```java
+protected final ProcessContext<N> processContext()
+```
+
+```java
+@Override
+protected PriceOrderOutput execute(final PriceOrderInput input) throws Exception {
+    final ProcessContext<N> ctx = processContext();   // null outside an engine execution
+    final String jobId = ctx == null ? null : ctx.getJobId();
+    ...
+}
+```
+
+One activity instance serves concurrent jobs, so the context is held in a
+`ThreadLocal` in the generated base: it is set around the typed call
+(`execute(...)` for `sync`, `start(...)` for `async`), during `postExecute`
+and `onCancel()`, and cleared in a `finally` block, so it returns `null`
+outside an execution. Call it on the executing thread inside the typed
+method; do not carry the returned context to other threads or retain it
+after the call returns. In particular a `ThreadLocal` does not propagate:
+after `job.setPending(...)` returns, `processContext()` is `null` on the
+thread that later completes the job.
+
+Useful `ProcessContext` accessors (verified against the BW 6.13 runtime
+API) include:
+
+- identity: `getJobId()`, `getProcessInstanceId()`, `getProcessId()`,
+  `getActivityExecutionId()`, `getProcessName()`, `getApplicationName()`,
+  `getApplicationVersion()`, `getGroupType()`;
+- process/job/loop/group resources: `getProcessResource(String)`,
+  `getProcessSerializableResource(String)`, `getJobResource(String)`,
+  `getJobSerializableResource(String)`, `getLoopResource(String)`,
+  `getGroupResource(String)` (and the matching setters/removers);
+- XML and events: `getXMLProcessingContext()`, `getXMLTypedContext()`,
+  `getEventContext(String)`;
+- tracking: `getTrackingInfo()` / `updateTrackingInfo(String[])`,
+  `getOtlpActivitySpan()`.
+
+Module and process properties are not on `ProcessContext`: they are on the
+`activityContext` every activity already inherits
+(`registerModuleProperty(name)` then `getModuleProperty(name)`;
+`registerProcessProperty(name)` then `getProcessProperty(name)`).
+
+A `starter`/`signalin` activity has no process context to expose: its
+lifecycle runs before any process instance exists, so its generated base
+has no `processContext()`. The event-source context is already available
+there as the inherited `eventSourceContext` field
+(`getXMLProcessingContext()`, `getModuleProperty(String)`,
+`getProcessProperty(String)`, `getSystemProperty(String)`,
+`getModuleResource()`); the process instance a starter creates per event
+gets its own context when it reaches a following `sync`/`async` activity.
+
 ## A `starter` activity (event source)
 
 A starter has no input; its typed `<Activity>Output` bean is the event
@@ -239,13 +297,15 @@ What the generated tests exercise, per kind:
   typed `<Activity>Input` is populated with sample values (every field set;
   objects and arrays get one element) and `execute(input)` is called
   directly - the test is in the same package, so the `protected` method is
-  reachable. It asserts a non-null output and leaves commented assertion
-  hints per output field for you to enable. A second test checks that an
-  exception thrown by your logic propagates; it aborts (skips) until your
-  logic actually throws for the sample input.
+  reachable. It asserts `processContext()` is `null` (only the
+  engine-driven base sets it), asserts a non-null output and leaves
+  commented assertion hints per output field for you to enable. A second
+  test checks that an exception thrown by your logic propagates; it aborts
+  (skips) until your logic actually throws for the sample input.
 - `async`: `start(input, job)` is called with a test `<Activity>Job` built
   over a `java.lang.reflect.Proxy` `AsyncActivityController` that captures
-  `setDone`/`setPending`/`setReady`; the test asserts the job completed or
+  `setDone`/`setPending`/`setReady`; the test asserts `processContext()` is
+  `null` (only the engine-driven base sets it) and that the job completed or
   was parked.
 - `starter` / `signalin`: the typed `<Activity>Output` bean is populated
   with sample values, its getters are asserted, and `writeFields` is run
@@ -257,7 +317,10 @@ What the generated tests exercise, per kind:
 
 What these tests cannot exercise without the engine (use `palettekit test`
 or `palettekit engine` for those): XML node decoding/encoding through a
-`ProcessContext`, `postExecute`, `emit`/`newEvent`, BW injecting the shared
+`ProcessContext` (for `sync`/`async` logic, `processContext()` returns
+`null` in these tests because they call the typed entry point directly,
+bypassing the generated base that sets it), `postExecute` in the engine,
+`emit`/`newEvent`, BW injecting the shared
 resource field (set a mock resource on the activity field in your test if
 your logic dereferences it), and anything your logic expects from a running
 process (connections opened in `onStart`, engine services, ...). Activities

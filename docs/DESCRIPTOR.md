@@ -278,9 +278,9 @@ activities:
   - { name: SignalReceived, kind: signalin }    # aliases: signal-in, signal_in
 ```
 
-- `sync` generates a typed base class plus the user-owned `PriceOrderSynchronousActivity`; you implement `execute(input)` and return the output.
-- `async` generates a user-owned `SubmitOrderAsynchronousActivity` skeleton on the raw BW API (`controller.setDone`).
-- `starter` generates a user-owned `OrderReceivedEventSource`: an event source with no input signature that starts a process per event.
+- `sync` generates a typed base class plus the user-owned `PriceOrderSynchronousActivity`; you implement `execute(input)` and return the output. Inside `execute(input)`, `processContext()` (on the generated base) returns the current job's `ProcessContext`, or `null` outside an engine execution - see [Writing activity logic](ACTIVITY-LOGIC.md#the-process-context-sync-and-async-activities).
+- `async` generates a user-owned `SubmitOrderAsynchronousActivity` skeleton on the raw BW API (`controller.setDone`); with the default typed template, `processContext()` is likewise available inside `start(input, job)` (same `null`-outside-execution rule).
+- `starter` generates a user-owned `OrderReceivedEventSource`: an event source with no input signature that starts a process per event. It has no `processContext()`: a starter runs before any process instance exists (its `eventSourceContext` is available instead; see [Writing activity logic](ACTIVITY-LOGIC.md#the-process-context-sync-and-async-activities)).
 - `signalin` generates the same typed event-source runtime as a starter (a user-owned `<Activity>EventSource` with `<Activity>ActivityBase<N> extends EventSource<N>`, typed output and `emit(...)`), with a different design-time registration: its `plugin.xml` activity type is only `type="Signalin"` (no `isEventSource="true"` / `canCreateInstance="true"`, which a starter carries) and the ecore `dkactivityconfig` `activitytype` is `Signal-In` instead of `Process Starter`. The generated demo for a palette with a Signal-In (`palettekit test --generate-demo`) wires the Conversation correlation the engine needs into the `.bwp` — the correlation set declaration, the `Key` property definition and a property alias extracting the constant key from the activity output — so the demo process runs past the Signal-In instead of faulting; the plain `emit(output)` delivery needs no correlation-key argument (see [support-matrix.md](support-matrix.md)).
 
 `palettekit plan` lists the runtime class each activity produces.

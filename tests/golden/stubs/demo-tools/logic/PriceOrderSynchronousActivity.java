@@ -10,6 +10,7 @@ import com.tibco.bw.runtime.annotation.Property;
  * is kept in sync by the build; leave it as is).
  * Input and output types (PriceOrderInput, PriceOrderOutput) and all BW plumbing live in
  * the generated PriceOrderActivityBase.
+ * Inside execute(...), the current job's ProcessContext is available via processContext().
  *
  * Activity properties available through activityConfig:
  *   activityConfig.getTaxRate()  - Tax Rate (%)

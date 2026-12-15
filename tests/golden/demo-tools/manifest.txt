@@ -63,7 +63,7 @@ d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.acme.bw.de
 9ecc25731fe051688c7bcea442abedc40b8fed8271308d7c944a4a6a5bbbeaf1  com.acme.bw.demotools.palette.demotools.runtime/plugin.properties
 d7f61ed51ef276e03002eb8cbdb15d7237e093e1b90083d4fb3a5911fcbde27a  com.acme.bw.demotools.palette.demotools.runtime/src/com/acme/bw/demotools/palette/demotools/runtime/ApiConnection.java
 a55bd379795d86a511c34f051799623b0afd1813710668ea883d4eb61e5944be  com.acme.bw.demotools.palette.demotools.runtime/src/com/acme/bw/demotools/palette/demotools/runtime/DEMOTOOLSConstants.java
-ec8a5167039bfbf82984454552100261258b986038a80cfa4bd96aab49d4ce4a  com.acme.bw.demotools.palette.demotools.runtime/src/com/acme/bw/demotools/palette/demotools/runtime/PriceOrderActivityBase.java
+16ce4bbdd60d686e2349e488acd0c0043a3d19ccd8795f7832f30854a7306afa  com.acme.bw.demotools.palette.demotools.runtime/src/com/acme/bw/demotools/palette/demotools/runtime/PriceOrderActivityBase.java
 6290030bd4f17b423fa58be901709b10c78adfb14c0341711ac7b5497d6bc920  com.acme.bw.demotools.palette.demotools.runtime/src/com/acme/bw/demotools/palette/demotools/runtime/PriceOrderFault.java
 a99cc3c8186433da4c4643992f4b68816d8793075734ef9225ff927b2d047698  com.acme.bw.demotools.palette.demotools.runtime/src/com/acme/bw/demotools/palette/demotools/runtime/PriceOrderFaultException.java
 ffd469ea59b9fb88f9816c976025d33aa92ec3f00848d595d78f2b9eb9178c40  com.acme.bw.demotools.palette.demotools.runtime/src/com/acme/bw/demotools/palette/demotools/runtime/PriceOrderInput.java

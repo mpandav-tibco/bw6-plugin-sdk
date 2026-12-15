@@ -20,6 +20,33 @@ import org.genxdm.io.FragmentBuilder;
  */
 public abstract class PriceOrderActivityBase<N> extends SyncActivity<N> implements DEMOTOOLSConstants {
 
+    /** Process context of the job executing on this thread; set by the generated execute. */
+    private final ThreadLocal<ProcessContext<N>> currentProcessContext =
+            new ThreadLocal<ProcessContext<N>>();
+
+    /**
+     * The {@code ProcessContext} of the job currently executing on this thread;
+     * or {@code null} outside an execution (for example in engine-free unit tests,
+     * which call the typed {@code execute(...)} directly).
+     *
+     * <p>One activity instance serves concurrent jobs, so the context is held in a
+     * {@code ThreadLocal}: the generated {@code execute(N, ProcessContext)} sets it
+     * before calling the typed {@code execute(...)} and clears it in a {@code finally}
+     * block. Call it inside the typed method, on that thread; do not carry the
+     * returned context to other threads or retain it after the call returns.
+     *
+     * <p>Useful accessors include {@code getJobId()}, {@code getProcessInstanceId()},
+     * {@code getProcessId()}, {@code getActivityExecutionId()}, {@code getProcessName()},
+     * {@code getApplicationName()}, {@code getApplicationVersion()}, {@code getGroupType()},
+     * the group/loop/process/job resource accessors ({@code getProcessResource(String)},
+     * {@code getJobResource(String)}, {@code getProcessSerializableResource(String)}, ...),
+     * {@code getEventContext(String)}, {@code getXMLProcessingContext()},
+     * {@code getXMLTypedContext()} and {@code getTrackingInfo()}.
+     */
+    protected final ProcessContext<N> processContext() {
+        return currentProcessContext.get();
+    }
+
     @Override
     public void init() throws ActivityLifecycleFault {
         super.init();
@@ -32,6 +59,7 @@ public abstract class PriceOrderActivityBase<N> extends SyncActivity<N> implemen
 
     @Override
     public N execute(final N input, final ProcessContext<N> processContext) throws ActivityFault {
+        currentProcessContext.set(processContext);
         try {
             final ProcessingContext<N> pc = processContext.getXMLProcessingContext();
             final Model<N> model = pc.getModel();
@@ -56,6 +84,8 @@ public abstract class PriceOrderActivityBase<N> extends SyncActivity<N> implemen
         } catch (Exception e) {
             throw new ActivityFault(activityContext,
                     e.getMessage() == null ? e.getClass().getName() : e.getMessage(), e);
+        } finally {
+            currentProcessContext.remove();
         }
     }
 
