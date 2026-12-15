@@ -12,6 +12,7 @@ generated Studio UI can be inspected field by field.
 | Native BW | `resourceType`, `resourceFileExtension`, `resourceViewer: resource` and `identity` |
 | Behaviour | `valueMap`, `readOnly`, `placeholder` |
 | Arrays | `columns` with label, width and checkbox editor |
+| Icons | `palette.icon` and activity `icon` (`icons/palette.png`, `icons/activity.png`, both 32x32) |
 
 Set `BW_HOME` to your BusinessWorks 6 installation and run everything from the
 repository root.
@@ -41,7 +42,9 @@ repository root.
 
 Restart Studio, create a BW application and then a **UI Showcase Client**
 shared resource. Expand the **UI Showcase** drawer for the `RunShowcase`
-activity.
+activity. The drawer, the palette icon and the activity on the canvas show
+the custom 32x32 PNGs from `icons/` instead of the generated placeholder
+initials.
 
 ## 5. What to see and try
 
