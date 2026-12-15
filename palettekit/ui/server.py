@@ -907,11 +907,25 @@ def make_handler(root: Path):
             return origin in {f"http://{host}", f"https://{host}"}
 
         def do_POST(self):
-            if not self._origin_allowed():
-                return self._json({"ok": False, "error": "cross-origin request rejected"}, 403)
-            length = int(self.headers.get("Content-Length") or 0)
+            # Drain the request body (bounded by Content-Length, as
+            # before) before rejecting cross-origin POSTs: closing the
+            # connection with the body unread can discard the 403
+            # response on Windows (client sees ConnectionAbortedError).
+            # JSON parsing stays after the origin check, so the 403
+            # status/body and precedence over 400 are unchanged.
+            origin_allowed = self._origin_allowed()
             try:
-                payload = json.loads(self.rfile.read(length) or b"{}")
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                if not origin_allowed:
+                    return self._json(
+                        {"ok": False, "error": "cross-origin request rejected"}, 403)
+                raise
+            raw_body = self.rfile.read(length) if length > 0 else b""
+            if not origin_allowed:
+                return self._json({"ok": False, "error": "cross-origin request rejected"}, 403)
+            try:
+                payload = json.loads(raw_body or b"{}")
             except json.JSONDecodeError:
                 return self._json({"ok": False, "error": "invalid JSON body"}, 400)
             path = self.path.split("?")[0]

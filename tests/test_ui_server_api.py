@@ -835,6 +835,27 @@ class HttpApiTest(unittest.TestCase):
             headers={"Origin": f"https://127.0.0.1:{self.port}"})
         self.assertEqual(status, 200)
 
+    def test_cross_origin_post_with_body_gets_403_and_body_is_drained(self):
+        # Regression test: the server must drain the request body before
+        # sending the 403, otherwise closing the connection with the
+        # body unread can abort the client (ConnectionAbortedError on
+        # Windows) and discard the response. No retries: a single
+        # attempt per fresh connection, 50 times with a ~100 KB body.
+        body = json.dumps({"yaml": "x" * (100 * 1024)}).encode("utf-8")
+        expected = {"ok": False, "error": "cross-origin request rejected"}
+        for _ in range(50):
+            conn = HTTPConnection("127.0.0.1", self.port, timeout=5)
+            try:
+                conn.request("POST", "/api/validate", body=body,
+                             headers={"Content-Type": "application/json",
+                                      "Origin": "https://evil.example"})
+                res = conn.getresponse()
+                payload = res.read()
+                self.assertEqual(res.status, 403)
+                self.assertEqual(json.loads(payload), expected)
+            finally:
+                conn.close()
+
 
 class _FakeHTTPD:
     instances = []
