@@ -605,6 +605,10 @@ def install(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = Tru
 
     _discard_backups(backup_palette, backup_link)
     print("[palettekit] restart Business Studio to see the palette")
+    print("[palettekit] to run/debug an application with this palette, delete any existing "
+          "Studio BWApplication run configuration (Run > Run Configurations) before the next "
+          "run: it keeps the bundle list from when it was created and would miss the new "
+          "runtime bundles ('Missing Constraint: Require-Capability com.tibco.bw.palette')")
 
 
 def _check_descriptor_matches_manifest(descriptor: Descriptor, manifest: dict) -> None:
