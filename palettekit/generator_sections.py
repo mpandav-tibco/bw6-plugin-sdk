@@ -433,7 +433,7 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
                 decls.append(field("Text", prop.name))
                 creates.append(stmt(Assign(Ref(prop.name), Call(
                     Ref("BWFieldFactory.getInstance()"), "createTextBox", [Ref("parent")]))))
-                creates.append(stmt(CallStmt(Call(Ref(prop.name), "setEchoChar", [Raw("'*'")]))))
+                creates.append(stmt(CallStmt(Call(Ref(prop.name), "setEchoChar", [Ref("'*'")]))))
         else:
             decls.append(field("Text", prop.name))
             creates.append(stmt(Assign(Ref(prop.name), Call(

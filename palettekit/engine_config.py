@@ -455,8 +455,8 @@ def generate_config(config_dir: Path, tibco_home: Path, bw_home: str, module_dir
     config_ini = config_dir / "config.ini"
     bw_home_str = str(tibco_home) + os.sep + bw_home.lstrip('/')
 
-    builder = []  # list of string fragments
-    bundle_names = []
+    builder: list[str] = []  # list of string fragments
+    bundle_names: list[str] = []
 
     # 1) target platform bundles (same order as plugin)
     targets = get_target_platform(tibco_home, bw_home)

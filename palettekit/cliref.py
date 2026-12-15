@@ -46,7 +46,7 @@ def _render(parser: argparse.ArgumentParser, lines: list[str], level: int) -> No
                 names += f" {action.metavar or action.dest.upper()}"
             options.append((names, action.help or ""))
         else:
-            positionals.append((action.metavar or action.dest, action.help or ""))
+            positionals.append((str(action.metavar or action.dest), action.help or ""))
 
     _table(positionals, lines)
     _table(options, lines)

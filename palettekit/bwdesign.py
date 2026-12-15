@@ -498,10 +498,10 @@ def materialize_demo_app(app: DemoApp, workspace: Path, bwdesign: Path, *,
     commands = tuple(console_commands(
         app, validate=validate, export_to=export_to))
     console = run_console(bwdesign, commands, workspace, timeout=timeout)
-    module = workspace / app.name
-    application = workspace / app.application
-    module = module if module.is_dir() else None
-    application = application if application.is_dir() else None
+    module_path = workspace / app.name
+    application_path = workspace / app.application
+    module = module_path if module_path.is_dir() else None
+    application = application_path if application_path.is_dir() else None
 
     copied_module = copied_application = None
     if destination is not None:

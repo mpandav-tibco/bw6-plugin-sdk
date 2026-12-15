@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from pathlib import Path
 
 import yaml
@@ -49,7 +50,7 @@ class VisibilityRule:
     field: str
     equals: str | None = None
     not_equals: str | None = None
-    in_values: list[str] = field(default_factory=list)
+    in_values: list[str] = dataclass_field(default_factory=list)
 
 
 @dataclass
@@ -78,7 +79,7 @@ class Property:
     resource: str | None = None   # shared resource name for resourceRef properties
     resource_type: str | None = None  # external BW SR QName, e.g. {http://...}TypeName
     control: str | None = None    # text|password|combo|checkbox|radio|spinner (auto when None)
-    enum: list[str] = field(default_factory=list)  # options for combo/radio
+    enum: list[str] = dataclass_field(default_factory=list)  # options for combo/radio
     values_from: ValueSource | None = None  # dynamic combo values
     validation: dict | None = None          # min/max for integer controls
     visible_when: VisibilityRule | None = None
@@ -89,10 +90,10 @@ class Field:
     name: str
     type: str = "string"
     optional: bool = False
-    fields: list[Field] = field(default_factory=list)
+    fields: list[Field] = dataclass_field(default_factory=list)
     item_name: str | None = None
     item_type: str = "string"
-    enum: list[str] = field(default_factory=list)
+    enum: list[str] = dataclass_field(default_factory=list)
     resource_file_extension: str = ""
     resource_viewer: str = "resource"   # resource | identity
     value_map: dict | None = None       # e.g. {field: scheme, values: {HTTP: 8080}}
@@ -111,7 +112,7 @@ class Field:
     validation: dict | None = None
     read_only: bool = False            # control stays populated but cannot be edited
     priority: int = 0                 # higher priority renders first within a section
-    columns: list[dict] = field(default_factory=list)  # table column definitions for arrays
+    columns: list[dict] = dataclass_field(default_factory=list)  # table column definitions for arrays
     group: dict | None = None         # collapsible group inside a section
 
 
@@ -123,10 +124,10 @@ class Activity:
     schema: str = "inline"       # inline | dynamic
     resource: str | None = None   # optional shared resource name
     runtime_template: str | None = None  # optional custom runtime template
-    properties: list[Property] = field(default_factory=list)
-    input: list[Field] = field(default_factory=list)
-    output: list[Field] = field(default_factory=list)
-    fault: list[Field] = field(default_factory=list)
+    properties: list[Property] = dataclass_field(default_factory=list)
+    input: list[Field] = dataclass_field(default_factory=list)
+    output: list[Field] = dataclass_field(default_factory=list)
+    fault: list[Field] = dataclass_field(default_factory=list)
 
     @property
     def general_properties(self) -> list[Property]:
@@ -150,7 +151,7 @@ class Activity:
 class SharedResource:
     name: str
     display_name: str
-    fields: list[Field] = field(default_factory=list)
+    fields: list[Field] = dataclass_field(default_factory=list)
 
 
 @dataclass
@@ -167,7 +168,7 @@ class Palette:
 class Descriptor:
     palette: Palette
     activities: list[Activity]
-    shared_resources: list[SharedResource] = field(default_factory=list)
+    shared_resources: list[SharedResource] = dataclass_field(default_factory=list)
     source: Path | None = None
     demo_app_dir: Path | None = None
 
@@ -179,7 +180,7 @@ class Descriptor:
         return self.activities[0]
 
 
-def _require_identifier(value: str, label: str, *, lowercased: bool = False,
+def _require_identifier(value: object, label: str, *, lowercased: bool = False,
                         allow_reserved: bool = False) -> str:
     """Validate a descriptor name.
 
@@ -200,7 +201,7 @@ def _require_identifier(value: str, label: str, *, lowercased: bool = False,
     return value
 
 
-def _require_segment(value: str, label: str) -> str:
+def _require_segment(value: object, label: str) -> str:
     if not isinstance(value, str) or not _SEGMENT.match(value):
         raise ValueError(f"{label} must be a dot-separated identifier: {value!r}")
     for part in value.split("."):
@@ -692,7 +693,7 @@ def load(path: str | Path) -> Descriptor:
                         f"{path}: activity {a.name}.property '{prop.name}': valuesFrom resource "
                         f"'{source.resource}' is not declared under sharedResources")
                 resource = shared_by_name[source.resource]
-                feature = _flattened_feature_name(resource.fields, source.field)
+                feature = _flattened_feature_name(resource.fields, source.field or "")
                 if feature is None and source.field in _flattened_names(resource.fields):
                     feature = source.field
                 if feature is None:

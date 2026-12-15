@@ -462,7 +462,7 @@ def compile_projects(workspace: Path, bw_home: Path, work: Path, jobs: int = 1,
                 if not selector.add(chosen, missing):
                     break
                 found.extend(missing)
-            if proc.returncode != 0:
+            if proc is not None and proc.returncode != 0:
                 proc = None  # narrow classpath did not converge: use the full one
         if proc is None:
             proc = _run_javac(paths["javac"], work, project, sources, upstream + base_classpath)
@@ -483,7 +483,7 @@ def compile_projects(workspace: Path, bw_home: Path, work: Path, jobs: int = 1,
         for group in groups:
             work_items = []
             for project in group:
-                sources = []
+                sources: list[str] = []
                 for root in ("src", "src-custom"):
                     if (project / root).exists():
                         sources.extend(str(p) for p in sorted((project / root).rglob("*.java")))

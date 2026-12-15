@@ -26,6 +26,7 @@ Conventions every contributor (human or agent) must follow in this repo.
   never fail because of the environment (use `tests/bwenv.py` for isolation).
 - `npm test` passes when frontend files changed.
 - `ruff check palettekit tests` is clean.
+- `mypy palettekit` is clean.
 - If your change alters generated output, run
   `UPDATE_GOLDEN=1 python3 -m unittest tests.test_snapshots` and review the
   golden diff (see "Golden tests" in `docs/ARCHITECTURE.md`).

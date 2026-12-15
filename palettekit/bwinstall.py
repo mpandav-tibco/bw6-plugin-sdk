@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 
 def _version_key(p: Path):
-    parts = []
+    parts: list[tuple[int, Any]] = []
     for x in p.name.split('.'):
         try:
             parts.append((0, int(x)))
