@@ -64,7 +64,7 @@ cca7e3800952c6b2aac27f2c0123e484bc96df8d34f887475be69d4e065ebc28  com.acme.bw.ta
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.acme.bw.tabtools.palette.tabtools.runtime/build.properties
 88ec1d955c12b2ef5ae600b9f0285dd27439797556d4a5b0d99a1dc6291696b2  com.acme.bw.tabtools.palette.tabtools.runtime/plugin.properties
 b998eb08f3b316eebe239bed7b6f0891618146d082c7683619f0c8c866020434  com.acme.bw.tabtools.palette.tabtools.runtime/src/com/acme/bw/tabtools/palette/tabtools/runtime/ApiConnection.java
-9b40b30efafbb9ab39a9fa907196965afd340e6b263b9608eb722ce3c0aca8af  com.acme.bw.tabtools.palette.tabtools.runtime/src/com/acme/bw/tabtools/palette/tabtools/runtime/FetchReportActivityBase.java
+4b4aa1a1c08b0ef1109761e2d003de8369eb2399946caeb0b141270c46fefa4c  com.acme.bw.tabtools.palette.tabtools.runtime/src/com/acme/bw/tabtools/palette/tabtools/runtime/FetchReportActivityBase.java
 86dfa8c79b8edb7b585631c1a3425c889f25ffc0b087450c59ab7f678f0298e1  com.acme.bw.tabtools.palette.tabtools.runtime/src/com/acme/bw/tabtools/palette/tabtools/runtime/FetchReportInput.java
 3d46ffa2d594cc4b7e204af45effe120de4abbd288c43a976c72ebd5533e77f6  com.acme.bw.tabtools.palette.tabtools.runtime/src/com/acme/bw/tabtools/palette/tabtools/runtime/FetchReportOutput.java
 2a4030f338e182a6676b374daf01e8cdcd34ca12fe9f6b14b88628da0cf8637d  com.acme.bw.tabtools.palette.tabtools.runtime/src/com/acme/bw/tabtools/palette/tabtools/runtime/FetchReportSynchronousActivity.java

@@ -39,10 +39,16 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 These are the current limits; open work is in the [SDK roadmap](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/SDK.md#roadmap).
 
 - **Activity logic.** `sync` and `async` activities have typed input/output and
-  a user-owned class under `logic/` ([guide](ACTIVITY-LOGIC.md)); `starter`
+  a user-owned class under `logic/` ([guide](ACTIVITY-LOGIC.md)); their generated
+  bases expose the current job's BW `ProcessContext` as `processContext()` (a
+  `ThreadLocal` set around the typed call/`postExecute`/`onCancel` and cleared in
+  a `finally` block, so it is `null` outside an execution and does not propagate
+  to other threads, e.g. after `job.setPending(...)`); `starter`
   and `signalin` (Signal-In) activities get the same typed output bean as the
   event payload (`emit(...)`), with the BW lifecycle owned by the generated
-  base; a Signal-In differs only in its design registration (`type="Signalin"`
+  base, and no `processContext()` (no process instance exists in their
+  lifecycle; the inherited `eventSourceContext` is available instead); a
+  Signal-In differs only in its design registration (`type="Signalin"`
   without the starter-only `isEventSource`/`canCreateInstance` attributes, and
   ecore `activitytype` `Signal-In`). Its generated demo runs on the BW 6.13
   headless engine: the process-level Conversation correlation set, the `Key`
@@ -63,7 +69,9 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
 - **Unit tests without the engine are logic-only.** `palettekit test --unit`
   calls the typed logic entry point directly and builds `activityConfig`
   through the EMF Factory, but it cannot exercise XML decoding/encoding
-  through a `ProcessContext` (`execute(N, ...)`/`postExecute`), `emit`/
+  through a `ProcessContext` (`execute(N, ...)`/`postExecute`) - for
+  `sync`/`async` logic `processContext()` is therefore `null` in these
+  tests (the generated stubs assert that) - `emit`/
   `newEvent` for starter/signalin activities, BW's shared-resource injection
   (the resource field stays `null` unless the test sets a mock), or process
   starters. Starter `writeFields` is exercised against a real TxDM-bridge
