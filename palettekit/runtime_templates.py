@@ -89,6 +89,8 @@ def _shared_resource(rm: RenderModel) -> tuple[str, str, str] | None:
 
 def _property_getters(rm: RenderModel) -> list[str]:
     props = [*rm.activity.general_properties, *rm.activity.advanced_properties]
+    for tab in getattr(rm.activity, "custom_tabs", []) or []:
+        props.extend(rm.activity.custom_properties(tab.name))
     getters = [f"activityConfig.get{_cap(p.name)}()  - {p.label or p.name}" for p in props]
     if rm.activity.schema == "dynamic":
         getters.append(

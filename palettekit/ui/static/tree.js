@@ -100,7 +100,7 @@ export function renderTree(model, sel, collapsed) {
     items.forEach(([a, i]) => {
       html.push(treeItem(a.name || `Activity ${i + 1}`, ['activities', i], sel,
         { icon: (a.kind === 'starter' || a.kind === 'signalin') ? 'starter' : 'activity', badge: a.kind || 'sync', level: 1 }));
-      for (const sub of ['properties', 'input', 'output', 'fault']) {
+      for (const sub of ['properties', 'customTabs', 'input', 'output', 'fault']) {
         const list = a[sub] || [];
         if (!list.length && sub !== 'input') continue;
         const skey = `act:${i}:${sub}`;

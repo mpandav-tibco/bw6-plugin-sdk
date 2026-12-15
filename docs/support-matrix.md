@@ -24,7 +24,7 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 | Shared resources | multiple per palette; model/design/runtime/features generated; activities can bind them by name, and fields can reference native BW resources |
 | Shared-resource field types | string, password, int, long, short, boolean, float, double, decimal, object, array, file |
 | Shared-resource features | default, label, tooltip, required/optional, moduleProperty, enum, section, control, hidden, placeholder, readOnly, priority, columns, group, valueMap, resource reference, `visibleWhen`/`enabledWhen`/`requiredWhen`, validation |
-| Activity properties | General and Advanced tabs; text, password, combo, checkbox, radio, spinner, file picker, directory picker, datetime, table (typed rows), activity reference (see Limitations) |
+| Activity properties | General and Advanced tabs; text, password, combo, checkbox, radio, spinner, file picker, directory picker, datetime, table (typed rows), activity reference; extra custom tabs (`customTabs`) with a hand-written, user-owned section class under `logic/design/` (see Limitations) |
 | Descriptors | single-file and multi-file (`ref`) composition, `schemaVersion: 1` |
 | Commands | `init`, `validate`, `plan`, `generate`, `docs`, `build`, `install` (including `install --package <zip>`), `package`, `uninstall`, `repair`, `dev` (watch/rebuild only), `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference` |
 | Generated documentation | `palettekit docs -d palette.yaml [-o OUT]` renders a self-contained HTML user guide (no network, one shared stylesheet) from the descriptor; `build` also writes it to `dist/palette/<version>/doc/` unless `--no-docs` is given. Palette `documentation` (overview/links) and activity `documentation` feed the pages; all descriptor text is HTML-escaped |
@@ -66,6 +66,13 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   with a custom `runtimeTemplate` get no generated test, and a pre-existing
   raw-API activity class gets a bean/raw-entry-point test instead of the
   typed one.
+- **Custom property tabs are hand-written.** `customTabs` registers extra tabs whose
+  section class `logic/design/<Activity><Tab>Section.java` PaletteKit creates once
+  as a compiling skeleton and never overwrites; properties declared with
+  `tab: <custom tab>` are model attributes only (no generated control, no
+  conditional rules) and the hand-written section binds them. The skeleton compiles
+  against BW and the `plugin.xml` registration follows the PDK shape, but rendering
+  of a custom tab in Studio is not verified.
 - **Activity property UI.** General/Advanced tabs generate text, password, combo,
   checkbox, radio, spinner, file-picker, directory-picker, datetime, table
   and activity-reference controls. The datetime, table and activity-reference

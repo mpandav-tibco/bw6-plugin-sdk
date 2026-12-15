@@ -78,8 +78,8 @@
                id="bw.@@PALETTE_LOWER@@.@@ACTIVITY_LOWER@@.advanced"
                tab="tibco.bw.activity.property.tab.advanced">
          </propertySection>
-@@INPUT_OUTPUT_EDITOR_SECTIONS@@
+@@CUSTOM_TAB_SECTIONS@@@@INPUT_OUTPUT_EDITOR_SECTIONS@@
       </propertySections>
    </extension>
-   
+@@CUSTOM_TAB_TABS@@   
 </plugin>

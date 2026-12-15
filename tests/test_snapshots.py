@@ -13,6 +13,7 @@ from tests import golden_support
 
 EXAMPLES = (
     "async-activity",
+    "custom-tab",
     "demo-tools",
     "dynamic-schema",
     "graphql-connector",

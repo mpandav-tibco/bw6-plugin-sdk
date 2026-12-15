@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+
+   <extension point="org.eclipse.emf.ecore.generated_package">
+      <package
+            uri="http://ns.acme.com/bw/palette/tabtools"
+            class="com.acme.bw.tabtools.palette.tabtools.model.tabtools.TabToolsPackage"
+            genModel="model/tabtools.activity.genmodel"/>
+   </extension>
+   <extension
+         point="com.tibco.bw.model.ActivityIcon">
+    <activityIcon
+            activityTypeID="bw.tabtools.fetchreport"
+            diagramIcon="icons/obj48/tabtools_fetchreport_48x48.png"
+            largeIcon="icons/obj32/tabtools_fetchreport_32x32.png"
+            smallIcon="icons/obj16/tabtools_fetchreport_16x16.png">
+      </activityIcon>
+    </extension>
+</plugin>

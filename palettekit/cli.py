@@ -524,7 +524,7 @@ def _cmd_plan(args: argparse.Namespace) -> int:
     if getattr(args, "json", False):
         print(json.dumps({
             "palette": {"name": descriptor.palette.name, "displayName": descriptor.palette.display_name, "package": descriptor.palette.package, "namespace": descriptor.palette.namespace, "version": descriptor.palette.version, "provider": descriptor.palette.provider},
-            "activities": [{"name": a.name, "kind": a.kind, "resource": a.resource, "properties": [p.name for p in a.properties]} for a in descriptor.activities],
+            "activities": [{"name": a.name, "kind": a.kind, "resource": a.resource, "properties": [p.name for p in a.properties], "customTabs": [{"name": t.name, "label": t.label} for t in getattr(a, "custom_tabs", []) or []]} for a in descriptor.activities],
             "sharedResources": [{"name": s.name, "displayName": s.display_name, "fields": [f.name for f in s.fields]} for s in descriptor.shared_resources],
         }, indent=2))
     else:

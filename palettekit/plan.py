@@ -12,6 +12,14 @@ KIND_LABEL = {
 }
 
 
+def _custom_tabs(a: Activity) -> list:
+    return list(getattr(a, "custom_tabs", None) or [])
+
+
+def _custom_tab_artifacts(a: Activity) -> list[str]:
+    return [f'custom tab "{tab.label}" section (hand-written)' for tab in _custom_tabs(a)]
+
+
 def _activity_line(a: Activity) -> str:
     bits = [
         f"{a.name:<18}",
@@ -23,6 +31,9 @@ def _activity_line(a: Activity) -> str:
     bits.append(f"in={len(a.input):<2} out={len(a.output):<2} fault={len(a.fault)}")
     if a.advanced_properties:
         bits.append(f"advanced={len(a.advanced_properties)}")
+    custom_tabs = _custom_tabs(a)
+    if custom_tabs:
+        bits.append("customTabs=" + ",".join(tab.name for tab in custom_tabs))
     return "  " + " ".join(bits)
 
 
@@ -62,6 +73,7 @@ def format_plan(d: Descriptor) -> str:
             artifacts.append("SyncActivity" if a.kind == "sync" else "AsyncActivity")
         if a.schema == "dynamic":
             artifacts.extend(["input editor", "output editor", "QName model features"])
+        artifacts.extend(_custom_tab_artifacts(a))
         lines.append(f"  {a.name}: " + ", ".join(artifacts))
     if d.shared_resources:
         lines.append("")

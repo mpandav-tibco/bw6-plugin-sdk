@@ -84,13 +84,15 @@ async function addNode(kind, dataset) {
     if (!sr) return;
     (sr.fields ||= []).push({ name: 'newField', type: 'string', label: 'New Field', section: 'General' });
     S.sel = ['sharedResources', i, 'fields', sr.fields.length - 1];
-  } else if (['properties', 'input', 'output', 'fault'].includes(kind)) {
+  } else if (['properties', 'customTabs', 'input', 'output', 'fault'].includes(kind)) {
     const i = Number(dataset.act);
     const act = (m.activities || [])[i];
     if (!act) return;
-    const item = kind === 'properties'
-      ? { name: 'newProperty', label: 'New Property' }
-      : { name: 'newField', type: 'string' };
+    const item = kind === 'customTabs'
+      ? { name: 'CustomTab' }
+      : kind === 'properties'
+        ? { name: 'newProperty', label: 'New Property' }
+        : { name: 'newField', type: 'string' };
     (act[kind] ||= []).push(item);
     S.sel = ['activities', i, kind, act[kind].length - 1];
   } else if (kind === 'column') {

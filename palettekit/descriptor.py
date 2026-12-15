@@ -15,6 +15,9 @@ ACTIVITY_KIND_ALIASES = {"signal-in": "signalin", "signal_in": "signalin"}
 EVENT_SOURCE_KINDS = frozenset({"starter", "signalin"})
 SCHEMA_MODES = {"inline", "dynamic"}
 PROPERTY_TABS = {"general", "advanced"}
+# Custom tab names (compared case-insensitively) that would collide with the
+# generated General/Advanced sections or the Input/Output Editor tabs.
+RESERVED_CUSTOM_TAB_NAMES = frozenset({"general", "advanced", "input", "output"})
 PROPERTY_TYPES = {
     "string", "password", "int", "integer", "long", "short", "boolean", "bool",
     "double", "float", "decimal",
@@ -159,6 +162,21 @@ class Field:
 
 
 @dataclass
+class CustomTab:
+    """An extra property tab whose UI the palette author hand-writes.
+
+    ``name`` is a Java identifier (the section class is
+    ``<Activity><name>Section``); ``label`` defaults to ``name``.
+    """
+    name: str
+    label: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.label:
+            self.label = self.name
+
+
+@dataclass
 class Activity:
     name: str
     description: str = ""
@@ -167,6 +185,7 @@ class Activity:
     schema: str = "inline"       # inline | dynamic
     resource: str | None = None   # optional shared resource name
     runtime_template: str | None = None  # optional custom runtime template
+    custom_tabs: list[CustomTab] = dataclass_field(default_factory=list)
     properties: list[Property] = dataclass_field(default_factory=list)
     input: list[Field] = dataclass_field(default_factory=list)
     output: list[Field] = dataclass_field(default_factory=list)
@@ -183,6 +202,10 @@ class Activity:
     @property
     def advanced_properties(self) -> list[Property]:
         return [p for p in self.properties if p.tab == "advanced"]
+
+    def custom_properties(self, tab_name: str) -> list[Property]:
+        """Model-only properties declared on the custom tab ``tab_name``."""
+        return [p for p in self.properties if p.tab == tab_name]
 
     @property
     def property(self) -> Property:
@@ -478,11 +501,52 @@ def _parse_value_source(raw, owner: str) -> ValueSource | None:
     raise ValueError(f"{owner}: valuesFrom needs 'property' or 'resource' + 'field'")
 
 
-def _validate_property_tab(item: dict, name: str) -> str:
+def _validate_property_tab(item: dict, name: str, custom_tabs=()) -> str:
     tab = item.get("tab", "general")
-    if tab not in PROPERTY_TABS:
-        raise ValueError(f"property {name}: tab must be one of {sorted(PROPERTY_TABS)}")
+    custom_names = {t.name for t in custom_tabs}
+    if tab not in PROPERTY_TABS and tab not in custom_names:
+        allowed = ", ".join(sorted(PROPERTY_TABS))
+        custom = f" or a declared custom tab ({', '.join(sorted(custom_names))})" if custom_names else ""
+        raise ValueError(
+            f"property {name}: tab {tab!r} must be one of [{allowed}]{custom}")
     return tab
+
+
+def _parse_custom_tab(item, activity_name: str, seen: dict[str, str]) -> CustomTab:
+    if not isinstance(item, dict):
+        raise ValueError(
+            f"activity {activity_name}: customTabs entries must be mappings "
+            f"with 'name' and optional 'label': {item!r}")
+    unknown = sorted(set(item) - {"name", "label"})
+    if unknown:
+        raise ValueError(
+            f"activity {activity_name}: custom tab unknown key(s) {unknown}; "
+            "allowed keys are 'name' and 'label'")
+    name = _require_identifier(
+        item.get("name"), f"activity {activity_name} custom tab name")
+    if name.lower() in RESERVED_CUSTOM_TAB_NAMES:
+        raise ValueError(
+            f"activity {activity_name}: custom tab name {name!r} is reserved; "
+            "'General', 'Advanced', 'Input' and 'Output' are generated tabs")
+    if name.lower() in seen:
+        raise ValueError(
+            f"activity {activity_name}: duplicate custom tab name '{name}' "
+            f"(already declared as '{seen[name.lower()]}')")
+    seen[name.lower()] = name
+    label = item.get("label")
+    if label is not None and (not isinstance(label, str) or not label.strip()):
+        raise ValueError(
+            f"activity {activity_name}: custom tab {name}: label must be a non-empty string")
+    return CustomTab(name=name, label=label or name)
+
+
+def _parse_custom_tabs(raw, activity_name: str) -> list[CustomTab]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise ValueError(f"activity {activity_name}: customTabs must be a list of mappings")
+    seen: dict[str, str] = {}
+    return [_parse_custom_tab(item, activity_name, seen) for item in raw]
 
 
 def _validate_property_validation(name: str, validation: object) -> None:
@@ -792,7 +856,7 @@ def _property_item_inputs(item: dict) -> _PropertyItemInputs:
         activity_filter=_parse_activity_filter(prop_name, item.get("activityFilter")))
 
 
-def _parse_properties(raw: dict | list | None) -> list[Property]:
+def _parse_properties(raw: dict | list | None, custom_tabs=()) -> list[Property]:
     if not raw:
         return []
     items = [raw] if isinstance(raw, dict) else list(raw)
@@ -803,7 +867,7 @@ def _parse_properties(raw: dict | list | None) -> list[Property]:
         if name in seen:
             raise ValueError(f"duplicate property name '{name}'")
         seen.add(name)
-        tab = _validate_property_tab(item, name)
+        tab = _validate_property_tab(item, name, custom_tabs)
         inputs = _property_item_inputs(item)
         values_from = _parse_value_source(item.get("valuesFrom"), f"property {name}")
         validation = item.get("validation")
@@ -946,15 +1010,21 @@ def _validate_property_rules(activity: Activity) -> None:
     boolean/checkbox, a string text control or a combo/enum string.
     """
     by_name = {p.name: p for p in activity.properties}
+    tabs = PROPERTY_TABS | {p.tab for p in activity.properties}
     by_tab: dict[str, dict[str, Property]] = {
         tab: {p.name: p for p in activity.properties if p.tab == tab}
-        for tab in PROPERTY_TABS
+        for tab in tabs
     }
     for prop in activity.properties:
         for label, attr in _PROPERTY_RULE_ATTRS:
             rule = getattr(prop, attr, None)
             if not rule:
                 continue
+            if prop.tab not in PROPERTY_TABS:
+                raise ValueError(
+                    f"activity {activity.name}: property '{prop.name}' {label} is on "
+                    f"custom tab '{prop.tab}'; conditional rules are not generated for "
+                    "custom tabs (implement them in your hand-written section class)")
             _validate_property_rule(activity, prop, label, rule, by_name, by_tab)
 
 
@@ -1052,7 +1122,8 @@ def _parse_activity(raw: dict) -> Activity:
     resource = raw.get("resource")
     if resource is not None:
         resource = _require_identifier(resource, f"activity {name} resource")
-    properties = _parse_properties(raw.get("properties") or raw.get("property"))
+    custom_tabs = _parse_custom_tabs(raw.get("customTabs"), name)
+    properties = _parse_properties(raw.get("properties") or raw.get("property"), custom_tabs)
     prop_names = {p.name for p in properties}
     for prop in properties:
         source = prop.values_from
@@ -1075,6 +1146,7 @@ def _parse_activity(raw: dict) -> Activity:
         schema=schema,
         resource=resource,
         runtime_template=_validate_runtime_template(name, raw.get("runtimeTemplate")),
+        custom_tabs=custom_tabs,
         properties=properties,
         input=_parse_fields(raw.get("input"), xsd_only=True, owner=f"activity {name}"),
         output=_parse_fields(raw.get("output"), xsd_only=True, owner=f"activity {name}"),

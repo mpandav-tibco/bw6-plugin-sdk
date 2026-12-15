@@ -149,7 +149,8 @@ def reference_markdown() -> str:
         "visibleWhen, enabledWhen, requiredWhen, validation, readOnly, priority, columns, group, "
         "resourceType, resourceFileExtension, resourceViewer, valueMap, moduleProperty.\n"
         "Activities: name, description, kind (sync|async|starter|signalin), schema (inline|dynamic), "
-        "resource, properties[], input[], output[], fault[].\n"
+        "resource, customTabs[] (name, label), properties[] (tab: general|advanced|<custom tab name>), "
+        "input[], output[], fault[].\n"
     )
 
 
@@ -803,7 +804,7 @@ def _preview_activity_properties(act: dict) -> list[dict]:
 
 
 def _preview_activity(act: dict) -> dict:
-    return {
+    preview = {
         "name": act.get("name"),
         "kind": act.get("kind") or "sync",
         "input": _preview_activity_fields(act, "input"),
@@ -811,6 +812,13 @@ def _preview_activity(act: dict) -> dict:
         "fault": _preview_activity_fields(act, "fault"),
         "properties": _preview_activity_properties(act),
     }
+    custom_tabs = [
+        {"name": str(t.get("name") or ""), "label": str(t.get("label") or t.get("name") or "")}
+        for t in act.get("customTabs") or [] if isinstance(t, dict)
+    ]
+    if custom_tabs:
+        preview["customTabs"] = custom_tabs
+    return preview
 
 
 def preview_structure(model: dict) -> dict:

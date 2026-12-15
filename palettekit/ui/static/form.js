@@ -157,9 +157,17 @@ function activityForm(obj, path) {
     ${selectInput(obj, 'schema', 'Schema', ['inline', 'dynamic'], path)}
     ${textInput(obj, 'resource', 'Shared resource', path)}
     ${textInput(obj, 'runtimeTemplate', 'Runtime template', path)}
-    <div class="hint">${(obj.properties || []).length} properties, ${(obj.input || []).length} inputs,
+    <div class="hint">${(obj.properties || []).length} properties, ${(obj.customTabs || []).length} custom tabs, ${(obj.input || []).length} inputs,
       ${(obj.output || []).length} outputs, ${(obj.fault || []).length} faults</div>
     <div class="actions"><button data-remove='${esc(JSON.stringify(path))}'>Remove activity</button></div>`;
+}
+
+function customTabForm(obj, path, schema) {
+  return `<h2>Custom tab</h2>
+    ${autoInput(obj, 'name', path, 'customTab', undefined, schema)}
+    ${autoInput(obj, 'label', path, 'customTab', undefined, schema)}
+    <div class="hint">Hand-written section: logic/design/&lt;Activity&gt;${esc(obj.name || '')}Section.java becomes the tab UI; properties with this tab are model-only until you bind them there.</div>
+    <div class="actions"><button data-remove='${esc(JSON.stringify(path))}'>Remove custom tab</button></div>`;
 }
 
 function propertyForm(obj, path, schema) {
@@ -193,6 +201,7 @@ export function renderForm(model, sel, schema) {
     case 'sr': body = srForm(obj, path); break;
     case 'srfield': body = srFieldForm(obj, path, schema); break;
     case 'activity': body = activityForm(obj, path); break;
+    case 'customtab': body = customTabForm(obj, path, schema); break;
     case 'property': body = propertyForm(obj, path, schema); break;
     case 'schemafield': body = schemaFieldForm(obj, path); break;
     default: body = `<h2>${esc(nodeTitle(model, path))}</h2><pre>${esc(JSON.stringify(obj, null, 2))}</pre>`;

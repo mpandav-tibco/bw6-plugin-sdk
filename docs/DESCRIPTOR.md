@@ -226,7 +226,8 @@ Each activity in the list is generated as its own bundle set and merged into the
 | `schema` | no | `inline` (default) or `dynamic` (Input/Output Editor) |
 | `resource` | no | shared resource name declared in `sharedResources`; valid for every kind |
 | `runtimeTemplate` | no | override the generated runtime class (your own code goes in `logic/`, see [Writing activity logic](ACTIVITY-LOGIC.md)); a template directory, or one of the generic variants `sync`, `async`, `starter`, `signalin`; any other value must be an existing template directory, otherwise loading the descriptor fails |
-| `property` / `properties` | no | activity properties shown in the General and Advanced tabs |
+| `property` / `properties` | no | activity properties shown in the General and Advanced tabs (properties with `tab: <custom tab>` are model-only, see [Custom tabs](#custom-tabs)) |
+| `customTabs` | no | extra hand-written property tabs: a list of `{name, label}` where `name` is a Java identifier and `label` defaults to `name` |
 | `input` | no | input schema fields |
 | `output` | no | output schema fields |
 | `fault` | no | fault schema fields |
@@ -289,7 +290,7 @@ activities:
 ```
 
 - `property` is one field; `properties` is a list. Both accept a mapping or a list.
-- `tab: advanced` puts the field in the generated Advanced section instead of General.
+- `tab: advanced` puts the field in the generated Advanced section instead of General. `tab: <name>` with a name declared in the activity's `customTabs` puts the property in the model only (no generated control); your hand-written section for that tab binds it (see [Custom tabs](#custom-tabs)). Any other `tab` value is rejected when the descriptor loads.
 - `type` is `string`, `password`, `int`/`integer`, `long`, `short`, `boolean`/`bool`, `double`, `float`, `decimal`, or a resource reference (`resourceref`, `resource`, `sharedresource`).
 - `moduleProperty` (default `true`) wraps the control with the native BW module-property binding (the module-property and clear icons next to it). It applies to every scalar control: text, password, combo, checkbox, spinner, file and directory, and to enum radio (rendered as a combo, see below). The `datetime`, `table` and `activityReference` controls cannot be module properties: they default to `moduleProperty: false` and an explicit `moduleProperty: true` is rejected when the descriptor loads.
 - `control` is `text`, `password`, `combo`, `checkbox`, `radio`, `spinner`, `file`, `directory`, `datetime`, `table` or `activityReference`; it is inferred when omitted: boolean -> checkbox, `int`/`integer`/`short` -> spinner, `enum`/`valuesFrom` -> combo, `password` -> password, otherwise text (including `long`, which a SWT spinner cannot hold).
@@ -336,6 +337,28 @@ activities:
   The referenced property must be declared in the same activity; the resource and its field path must be declared in `sharedResources`. A scalar field (or a collection) is read; string values are split on commas, semicolons and newlines. The combo keeps its current value selected, is repopulated when the section is refreshed, and watches the source property (or the shared-resource reference) in the activity model so picking a different resource updates the list immediately.
 - `resource`/`resourceRef` binds the property to a declared shared resource; `resourceType` references an external BW resource QName. An explicit control (`combo`, `spinner`, ...) always wins over the activity-level `resource` shorthand.
 - `visibleWhen`/`enabledWhen`/`requiredWhen` (and their `visible_when`/`showWhen`/`show_when`/`enabled_when`/`required_when` aliases) are generated on properties too, with the same `field`/`equals`/`notEquals`/`in` shape as shared-resource fields: for example, `username` and `password` can be shown only when `authType` equals `BASIC`. `visibleWhen` hides the property's whole row, `enabledWhen` enables or disables it recursively and `requiredWhen` appends ` *` to its label. A rule must reference another property in the same tab (`tab: general` vs `tab: advanced` never cross); the controlling property must be a boolean/checkbox, a string with a text control or a combo/enum string property (password, spinner, radio, file, directory, datetime, table, activityReference and resource-reference controllers are rejected at load time, though picker/datetime/table/activityReference properties can be rule targets), and `equals` against a boolean controller must be `"true"` or `"false"`.
+
+### Custom tabs
+
+`customTabs` declares extra property tabs whose UI the palette author hand-writes, for controls PaletteKit does not generate:
+
+```yaml
+activities:
+  - name: FetchReport
+    customTabs:
+      - { name: Diagnostics, label: Diagnostics }
+      - { name: Audit }          # label defaults to the name
+    properties:
+      - { name: endpoint, label: Endpoint, default: "https://example.com/reports" }
+      - { name: debugLevel, label: Debug Level, default: INFO, tab: Diagnostics }
+      - { name: traceFile, label: Trace File, tab: Diagnostics }
+```
+
+- `name` is a Java identifier, unique per activity (case-insensitively). `General`, `Advanced`, `Input` and `Output` are reserved (those tabs are generated) and are rejected, as are duplicates, malformed names, unknown keys and empty/non-string labels.
+- A property with `tab: <custom tab name>` becomes a model attribute only: the EMF attribute (with its default) and the typed `activityConfig.getX()` getter exist, but no control is generated in the General/Advanced sections. Conditional rules (`visibleWhen`/`enabledWhen`/`requiredWhen`) on such a property are rejected at load time, because there is no generated section to implement them; implement them in your section class instead.
+- For each custom tab, `palettekit generate` (and `build`) creates `logic/design/<Activity><TabName>Section.java` once and never overwrites it. It is a compiling skeleton in package `<package>.palette.<name>.design.<activity>` extending `AbstractBWTransactionalSection`, with `getModelClass`, an empty `initBindings` and a `doCreateControl` that creates a two-column composite with a commented example binding the tab's first property. Edit it freely; the copy compiled into the design bundle has its `package` line kept in sync, like the runtime stubs under `logic/`. The file is copied into the design bundle's `src/` during generation, so `palettekit build` compiles it (and the design stubs under `logic/design/` are part of the `palettekit dev` fingerprint).
+- Each custom tab is registered in the design `plugin.xml` after Advanced, in declaration order, as a `propertySection` whose `tab` id is `bw.<palette>.<activity>.<tab name lower-cased>`; a matching `propertyTab` entry carries the tab `label` (resolved through `plugin.properties`). Activities without custom tabs generate an unchanged `plugin.xml`.
+- `palettekit plan` (text and `--json`) and the generated HTML documentation list the custom tabs. Rendering of hand-written tabs in Studio is not verified beyond compilation and registration.
 
 ### Schema fields
 

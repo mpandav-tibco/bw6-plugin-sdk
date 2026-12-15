@@ -109,7 +109,7 @@ def _ecore_lines(activity_name: str, props: list, activity_type: str,
         if _is_table(prop):
             lines.append(_table_feature_line(activity_name, prop))
         else:
-            section = "Advanced" if prop.tab == "advanced" else "General"
+            section = _section_name(prop)
             lines += _attribute_feature_lines(prop, section)
 
     # keep AdvancedConfig and QName fields for compatibility
@@ -160,6 +160,14 @@ def _genmodel_entry_lines(palette_lower: str, activity_name: str, props: list) -
                 f' {palette_lower}.activity.ecore#//{entry}/{_column_value(column, "name")}"/>')
         lines.append('    </genClasses>')
     return lines
+
+
+def _section_name(prop) -> str:
+    if prop.tab == "advanced":
+        return "Advanced"
+    if prop.tab == "general":
+        return "General"
+    return prop.tab
 
 
 def write_model_files(rm: RenderModel | Descriptor, out_dir: Path) -> None:
