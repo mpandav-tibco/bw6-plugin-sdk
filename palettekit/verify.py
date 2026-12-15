@@ -84,7 +84,8 @@ def verify_workspace(workspace: Path) -> None:
     for plugin_xml in (p for p in files if p.name == "plugin.xml"):
         try:
             root = ET.parse(plugin_xml).getroot()
-        except Exception:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001
+            problems.append(f"invalid plugin.xml {plugin_xml}: {e}")
             continue
         for cfg in root.iter("config"):
             eclass = cfg.get("eClassName")

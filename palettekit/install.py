@@ -8,6 +8,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from .bwinstall import studio_profile_name
@@ -58,14 +59,17 @@ def _write_install_report(descriptor: Descriptor, bw_home: Path, palette_dst: Pa
     try:
         stable.parent.mkdir(parents=True, exist_ok=True)
         stable.write_text(payload)
-    except Exception:
-        pass
+    except OSError as exc:
+        print(f"[palettekit] warning: could not write install report {stable}: {exc}",
+              file=sys.stderr)
     # Also copy into palette dst when present
     try:
         if palette_dst.exists():
             (palette_dst / "install-report.json").write_text(payload)
-    except Exception:
-        pass
+    except OSError as exc:
+        report_path = palette_dst / "install-report.json"
+        print(f"[palettekit] warning: could not write install report {report_path}: {exc}",
+              file=sys.stderr)
 
 
 def _p2_ius(descriptor: Descriptor, bw_home: Path | None = None, versioned: bool = True, palette_dir: Path | None = None) -> str:
@@ -284,14 +288,16 @@ def install(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = Tru
                 backup_link.replace(link)
             elif link.exists():
                 link.unlink()
-        except Exception:
+        except OSError:
+            # Best-effort rollback: the primary install failure is already reported.
             pass
         try:
             if palette_dst.exists():
                 shutil.rmtree(palette_dst)
             if backup_palette and backup_palette.exists():
                 backup_palette.replace(palette_dst)
-        except Exception:
+        except OSError:
+            # Best-effort rollback: the primary install failure is already reported.
             pass
 
     report = {

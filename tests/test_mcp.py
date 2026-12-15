@@ -498,7 +498,7 @@ class McpEndToEndTest(unittest.TestCase):
                  "import sys; from palettekit.cli import main; sys.exit(main(sys.argv[1:]))",
                  "mcp", "-d", str(desc)],
                 input=payload, capture_output=True, text=True, timeout=60,
-                cwd=str(repo_root),
+                cwd=str(repo_root), check=False,
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)
             responses = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]

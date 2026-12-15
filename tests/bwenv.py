@@ -147,4 +147,4 @@ def javac_run(out: Path, classpath, sources) -> subprocess.CompletedProcess:
     with tempfile.TemporaryDirectory() as td:
         argfile = Path(td) / "javac.args"
         argfile.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        return subprocess.run(["javac", f"@{argfile}"], capture_output=True, text=True)
+        return subprocess.run(["javac", f"@{argfile}"], capture_output=True, text=True, check=False)

@@ -129,14 +129,16 @@ def discover_bw_projects(workspace: Path):
                 if 'TIBCO-BW-' in content or 'com.tibco.bw.' in content:
                     projects.append(p)
                     continue
-            except Exception:
+            except OSError:
+                # Unreadable optional marker: cannot confirm a BW project, skip it.
                 pass
         if dot.exists():
             try:
                 content = dot.read_text(errors='ignore')
                 if 'com.tibco.bw' in content or 'com.tibco.zion' in content:
                     projects.append(p)
-            except Exception:
+            except OSError:
+                # Unreadable optional marker: cannot confirm a BW project, skip it.
                 pass
     return sorted(set(projects), key=lambda x: x.name)
 
@@ -237,7 +239,8 @@ def _is_java_project(project_dir: Path) -> bool:
         for nature in tree.iter():
             if nature.tag.endswith('nature') and nature.text and nature.text.strip() == 'org.eclipse.jdt.core.javanature':
                 return True
-    except Exception:
+    except (OSError, ET.ParseError):
+        # Optional .project file is missing/unreadable/malformed: not a Java project.
         pass
     return False
 

@@ -27,7 +27,7 @@ class RobustnessTest(unittest.TestCase):
             p = Path(tmp) / "bad.yaml"
             p.write_text("palette: {name: Bad-Name, package: com.acme.x}\nactivities: [{name: A}]\n")
             r = subprocess.run(BIN + ["generate", "-d", str(p), "-o", str(Path(tmp) / "out")],
-                               cwd=ROOT, capture_output=True, text=True)
+                               cwd=ROOT, capture_output=True, text=True, check=False)
             self.assertNotEqual(r.returncode, 0)
             self.assertIn("valid identifier", r.stdout + r.stderr)
 
