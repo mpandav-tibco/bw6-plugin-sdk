@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 BINARY_SUFFIXES = {".png", ".gif", ".jpg", ".jpeg", ".jar", ".class", ".zip", ".ico"}
@@ -13,123 +15,232 @@ def _read(path: Path) -> str:
     return path.read_text(errors="surrogateescape")
 
 
-def verify_workspace(workspace: Path) -> None:
-    """Fail fast on the mistakes that cost us debugging time earlier.
+class _TextCache:
+    """One read per text file, shared by every check."""
 
-    One directory walk, one read per text file, one parse per XML/ecore file.
-    """
+    def __init__(self) -> None:
+        self._texts: dict[Path, str] = {}
+
+    def read(self, path: Path) -> str:
+        if path not in self._texts:
+            self._texts[path] = _read(path)
+        return self._texts[path]
+
+
+@dataclass
+class _WorkspaceContext:
+    workspace: Path
+    files: list[Path]
+    texts: _TextCache
+
+
+def _check_unresolved_content(ctx: _WorkspaceContext) -> list[str]:
+    """Check 1: no unresolved template placeholders or .qualifier values."""
     problems: list[str] = []
-
-    files = [p for p in workspace.rglob("*") if p.is_file()]
-    texts: dict[Path, str] = {}
-
-    def text(path: Path) -> str:
-        if path not in texts:
-            texts[path] = _read(path)
-        return texts[path]
-
-    # 1. no unresolved template placeholders or .qualifier values
-    for path in files:
+    for path in ctx.files:
         if path.suffix.lower() in BINARY_SUFFIXES:
             continue
         try:
-            body = text(path)
+            body = ctx.texts.read(path)
         except OSError:
             continue
         if "@@" in body:
             problems.append(f"unresolved placeholder in {path}")
         if ".qualifier" in body:
             problems.append(f"unresolved .qualifier in {path}")
+    return problems
 
-    # 2. no duplicate global XSD elements
-    for xsd in (p for p in files if p.suffix == ".xsd"):
+
+def _xsd_duplicate_problems(xsd: Path, root: ET.Element) -> list[str]:
+    names = [name for e in root if e.tag.endswith("element") and (name := e.get("name"))]
+    dupes = {n for n in names if names.count(n) > 1}
+    if not dupes:
+        return []
+    return [f"duplicate global XSD element(s) {sorted(dupes)} in {xsd}"]
+
+
+def _check_xsd_elements(ctx: _WorkspaceContext) -> list[str]:
+    """Check 2: no duplicate global XSD elements."""
+    problems: list[str] = []
+    for xsd in (p for p in ctx.files if p.suffix == ".xsd"):
         try:
             root = ET.parse(xsd).getroot()
         except (OSError, ET.ParseError) as e:
             problems.append(f"invalid XSD {xsd}: {e}")
             continue
-        names = [name for e in root if e.tag.endswith("element") and (name := e.get("name"))]
-        dupes = {n for n in names if names.count(n) > 1}
-        if dupes:
-            problems.append(f"duplicate global XSD element(s) {sorted(dupes)} in {xsd}")
+        problems.extend(_xsd_duplicate_problems(xsd, root))
+    return problems
 
-    # 3. SCR components: factory prefix and implementation class
-    for comp in (p for p in files if p.parent.name == "OSGI-INF" and p.suffix == ".xml"):
+
+def _scr_factory_problems(comp: Path, root: ET.Element) -> list[str]:
+    factory = root.get("factory")
+    if not factory:
+        return []
+    if factory.startswith("com.tibco.bw.palette.") or factory.startswith("bw.palette."):
+        return []
+    return [
+        f"SCR factory '{factory}' in {comp} will not match the BW ActivityManager "
+        "filter (must start with com.tibco.bw.palette. or bw.palette.)"
+    ]
+
+
+def _scr_class_exists(bundle: Path, impl_class: str) -> bool:
+    rel = impl_class.replace(".", "/")
+    source = any((bundle / root / (rel + ".java")).is_file()
+                 for root in ("src", "src-custom"))
+    return source or (bundle / (rel + ".class")).is_file()
+
+
+def _scr_implementation_problems(comp: Path, root: ET.Element) -> list[str]:
+    impl = root.find("implementation")
+    impl_class = impl.get("class") if impl is not None else None
+    if not impl_class:
+        return []
+    bundle = comp.parent.parent
+    if _scr_class_exists(bundle, impl_class):
+        return []
+    return [f"SCR component {comp} references {impl_class} but the class is not in {bundle}"]
+
+
+def _check_scr_components(ctx: _WorkspaceContext) -> list[str]:
+    """Check 3: SCR components need a good factory prefix and a real class."""
+    problems: list[str] = []
+    for comp in (p for p in ctx.files if p.parent.name == "OSGI-INF" and p.suffix == ".xml"):
         try:
             root = ET.parse(comp).getroot()
         except (OSError, ET.ParseError) as e:
             problems.append(f"invalid component XML {comp}: {e}")
             continue
-        factory = root.get("factory")
-        if factory and not (
-            factory.startswith("com.tibco.bw.palette.") or factory.startswith("bw.palette.")
-        ):
-            problems.append(
-                f"SCR factory '{factory}' in {comp} will not match the BW ActivityManager "
-                "filter (must start with com.tibco.bw.palette. or bw.palette.)"
-            )
-        impl = root.find("implementation")
-        impl_class = impl.get("class") if impl is not None else None
-        if impl_class:
-            bundle = comp.parent.parent
-            rel = impl_class.replace(".", "/")
-            source = any((bundle / root / (rel + ".java")).is_file()
-                         for root in ("src", "src-custom"))
-            if not source and not (bundle / (rel + ".class")).is_file():
-                problems.append(
-                    f"SCR component {comp} references {impl_class} but the class is not in {bundle}"
-                )
+        problems.extend(_scr_factory_problems(comp, root))
+        problems.extend(_scr_implementation_problems(comp, root))
+    return problems
 
-    # 4. ActivityTypeConfigEMF must point at a real ecore class/package
-    ecore_texts = [text(p) for p in files if p.suffix == ".ecore"]
-    for plugin_xml in (p for p in files if p.name == "plugin.xml"):
+
+def _ecore_class_found(eclass: str, nsuri: str | None, ecore_texts: list[str]) -> bool:
+    return any(
+        (not nsuri or nsuri in body) and f'name="{eclass}"' in body
+        for body in ecore_texts
+    )
+
+
+def _plugin_config_problems(
+    plugin_xml: Path, root: ET.Element, ecore_texts: list[str],
+) -> list[str]:
+    problems: list[str] = []
+    for cfg in root.iter("config"):
+        eclass = cfg.get("eClassName")
+        nsuri = cfg.get("ePackageNSURI")
+        if not eclass:
+            continue
+        if _ecore_class_found(eclass, nsuri, ecore_texts):
+            continue
+        problems.append(
+            f"ActivityTypeConfigEMF in {plugin_xml} references {nsuri}#{eclass} "
+            "but no matching ecore class was found"
+        )
+    return problems
+
+
+def _check_ecore_references(ctx: _WorkspaceContext) -> list[str]:
+    """Check 4: ActivityTypeConfigEMF must point at a real ecore class/package."""
+    ecore_texts = [ctx.texts.read(p) for p in ctx.files if p.suffix == ".ecore"]
+    problems: list[str] = []
+    for plugin_xml in (p for p in ctx.files if p.name == "plugin.xml"):
         try:
             root = ET.parse(plugin_xml).getroot()
         except (OSError, ET.ParseError) as e:
             problems.append(f"invalid plugin.xml {plugin_xml}: {e}")
             continue
-        for cfg in root.iter("config"):
-            eclass = cfg.get("eClassName")
-            nsuri = cfg.get("ePackageNSURI")
-            if not eclass:
-                continue
-            found = any(
-                (not nsuri or nsuri in body) and f'name="{eclass}"' in body
-                for body in ecore_texts
-            )
-            if not found:
-                problems.append(
-                    f"ActivityTypeConfigEMF in {plugin_xml} references {nsuri}#{eclass} "
-                    "but no matching ecore class was found"
-                )
+        problems.extend(_plugin_config_problems(plugin_xml, root, ecore_texts))
+    return problems
 
-    # 5. no unresolved .qualifier (should be finalized before verify)
-    for p in files:
+
+def _check_qualifier_again(ctx: _WorkspaceContext) -> list[str]:
+    """Check 5: no unresolved .qualifier (should be finalized before verify)."""
+    problems: list[str] = []
+    for p in ctx.files:
         if p.suffix.lower() in {".png", ".jar", ".class"}:
             continue
-        body = text(p)
+        body = ctx.texts.read(p)
         if ".qualifier" in body:
             problems.append(f"unresolved .qualifier in {p}")
+    return problems
 
-    # 6. basic bundle structure
-    for project in workspace.iterdir():
+
+def _manifest_problems(mf: Path, texts: _TextCache) -> list[str]:
+    body = texts.read(mf)
+    problems: list[str] = []
+    if "Bundle-SymbolicName:" not in body:
+        problems.append(f"missing Bundle-SymbolicName in {mf}")
+    if "Bundle-Version:" not in body:
+        problems.append(f"missing Bundle-Version in {mf}")
+    return problems
+
+
+def _missing_plugin_xml_problem(project: Path, is_feature: bool) -> list[str]:
+    if is_feature:
+        return []
+    if not (project.name.endswith('.design') or '.design.' in project.name):
+        return []
+    if (project / 'plugin.xml').is_file():
+        return []
+    return [f"missing plugin.xml in design project {project}"]
+
+
+def _missing_osgi_descriptor_problem(project: Path, is_feature: bool) -> list[str]:
+    if is_feature:
+        return []
+    if not (project.name.endswith('.runtime') or '.runtime.' in project.name):
+        return []
+    if any((project / 'OSGI-INF').glob('*.xml')):
+        return []
+    return [f"missing OSGI-INF component descriptor in runtime project {project}"]
+
+
+def _project_problems(project: Path, texts: _TextCache) -> list[str]:
+    problems: list[str] = []
+    mf = project / "META-INF" / "MANIFEST.MF"
+    if mf.is_file():
+        problems.extend(_manifest_problems(mf, texts))
+    is_feature = ".feature" in project.name
+    problems.extend(_missing_plugin_xml_problem(project, is_feature))
+    problems.extend(_missing_osgi_descriptor_problem(project, is_feature))
+    return problems
+
+
+def _check_bundle_structure(ctx: _WorkspaceContext) -> list[str]:
+    """Check 6: basic bundle structure."""
+    problems: list[str] = []
+    for project in ctx.workspace.iterdir():
         if not project.is_dir():
             continue
-        is_feature = ".feature" in project.name
-        mf = project / "META-INF" / "MANIFEST.MF"
-        if mf.is_file():
-            body = text(mf)
-            if "Bundle-SymbolicName:" not in body:
-                problems.append(f"missing Bundle-SymbolicName in {mf}")
-            if "Bundle-Version:" not in body:
-                problems.append(f"missing Bundle-Version in {mf}")
-        if not is_feature and (project.name.endswith('.design') or '.design.' in project.name) \
-                and not (project / 'plugin.xml').is_file():
-            problems.append(f"missing plugin.xml in design project {project}")
-        if not is_feature and (project.name.endswith('.runtime') or '.runtime.' in project.name) \
-                and not any((project / 'OSGI-INF').glob('*.xml')):
-            problems.append(f"missing OSGI-INF component descriptor in runtime project {project}")
+        problems.extend(_project_problems(project, ctx.texts))
+    return problems
 
+
+_WORKSPACE_CHECKS: tuple[Callable[[_WorkspaceContext], list[str]], ...] = (
+    _check_unresolved_content,
+    _check_xsd_elements,
+    _check_scr_components,
+    _check_ecore_references,
+    _check_qualifier_again,
+    _check_bundle_structure,
+)
+
+
+def verify_workspace(workspace: Path) -> None:
+    """Fail fast on the mistakes that cost us debugging time earlier.
+
+    One directory walk, one read per text file, one parse per XML/ecore file.
+    """
+    ctx = _WorkspaceContext(
+        workspace=workspace,
+        files=[p for p in workspace.rglob("*") if p.is_file()],
+        texts=_TextCache(),
+    )
+    problems: list[str] = []
+    for check in _WORKSPACE_CHECKS:
+        problems.extend(check(ctx))
     if problems:
         raise SystemExit("[palettekit] verification failed:\n - " + "\n - ".join(problems))
     print("[palettekit] workspace verification passed")
