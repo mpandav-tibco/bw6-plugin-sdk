@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from pathlib import Path
+from urllib.parse import urlparse
 
 import yaml
 
@@ -134,6 +135,7 @@ class Field:
 class Activity:
     name: str
     description: str = ""
+    documentation: str = ""     # longer description used in generated docs
     kind: str = "sync"            # starter | signalin | sync | async
     schema: str = "inline"       # inline | dynamic
     resource: str | None = None   # optional shared resource name
@@ -173,6 +175,18 @@ class SharedResource:
 
 
 @dataclass
+class DocumentationLink:
+    label: str
+    url: str
+
+
+@dataclass
+class PaletteDocumentation:
+    overview: str = ""
+    links: list[DocumentationLink] = dataclass_field(default_factory=list)
+
+
+@dataclass
 class Palette:
     name: str
     display_name: str
@@ -180,6 +194,7 @@ class Palette:
     namespace: str
     version: str
     provider: str
+    documentation: PaletteDocumentation = dataclass_field(default_factory=PaletteDocumentation)
 
 
 @dataclass
@@ -796,6 +811,59 @@ def _normalize_activity_kind(raw_kind: object) -> object:
     return raw_kind
 
 
+def _parse_documentation_link(item: object, owner: str) -> DocumentationLink:
+    if not isinstance(item, dict):
+        raise ValueError(f"{owner}: each link must be a mapping with 'label' and 'url'")
+    unknown = sorted(set(item) - {"label", "url"})
+    if unknown:
+        raise ValueError(f"{owner}: unknown link key(s) {unknown}; allowed keys are 'label' and 'url'")
+    label = item.get("label")
+    if not isinstance(label, str) or not label.strip():
+        raise ValueError(f"{owner}: link label must be a non-empty string")
+    url = item.get("url")
+    if not isinstance(url, str) or not url.strip():
+        raise ValueError(f"{owner}: link url must be a non-empty string")
+    parsed = urlparse(url.strip())
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise ValueError(
+            f"{owner}: link url must be an http or https URL with a host: {url!r}")
+    return DocumentationLink(label=label, url=url.strip())
+
+
+def _parse_documentation(raw: object, owner: str) -> PaletteDocumentation:
+    if raw is None:
+        return PaletteDocumentation()
+    if not isinstance(raw, dict):
+        raise ValueError(f"{owner} must be a mapping with 'overview' and 'links'")
+    unknown = sorted(set(raw) - {"overview", "links"})
+    if unknown:
+        raise ValueError(f"{owner}: unknown key(s) {unknown}; allowed keys are 'overview' and 'links'")
+    overview = raw.get("overview", "")
+    if overview is None:
+        overview = ""
+    if not isinstance(overview, str):
+        raise ValueError(f"{owner}.overview must be a string")
+    links_raw = raw.get("links", [])
+    if links_raw is None:
+        links_raw = []
+    if not isinstance(links_raw, list):
+        raise ValueError(f"{owner}.links must be a list of links")
+    return PaletteDocumentation(
+        overview=overview,
+        links=[_parse_documentation_link(item, f"{owner}.links") for item in links_raw],
+    )
+
+
+def _merge_documentation(top: PaletteDocumentation, nested: PaletteDocumentation) -> PaletteDocumentation:
+    links = list(top.links)
+    seen = {(link.label, link.url) for link in links}
+    for link in nested.links:
+        if (link.label, link.url) not in seen:
+            links.append(link)
+            seen.add((link.label, link.url))
+    return PaletteDocumentation(overview=nested.overview or top.overview, links=links)
+
+
 def _parse_activity(raw: dict) -> Activity:
     name = _require_identifier(raw.get("name"), "activity name", lowercased=True)
     kind = _normalize_activity_kind(raw.get("kind", "sync"))
@@ -817,9 +885,15 @@ def _parse_activity(raw: dict) -> Activity:
                                  f"'{source.property}' is not declared in this activity")
             if source.property == prop.name:
                 raise ValueError(f"activity {name}: property {prop.name}: valuesFrom cannot reference itself")
+    documentation = raw.get("documentation", "")
+    if documentation is None:
+        documentation = ""
+    if not isinstance(documentation, str):
+        raise ValueError(f"activity {name}: documentation must be a string")
     activity_obj = Activity(
         name=name,
         description=str(raw.get("description", name)),
+        documentation=documentation,
         kind=kind,
         schema=schema,
         resource=resource,
@@ -1066,7 +1140,7 @@ def _validate_activities_against_shared_resources(
                 path, activity, prop, shared_names, shared_by_name)
 
 
-def _parse_palette(data: dict) -> Palette:
+def _parse_palette(data: dict, documentation: PaletteDocumentation | None = None) -> Palette:
     p = data.get("palette") or {}
     name = _require_identifier(p.get("name"), "palette.name", lowercased=True)
     package = _require_segment(p.get("package"), "palette.package")
@@ -1087,6 +1161,7 @@ def _parse_palette(data: dict) -> Palette:
         namespace=namespace,
         version=version,
         provider=str(p.get("provider", "Example Corp")),
+        documentation=documentation or PaletteDocumentation(),
     )
 
 
@@ -1107,7 +1182,12 @@ def load(path: str | Path) -> Descriptor:
     shared = _parse_shared_resources(
         data.get("sharedResources") or data.get("shared_resources"), base_dir=path.parent)
     _validate_activities_against_shared_resources(path, activities, shared)
-    palette = _parse_palette(data)
+    palette_raw = data.get("palette") or {}
+    nested_doc = _parse_documentation(
+        palette_raw.get("documentation") if isinstance(palette_raw, dict) else None,
+        "palette.documentation")
+    top_doc = _parse_documentation(data.get("documentation"), "documentation")
+    palette = _parse_palette(data, _merge_documentation(top_doc, nested_doc))
     return Descriptor(
         palette=palette,
         activities=activities,

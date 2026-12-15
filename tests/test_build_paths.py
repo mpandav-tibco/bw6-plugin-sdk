@@ -864,8 +864,8 @@ class BuildOrchestrationTest(unittest.TestCase):
             (workspace / "p.runtime").mkdir(parents=True)
             (workspace / "p.runtime" / "f.txt").write_text("1.0.0.qualifier")
 
-        def fake_assemble(dist, workspace, version, desc):
-            calls["assemble"] = (dist, workspace, version)
+        def fake_assemble(dist, workspace, version, desc, include_docs=True):
+            calls["assemble"] = (dist, workspace, version, include_docs)
             palette = dist / "palette" / version
             palette.mkdir(parents=True, exist_ok=True)
             return palette

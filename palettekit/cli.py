@@ -128,6 +128,8 @@ def _add_build_parser(sub: argparse._SubParsersAction) -> None:
     _add_common_args(p_build)
     p_build.add_argument("--bw-home")
     p_build.add_argument("--no-install", action="store_true")
+    p_build.add_argument("--no-docs", action="store_true",
+                         help="skip writing the HTML user guide into the palette")
     p_build.add_argument("--no-emf-codegen", action="store_true",
                          help="reuse the template model Java instead of running EMF codegen")
     p_build.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 2),
@@ -244,6 +246,13 @@ def _add_reference_parser(sub: argparse._SubParsersAction) -> None:
     sub.add_parser("reference", help="print the CLI reference as Markdown")
 
 
+def _add_docs_parser(sub: argparse._SubParsersAction) -> None:
+    p_docs = sub.add_parser("docs", help="render the HTML user guide for a palette")
+    p_docs.add_argument("-d", "--descriptor", default="palette.yaml", help="path to palette.yaml")
+    p_docs.add_argument("-o", "--out", default=str(Path("build") / "doc"),
+                        help="output directory for the guide")
+
+
 def _add_schema_parser(sub: argparse._SubParsersAction) -> None:
     p_schema = sub.add_parser("schema", help="print the descriptor JSON Schema")
     p_schema.add_argument("-o", "--out", help="write the schema to this file instead of stdout")
@@ -272,6 +281,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_clean_parser(sub)
     _add_reference_parser(sub)
     _add_schema_parser(sub)
+    _add_docs_parser(sub)
     return parser
 
 
@@ -501,12 +511,26 @@ def _cmd_plan(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_docs(args: argparse.Namespace) -> int:
+    from .docgen import generate_docs
+    try:
+        descriptor = _load_descriptor(args)
+    except (OSError, ValueError) as exc:
+        print(f"[palettekit] ERROR: could not load descriptor {args.descriptor}: {exc}",
+              file=sys.stderr)
+        return 1
+    out = Path(args.out).expanduser()
+    written = generate_docs(descriptor, out)
+    print(f"[palettekit] wrote {len(written)} documentation file(s) to {out}")
+    return 0
+
+
 def _cmd_build(args: argparse.Namespace) -> int:
     descriptor = _load_descriptor(args)
     out = _out_path(args)
     bw_home = _bw_home(args.bw_home)
     buildmod.build(descriptor, bw_home, out, emf_codegen=not args.no_emf_codegen,
-                   jobs=args.jobs)
+                   jobs=args.jobs, include_docs=not args.no_docs)
     if not args.no_install:
         buildmod.install(descriptor, bw_home, out)
     return 0
@@ -568,6 +592,7 @@ _COMMAND_HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "clean": _cmd_clean,
     "reference": _cmd_reference,
     "schema": _cmd_schema,
+    "docs": _cmd_docs,
 }
 
 

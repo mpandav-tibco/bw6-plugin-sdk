@@ -19,6 +19,7 @@ palette: ...            # required - identity of the plugin
 activities: ...         # required - at least one
 sharedResources: ...    # optional
 demo: ...               # optional sample application
+documentation: ...      # optional alternative location (see palette.documentation)
 ```
 
 Entries in `activities` and `sharedResources` can be inlined or loaded from another file with `ref: ./path/to/entry.yaml`.
@@ -33,6 +34,7 @@ Entries in `activities` and `sharedResources` can be inlined or loaded from anot
 | `namespace` | no | EMF package URI and activity schema namespace (defaults to `http://ns.example.com/bw/palette/<name>`) |
 | `version` | no | base version (a build timestamp is appended as the qualifier) |
 | `provider` | no | bundle/feature vendor |
+| `documentation` | no | overview text and external links for the generated HTML user guide (see below) |
 
 ```yaml
 palette:
@@ -45,6 +47,21 @@ palette:
 ```
 
 `name` is lower-cased into activity IDs (`bw.demotools.priceorder`), bundle segments and class prefixes; `package` becomes the Eclipse bundle and Java package; `displayName` is the drawer label; `namespace` is the EMF package URI and the base of each activity XSD namespace; `version` is the bundle version before the build qualifier; `provider` is the vendor shown in Studio and p2 metadata.
+
+### Palette documentation
+
+`documentation` holds text used only by the generated HTML user guide (`palettekit docs`, and the `doc/` folder `build` writes into the palette distribution). It may be given under `palette:` or as a top-level `documentation:` key; if both are given they are merged (the nested `overview` wins, links are combined without duplicates).
+
+```yaml
+palette:
+  documentation:
+    overview: What this palette does, in a paragraph or two.
+    links:
+      - {label: Project site, url: https://example.com/palette}
+```
+
+- `overview` is a string shown on the guide's home page.
+- `links` is a list of `{label, url}` mappings; both parts are required strings and `url` must be an `http`/`https` URL with a host. Anything else (relative URLs, other schemes, missing host, unknown keys) fails descriptor loading.
 
 ## `demo`
 
@@ -204,6 +221,7 @@ Each activity in the list is generated as its own bundle set and merged into the
 |---|---|---|
 | `name` | yes | activity type name (`PriceOrder`), classes and schema element names |
 | `description` | no | palette tooltip |
+| `documentation` | no | longer description shown on the activity's generated-docs page (string) |
 | `kind` | no | `sync` (default), `async`, `starter` (event source) or `signalin` (Signal-In event source; aliases `signal-in` and `signal_in`, normalized to `signalin`) |
 | `schema` | no | `inline` (default) or `dynamic` (Input/Output Editor) |
 | `resource` | no | shared resource name declared in `sharedResources`; valid for every kind |
@@ -222,6 +240,8 @@ activities:
 ```
 
 `name` is the activity type (`bw.demotools.priceorder`) and the prefix of every generated class and XSD element. `resource` binds a shared resource declared above and is available for every kind.
+
+`documentation` is an optional longer description (a string; anything else fails loading). It is used only by the generated HTML user guide, where it appears under the short `description` on the activity's page. `palettekit docs` renders the whole guide from the descriptor: palette overview, installation, getting started, one page per activity (kind, General/Advanced properties, input/output/fault fields, shared-resource binding), one page per shared resource, error codes, log levels and troubleshooting.
 
 ### Kinds
 
