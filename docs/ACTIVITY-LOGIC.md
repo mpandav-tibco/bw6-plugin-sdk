@@ -78,6 +78,36 @@ Edit `input:` / `output:` in `palette.yaml` and rebuild. The typed classes
 change, your file does not, and the compiler lists exactly the lines of your
 logic that no longer match. Nothing is silently dropped.
 
+## Dynamic schema activities
+
+For an activity with `schema: dynamic`, the descriptor `input:` / `output:`
+fields give the **default** typed shape: the generated Input/Output classes
+describe an instance where no other element was picked in the editors. When
+the user selects another element in the Input/Output Editor, that selection
+is stored in the activity model and is available at runtime through
+`activityConfig.getInputElementQName()` and
+`activityConfig.getOutputElementQName()` (both `javax.xml.namespace.QName`;
+`null` means the descriptor default). The generated stub lists both getters
+for dynamic activities. The generated base class does not reshape the output
+for you, so `execute` must branch on the QName and honour a custom element
+itself:
+
+```java
+protected PriceOrderOutput execute(final PriceOrderInput input) throws Exception {
+    final PriceOrderOutput output = new PriceOrderOutput();
+    final QName selected = activityConfig.getOutputElementQName();
+    if (selected != null && "CustomOutput".equals(selected.getLocalPart())) {
+        output.setTotal(input.getItems().get(0).getUnitPrice());
+    } else {
+        output.setOrderId(input.getOrderId());
+    }
+    return output;
+}
+```
+
+Check `getInputElementQName()` the same way when the input element itself
+was customised.
+
 ## Using a shared resource
 
 An activity that declares `resource: <Name>` gets the resource injected by BW.

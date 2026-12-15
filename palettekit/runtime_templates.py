@@ -145,7 +145,15 @@ def _lifecycle_members(rm: RenderModel) -> tuple[Method, ...]:
 
 def _property_getters(rm: RenderModel) -> list[str]:
     props = [*rm.activity.general_properties, *rm.activity.advanced_properties]
-    return [f"activityConfig.get{_cap(p.name)}()  - {p.label or p.name}" for p in props]
+    getters = [f"activityConfig.get{_cap(p.name)}()  - {p.label or p.name}" for p in props]
+    if rm.activity.schema == "dynamic":
+        getters.append(
+            "activityConfig.getInputElementQName()  - Input Editor selection "
+            "(javax.xml.namespace.QName; may be null = descriptor default)")
+        getters.append(
+            "activityConfig.getOutputElementQName()  - Output Editor selection "
+            "(javax.xml.namespace.QName; may be null = descriptor default)")
+    return getters
 
 
 def _sync_sources(rm: RenderModel, stub_body: str | None = None) -> tuple[RuntimeSource, ...]:

@@ -249,7 +249,7 @@ activities:
 - `inline`: the `input`/`output`/`fault` lists below are the schema; no Input/Output Editor tabs are generated.
 - `dynamic`: the activity is meant to be shaped at design time in the Input/Output Editor; the selected root element is stored in the activity model as a QName, and `palettekit plan` lists the input/output editor artifacts.
 
-`schema` really does switch the generated design artifacts: `dynamic` generates the Input Editor, Output Editor, schema tree and creation strategy classes and registers the two property tabs in `plugin.xml`; `inline` skips them. The `InputElementQName`/`OutputElementQName` model attributes exist in both modes because the activity signature reads them before falling back to the descriptor XSD. The editor selection is design-time only: the runtime activity must honour a custom element itself.
+`schema` really does switch the generated design artifacts: `dynamic` generates the Input Editor, Output Editor, schema tree and creation strategy classes and registers the two property tabs in `plugin.xml`; `inline` skips them. The `InputElementQName`/`OutputElementQName` model attributes exist in both modes because the activity signature reads them before falling back to the descriptor XSD. The editor selection is design-time only: the runtime activity must honour a custom element itself; for a `dynamic` activity the selected QName is available to the logic through `activityConfig.getInputElementQName()` / `getOutputElementQName()` (see [Dynamic schema activities](ACTIVITY-LOGIC.md#dynamic-schema-activities)).
 
 ### Properties
 
