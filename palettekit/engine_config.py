@@ -443,40 +443,27 @@ public class Activator implements BundleActivator, SynchronousBundleListener {
         manifest.unlink()
     return jar_path
 
-def generate_config(config_dir: Path, tibco_home: Path, bw_home: str, module_dirs: list[str], session_projects: list[Path] | None = None):
-    """Mirrors ConfigFileGenerator.generateConfig().
-
-    session_projects: optional list of all project dirs in the reactor/session (bwmodule+bwear+others);
-                      used to include module dirs and dev.properties like the plugin does.
-    module_dirs: module dirs passed explicitly (--module-dir). Also included.
-    """
-    config_dir.mkdir(parents=True, exist_ok=True)
-
-    config_ini = config_dir / "config.ini"
-    bw_home_str = str(tibco_home) + os.sep + bw_home.lstrip('/')
-
-    builder: list[str] = []  # list of string fragments
-    bundle_names: list[str] = []
-
-    # 1) target platform bundles (same order as plugin)
+def _add_platform_bundles(config_dir: Path, tibco_home: Path, bw_home: str,
+                          builder: list[str], bundle_names: list[str]) -> list[Path]:
+    """Target-platform, palette-link and EMF bootstrap bundles, in plugin order."""
     targets = get_target_platform(tibco_home, bw_home)
     for target in targets:
         add_plugins_from_dir(target, builder, bundle_names)
-
-    # 1b) installed palette bundles (spec 3.3)
+    # installed palette bundles (spec 3.3)
     _add_palette_link_bundles(tibco_home, bw_home, builder, bundle_names)
-
-    # 1c) EMF bootstrap (fixes headless WSDL package-registry issue)
+    # EMF bootstrap (fixes headless WSDL package-registry issue)
     boot = ensure_emf_bootstrap_bundle(config_dir, tibco_home, bw_home)
     if boot:
         builder.append(",reference:file:" + boot.resolve().as_posix() + "@4:start")
         bundle_names.append("com.palettekit.engine.bootstrap")
+    return targets
 
-    # 2) collect module projects (bwmodule/bwear analogue: we treat provided dirs as modules)
-    # The plugin inspects session projects for packaging bwmodule/bwear and also resolves deps.
-    # Here we include explicitly provided module dirs; for full automation callers pass all session projects.
-    all_projects = []
-    seen = set()
+
+def _collect_all_projects(module_dirs: list[str],
+                          session_projects: list[Path] | None) -> list[Path]:
+    """Session projects first, then explicitly given module dirs, de-duplicated."""
+    all_projects: list[Path] = []
+    seen: set[Path] = set()
     for p in (session_projects or []):
         pp = Path(p).resolve()
         if pp not in seen:
@@ -486,38 +473,50 @@ def generate_config(config_dir: Path, tibco_home: Path, bw_home: str, module_dir
         if p not in seen:
             seen.add(p)
             all_projects.append(p)
+    return all_projects
 
-    required_dev_properties_projects = []
 
-    # 3) add dependencies from module projects (best-effort: look for lib/*.jar and .jar deps)
-    # The real plugin resolves Maven deps. Without Maven we do a practical equivalent:
-    # - include jars under the module's lib/ folder
-    # - include any referenced jars in .classpath (common in BW projects)
+_SKIPPED_LIB_JAR_NAMES = ('com.tibco.bw.palette.shared', 'com.tibco.xml.cxf.common')
+
+
+def _add_lib_jars(project: Path, builder: list[str]) -> None:
+    """Add jars under a module's lib/ folder, skipping the known non-bundle jars."""
+    lib = project / 'lib'
+    if not lib.is_dir():
+        return
+    for jar in sorted(lib.glob('*.jar')):
+        name = jar.name.split('_')[0]
+        if name in _SKIPPED_LIB_JAR_NAMES or name.startswith('tempbw'):
+            continue
+        if builder:
+            builder.append(',')
+        _add_reference(builder, jar, name)
+
+
+def _add_project_dependencies(all_projects: list[Path], builder: list[str]) -> list[Path]:
+    """Add lib jars per project; return the Java projects needing dev properties."""
+    required: list[Path] = []
     for project in all_projects:
         if _is_java_project(project):
-            required_dev_properties_projects.append(project)
-        # include lib jars
-        lib = project / 'lib'
-        if lib.is_dir():
-            for jar in sorted(lib.glob('*.jar')):
-                name = jar.name.split('_')[0]
-                if name in ('com.tibco.bw.palette.shared', 'com.tibco.xml.cxf.common') or name.startswith('tempbw'):
-                    continue
-                if len(builder) > 0:
-                    builder.append(',')
-                _add_reference(builder, jar, name)
+            required.append(project)
+        _add_lib_jars(project, builder)
+    return required
 
-    # 4) add module project dirs themselves as references
+
+def _add_module_references(all_projects: list[Path], builder: list[str]) -> None:
     for project in all_projects:
-        if len(builder) > 0:
+        if builder:
             builder.append(',')
         _add_reference(builder, project, project.name)
 
-    # 5) write config.ini
+
+def _write_config_ini(config_dir: Path, tibco_home: Path, bw_home: str,
+                      builder: list[str]) -> tuple[Path, str]:
+    config_ini = config_dir / "config.ini"
+    bw_home_str = str(tibco_home) + os.sep + bw_home.lstrip('/')
     osgi_bundles = ''.join(builder)
     framework = discover_osgi_framework(tibco_home, bw_home)
     framework_ref = f"file:{framework.as_posix()}" if framework else f"file:{bw_home_str}/system/lib/common/org.eclipse.osgi_3.18.600.v20231110-1900.jar"
-
     props = {
         "osgi.bundles": osgi_bundles,
         "osgi.bundles.defaultStartLevel": "5",
@@ -530,29 +529,63 @@ def generate_config(config_dir: Path, tibco_home: Path, bw_home: str, module_dir
         val = str(v).replace("\\", "\\\\")
         lines.append(f"{k}={val}")
     config_ini.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return config_ini, osgi_bundles
 
-    # 6) dev.properties
-    dev = config_dir / "dev.properties"
-    dlines = ["# dev properties (palettekit - mirrors ConfigFileGenerator)", "@ignoredot@=true"]
-    # include java projects and (best-effort) any module that looks like it needs dev props
-    dev_projects = list(required_dev_properties_projects)
-    # also include modules that have target/classes or bin (common BW java modules)
+
+def _dev_project_candidates(all_projects: list[Path], required: list[Path]) -> list[Path]:
+    dev_projects = list(required)
     for project in all_projects:
         if project not in dev_projects \
                 and ((project / 'target' / 'classes').exists() or (project / 'bin').exists()):
             dev_projects.append(project)
+    return dev_projects
+
+
+def _dev_classpath_string(bundle_classpath: str | None) -> str:
+    path_string = ""
+    if bundle_classpath:
+        for raw_entry in bundle_classpath.split(','):
+            entry = raw_entry.strip()
+            if entry and entry != '.':
+                path_string += ',' + entry
+    return 'bin,target/classes' + path_string
+
+
+def _write_dev_properties(config_dir: Path, all_projects: list[Path],
+                          required: list[Path]) -> tuple[Path, list[Path]]:
+    dev = config_dir / "dev.properties"
+    dlines = ["# dev properties (palettekit - mirrors ConfigFileGenerator)", "@ignoredot@=true"]
+    dev_projects = _dev_project_candidates(all_projects, required)
     for req in dev_projects:
-        bundle_classpath = _read_bundle_classpath(req)
-        path_string = ""
-        if bundle_classpath:
-            for entry in bundle_classpath.split(','):
-                entry = entry.strip()
-                if entry and entry != '.':
-                    path_string += ',' + entry
-        path_string = 'bin,target/classes' + path_string
+        path_string = _dev_classpath_string(_read_bundle_classpath(req))
         name = _read_manifest_symbolic_name(req)
         dlines.append(f"{name}={path_string}")
     dev.write_text("\n".join(dlines) + "\n", encoding="utf-8")
+    return dev, dev_projects
+
+
+def generate_config(config_dir: Path, tibco_home: Path, bw_home: str, module_dirs: list[str], session_projects: list[Path] | None = None):
+    """Mirrors ConfigFileGenerator.generateConfig().
+
+    session_projects: optional list of all project dirs in the reactor/session (bwmodule+bwear+others);
+                      used to include module dirs and dev.properties like the plugin does.
+    module_dirs: module dirs passed explicitly (--module-dir). Also included.
+    """
+    config_dir.mkdir(parents=True, exist_ok=True)
+
+    builder: list[str] = []  # list of string fragments
+    bundle_names: list[str] = []
+
+    targets = _add_platform_bundles(config_dir, tibco_home, bw_home, builder, bundle_names)
+    # Collect module projects (bwmodule/bwear analogue: provided dirs are modules);
+    # the plugin inspects session projects and also resolves deps.
+    all_projects = _collect_all_projects(module_dirs, session_projects)
+    # Add dependencies (best-effort: lib/*.jar deps; the plugin resolves Maven deps).
+    required_dev_properties_projects = _add_project_dependencies(all_projects, builder)
+    _add_module_references(all_projects, builder)
+    config_ini, osgi_bundles = _write_config_ini(config_dir, tibco_home, bw_home, builder)
+    dev, dev_projects = _write_dev_properties(
+        config_dir, all_projects, required_dev_properties_projects)
 
     return config_ini, dev, {
         'target_platform_dirs': [str(p) for p in targets],
@@ -599,6 +632,118 @@ def _entry_path(entry: str) -> Path:
     return Path(raw)
 
 
+def _is_stale_bw_application_dir(raw: Path) -> bool:
+    """True for a referenced project dir whose manifest declares a BW application."""
+    if not raw.is_dir():
+        return False
+    mf = raw / "META-INF" / "MANIFEST.MF"
+    return mf.is_file() and "TIBCO-BW-Application" in mf.read_text(errors="ignore")
+
+
+def _should_drop_entry(raw: Path, app_paths: list[Path], app_names: set[str],
+                       ws: Path | None) -> bool:
+    try:
+        resolved = raw.resolve()
+    except OSError:
+        resolved = raw
+    if resolved in app_paths:
+        return True
+    if ws is not None:
+        try:
+            resolved.relative_to(ws)
+            return True
+        except (ValueError, OSError):
+            pass
+    if raw.name.split('_')[0] in app_names:
+        return True
+    # Stale BW application projects from another workspace are not platform
+    # bundles: drop any referenced project directory declaring one.
+    return _is_stale_bw_application_dir(raw)
+
+
+def _filter_existing_entries(existing: list[str], app_projects: list[Path],
+                             app_paths: list[Path], app_names: set[str],
+                             ws: Path | None) -> tuple[list[str], int]:
+    """Keep existing entries except ones pointing at workspace apps being replaced."""
+    kept: list[str] = []
+    removed = 0
+    for entry in existing:
+        raw = _entry_path(entry)
+        drop = _should_drop_entry(raw, app_paths, app_names, ws) if app_projects else False
+        if drop:
+            removed += 1
+            continue
+        kept.append(entry)
+    return kept, removed
+
+
+def _link_plugins_dir(link: Path) -> Path:
+    props: dict[str, str] = {}
+    for line in link.read_text().splitlines():
+        if '=' in line:
+            k, v = line.split('=', 1)
+            props[k.strip()] = v.strip()
+    return link_location(props.get('location', '')) / 'runtime' / 'plugins'
+
+
+def _add_palette_plugin_items(plugins: Path, kept: list[str], names: set[str]) -> int:
+    added = 0
+    for item in sorted(plugins.iterdir()):
+        if item.name.startswith('.'):
+            continue
+        name = _bundle_name_for_path(item)
+        if name in names:
+            continue
+        names.add(name)
+        kept.append(_ref_for_path(item))
+        added += 1
+    return added
+
+
+def _add_palette_link_entries(tibco_home: Path, bw_home: str, kept: list[str],
+                              names: set[str]) -> int:
+    bw = Path(str(tibco_home) + os.sep + bw_home.lstrip('/'))
+    links = bw / 'ext' / 'palettes'
+    if not links.is_dir():
+        return 0
+    palette_added = 0
+    for link in sorted(links.glob('*.link')):
+        plugins = _link_plugins_dir(link)
+        if plugins.is_dir():
+            palette_added += _add_palette_plugin_items(plugins, kept, names)
+    return palette_added
+
+
+def _append_bootstrap_entry(config_dir: Path, tibco_home: Path, bw_home: str,
+                            kept: list[str], names: set[str]) -> None:
+    boot = ensure_emf_bootstrap_bundle(config_dir, tibco_home, bw_home)
+    if boot and "com.palettekit.engine.bootstrap" not in names:
+        names.add("com.palettekit.engine.bootstrap")
+        kept.append("reference:file:" + boot.resolve().as_posix() + "@4:start")
+
+
+def _append_app_project_entries(app_projects: list[Path], kept: list[str],
+                                names: set[str]) -> None:
+    for p in app_projects:
+        name = _manifest_name(p)
+        if name in names:
+            continue
+        names.add(name)
+        kept.append('reference:file:' + p.resolve().as_posix() + _get_start_value(name))
+
+
+def _write_extended_config(config_dir: Path, lines: list[str], kept: list[str],
+                           app_projects: list[Path]) -> tuple[Path, Path]:
+    ini = ('osgi.bundles=' + ','.join(kept) + '\n' +
+           '\n'.join(line for line in lines if not line.startswith('osgi.bundles=')) + '\n')
+    (config_dir / 'config.ini').write_text(ini)
+    dev_lines = ['@ignoredot@=true']
+    for p in app_projects:
+        dev_lines.append(f"{_manifest_name(p)}={p.resolve().as_posix()}")
+    (config_dir / 'dev.properties').write_text('\n'.join(dev_lines) + '\n')
+    return config_dir / 'config.ini', config_dir / 'dev.properties'
+
+
 def _extend_base_config(base_config: Path, config_dir: Path, app_projects: list[Path],
                         tibco_home: Path, bw_home: str, workspace: Path | None = None):
     """Extend an existing Studio/AppNode config.ini with palette bundles + app projects.
@@ -613,87 +758,13 @@ def _extend_base_config(base_config: Path, config_dir: Path, app_projects: list[
     app_paths = [p.resolve() for p in app_projects]
     app_names = {_manifest_name(p) for p in app_projects}
     ws = workspace.resolve() if workspace else None
-    # keep existing entries, but remove ones that point to workspace app projects we are replacing
-    kept = []
-    removed = 0
-    for entry in existing:
-        raw = _entry_path(entry)
-        drop = False
-        if app_projects:
-            try:
-                resolved = raw.resolve()
-            except OSError:
-                resolved = raw
-            if resolved in app_paths:
-                drop = True
-            elif ws is not None:
-                try:
-                    resolved.relative_to(ws)
-                    drop = True
-                except (ValueError, OSError):
-                    pass
-            if not drop and raw.name.split('_')[0] in app_names:
-                drop = True
-            # stale BW application projects from another workspace are not
-            # platform bundles: drop any referenced project directory whose
-            # manifest declares a BW application/module.
-            if not drop and raw.is_dir():
-                mf = raw / "META-INF" / "MANIFEST.MF"
-                if mf.is_file() and "TIBCO-BW-Application" in mf.read_text(errors="ignore"):
-                    drop = True
-        if drop:
-            removed += 1
-            continue
-        kept.append(entry)
+    kept, removed = _filter_existing_entries(existing, app_projects, app_paths, app_names, ws)
     names = {_name_from_reference(e) for e in kept}
-
-    # add palette bundles from links
-    bw = Path(str(tibco_home) + os.sep + bw_home.lstrip('/'))
-    links = bw / 'ext' / 'palettes'
-    palette_added = 0
-    if links.is_dir():
-        for link in sorted(links.glob('*.link')):
-            props = {}
-            for line in link.read_text().splitlines():
-                if '=' in line:
-                    k, v = line.split('=', 1)
-                    props[k.strip()] = v.strip()
-            location = link_location(props.get('location', ''))
-            plugins = location / 'runtime' / 'plugins'
-            if plugins.is_dir():
-                for item in sorted(plugins.iterdir()):
-                    if item.name.startswith('.'):
-                        continue
-                    name = _bundle_name_for_path(item)
-                    if name in names:
-                        continue
-                    names.add(name)
-                    kept.append(_ref_for_path(item))
-                    palette_added += 1
-
-    # add the EMF bootstrap bundle (same as the scan path)
-    boot = ensure_emf_bootstrap_bundle(config_dir, tibco_home, bw_home)
-    if boot and "com.palettekit.engine.bootstrap" not in names:
-        names.add("com.palettekit.engine.bootstrap")
-        kept.append("reference:file:" + boot.resolve().as_posix() + "@4:start")
-
-    # add app projects
-    for p in app_projects:
-        name = _manifest_name(p)
-        if name in names:
-            continue
-        names.add(name)
-        kept.append('reference:file:' + p.resolve().as_posix() + _get_start_value(name))
-
-    ini = ('osgi.bundles=' + ','.join(kept) + '\n' +
-           '\n'.join(line for line in lines if not line.startswith('osgi.bundles=')) + '\n')
-    (config_dir / 'config.ini').write_text(ini)
-
-    dev_lines = ['@ignoredot@=true']
-    for p in app_projects:
-        dev_lines.append(f"{_manifest_name(p)}={p.resolve().as_posix()}")
-    (config_dir / 'dev.properties').write_text('\n'.join(dev_lines) + '\n')
-    return config_dir / 'config.ini', config_dir / 'dev.properties', {
+    palette_added = _add_palette_link_entries(tibco_home, bw_home, kept, names)
+    _append_bootstrap_entry(config_dir, tibco_home, bw_home, kept, names)
+    _append_app_project_entries(app_projects, kept, names)
+    config_ini, dev_properties = _write_extended_config(config_dir, lines, kept, app_projects)
+    return config_ini, dev_properties, {
         'palette_added': palette_added, 'bundles': len(kept), 'removed': removed}
 
 def _bundle_name_for_path(path: Path) -> str:

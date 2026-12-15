@@ -134,11 +134,13 @@ def discover_bw_projects(workspace: Path):
                 pass
     return sorted(set(projects), key=lambda x: x.name)
 
-def select_source(args, bw_home_path: Path):
-    explicit = getattr(args, 'source', 'auto') or 'auto'
-    workspace = Path(args.workspace).expanduser() if getattr(args, 'workspace', None) else None
-    studio = find_studio_sources(workspace) if workspace else {}
-    appnode = find_appnode_config(bw_home_path)
+def _maven_source(root: Path) -> tuple[str, dict[str, str]]:
+    return 'maven', {'maven_root': str(Path(root).resolve())}
+
+
+def _explicit_source(explicit: str, workspace: Path | None, studio: dict,
+                     appnode: Path | None, args) -> tuple[str, dict] | None:
+    """Return the source for an explicit choice, or None to fall through to auto."""
     if explicit == 'studio':
         if not workspace:
             raise EngineConfigurationError('--workspace is required for --source studio')
@@ -149,9 +151,13 @@ def select_source(args, bw_home_path: Path):
         return 'appnode', {'config': appnode}
     if explicit == 'maven':
         root = workspace or Path(getattr(args, 'project_dir', '.') or '.')
-        return 'maven', {'maven_root': str(Path(root).resolve())}
+        return _maven_source(root)
     if explicit == 'scan':
         return 'scan', {}
+    return None
+
+
+def _auto_source(workspace: Path | None, studio: dict, appnode: Path | None, args) -> tuple[str, dict]:
     # auto: studio config > appnode > maven(pom.xml) > scan
     if workspace and studio.get('config'):
         return 'studio', studio
@@ -159,10 +165,19 @@ def select_source(args, bw_home_path: Path):
         return 'appnode', {'config': appnode}
     maven_root = workspace or (Path(args.project_dir) if getattr(args, 'project_dir', None) else None)
     if maven_root and (Path(maven_root) / 'pom.xml').exists():
-        return 'maven', {'maven_root': str(Path(maven_root).resolve())}
+        return _maven_source(maven_root)
     if workspace and studio.get('runtime_target'):
         return 'scan', studio
     return 'scan', {}
+
+
+def select_source(args, bw_home_path: Path):
+    explicit = getattr(args, 'source', 'auto') or 'auto'
+    workspace = Path(args.workspace).expanduser() if getattr(args, 'workspace', None) else None
+    studio = find_studio_sources(workspace) if workspace else {}
+    appnode = find_appnode_config(bw_home_path)
+    selected = _explicit_source(explicit, workspace, studio, appnode, args)
+    return selected if selected is not None else _auto_source(workspace, studio, appnode, args)
 
 def auto_detect_tibco_home(explicit: str = ""):
     if explicit:
