@@ -22,6 +22,7 @@ The descriptor vocabulary is documented in [DESCRIPTOR.md](DESCRIPTOR.md). A ful
 |---|---|---|---|---|
 | `starter` | `inline` | `EventSource<N>` | palette entry, signature, output XSD, general section, SCR component | shared resource optional; output only |
 | `starter` | `dynamic` | `EventSource<N>` | + input/output editor tabs, QName features | |
+| `signalin` | `inline`/`dynamic` | `EventSource<N>` | as `starter`; `plugin.xml` type `Signalin`, ecore activity type Signal-In | event source that is not a process starter (no `isEventSource`/`canCreateInstance`) |
 | `sync` | `inline` | `SyncActivity<N>` | palette entry, signature, input/output/fault XSD, general section, SCR component | the original activity shape |
 | `sync` | `dynamic` | `SyncActivity<N>` | + input/output editor tabs, QName features | Parse JSON style |
 | `async` | `inline` | `AsyncActivity<N>` | palette entry, signature, input/output/fault XSD, general section, SCR component | `execute`, `postExecute`, `cancel` |
@@ -106,6 +107,8 @@ The core is in **Python** because it is a build-time code generator: YAML/XML/zi
 | 8 | JUnit 5 design-time and engine test extension | done |
 | 9 | `palettekit dev` | partial: watch/rebuild loop done, engine-backed run/hot reload not wired |
 | 10 | browser designer UI (`palettekit ui`) | done |
+| 11 | typed async/starter logic, activity-property conditional rules | done |
+| 12 | PDK parity: Signal-In kind, file/directory/datetime/table/activity-reference controls, custom property tabs, generated docs, distribution packaging, per-activity unit tests | done (Studio rendering of the new design-time widgets not verified) |
 
 The authoritative capability and platform limits are in
 [support-matrix.md](support-matrix.md); engine-specific risks are in
@@ -115,16 +118,15 @@ The authoritative capability and platform limits are in
 
 Open work, not yet scheduled:
 
-- Studio run matrix for multi-activity starter/async palettes (the headless
-  engine already covers them).
+- Studio run matrix for multi-activity starter/async/Signal-In palettes and for
+  the new design-time controls and custom tabs (the headless engine and BW
+  compilation already cover them; Studio rendering is unverified).
 - Engine-backed `palettekit dev` (hot reload).
-- Activity property table/file controls and conditional rules;
-  cross-section rules for shared-resource fields.
-- A typed wrapper for `async` and `starter` activities (their user-owned class
-  still uses the raw BW runtime API), and honouring dynamic schema selections at
-  runtime.
-- Release packaging and distribution of PaletteKit itself, plus signing,
-  marketplace and a contribution registry.
+- Cross-section rules for shared-resource fields.
+- Honouring dynamic schema selections at runtime.
+- Verify the generated Universal Installer files (BOM, silent installer,
+  `release_build.xml`) with TIBCO's packaging tools.
+- Signing, marketplace and a contribution registry.
 - Legacy PDK project import.
 - Wire the existing AppNode/Maven engine discovery hooks into the CLI; a
   smaller AppNode-derived bundle set remains a design goal.
