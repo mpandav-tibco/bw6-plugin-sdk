@@ -179,6 +179,19 @@ def _write(path: Path, content: str) -> None:
     path.write_text(content)
 
 
+def qualified_version(version: str) -> str:
+    """Return ``version`` with an Eclipse ``.qualifier`` placeholder.
+
+    ``build.finalize_versions`` swaps the placeholder for a per-build stamp.
+    Without it a rebuilt shared-resource bundle keeps the same version and p2
+    silently leaves the previously installed jar in Studio.
+    """
+    parts = version.split(".")
+    if len(parts) >= 4:
+        return version
+    return ".".join(parts + ["0"] * (3 - len(parts)) + ["qualifier"])
+
+
 def _feature(project: Path, fid: str, label: str, version: str, provider: str, plugins: list[str]) -> None:
     entries = "\n".join(
         f'   <plugin id="{pid}" version="{version}" download-size="0" install-size="0" unpack="false"/>'

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<feature id="com.acme.bw.uishowcase.sharedresource.showcaseclient.design.feature" label="UI Showcase Client Design" version="1.0.0" provider-name="ACME Corp">
-   <plugin id="com.acme.bw.uishowcase.sharedresource.showcaseclient.model" version="1.0.0" download-size="0" install-size="0" unpack="false"/>
-   <plugin id="com.acme.bw.uishowcase.sharedresource.showcaseclient.design" version="1.0.0" download-size="0" install-size="0" unpack="false"/>
+<feature id="com.acme.bw.uishowcase.sharedresource.showcaseclient.design.feature" label="UI Showcase Client Design" version="1.0.0.qualifier" provider-name="ACME Corp">
+   <plugin id="com.acme.bw.uishowcase.sharedresource.showcaseclient.model" version="1.0.0.qualifier" download-size="0" install-size="0" unpack="false"/>
+   <plugin id="com.acme.bw.uishowcase.sharedresource.showcaseclient.design" version="1.0.0.qualifier" download-size="0" install-size="0" unpack="false"/>
 </feature>

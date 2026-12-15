@@ -2,7 +2,7 @@ Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-Name: UI Showcase Client Shared Resource Runtime
 Bundle-SymbolicName: com.acme.bw.uishowcase.sharedresource.showcaseclient.runtime
-Bundle-Version: 1.0.0
+Bundle-Version: 1.0.0.qualifier
 Bundle-Vendor: ACME Corp
 Bundle-RequiredExecutionEnvironment: JavaSE-17
 Service-Component: OSGI-INF/showcaseclientfactory.xml

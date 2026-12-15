@@ -10,6 +10,7 @@ from palettekit import build as buildmod
 from palettekit.descriptor import load
 from palettekit.descriptor_schema import descriptor_schema, unknown_keys
 from palettekit.generator import render
+from palettekit.sharedresource import generate_shared_resources
 from tests.bwenv import bw_home
 
 
@@ -492,3 +493,40 @@ class TableRefCompileTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SharedResourceModelImportsTest(unittest.TestCase):
+    def test_shared_resource_model_bundle_imports_ecore_util(self):
+        # A table property makes the shared-resource model use
+        # EObjectContainmentEList; without the import the resource editor
+        # fails with NoClassDefFoundError at runtime in Studio.
+        repo = Path(__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "out"
+            descriptor = load(repo / "examples" / "ui-showcase" / "palette.yaml")
+            generate_shared_resources(descriptor, out)
+            manifests = [m for m in out.glob("**/META-INF/MANIFEST.MF")
+                         if "sharedresource" in m.parent.parent.name
+                         and m.parent.parent.name.endswith(".model")]
+            self.assertTrue(manifests)
+            for m in manifests:
+                self.assertIn("org.eclipse.emf.ecore.util",
+                              m.read_text(encoding="utf8"))
+
+    def test_shared_resource_bundles_carry_qualifier_placeholder(self):
+        # p2 keys artifacts by version; a fixed 1.0.0 means a rebuilt
+        # shared-resource bundle is never reinstalled into Studio.
+        repo = Path(__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "out"
+            descriptor = load(repo / "examples" / "ui-showcase" / "palette.yaml")
+            generate_shared_resources(descriptor, out)
+            checked = 0
+            for m in out.glob("*sharedresource*/META-INF/MANIFEST.MF"):
+                self.assertIn("Bundle-Version: 1.0.0.qualifier",
+                              m.read_text(encoding="utf8"), m.parent.parent.name)
+                checked += 1
+            self.assertGreaterEqual(checked, 3)
+            for f in out.glob("*sharedresource*.feature/feature.xml"):
+                self.assertIn('version="1.0.0.qualifier"',
+                              f.read_text(encoding="utf8"))
