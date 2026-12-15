@@ -18,7 +18,7 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 |---|---|
 | BW6 | 6.x, version auto-detected from the TIBCO/BW home; validated on BW 6.12 (6.13 console differences are listed under Limitations) |
 | OS | macOS aarch64 (validated end to end), Windows 11 (CLI pipeline) and Linux (unit tests in CI) - see Platforms |
-| Activity kinds | `sync`, `async`, `starter` (event source) |
+| Activity kinds | `sync`, `async`, `starter` (event source), `signalin` (Signal-In event source; aliases `signal-in`, `signal_in`) |
 | Schema modes | `inline` and `dynamic` (Input/Output Editor tabs) |
 | Activities per palette | multiple; each generated as its own bundle set and merged |
 | Shared resources | multiple per palette; model/design/runtime/features generated; activities can bind them by name, and fields can reference native BW resources |
@@ -36,8 +36,12 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
 
 - **Activity logic.** `sync` and `async` activities have typed input/output and
   a user-owned class under `logic/` ([guide](ACTIVITY-LOGIC.md)); `starter`
-  activities get the same typed output bean as the event payload (`emit(...)`),
-  with the BW lifecycle owned by the generated base. An existing user-owned
+  and `signalin` (Signal-In) activities get the same typed output bean as the
+  event payload (`emit(...)`), with the BW lifecycle owned by the generated
+  base; a Signal-In differs only in its design registration (`type="Signalin"`
+  without the starter-only `isEventSource`/`canCreateInstance` attributes, and
+  ecore `activitytype` `Signal-In`), and its behaviour inside Studio/the engine
+  is not verified beyond mirroring that registration. An existing user-owned
   raw-API async/starter class keeps compiling beside the generated base (the
   base is additive). The generated
   reader/writer is verified on Windows by compiling against BW 6.12 and by

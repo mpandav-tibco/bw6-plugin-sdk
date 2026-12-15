@@ -9,7 +9,9 @@ from pathlib import Path
 
 import yaml
 
-ACTIVITY_KINDS = {"starter", "sync", "async"}
+ACTIVITY_KINDS = {"starter", "sync", "async", "signalin"}
+ACTIVITY_KIND_ALIASES = {"signal-in": "signalin", "signal_in": "signalin"}
+EVENT_SOURCE_KINDS = frozenset({"starter", "signalin"})
 SCHEMA_MODES = {"inline", "dynamic"}
 PROPERTY_TABS = {"general", "advanced"}
 PROPERTY_TYPES = {
@@ -132,7 +134,7 @@ class Field:
 class Activity:
     name: str
     description: str = ""
-    kind: str = "sync"            # starter | sync | async
+    kind: str = "sync"            # starter | signalin | sync | async
     schema: str = "inline"       # inline | dynamic
     resource: str | None = None   # optional shared resource name
     runtime_template: str | None = None  # optional custom runtime template
@@ -140,6 +142,10 @@ class Activity:
     input: list[Field] = dataclass_field(default_factory=list)
     output: list[Field] = dataclass_field(default_factory=list)
     fault: list[Field] = dataclass_field(default_factory=list)
+
+    @property
+    def is_event_source(self) -> bool:
+        return self.kind in EVENT_SOURCE_KINDS
 
     @property
     def general_properties(self) -> list[Property]:
@@ -761,7 +767,7 @@ def _validate_property_rules(activity: Activity) -> None:
 
 
 # Built-in runtime variants. Anything else must be a template directory.
-RUNTIME_VARIANTS = ("sync", "async", "starter")
+RUNTIME_VARIANTS = ("sync", "async", "starter", "signalin")
 _VARIANT_DIR = Path(__file__).resolve().parent / "templates" / "variants"
 
 
@@ -784,9 +790,15 @@ def _validate_runtime_template(activity: str, value) -> str | None:
         f"({', '.join(RUNTIME_VARIANTS)}) nor an existing template directory")
 
 
+def _normalize_activity_kind(raw_kind: object) -> object:
+    if isinstance(raw_kind, str):
+        return ACTIVITY_KIND_ALIASES.get(raw_kind.strip(), raw_kind)
+    return raw_kind
+
+
 def _parse_activity(raw: dict) -> Activity:
     name = _require_identifier(raw.get("name"), "activity name", lowercased=True)
-    kind = raw.get("kind", "sync")
+    kind = _normalize_activity_kind(raw.get("kind", "sync"))
     schema = raw.get("schema", "inline")
     if kind not in ACTIVITY_KINDS:
         raise ValueError(f"activity {name}: kind must be one of {sorted(ACTIVITY_KINDS)}")

@@ -152,7 +152,7 @@ function activityForm(obj, path) {
   return `<h2>Activity</h2>
     ${textInput(obj, 'name', 'Name', path)}
     ${textInput(obj, 'description', 'Description', path)}
-    ${selectInput(obj, 'kind', 'Kind', ['sync', 'async', 'starter'], path)}
+    ${selectInput(obj, 'kind', 'Kind', ['sync', 'async', 'starter', 'signalin'], path)}
     ${selectInput(obj, 'schema', 'Schema', ['inline', 'dynamic'], path)}
     ${textInput(obj, 'resource', 'Shared resource', path)}
     ${textInput(obj, 'runtimeTemplate', 'Runtime template', path)}

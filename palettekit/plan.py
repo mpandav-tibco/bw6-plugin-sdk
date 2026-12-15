@@ -6,6 +6,7 @@ from .descriptor import Activity, Descriptor
 
 KIND_LABEL = {
     "starter": "Starter / event source",
+    "signalin": "Signal-In / event source",
     "sync": "Synchronous activity",
     "async": "Asynchronous activity",
 }
@@ -55,7 +56,7 @@ def format_plan(d: Descriptor) -> str:
     lines.append("Per activity:")
     for a in d.activities:
         artifacts = ["signature", "palette entry", "SCR component"]
-        if a.kind == "starter":
+        if a.is_event_source:
             artifacts.append("EventSource")
         else:
             artifacts.append("SyncActivity" if a.kind == "sync" else "AsyncActivity")

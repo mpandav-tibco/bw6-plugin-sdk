@@ -32,7 +32,7 @@ class SdkIsGenericTest(unittest.TestCase):
 
     def test_no_connector_runtime_variants_registered(self):
         from palettekit import runtime_templates
-        self.assertEqual(sorted(runtime_templates._BUILDERS), ["async", "starter"])
+        self.assertEqual(sorted(runtime_templates._BUILDERS), ["async", "signalin", "starter"])
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 
-from .descriptor import ACTIVITY_KINDS, FIELD_TYPES, SCHEMA_MODES
+from .descriptor import ACTIVITY_KIND_ALIASES, ACTIVITY_KINDS, FIELD_TYPES, SCHEMA_MODES
 
 _IDENTIFIER = {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"}
 _FIELD_PATH = {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"}
@@ -163,7 +163,7 @@ def descriptor_schema() -> dict:
         "properties": {
             "name": _IDENTIFIER,
             "description": {"type": "string"},
-            "kind": {"enum": sorted(ACTIVITY_KINDS)},
+            "kind": {"enum": sorted(ACTIVITY_KINDS | set(ACTIVITY_KIND_ALIASES))},
             "schema": {"enum": sorted(SCHEMA_MODES)},
             "resource": _IDENTIFIER,
             "runtimeTemplate": {"type": "string"},

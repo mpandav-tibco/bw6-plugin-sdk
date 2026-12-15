@@ -148,7 +148,7 @@ def reference_markdown() -> str:
         "Shared-resource field keys: type, control, section, enum, hidden, placeholder, "
         "visibleWhen, enabledWhen, requiredWhen, validation, readOnly, priority, columns, group, "
         "resourceType, resourceFileExtension, resourceViewer, valueMap, moduleProperty.\n"
-        "Activities: name, description, kind (sync|async|starter), schema (inline|dynamic), "
+        "Activities: name, description, kind (sync|async|starter|signalin), schema (inline|dynamic), "
         "resource, properties[], input[], output[], fault[].\n"
     )
 

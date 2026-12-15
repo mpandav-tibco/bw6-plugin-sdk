@@ -35,7 +35,7 @@ def write_model_files(rm: RenderModel | Descriptor, out_dir: Path) -> None:
         props.append(prop)
 
     # ecore
-    activity_type = {"sync": "Synchronous", "async": "Asynchronous", "starter": "Process Starter"}.get(a.kind, "Synchronous")
+    activity_type = {"sync": "Synchronous", "async": "Asynchronous", "starter": "Process Starter", "signalin": "Signal-In"}.get(a.kind, "Synchronous")
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"',

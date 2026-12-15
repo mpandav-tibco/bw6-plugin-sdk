@@ -19,6 +19,7 @@ EXAMPLES = (
     "multi-sr-demo",
     "multi-tools",
     "sdk-palette",
+    "signalin-activity",
     "starter-only",
     "ui-showcase",
 )
