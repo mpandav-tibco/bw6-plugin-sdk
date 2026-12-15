@@ -72,6 +72,15 @@ def _built_file(workspace: Path, name: str) -> Path:
     return hits[0]
 
 
+def _design_file(workspace: Path, name: str) -> Path:
+    # rglob order is platform dependent; plugin.xml/plugin.properties exist in
+    # several bundles, so select the design bundle explicitly.
+    hits = sorted(h for h in workspace.rglob(name)
+                  if any(part.endswith(".design") for part in h.relative_to(workspace).parts))
+    assert hits, f"no built {name} in a design bundle under {workspace}"
+    return hits[0]
+
+
 class CustomTabDescriptorTest(unittest.TestCase):
     def test_valid_descriptor_parses_tabs_and_defaults_label(self):
         with tempfile.TemporaryDirectory() as td:
@@ -255,7 +264,7 @@ class CustomTabGenerationTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
             _, workspace = self._render(tmp)
-            plugin_xml = _built_file(workspace, "plugin.xml").read_text(encoding="utf-8")
+            plugin_xml = _design_file(workspace, "plugin.xml").read_text(encoding="utf-8")
             root = ET.fromstring(plugin_xml)
             sections = [e for e in root.iter("propertySection")]
             ids = [e.get("id") for e in sections]
@@ -276,7 +285,7 @@ class CustomTabGenerationTest(unittest.TestCase):
                              "%bw.diagtools.probe.diagnostics")
             self.assertEqual(tabs["bw.diagtools.probe.audit"],
                              "%bw.diagtools.probe.audit")
-            properties = _built_file(workspace, "plugin.properties").read_text(
+            properties = _design_file(workspace, "plugin.properties").read_text(
                 encoding="utf-8")
             self.assertIn("bw.diagtools.probe.diagnostics = Diagnostics", properties)
             self.assertIn("bw.diagtools.probe.audit = Audit", properties)
@@ -286,7 +295,7 @@ class CustomTabGenerationTest(unittest.TestCase):
             tmp = Path(td)
             text = DESCRIPTOR.replace("    kind: sync\n", "    kind: sync\n    schema: dynamic\n")
             _, workspace = self._render(tmp, text)
-            plugin_xml = _built_file(workspace, "plugin.xml").read_text(encoding="utf-8")
+            plugin_xml = _design_file(workspace, "plugin.xml").read_text(encoding="utf-8")
             ET.fromstring(plugin_xml)
             order = [plugin_xml.index(needle) for needle in (
                 'id="bw.diagtools.probe.advanced"',
@@ -304,7 +313,7 @@ class CustomTabGenerationTest(unittest.TestCase):
                 "- { name: Diagnostics, label: Diagnostics }",
                 "- { name: Diagnostics, label: 'Diag & Trace' }")
             _, workspace = self._render(tmp, text)
-            properties = _built_file(workspace, "plugin.properties").read_text(
+            properties = _design_file(workspace, "plugin.properties").read_text(
                 encoding="utf-8")
             self.assertIn("bw.diagtools.probe.diagnostics = Diag & Trace", properties)
 
