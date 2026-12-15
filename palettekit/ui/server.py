@@ -13,6 +13,7 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
 import yaml
@@ -420,8 +421,9 @@ def _merge_mapping(base: dict, incoming: dict) -> dict:
     for key in list(base.keys()):
         if key not in incoming:
             del base[key]
-            if getattr(base, "ca", None) is not None:
-                base.ca.items.pop(key, None)
+            ca = getattr(base, "ca", None)
+            if ca is not None:
+                ca.items.pop(key, None)
     for key, value in incoming.items():
         if key in base:
             merged = _merge_value(base[key], value)
@@ -474,8 +476,9 @@ def _match_sequence(base: list, incoming: list) -> list:
         while queue and queue[0] in used:
             queue.pop(0)
         if queue:
-            matches[position] = queue.pop(0)
-            used.add(matches[position])
+            matched = queue.pop(0)
+            matches[position] = matched
+            used.add(matched)
     for position in range(len(incoming)):
         if matches[position] is None and position < len(base) and position not in used:
             matches[position] = position
@@ -497,7 +500,8 @@ def _capture_seq_comments(seq: list) -> tuple[dict, tuple[str, object] | None, d
     for index, item in enumerate(seq):
         if isinstance(item, dict) and item and getattr(item, "ca", None) is not None:
             keys = list(item.keys())
-            entry = item.ca.items.get(keys[-1])
+            item_ca = cast(Any, getattr(item, "ca", None))
+            entry = item_ca.items.get(keys[-1])
             if entry and len(entry) >= 3 and entry[2] is not None:
                 token = entry[2]
                 inline, rest = _split_comment(token.value)
@@ -527,9 +531,9 @@ def _capture_seq_comments(seq: list) -> tuple[dict, tuple[str, object] | None, d
 def _attach_seq_post(seq: list, index: int, text: str, token) -> None:
     item = seq[index]
     if isinstance(item, dict) and item:
-        _attach_post(item.ca, list(item.keys())[-1], text, token)
+        _attach_post(getattr(item, "ca", None), list(item.keys())[-1], text, token)
         return
-    entry = seq.ca.items.setdefault(index, [None, None, None, None])
+    entry = cast(Any, getattr(seq, "ca", None)).items.setdefault(index, [None, None, None, None])
     while len(entry) < 4:
         entry.append(None)
     if not text.startswith("\n"):
@@ -674,7 +678,8 @@ def _control_for(field: dict) -> str:
 
 def preview_structure(model: dict) -> dict:
     """Approximate the Studio UI the descriptor would generate."""
-    palette = model.get("palette") if isinstance(model.get("palette"), dict) else {}
+    raw_palette = model.get("palette")
+    palette = raw_palette if isinstance(raw_palette, dict) else {}
     preview: dict = {
         "palette": palette.get("displayName") or palette.get("name") or "Palette",
         "sharedResources": [],

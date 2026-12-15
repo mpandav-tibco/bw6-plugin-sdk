@@ -16,6 +16,7 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 
 def package_root() -> Path:
@@ -41,13 +42,13 @@ def cli_command(argv: Sequence[str]) -> list[str]:
     ]
 
 
-def spawn_cli(argv: Sequence[str], cwd: str | Path, **options) -> subprocess.Popen:
+def spawn_cli(argv: Sequence[str], cwd: str | Path, **options: Any) -> subprocess.Popen:
     """Start the CLI in its own session so the whole process tree can be killed.
 
     ``start_new_session`` makes the child a process-group leader; every process
     it starts (Maven, the BW engine, ...) inherits that group.
     """
-    defaults = {
+    defaults: dict[str, Any] = {
         "stdin": subprocess.DEVNULL,
         "stdout": subprocess.PIPE,
         "stderr": subprocess.STDOUT,
@@ -67,7 +68,7 @@ def terminate_process_group(proc: subprocess.Popen) -> None:
     process-group id. Signalling the group (rather than just the direct child)
     is what stops grandchildren from surviving a timeout.
     """
-    if os.name == "posix":
+    if sys.platform != "win32":
         with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(proc.pid, signal.SIGKILL)
         return

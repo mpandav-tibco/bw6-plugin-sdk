@@ -286,7 +286,8 @@ def _generate_icons(out_dir: Path, ctx: dict[str, str]) -> None:
         if ctx["ACTIVITY_LOWER"] in path.name:
             letter = ctx["ACTIVITY_NAME"][:1].upper()
         try:
-            font = ImageFont.truetype("Helvetica.ttc", max(8, int(size * 0.62)))
+            font: ImageFont.FreeTypeFont | ImageFont.ImageFont = ImageFont.truetype(
+                "Helvetica.ttc", max(8, int(size * 0.62)))
         except OSError:
             font = ImageFont.load_default()  # named font unavailable on this system
         box = draw.textbbox((0, 0), letter, font=font)
@@ -492,8 +493,8 @@ def render(d: Descriptor | RenderModel, out_dir: str | Path, template_root: str 
         if src.suffix.lower() in BINARY_EXT:
             shutil.copyfile(src, dest)
         else:
-            data = src.read_text(errors="surrogateescape")
-            dest.write_text(_subst(data, ctx, suffix=dest.suffix), errors="surrogateescape")
+            text = src.read_text(errors="surrogateescape")
+            dest.write_text(_subst(text, ctx, suffix=dest.suffix), errors="surrogateescape")
 
     _generate_icons(out_dir, ctx)
 

@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 from .bwinstall import studio_profile_name
 from .descriptor import Descriptor
@@ -319,6 +320,8 @@ def install(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = Tru
 
     # Use the installed copy for p2.
     repo = palette_dst / "p2repos"
+    if dest is None:  # unreachable: the not-studio path returned above, so studio set dest
+        raise SystemExit("[palettekit] Studio installation path is missing")
 
     # A feature group is not a singleton: p2 refuses to install a second
     # version next to an existing one, so remove the old version first.
@@ -391,6 +394,8 @@ def install(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = Tru
         _rollback_filesystem()
         # Best-effort: try to restore previous Studio p2 state if we had one.
         if previous_repo and previous_ius:
+            if previous_repo is None:  # unreachable: checked by the enclosing if
+                raise SystemExit("[palettekit] previous palette repository is missing") from None
             try:
                 restore_cmd = [
                     str(paths["java"]), "-jar", str(launcher),
@@ -460,7 +465,7 @@ def repair(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = True
     # expected IUs are the feature groups we install; installed may include bundles/jars too.
     p2_ok = (not studio) or (bool(expected_set) and expected_set.issubset(installed_vset))
 
-    result = {
+    result: dict[str, Any] = {
         "status": "ok",
         "bw_home": str(bw_home),
         "palette_dst": str(palette_dst),

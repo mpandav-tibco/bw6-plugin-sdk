@@ -167,7 +167,7 @@ def _indent_continuation(text: str, pad: str) -> str:
 class Call(Expr):
     base: Expr | None
     method: str
-    args: tuple[Expr, ...] = ()
+    args: Sequence[Expr] = ()
 
     def render(self, ctx: _Ctx | None = None) -> str:
         c = _ctx(ctx)
@@ -186,7 +186,7 @@ class Call(Expr):
 @dataclass(frozen=True)
 class New(Expr):
     type: str
-    args: tuple[Expr, ...] = ()
+    args: Sequence[Expr] = ()
 
     def render(self, ctx: _Ctx | None = None) -> str:
         c = _ctx(ctx)
@@ -204,8 +204,8 @@ class AnonClass(Expr):
     """``new Type(args) { members }`` - an anonymous subclass with a body."""
 
     type: str
-    args: tuple[Expr, ...] = ()
-    members: tuple[Field | Method, ...] = ()
+    args: Sequence[Expr] = ()
+    members: Sequence[Field | Method] = ()
 
     def render(self, ctx: _Ctx | None = None) -> str:
         c = _ctx(ctx)
@@ -290,7 +290,7 @@ class Ternary(Expr):
 class ArrayInit(Expr):
     """``new Type[] {a, b}`` (or a bare ``{a, b}`` when *type* is None)."""
 
-    elements: tuple[Expr, ...] = ()
+    elements: Sequence[Expr] = ()
     type: str | None = None
 
     def render(self, ctx: _Ctx | None = None) -> str:
@@ -361,7 +361,7 @@ class Comment(Stmt):
 class Block(Stmt):
     """A braced scope, e.g. for rules that each declare their own locals."""
 
-    body: tuple[Stmt, ...] = ()
+    body: Sequence[Stmt] = ()
 
     def render_lines(self, ctx: _Ctx, level: int) -> list[str]:
         pad = INDENT * level
@@ -410,9 +410,9 @@ class Assign(Stmt):
 @dataclass(frozen=True)
 class If(Stmt):
     cond: Expr
-    then: tuple[Stmt, ...] = ()
-    elifs: tuple[tuple[Expr, tuple[Stmt, ...]], ...] = ()
-    else_: tuple[Stmt, ...] | None = None
+    then: Sequence[Stmt] = ()
+    elifs: Sequence[tuple[Expr, Sequence[Stmt]]] = ()
+    else_: Sequence[Stmt] | None = None
 
     def render_lines(self, ctx: _Ctx, level: int) -> list[str]:
         pad = INDENT * level
@@ -444,7 +444,7 @@ class If(Stmt):
 class For(Stmt):
     var: Decl | str
     iterable: Expr | str
-    body: tuple[Stmt, ...] = ()
+    body: Sequence[Stmt] = ()
 
     def render_lines(self, ctx: _Ctx, level: int) -> list[str]:
         pad = INDENT * level
@@ -476,7 +476,7 @@ class ForC(Stmt):
     init: Decl | str | None = None
     cond: Expr | str | None = None
     update: str = ""
-    body: tuple[Stmt, ...] = ()
+    body: Sequence[Stmt] = ()
 
     def render_lines(self, ctx: _Ctx, level: int) -> list[str]:
         pad = INDENT * level
@@ -506,7 +506,7 @@ class ForC(Stmt):
 @dataclass(frozen=True)
 class While(Stmt):
     cond: Expr
-    body: tuple[Stmt, ...] = ()
+    body: Sequence[Stmt] = ()
 
     def render_lines(self, ctx: _Ctx, level: int) -> list[str]:
         pad = INDENT * level
@@ -525,7 +525,7 @@ class While(Stmt):
 @dataclass(frozen=True)
 class Catch:
     param: str
-    body: tuple[Stmt, ...] = ()
+    body: Sequence[Stmt] = ()
 
     def used_types(self) -> set[str]:
         out = _type_names(self.param)
@@ -536,9 +536,9 @@ class Catch:
 
 @dataclass(frozen=True)
 class Try(Stmt):
-    body: tuple[Stmt, ...] = ()
-    catches: tuple[Catch | tuple[str, Sequence[Stmt]], ...] = ()
-    finally_: tuple[Stmt, ...] | None = None
+    body: Sequence[Stmt] = ()
+    catches: Sequence[Catch | tuple[str, Sequence[Stmt]]] = ()
+    finally_: Sequence[Stmt] | None = None
 
     def render_lines(self, ctx: _Ctx, level: int) -> list[str]:
         pad = INDENT * level
@@ -649,8 +649,8 @@ class Field:
     type: str
     name: str
     init: Expr | None = None
-    modifiers: tuple[str, ...] = ()
-    annotations: tuple[str, ...] = ()
+    modifiers: Sequence[str] = ()
+    annotations: Sequence[str] = ()
 
     def render_lines(self, ctx: _Ctx, level: int) -> list[str]:
         pad = INDENT * level
@@ -673,11 +673,11 @@ class Field:
 class Method:
     ret: str | None
     name: str
-    params: tuple[Param | tuple[str, str] | str, ...] = ()
-    body: tuple[Stmt, ...] | None = None
-    modifiers: tuple[str, ...] = ()
-    annotations: tuple[str, ...] = ()
-    throws: tuple[str, ...] = ()
+    params: Sequence[Param | tuple[str, str] | str] = ()
+    body: Sequence[Stmt] | None = None
+    modifiers: Sequence[str] = ()
+    annotations: Sequence[str] = ()
+    throws: Sequence[str] = ()
 
     def render_lines(self, ctx: _Ctx, level: int) -> list[str]:
         pad = INDENT * level
@@ -712,12 +712,12 @@ class Method:
 @dataclass(frozen=True)
 class TypeDecl:
     name: str
-    members: tuple[Field | Method | TypeDecl, ...] = ()
+    members: Sequence[Field | Method | TypeDecl] = ()
     kind: str = "class"  # "class" | "interface"
-    modifiers: tuple[str, ...] = ("public",)
+    modifiers: Sequence[str] = ("public",)
     extends: str | None = None
-    implements: tuple[str, ...] = ()
-    annotations: tuple[str, ...] = ()
+    implements: Sequence[str] = ()
+    annotations: Sequence[str] = ()
     doc: str | None = None
 
     def render_lines(self, ctx: _Ctx, level: int) -> list[str]:
@@ -765,8 +765,8 @@ def Interface(name: str, members: Iterable[Field | Method | TypeDecl] = (), **kw
 @dataclass(frozen=True)
 class JavaFile:
     package: str | None = None
-    types: tuple[TypeDecl, ...] = ()
-    imports: tuple[str, ...] = ()
+    types: Sequence[TypeDecl] = ()
+    imports: Sequence[str] = ()
     header: str | None = None
     auto_imports: bool = True
 
@@ -797,18 +797,18 @@ class JavaFile:
             candidates.setdefault(fq.rsplit(".", 1)[-1], set()).add(fq)
 
         imports = set(explicit)
-        mapping: dict[str, str] = {}
+        import_mapping: dict[str, str] = {}
         for imp in explicit:
             if not imp.endswith(".*"):
-                mapping[imp] = imp.rsplit(".", 1)[-1]
+                import_mapping[imp] = imp.rsplit(".", 1)[-1]
         for simple, names in candidates.items():
             if simple in explicit_by_simple:
                 continue
             if len(names) == 1:
                 fq = next(iter(names))
-                mapping[fq] = simple
+                import_mapping[fq] = simple
                 imports.add(fq)
-        return sorted(imports), mapping
+        return sorted(imports), import_mapping
 
     def render(self) -> str:
         imports, mapping = self._resolve_imports()

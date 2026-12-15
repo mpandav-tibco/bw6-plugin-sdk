@@ -388,8 +388,8 @@ def _main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "mcp":
-        from .mcp_server import serve
-        serve(args.descriptor, args.root)
+        from .mcp_server import serve as serve_mcp
+        serve_mcp(args.descriptor, args.root)
         return 0
 
     descriptor = load(args.descriptor)

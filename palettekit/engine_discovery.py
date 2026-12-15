@@ -115,7 +115,7 @@ def find_appnode_config(bw_home_path: Path):
 
 def discover_bw_projects(workspace: Path):
     """Discover BW module/application project dirs under a workspace (mirrors session project scan)."""
-    projects = []
+    projects: list[Path] = []
     workspace = Path(workspace).resolve()
     if not workspace.exists():
         return projects

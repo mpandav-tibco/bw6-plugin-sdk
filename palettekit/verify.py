@@ -48,7 +48,7 @@ def verify_workspace(workspace: Path) -> None:
         except (OSError, ET.ParseError) as e:
             problems.append(f"invalid XSD {xsd}: {e}")
             continue
-        names = [e.get("name") for e in root if e.tag.endswith("element") and e.get("name")]
+        names = [name for e in root if e.tag.endswith("element") and (name := e.get("name"))]
         dupes = {n for n in names if names.count(n) > 1}
         if dupes:
             problems.append(f"duplicate global XSD element(s) {sorted(dupes)} in {xsd}")
@@ -69,14 +69,15 @@ def verify_workspace(workspace: Path) -> None:
                 "filter (must start with com.tibco.bw.palette. or bw.palette.)"
             )
         impl = root.find("implementation")
-        if impl is not None and impl.get("class"):
+        impl_class = impl.get("class") if impl is not None else None
+        if impl_class:
             bundle = comp.parent.parent
-            rel = impl.get("class").replace(".", "/")
+            rel = impl_class.replace(".", "/")
             source = any((bundle / root / (rel + ".java")).is_file()
                          for root in ("src", "src-custom"))
             if not source and not (bundle / (rel + ".class")).is_file():
                 problems.append(
-                    f"SCR component {comp} references {impl.get('class')} but the class is not in {bundle}"
+                    f"SCR component {comp} references {impl_class} but the class is not in {bundle}"
                 )
 
     # 4. ActivityTypeConfigEMF must point at a real ecore class/package

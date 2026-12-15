@@ -10,7 +10,7 @@ from pathlib import Path
 def unfold(text: str) -> str:
     """Join manifest continuation lines (a leading single space)."""
     text = text.replace("\r\n", "\n").replace("\r", "\n")
-    lines = []
+    lines: list[str] = []
     for line in text.split("\n"):
         if line.startswith(" ") and lines:
             lines[-1] += line[1:]
