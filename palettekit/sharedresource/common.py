@@ -90,53 +90,85 @@ def _ns(descriptor: Descriptor, resource: SharedResource) -> str:
     return f"{descriptor.palette.namespace}/sharedresource/{resource.name.lower()}"
 
 
+_BINDING_CREATE = re.compile(
+    r'(\w+BindingField) = BWFieldFactory\.getInstance\(\)\.createSRAttributeBindingField\((.*)\);')
+_BINDING_NAME = re.compile(r'(\w+BindingField) = ')
+
+
+def _top_level_argc(call_args: str) -> int:
+    """Count the arguments of a call, ignoring commas nested in parentheses."""
+    depth, argc = 0, 1
+    for ch in call_args:
+        if ch == '(':
+            depth += 1
+        elif ch == ')':
+            depth -= 1
+        elif ch == ',' and depth == 0:
+            argc += 1
+    return argc
+
+
+def _binding_layout_lines(lines: list[str], i: int, line: str,
+                          m: re.Match[str]) -> list[str]:
+    """Return the (possibly label-augmented) line plus any layout-data line."""
+    name, call_args = m.group(1), m.group(2)
+    # always pass the label to the binding field
+    if _top_level_argc(call_args) == 3:
+        line = line[:m.start(2) + len(call_args)] + f', {name[:-len("BindingField")]}Label' + line[m.end(2):]
+    result = [line]
+    nxt = lines[i + 1] if i + 1 < len(lines) else ''
+    if f'{name}.setLayoutData' not in nxt:
+        result.append(f'        {name}.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.LEFT, org.eclipse.swt.SWT.CENTER, false, false));')
+    return result
+
+
+def _fix_binding_lines(lines: list[str]) -> list[str]:
+    out: list[str] = []
+    for i, line in enumerate(lines):
+        m = _BINDING_CREATE.search(line)
+        if m:
+            out.extend(_binding_layout_lines(lines, i, line, m))
+        else:
+            out.append(line)
+    return out
+
+
+def _init_bindings_end(out: list[str]) -> int | None:
+    """Index of the line closing `initBindings()`, or None when not found."""
+    idx = next((i for i, line in enumerate(out) if 'void initBindings()' in line), None)
+    if idx is None:
+        return None
+    brace = next((i for i in range(idx, len(out)) if '{' in out[i]), None)
+    if brace is None:
+        return None
+    depth = 0
+    for i in range(brace, len(out)):
+        depth += out[i].count('{') - out[i].count('}')
+        if depth == 0:
+            return i
+    return None
+
+
+def _insert_refresh_lines(out: list[str]) -> None:
+    binding_names = [m.group(1) for line in out if (m := _BINDING_NAME.search(line))]
+    if not binding_names:
+        return
+    insert_at = _init_bindings_end(out)
+    if insert_at is None:
+        return
+    refresh = [f'        if ({name} != null) {{ {name}.refreshAvailableItems(); }}'
+               for name in binding_names]
+    out[insert_at:insert_at] = refresh
+
+
 def _fix_binding_field_layout(code: str) -> str:
     """Give every SRAttributeBindingField explicit layout data.
 
     Without GridData the small literal/module-property chooser is laid out with
     zero width - it is clickable but invisible.
     """
-    lines = code.splitlines()
-    out = []
-    for i, line in enumerate(lines):
-        out.append(line)
-        m = re.search(r'(\w+BindingField) = BWFieldFactory\.getInstance\(\)\.createSRAttributeBindingField\((.*)\);', line)
-        if not m:
-            continue
-        name, call_args = m.group(1), m.group(2)
-        # always pass the label to the binding field
-        depth, argc = 0, 1
-        for ch in call_args:
-            if ch == '(':
-                depth += 1
-            elif ch == ')':
-                depth -= 1
-            elif ch == ',' and depth == 0:
-                argc += 1
-        if argc == 3:
-            line = line[:m.start(2) + len(call_args)] + f', {name[:-len("BindingField")]}Label' + line[m.end(2):]
-            out[-1] = line
-        nxt = lines[i + 1] if i + 1 < len(lines) else ''
-        if f'{name}.setLayoutData' not in nxt:
-            out.append(f'        {name}.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.LEFT, org.eclipse.swt.SWT.CENTER, false, false));')
-    binding_names = [m.group(1)
-                     for line in out if (m := re.search(r'(\w+BindingField) = ', line))]
-    if binding_names:
-        idx = next((i for i, line in enumerate(out) if 'void initBindings()' in line), None)
-        if idx is not None:
-            brace = next((i for i in range(idx, len(out)) if '{' in out[i]), None)
-            if brace is not None:
-                depth = 0
-                insert_at = None
-                for i in range(brace, len(out)):
-                    depth += out[i].count('{') - out[i].count('}')
-                    if depth == 0:
-                        insert_at = i
-                        break
-                if insert_at is not None:
-                    refresh = [f'        if ({name} != null) {{ {name}.refreshAvailableItems(); }}'
-                               for name in binding_names]
-                    out[insert_at:insert_at] = refresh
+    out = _fix_binding_lines(code.splitlines())
+    _insert_refresh_lines(out)
     return '\n'.join(out) + ('\n' if code.endswith('\n') else '')
 
 
