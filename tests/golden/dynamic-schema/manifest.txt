@@ -32,7 +32,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.dy
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.acme.bw.dynamictools.palette.dynamictools.model/.classpath
 8acaab919b282b57253a827d4e6caf846d302920ef546069d41e942729386be9  com.acme.bw.dynamictools.palette.dynamictools.model/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.dynamictools.palette.dynamictools.model/.settings/org.eclipse.jdt.core.prefs
-a1fece145a092499172900c98d3f7bb30b789b67dad59125cffaeed834f63fab  com.acme.bw.dynamictools.palette.dynamictools.model/META-INF/MANIFEST.MF
+7d24661e99740e25cb3d8bc28f372ecf8fe8d7bb011b93e6afa4438489d3e31a  com.acme.bw.dynamictools.palette.dynamictools.model/META-INF/MANIFEST.MF
 91e8ab355713b660884be4dff77e351d4d58451fbb7ed1bf40fd121c0da76955  com.acme.bw.dynamictools.palette.dynamictools.model/META-INF/module.msv
 fe30a545ff3c093e69033f698eca8af3c13e159e1173af6756f30dbf64e88f85  com.acme.bw.dynamictools.palette.dynamictools.model/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.dynamictools.palette.dynamictools.model/icons/obj16/dynamictools_routemessage_16x16.png

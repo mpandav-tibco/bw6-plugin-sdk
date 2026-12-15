@@ -28,7 +28,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.ev
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.acme.bw.eventwatcher.palette.eventwatcher.model/.classpath
 375909863ff32da4570f9f4ea5def6bf1aadea4f1029d8a6dedb660b55518a4f  com.acme.bw.eventwatcher.palette.eventwatcher.model/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.eventwatcher.palette.eventwatcher.model/.settings/org.eclipse.jdt.core.prefs
-d930d381b798172dc3e2b116ba76b47c7381bd222b60948f0b7abe77b3519ac2  com.acme.bw.eventwatcher.palette.eventwatcher.model/META-INF/MANIFEST.MF
+dfec1d87f119ca55ce9654411c00b7aca86d878414813be640f65bb798fc3997  com.acme.bw.eventwatcher.palette.eventwatcher.model/META-INF/MANIFEST.MF
 91e8ab355713b660884be4dff77e351d4d58451fbb7ed1bf40fd121c0da76955  com.acme.bw.eventwatcher.palette.eventwatcher.model/META-INF/module.msv
 fe30a545ff3c093e69033f698eca8af3c13e159e1173af6756f30dbf64e88f85  com.acme.bw.eventwatcher.palette.eventwatcher.model/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.eventwatcher.palette.eventwatcher.model/icons/obj16/eventwatcher_watchevents_16x16.png

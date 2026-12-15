@@ -564,6 +564,32 @@ def _bundle_version(project: Path, version: str) -> str:
     return version
 
 
+def _jar_entries(project: Path) -> list[tuple[Path, str]]:
+    """Files to package, as ``(source, archive name)`` pairs.
+
+    Compiled classes sit at the project root and are packaged as-is.  Source
+    roots (``src``/``src-custom``) contribute only their non-Java resources
+    (for example ``messages.properties`` next to ``Messages.java``), stored
+    at the package path the source root stands for; ``.java`` sources are
+    never packaged.  First entry wins on duplicate archive names.
+    """
+    entries: dict[str, Path] = {}
+    for path in sorted(project.rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(project)
+        if path.name in SKIP_FILES or rel.parts[:2] == ("META-INF", "MANIFEST.MF"):
+            continue
+        if rel.parts[0] in SKIP_DIRS:
+            if rel.parts[0] == ".settings" or path.suffix.lower() == ".java":
+                continue
+            arcname = "/".join(rel.parts[1:])
+        else:
+            arcname = str(rel)
+        entries.setdefault(arcname, path)
+    return [(path, arcname) for arcname, path in sorted(entries.items())]
+
+
 def jar_plugins(workspace: Path, dist: Path, version: str) -> None:
     for project in sorted(workspace.iterdir()):
         if not project.is_dir() or ".feature" in project.name:
@@ -583,15 +609,8 @@ def jar_plugins(workspace: Path, dist: Path, version: str) -> None:
             target = target_dir / f"{name}_{ver}.jar"
             with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
                 zf.write(manifest, "META-INF/MANIFEST.MF")
-                for path in sorted(project.rglob("*")):
-                    if not path.is_file():
-                        continue
-                    rel = path.relative_to(project)
-                    if rel.parts[0] in SKIP_DIRS or path.name in SKIP_FILES:
-                        continue
-                    if rel.parts[:2] == ("META-INF", "MANIFEST.MF"):
-                        continue
-                    zf.write(path, str(rel))
+                for path, arcname in _jar_entries(project):
+                    zf.write(path, arcname)
             print(f"[palettekit] jar {target.name}")
 
 

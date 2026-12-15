@@ -180,19 +180,25 @@ class SignalinGeneratedTest(unittest.TestCase):
 
 
 class SignalinBwdesignTest(unittest.TestCase):
-    def test_signalin_is_the_process_starter(self):
+    def test_signalin_is_not_the_process_starter(self):
+        # A Signal-In is not a process starter: BW requires a real starter
+        # (Timer here) in front of it, linked into the Signal-In activity.
         activity = DemoActivity(name="SignalReceived", type_id="bw.signaltools.signalreceived",
                                 kind="signalin")
-        self.assertTrue(activity.is_starter)
+        self.assertFalse(activity.is_starter)
         app_activities = (activity, DemoActivity(name="Log", type_id="bw.generalactivities.log",
                                                   kind="sync"))
         from palettekit.bwdesign import DemoApp
-        commands = console_commands(DemoApp(name="Demo", activities=app_activities),
-                                    tests=False)
-        self.assertFalse(any("bw.generalactivities.timer" in c for c in commands))
+        commands = console_commands(DemoApp(name="Demo", activities=app_activities))
+        self.assertIn("system:createActivity Demo demo.MainProcess "
+                      "bw.generalactivities.timer", commands)
         self.assertLess(
-            next(i for i, c in enumerate(commands) if "signalreceived" in c),
-            next(i for i, c in enumerate(commands) if c.endswith("bw.generalactivities.log")))
+            next(i for i, c in enumerate(commands) if "bw.generalactivities.timer" in c),
+            next(i for i, c in enumerate(commands) if "signalreceived" in c))
+        self.assertIn("system:linkActivity -c Demo demo.MainProcess "
+                      "Timer SignalReceived", commands)
+        self.assertIn("system:linkActivity -c Demo demo.MainProcess "
+                      "SignalReceived Log", commands)
 
 
 class SignalinCompileTest(unittest.TestCase):

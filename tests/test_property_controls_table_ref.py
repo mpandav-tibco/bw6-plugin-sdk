@@ -341,6 +341,13 @@ class TableRefGenerationTest(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
+    def test_model_bundle_imports_ecore_util_for_row_containment(self):
+        # The generated model impl uses org.eclipse.emf.ecore.util classes
+        # (EObjectContainmentEList); OSGi needs the package import at runtime.
+        manifest = next(self.ws.glob("*.model/META-INF/MANIFEST.MF"))
+        self.assertIn("org.eclipse.emf.ecore.util",
+                      manifest.read_text(encoding="utf8"))
+
     def test_table_uses_table_field_with_column_labels(self):
         text = self.section
         self.assertIn(

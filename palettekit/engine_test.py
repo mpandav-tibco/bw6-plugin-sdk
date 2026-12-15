@@ -157,6 +157,8 @@ def _generate_demo(*, model, out: Path, bw_home: Path | None,
         print("[palettekit] bwdesign console commands:")
         for command in commands:
             print(f"  {command}")
+        print("[palettekit] activity properties and inputs are configured "
+              "in the generated .bwp before validation")
         return 0, target
 
     if bw_home is None:

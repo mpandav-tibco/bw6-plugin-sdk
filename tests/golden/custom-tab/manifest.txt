@@ -29,7 +29,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.ta
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.acme.bw.tabtools.palette.tabtools.model/.classpath
 1ffc58b8c0189734cceab244b906aa2099c0f9ace144166365b43111010c000f  com.acme.bw.tabtools.palette.tabtools.model/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.tabtools.palette.tabtools.model/.settings/org.eclipse.jdt.core.prefs
-57799155cbd93c57af64006ad48445c379cf426f1f5e3aee98aa59c92dbf3591  com.acme.bw.tabtools.palette.tabtools.model/META-INF/MANIFEST.MF
+79f44257f3ef29a06fbdc5a573c10523ce680585f56e4531f868bcc75c094138  com.acme.bw.tabtools.palette.tabtools.model/META-INF/MANIFEST.MF
 91e8ab355713b660884be4dff77e351d4d58451fbb7ed1bf40fd121c0da76955  com.acme.bw.tabtools.palette.tabtools.model/META-INF/module.msv
 fe30a545ff3c093e69033f698eca8af3c13e159e1173af6756f30dbf64e88f85  com.acme.bw.tabtools.palette.tabtools.model/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.tabtools.palette.tabtools.model/icons/obj16/tabtools_fetchreport_16x16.png
