@@ -25,16 +25,13 @@ public class FetchReportSynchronousActivity<N> extends FetchReportActivityBase<N
     @Override
     protected FetchReportOutput execute(final FetchReportInput input) throws Exception {
         final FetchReportOutput output = new FetchReportOutput();
-        // TODO: implement the activity logic.
-        //
-        // Input (read these):
-        //   input.getReportId() -> String  (required)
-        //
-        // Output (fill these; required fields must be set or the activity faults):
-        //   output.setReportText(<String>)  (required)
-        //   output.setDebugLevel(<String>)  (optional)
-        //
-        // Throw any exception to raise an activity fault.
+        // Demo logic: build a report line from the General-tab properties and
+        // echo the Diagnostics-tab debug level (a custom tab property that the
+        // hand-written section edits).
+        output.setReportText("Report " + input.getReportId() + " from "
+                + activityConfig.getEndpoint() + " (timeout "
+                + activityConfig.getTimeout() + "s)");
+        output.setDebugLevel(activityConfig.getDebugLevel());
         return output;
     }
 }
