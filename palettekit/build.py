@@ -20,6 +20,7 @@ from .bwinstall import bw_dir, studio_dir
 from .descriptor import Descriptor
 from .errors import BuildError
 from .generator import render, warn_orphan_logic
+from .help_bundle import finalize_help_urls
 from .manifest import get as manifest_get
 from .manifest import headers as manifest_headers
 from .verify import verify_palette, verify_workspace
@@ -778,9 +779,21 @@ palettekit clean
 
 
 def write_palette_docs(descriptor: Descriptor, palette_dir: Path) -> list[Path]:
-    """Write the HTML user guide into ``<palette_dir>/doc`` of the distribution."""
+    """Write the HTML user guide into ``<palette_dir>/doc`` of the distribution.
+
+    The distribution copy of index.html (only) gets the BW Help view
+    `#cshid=` redirect script so the context-sensitive help registered
+    by the help bundle lands on the activity page; the standalone
+    `palettekit docs` output is unchanged.
+    """
     from .docgen import generate_docs
+    from .help_bundle import inject_cshid_redirect
     written = generate_docs(descriptor, palette_dir / "doc")
+    index = palette_dir / "doc" / "index.html"
+    if index.is_file():
+        text = index.read_text(encoding="utf-8")
+        index.write_text(inject_cshid_redirect(text, descriptor),
+                         encoding="utf-8", newline="\n")
     print(f"[palettekit] wrote {len(written)} documentation file(s) to {palette_dir / 'doc'}")
     return written
 
@@ -887,9 +900,13 @@ def build(descriptor: Descriptor, bw_home: Path, out: Path, emf_codegen: bool = 
         from .sharedresource_generator import generate_shared_resources
         generated = generate_shared_resources(descriptor, workspace)
         print(f"[palettekit] generated {len(descriptor.shared_resources)} shared resource(s) ({len(generated)} projects)")
+    from .help_bundle import generate_help_bundle
+    help_project = generate_help_bundle(descriptor, workspace)
+    print(f"[palettekit] generated Studio help bundle {help_project.name}")
     warn_orphan_logic(descriptor)
     qualifier = __import__("datetime").datetime.now().strftime("%Y%m%d%H%M")
     finalize_versions(workspace, qualifier)
+    finalize_help_urls(workspace, bw_home, descriptor)
     verify_workspace(workspace)
     if emf_codegen:
         run_emf_codegen(workspace, bw_home, work, jobs=jobs)
