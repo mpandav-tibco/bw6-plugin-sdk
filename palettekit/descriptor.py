@@ -17,6 +17,12 @@ PROPERTY_TYPES = {
     "double", "float", "decimal",
 }
 PROPERTY_CONTROLS = {"text", "password", "combo", "checkbox", "radio", "spinner"}
+# Conditional-rule keys are valid on shared-resource fields only; carrying one
+# on an activity property is an error rather than a silently dropped rule.
+PROPERTY_RULE_KEYS = (
+    "visibleWhen", "visible_when", "showWhen", "show_when",
+    "enabledWhen", "enabled_when", "requiredWhen", "required_when",
+)
 SPINNER_PROPERTY_TYPES = {"int", "integer", "short"}
 FIELD_TYPES = {
     "string", "password", "int", "integer", "long", "short", "boolean", "bool",
@@ -82,7 +88,6 @@ class Property:
     enum: list[str] = dataclass_field(default_factory=list)  # options for combo/radio
     values_from: ValueSource | None = None  # dynamic combo values
     validation: dict | None = None          # min/max for integer controls
-    visible_when: VisibilityRule | None = None
 
 
 @dataclass
@@ -381,6 +386,11 @@ def _parse_properties(raw: dict | list | None) -> list[Property]:
         if name in seen:
             raise ValueError(f"duplicate property name '{name}'")
         seen.add(name)
+        for key in PROPERTY_RULE_KEYS:
+            if key in item:
+                raise ValueError(
+                    f"property {name}: {key} is not supported on activity properties "
+                    "(conditional rules apply to shared-resource fields only)")
         tab = item.get("tab", "general")
         if tab not in PROPERTY_TABS:
             raise ValueError(f"property {name}: tab must be one of {sorted(PROPERTY_TABS)}")
@@ -430,7 +440,6 @@ def _parse_properties(raw: dict | list | None) -> list[Property]:
                 enum=[str(x) for x in enum],
                 values_from=values_from,
                 validation=dict(validation) if isinstance(validation, dict) else None,
-                visible_when=_parse_visible_when(item, f"property {name}"),
             )
         )
     return out

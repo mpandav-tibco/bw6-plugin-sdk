@@ -17,8 +17,9 @@ This document captures BW6-native patterns that PaletteKit-generated connectors 
 
 ## 3. Conditional UI (visibleWhen)
 
-- Descriptor supports `visibleWhen` / `showWhen` with `field`, `equals`, `notEquals`, `in`.
+- Descriptor supports `visibleWhen` / `showWhen` (and `enabledWhen` / `requiredWhen`) on shared-resource fields, with `field`, `equals`, `notEquals`, `in`.
 - Use it for auth/ssl-dependent fields (e.g. show OAuth fields only for OAUTH2_CLIENT_CREDENTIALS).
+- Property-level rules are rejected when the descriptor loads, not silently ignored: `visibleWhen`/`enabledWhen`/`requiredWhen` apply to shared-resource fields only.
 - Current limitation: same-section control lookup; cross-section rules need page-level coordination.
 
 ## 4. SSL/TLS runtime (BW6-native)
