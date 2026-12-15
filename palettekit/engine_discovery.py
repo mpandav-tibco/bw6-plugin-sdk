@@ -17,14 +17,6 @@ def detect_os():
         return "mac"
     return "unix"
 
-def find_one(patterns, base: Path):
-    # return first existing match by glob pattern list (ordered)
-    for pat in patterns:
-        hits = sorted(base.glob(pat))
-        if hits:
-            return hits[-1]  # newest by name
-    return None
-
 def discover_launcher(tibco_home: Path, bw_home: str = ""):
     # plugin template hardcodes this path; real installs may vary by version
     bw = (tibco_home / bw_home.lstrip("/")) if bw_home else None
@@ -243,15 +235,4 @@ def _is_java_project(project_dir: Path) -> bool:
         # Optional .project file is missing/unreadable/malformed: not a Java project.
         pass
     return False
-
-def _module_property(project_dir: Path, name: str, default: str = "") -> str:
-    # read simple key=value from a module's build.properties/pom-like hints not available;
-    # but BW modules commonly have .config or build.properties. We check build.properties.
-    bp = project_dir / 'build.properties'
-    if bp.exists():
-        for line in bp.read_text(errors='ignore').splitlines():
-            line = line.strip()
-            if line.startswith(name + '='):
-                return line.split('=', 1)[1].strip()
-    return default
 

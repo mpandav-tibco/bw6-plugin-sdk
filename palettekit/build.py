@@ -53,10 +53,6 @@ def finalize_versions(workspace: Path, qualifier: str) -> None:
             _write(path, text.replace(".qualifier", "." + qualifier))
 
 
-def project_kind(project: Path) -> str:
-    return project.name.rsplit(".", 1)[-1]
-
-
 def _find_jre_bin(bw_home: Path, name: str) -> Path:
     # macOS layout
     candidates = [
