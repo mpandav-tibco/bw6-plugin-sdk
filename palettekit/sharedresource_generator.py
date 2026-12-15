@@ -148,18 +148,9 @@ def _fix_binding_field_layout(code: str) -> str:
 
 
 
-def _keyvalue_fragments(fname: str, literal: str, label: str, tooltip: str):
-    """Name/value table that edits an EString holding a JSON object."""
-    table = Ref(f"{fname}Table")
-    cell = Ref(f"{fname}Cell")
-
-    decl = "\n".join((
-        _jfield("org.eclipse.swt.widgets.Table", f"{fname}Table"),
-        _jfield("org.eclipse.swt.widgets.Button", f"{fname}Add"),
-        _jfield("org.eclipse.swt.widgets.Button", f"{fname}Remove"),
-    ))
-
-    create = _jstmt(
+def _keyvalue_create(fname: str, label: str, tooltip: str, *, table, cell) -> str:
+    """Return the key/value table creation statements."""
+    return _jstmt(
         Assign(Ref(f"{fname}Label"),
                Call(Ref("BWFieldFactory.getInstance()"), "createLabel",
                     [Ref("parent"), Lit(label), Lit(False)])),
@@ -207,6 +198,9 @@ def _keyvalue_fragments(fname: str, literal: str, label: str, tooltip: str):
                             Lit(False), Lit(False)])])),
     )
 
+
+def _keyvalue_listeners(fname: str, table) -> tuple:
+    """Return the key/value add, remove and double-click listeners."""
     add_listener = CallStmt(Call(Ref(f"{fname}Add"), "addSelectionListener", [AnonClass(
         "org.eclipse.swt.events.SelectionAdapter",
         members=(Method("void", "widgetSelected",
@@ -265,14 +259,11 @@ def _keyvalue_fragments(fname: str, literal: str, label: str, tooltip: str):
                    modifiers=("public",), annotations=("Override",)),),
         ),
     ]))
+    return add_listener, remove_listener, double_click_listener
 
-    bind = _jstmt(
-        CallStmt(Call(None, f"load{fname}Rows", [])),
-        add_listener,
-        remove_listener,
-        double_click_listener,
-    )
 
+def _keyvalue_methods(fname: str, literal: str, *, table) -> tuple:
+    """Return the key/value load/save and JSON helper methods."""
     append = Call(Ref("sb"), "append", [Lit('"')])
     for arg in (
         Call(None, f"escape{fname}", [Call(Ref("item"), "getText", [Lit(0)])]),
@@ -350,8 +341,32 @@ def _keyvalue_fragments(fname: str, literal: str, label: str, tooltip: str):
         Return(Call(Call(Ref("value"), "replace", [Lit("\\"), Lit("\\\\")]),
                     "replace", [Lit('"'), Lit('\\"')])),
     ), modifiers=("private",))
+    return load_rows, save_rows, split_json, unquote, escape
 
-    methods = (load_rows, save_rows, split_json, unquote, escape)
+
+def _keyvalue_fragments(fname: str, literal: str, label: str, tooltip: str):
+    """Name/value table that edits an EString holding a JSON object."""
+    table = Ref(f"{fname}Table")
+    cell = Ref(f"{fname}Cell")
+
+    decl = "\n".join((
+        _jfield("org.eclipse.swt.widgets.Table", f"{fname}Table"),
+        _jfield("org.eclipse.swt.widgets.Button", f"{fname}Add"),
+        _jfield("org.eclipse.swt.widgets.Button", f"{fname}Remove"),
+    ))
+
+    create = _keyvalue_create(fname, label, tooltip, table=table, cell=cell)
+
+    add_listener, remove_listener, double_click_listener = _keyvalue_listeners(fname, table)
+
+    bind = _jstmt(
+        CallStmt(Call(None, f"load{fname}Rows", [])),
+        add_listener,
+        remove_listener,
+        double_click_listener,
+    )
+
+    methods = _keyvalue_methods(fname, literal, table=table)
     return decl, create, bind, methods
 
 
@@ -441,19 +456,19 @@ def _validate(resource: SharedResource) -> None:
         _validate_field(f, f.name)
 
 
-def _model_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
-    d = rm.descriptor
-    pkg = _pkg(d.palette.package, r)
-    name = r.name
-    lower = name.lower()
-    prefix = _cap(lower)
-    ns = _ns(d, r)
-    proj = ws / f"{pkg}.model"
+def _model_ecore_text(
+    r: SharedResource,
+    *,
+    name: str,
+    lower: str,
+    ns: str,
+    array_object_names: set[str],
+) -> str:
+    """Return the model `.ecore` text."""
     # ecore
     def _esc(s):
         return str(s).replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace('"',"&quot;")
     flat = _flatten_fields(r.fields)
-    array_object_names = {f.name for f in r.fields if f.type == "array" and f.fields}
     features = []
     for fname, f in flat:
         if fname in array_object_names:
@@ -496,7 +511,7 @@ def _model_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
             child_lines.append('  </eClassifiers>')
             child_classes.append("\n".join(child_lines))
     child_block = ("\n" + "\n".join(child_classes)) if child_classes else ""
-    _write(proj / "model" / f"{lower}.sharedresource.ecore", f'''<?xml version="1.0" encoding="UTF-8"?>
+    return f'''<?xml version="1.0" encoding="UTF-8"?>
 <ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="{lower}"
     nsURI="{ns}" nsPrefix="{lower}">
@@ -504,7 +519,19 @@ def _model_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
 {chr(10).join(features)}
   </eClassifiers>{child_block}
 </ecore:EPackage>
-''')
+'''
+
+
+def _model_genmodel_text(
+    r: SharedResource,
+    *,
+    name: str,
+    lower: str,
+    pkg: str,
+    prefix: str,
+    array_object_names: set[str],
+) -> str:
+    """Return the model `.genmodel` text."""
     # genmodel
     gen_features = []
     for fname, f in _flatten_fields(r.fields):
@@ -528,7 +555,7 @@ def _model_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
             child_gen_classes.append(f'    <genClasses ecoreClass="{lower}.sharedresource.ecore#//{child_name}">\n' + "\n".join(cfs) + "\n    </genClasses>")
 
     child_gen_block = ("\n" + "\n".join(child_gen_classes)) if child_gen_classes else ""
-    _write(proj / "model" / f"{lower}.sharedresource.genmodel", f'''<?xml version="1.0" encoding="UTF-8"?>
+    return f'''<?xml version="1.0" encoding="UTF-8"?>
 <genmodel:GenModel xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore"
     xmlns:genmodel="http://www.eclipse.org/emf/2002/GenModel" modelDirectory="/{pkg}.model/src"
     modelPluginID="{pkg}.model" importerID="org.eclipse.emf.importer.ecore"
@@ -540,8 +567,19 @@ def _model_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
     </genClasses>{child_gen_block}
   </genPackages>
 </genmodel:GenModel>
-''')
-    _write(proj / "plugin.xml", f'''<?xml version="1.0" encoding="UTF-8"?>
+'''
+
+
+def _model_plugin_xml(
+    *,
+    name: str,
+    lower: str,
+    pkg: str,
+    prefix: str,
+    ns: str,
+) -> str:
+    """Return the model `plugin.xml` text."""
+    return f'''<?xml version="1.0" encoding="UTF-8"?>
 <?eclipse version="3.0"?>
 <plugin>
    <extension point="org.eclipse.emf.ecore.generated_package">
@@ -554,17 +592,12 @@ def _model_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
               type="{lower}Resource"/>
    </extension>
 </plugin>
-''')
-    # ConfigPropsProvider: turns the .<lower>Resource EMF configuration into
-    # ConfigurationAdmin properties. Native TIBCO SR model bundles ship the same
-    # component; without it only .name/.type/.enabled reach the runtime config.
-    config_pkg = f"{pkg}.config"
-    provider = f"{name}ConfigPropsProvider"
-    provider_factory = f"{name}ConfigPropsProviderFactory"
-    provider_xml = f"{lower}ConfigPropsProvider.xml"
-    resource_type = f"{{{ns}}}{name}"
-    runtime_iface = f"{pkg}.runtime.{name}Resource"
-    provider_java = '''package @@CONFIG_PKG@@;
+'''
+
+
+def _model_provider_java(config_pkg: str, name: str) -> str:
+    """Return the ConfigPropsProvider Java text."""
+    return '''package @@CONFIG_PKG@@;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -621,9 +654,11 @@ public class @@NAME@@ConfigPropsProvider extends DefaultSharedResourceConfigProp
     }
 }
 '''.replace("@@CONFIG_PKG@@", config_pkg).replace("@@NAME@@", name)
-    _write(proj / "src-custom" / config_pkg.replace(".", "/") / f"{provider}.java", provider_java)
 
-    factory_java = '''package @@CONFIG_PKG@@;
+
+def _model_provider_factory_java(config_pkg: str, name: str) -> str:
+    """Return the ConfigPropsProviderFactory Java text."""
+    return '''package @@CONFIG_PKG@@;
 
 import com.tibco.amf.model.sharedresource.jndi.NamedResource;
 import com.tibco.bw.config.provider.ConfigPropsProvider;
@@ -638,9 +673,18 @@ public class @@NAME@@ConfigPropsProviderFactory extends SharedResourceConfigProp
     }
 }
 '''.replace("@@CONFIG_PKG@@", config_pkg).replace("@@NAME@@", name)
-    _write(proj / "src-custom" / config_pkg.replace(".", "/") / f"{provider_factory}.java", factory_java)
 
-    _write(proj / "OSGI-INF" / provider_xml, f'''<?xml version="1.0" encoding="UTF-8"?>
+
+def _model_provider_osgi_xml(
+    *,
+    lower: str,
+    config_pkg: str,
+    provider_factory: str,
+    resource_type: str,
+    runtime_iface: str,
+) -> str:
+    """Return the ConfigPropsProvider OSGi component XML."""
+    return f'''<?xml version="1.0" encoding="UTF-8"?>
 <scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.1.0" immediate="false" name="bw.sharedresource.{lower}.ConfigPropsProviderFactory">
    <implementation class="{config_pkg}.{provider_factory}"/>
    <service>
@@ -651,9 +695,18 @@ public class @@NAME@@ConfigPropsProviderFactory extends SharedResourceConfigProp
    <property name="factoryPID" type="String" value="{resource_type}"/>
    <property name="sharedResourceTypeQName" type="String" value="{resource_type}"/>
 </scr:component>
-''')
+'''
 
-    _manifest(proj / "META-INF" / "MANIFEST.MF", [
+
+def _model_manifest_lines(
+    r: SharedResource,
+    d: Descriptor,
+    *,
+    pkg: str,
+    lower: str,
+) -> list[str]:
+    """Return the model `MANIFEST.MF` lines."""
+    return [
         "Manifest-Version: 1.0",
         "Bundle-ManifestVersion: 2",
         f"Bundle-Name: {r.display_name} Shared Resource Model",
@@ -681,7 +734,69 @@ public class @@NAME@@ConfigPropsProviderFactory extends SharedResourceConfigProp
         " org.eclipse.emf.ecore.xmi;version=\"[2.0.0,3.0.0)\",",
         " org.eclipse.osgi.util,",
         " org.osgi.service.component;version=\"[1.3.0,2.0.0)\"",
-    ])
+    ]
+
+
+def _model_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
+    d = rm.descriptor
+    pkg = _pkg(d.palette.package, r)
+    name = r.name
+    lower = name.lower()
+    prefix = _cap(lower)
+    ns = _ns(d, r)
+    proj = ws / f"{pkg}.model"
+    array_object_names = {f.name for f in r.fields if f.type == "array" and f.fields}
+
+    _write(proj / "model" / f"{lower}.sharedresource.ecore", _model_ecore_text(
+        r,
+        name=name,
+        lower=lower,
+        ns=ns,
+        array_object_names=array_object_names,
+    ))
+    _write(proj / "model" / f"{lower}.sharedresource.genmodel", _model_genmodel_text(
+        r,
+        name=name,
+        lower=lower,
+        pkg=pkg,
+        prefix=prefix,
+        array_object_names=array_object_names,
+    ))
+    _write(proj / "plugin.xml", _model_plugin_xml(
+        name=name,
+        lower=lower,
+        pkg=pkg,
+        prefix=prefix,
+        ns=ns,
+    ))
+
+    # ConfigPropsProvider: turns the .<lower>Resource EMF configuration into
+    # ConfigurationAdmin properties. Native TIBCO SR model bundles ship the same
+    # component; without it only .name/.type/.enabled reach the runtime config.
+    config_pkg = f"{pkg}.config"
+    provider = f"{name}ConfigPropsProvider"
+    provider_factory = f"{name}ConfigPropsProviderFactory"
+    provider_xml = f"{lower}ConfigPropsProvider.xml"
+    resource_type = f"{{{ns}}}{name}"
+    runtime_iface = f"{pkg}.runtime.{name}Resource"
+    _write(proj / "src-custom" / config_pkg.replace(".", "/") / f"{provider}.java",
+           _model_provider_java(config_pkg, name))
+    _write(proj / "src-custom" / config_pkg.replace(".", "/") / f"{provider_factory}.java",
+           _model_provider_factory_java(config_pkg, name))
+    _write(proj / "OSGI-INF" / provider_xml, _model_provider_osgi_xml(
+        lower=lower,
+        config_pkg=config_pkg,
+        provider_factory=provider_factory,
+        resource_type=resource_type,
+        runtime_iface=runtime_iface,
+    ))
+
+    _manifest(proj / "META-INF" / "MANIFEST.MF", _model_manifest_lines(
+        r,
+        d,
+        pkg=pkg,
+        lower=lower,
+    ))
     _write(proj / "build.properties", "bin.includes = META-INF/,\\n               .\\n               plugin.xml,\\n               OSGI-INF/,\\n               model/\\nsource.. = src/,\\n               src-custom/\\n")
 
 
@@ -2162,21 +2277,15 @@ _REFERENCE_NAME_CODE = (
     "        return \"\";")
 
 
-def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
-    d = rm.descriptor
-    pkg = _pkg(d.palette.package, r)
-    name = r.name
-    lower = name.lower()
-    ns = _ns(d, r)
-    proj = ws / f"{pkg}.runtime"
-    runtime_pkg = f"{pkg}.runtime"
-    rdir = proj / "src" / runtime_pkg.replace(".", "/")
-    iface = f"{name}Resource"
-    impl = f"{name}ResourceImpl"
-    factory = f"{name}ResourceFactory"
-
+def _runtime_interface(
+    r: SharedResource,
+    ref_fields: list[tuple[str, Field]],
+    *,
+    iface: str,
+    runtime_pkg: str,
+) -> JavaFile:
+    """Return the runtime resource interface."""
     # interface
-    ref_fields = [(fname, f) for fname, f in _flatten_fields(r.fields) if getattr(f, "resource_type", None)]
     methods = (*(
         Method(JAVA_TYPE[f.type], f"get{_cap(fname)}", body=None)
         for fname, f in _flatten_fields(r.fields)
@@ -2185,12 +2294,14 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
         Method(_RESOURCE_REFERENCE, f"get{_cap(fname)}Reference", body=None)
         for fname, _f in ref_fields
     ), Method(_SHARED_STATE_TYPE, "getSharedState", body=None))
-    _write(rdir / f"{iface}.java", JavaFile(
+    return JavaFile(
         package=runtime_pkg,
         types=(JavaInterface(iface, members=methods),),
-    ).render())
+    )
 
-    # impl
+
+def _runtime_impl_fields(r: SharedResource) -> tuple[list, list, list, list]:
+    """Collect impl fields, constructor assigns, getters and toString parts."""
     impl_fields = []
     ctor_assigns = []
     getters = []
@@ -2224,7 +2335,11 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                               modifiers=("public",), annotations=("Override",)))
         if f.type != "password" and fname.lower() not in ("password","apikey","secret","token","authorization"):
             to_string_parts.append(fname)
+    return impl_fields, ctor_assigns, getters, to_string_parts
 
+
+def _runtime_to_string(name: str, to_string_parts: list[str]):
+    """Build the impl `toString` expression."""
     if to_string_parts:
         to_string = Lit(f"{name} [")
         for i, part in enumerate(to_string_parts):
@@ -2234,7 +2349,11 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
         to_string = BinOp(to_string, "+", Lit("]"))
     else:
         to_string = Lit(name)
+    return to_string
 
+
+def _runtime_helpers(ref_fields: list[tuple[str, Field]]) -> tuple:
+    """Build the impl private static helper methods."""
     map_param = Param("Map<String, ?>", "config")
     helpers = (
         Method("String", "string",
@@ -2298,15 +2417,11 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
             "String", "referenceName",
             params=(Param("Map<String, ?>", "config"), Param("String", "type"), Param("String", "attribute")),
             body=(Raw(_REFERENCE_NAME_CODE),), modifiers=("static",)))
-    ctor = Method(None, impl, params=(Param("SharedResourceContext", "context"),),
-                  body=(Decl("Map<String, ?>", "config",
-                             Call(Ref("context"), "getSharedResourceConfiguration", [])),
-                        *ctor_assigns),
-                  modifiers=("public",))
-    shared_state_field = JavaField(_SHARED_STATE_TYPE, "sharedState", modifiers=("private", "final"),
-                                   init=New("java.util.concurrent.ConcurrentHashMap<String, Object>", []))
-    shared_state_getter = Method(_SHARED_STATE_TYPE, "getSharedState", body=(Return(Ref("sharedState")),),
-                                 modifiers=("public",), annotations=("Override",))
+    return helpers
+
+
+def _runtime_reference_members(ref_fields: list[tuple[str, Field]]) -> list:
+    """Build the impl reference bind/unbind/getter members."""
     reference_members = []
     for fname, _f in ref_fields:
         cap = _cap(fname)
@@ -2321,21 +2436,133 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
             Method(_RESOURCE_REFERENCE, f"get{cap}Reference", body=(Return(Ref(f"{fname}Reference")),),
                    modifiers=("public",), annotations=("Override",)),
         ]
+    return reference_members
+
+
+def _runtime_impl(
+    r: SharedResource,
+    ref_fields: list[tuple[str, Field]],
+    *,
+    name: str,
+    iface: str,
+    impl: str,
+    runtime_pkg: str,
+) -> JavaFile:
+    """Return the runtime resource implementation class."""
+    # impl
+    impl_fields, ctor_assigns, getters, to_string_parts = _runtime_impl_fields(r)
+    to_string = _runtime_to_string(name, to_string_parts)
+    helpers = _runtime_helpers(ref_fields)
+    ctor = Method(None, impl, params=(Param("SharedResourceContext", "context"),),
+                  body=(Decl("Map<String, ?>", "config",
+                             Call(Ref("context"), "getSharedResourceConfiguration", [])),
+                        *ctor_assigns),
+                  modifiers=("public",))
+    shared_state_field = JavaField(_SHARED_STATE_TYPE, "sharedState", modifiers=("private", "final"),
+                                   init=New("java.util.concurrent.ConcurrentHashMap<String, Object>", []))
+    shared_state_getter = Method(_SHARED_STATE_TYPE, "getSharedState", body=(Return(Ref("sharedState")),),
+                                 modifiers=("public",), annotations=("Override",))
+    reference_members = _runtime_reference_members(ref_fields)
     to_string_method = Method("String", "toString", body=(Return(to_string),),
                               modifiers=("public",), annotations=("Override",))
-    _write(rdir / f"{impl}.java", JavaFile(
+    return JavaFile(
         package=runtime_pkg,
         imports=("java.util.Map",
                  "com.tibco.bw.sharedresource.runtime.configuration.SharedResourceContext"),
         types=(JavaClass(impl, modifiers=("public",), implements=(iface,),
                          members=(*impl_fields, shared_state_field, *reference_members, ctor, *helpers, *getters,
                                   shared_state_getter, to_string_method)),),
-    ).render())
+    )
 
+
+def _runtime_factory_create(
+    context_param: Param,
+    *,
+    iface: str,
+    impl: str,
+    factory: str,
+    fault: str,
+) -> Method:
+    """Build the factory `create` method."""
+    return Method("ResourceDependencyHandler", "create", params=(context_param,),
+           throws=(fault,), modifiers=("public",), annotations=("Override",),
+           body=(
+               Decl(iface, "resource", New(impl, [Ref("context")])),
+               Decl("BundleContext", "bundleContext",
+                    Call(Call(Ref("FrameworkUtil"), "getBundle",
+                              [Access(Ref(factory), "class")]),
+                         "getBundleContext", [])),
+               Decl("Dictionary<String, Object>", "properties",
+                    New("java.util.Hashtable<String, Object>")),
+               CallStmt(Call(Ref("properties"), "put",
+                             [Lit("resource.type"), Ref("RESOURCE_TYPE")])),
+               CallStmt(Call(Ref("properties"), "put",
+                             [Lit("resource.name"),
+                              Call(Ref("context"), "getSharedResourceName", [])])),
+               Assign(Ref("registration"),
+                      Call(Ref("bundleContext"), "registerService",
+                           [Call(Access(Ref(iface), "class"), "getName", []),
+                            Ref("resource"), Ref("properties")])),
+               # Build the dependency handler ourselves (this is what TIBCO's own
+               # SharedResourceFactory implementations do): the runtime only hands
+               # one to SharedResourceContext after create() returns, and newer BW
+               # versions no longer expose it there at all.
+               Assign(Ref("handler"),
+                      Call(Ref("this"), "buildHandler",
+                           [Ref("context"), Ref("resource")])),
+               Return(Ref("handler")),
+           ))
+
+
+def _runtime_factory_build_handler(
+    context_param: Param,
+    *,
+    iface: str,
+    impl: str,
+    ref_fields: list[tuple[str, Field]],
+) -> Method:
+    """Build the factory `buildHandler` method."""
+    return Method("ResourceDependencyHandler", "buildHandler",
+           params=(context_param, Param("Object", "resource")),
+           modifiers=("private",),
+           body=(Try(
+               body=(
+                   Decl("Map<String, Object>", "config", Cast(
+                       "Map<String, Object>",
+                       Call(Ref("context"), "getSharedResourceConfiguration", []))),
+                   Decl("ResourceReferenceDescriptorBuilder", "builder",
+                        Call(Call(Call(Call(Call(
+                            Call(Ref("ResourceReferenceDescriptorBuilder"), "builder", []),
+                            "withName", [Call(Ref("context"), "getSharedResourceName", [])]),
+                            "withType", [Ref("RESOURCE_TYPE")]),
+                            "withResource", [Ref("resource")]),
+                            "withConfiguration", [Ref("config")]),
+                            "withBusinessInterface",
+                            [Call(Access(Ref(iface), "class"), "getName", [])])),
+                   *(Raw(_reference_dependency_code(fname, f, impl)) for fname, f in ref_fields),
+                   Decl("ResourceReferenceDescriptor", "descriptor", Call(Ref("builder"), "build", [])),
+                   Return(New("ResourceDependencyHandler", [Ref("descriptor")])),
+               ),
+               catches=(Catch("ResourceException e",
+                              (Raw("throw new IllegalStateException(e);"),)),),
+           ),))
+
+
+def _runtime_factory(
+    *,
+    name: str,
+    ns: str,
+    iface: str,
+    impl: str,
+    factory: str,
+    runtime_pkg: str,
+    ref_fields: list[tuple[str, Field]],
+) -> JavaFile:
+    """Return the runtime resource factory class."""
     # factory
     fault = "SharedResourceLifeCycleFault"
     context_param = Param("SharedResourceContext", "context")
-    _write(rdir / f"{factory}.java", JavaFile(
+    return JavaFile(
         package=runtime_pkg,
         imports=("java.util.Dictionary", "java.util.Hashtable", "java.util.Map",
                  "org.osgi.framework.BundleContext", "org.osgi.framework.FrameworkUtil",
@@ -2359,58 +2586,19 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                 JavaField("ResourceDependencyHandler", "handler", modifiers=("private",)),
                 Method("String", "getName", body=(Return(Lit(name)),),
                        modifiers=("public",), annotations=("Override",)),
-                Method("ResourceDependencyHandler", "create", params=(context_param,),
-                       throws=(fault,), modifiers=("public",), annotations=("Override",),
-                       body=(
-                           Decl(iface, "resource", New(impl, [Ref("context")])),
-                           Decl("BundleContext", "bundleContext",
-                                Call(Call(Ref("FrameworkUtil"), "getBundle",
-                                          [Access(Ref(factory), "class")]),
-                                     "getBundleContext", [])),
-                           Decl("Dictionary<String, Object>", "properties",
-                                New("java.util.Hashtable<String, Object>")),
-                           CallStmt(Call(Ref("properties"), "put",
-                                         [Lit("resource.type"), Ref("RESOURCE_TYPE")])),
-                           CallStmt(Call(Ref("properties"), "put",
-                                         [Lit("resource.name"),
-                                          Call(Ref("context"), "getSharedResourceName", [])])),
-                           Assign(Ref("registration"),
-                                  Call(Ref("bundleContext"), "registerService",
-                                       [Call(Access(Ref(iface), "class"), "getName", []),
-                                        Ref("resource"), Ref("properties")])),
-                           # Build the dependency handler ourselves (this is what TIBCO's own
-                           # SharedResourceFactory implementations do): the runtime only hands
-                           # one to SharedResourceContext after create() returns, and newer BW
-                           # versions no longer expose it there at all.
-                           Assign(Ref("handler"),
-                                  Call(Ref("this"), "buildHandler",
-                                       [Ref("context"), Ref("resource")])),
-                           Return(Ref("handler")),
-                       )),
-                Method("ResourceDependencyHandler", "buildHandler",
-                       params=(context_param, Param("Object", "resource")),
-                       modifiers=("private",),
-                       body=(Try(
-                           body=(
-                               Decl("Map<String, Object>", "config", Cast(
-                                   "Map<String, Object>",
-                                   Call(Ref("context"), "getSharedResourceConfiguration", []))),
-                               Decl("ResourceReferenceDescriptorBuilder", "builder",
-                                    Call(Call(Call(Call(Call(
-                                        Call(Ref("ResourceReferenceDescriptorBuilder"), "builder", []),
-                                        "withName", [Call(Ref("context"), "getSharedResourceName", [])]),
-                                        "withType", [Ref("RESOURCE_TYPE")]),
-                                        "withResource", [Ref("resource")]),
-                                        "withConfiguration", [Ref("config")]),
-                                        "withBusinessInterface",
-                                        [Call(Access(Ref(iface), "class"), "getName", [])])),
-                               *(Raw(_reference_dependency_code(fname, f, impl)) for fname, f in ref_fields),
-                               Decl("ResourceReferenceDescriptor", "descriptor", Call(Ref("builder"), "build", [])),
-                               Return(New("ResourceDependencyHandler", [Ref("descriptor")])),
-                           ),
-                           catches=(Catch("ResourceException e",
-                                          (Raw("throw new IllegalStateException(e);"),)),),
-                       ),)),
+                _runtime_factory_create(
+                    context_param,
+                    iface=iface,
+                    impl=impl,
+                    factory=factory,
+                    fault=fault,
+                ),
+                _runtime_factory_build_handler(
+                    context_param,
+                    iface=iface,
+                    impl=impl,
+                    ref_fields=ref_fields,
+                ),
                 Method("void", "start", params=(context_param,), throws=(fault,),
                        modifiers=("public",), annotations=("Override",), body=()),
                 Method("void", "stop", params=(context_param,), throws=(fault,),
@@ -2436,6 +2624,48 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
                                       Assign(Ref("registration"), Lit(None)))),)),
             ),
         ),),
+    )
+
+
+def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
+    d = rm.descriptor
+    pkg = _pkg(d.palette.package, r)
+    name = r.name
+    lower = name.lower()
+    ns = _ns(d, r)
+    proj = ws / f"{pkg}.runtime"
+    runtime_pkg = f"{pkg}.runtime"
+    rdir = proj / "src" / runtime_pkg.replace(".", "/")
+    iface = f"{name}Resource"
+    impl = f"{name}ResourceImpl"
+    factory = f"{name}ResourceFactory"
+
+    ref_fields = [(fname, f) for fname, f in _flatten_fields(r.fields) if getattr(f, "resource_type", None)]
+
+    _write(rdir / f"{iface}.java", _runtime_interface(
+        r,
+        ref_fields,
+        iface=iface,
+        runtime_pkg=runtime_pkg,
+    ).render())
+
+    _write(rdir / f"{impl}.java", _runtime_impl(
+        r,
+        ref_fields,
+        name=name,
+        iface=iface,
+        impl=impl,
+        runtime_pkg=runtime_pkg,
+    ).render())
+
+    _write(rdir / f"{factory}.java", _runtime_factory(
+        name=name,
+        ns=ns,
+        iface=iface,
+        impl=impl,
+        factory=factory,
+        runtime_pkg=runtime_pkg,
+        ref_fields=ref_fields,
     ).render())
 
     _write(proj / "OSGI-INF" / f"{lower}factory.xml", f'''<?xml version="1.0" encoding="UTF-8"?>
