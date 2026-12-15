@@ -27,7 +27,17 @@ from ..java_emitter import (
 from ..java_emitter import Class as JavaClass
 from ..java_emitter import Field as JavaField
 from ..render_model import RenderModel
-from .common import DEFAULT_LITERAL, _cap, _flatten_fields, _jesc, _manifest, _ns, _pkg, _write
+from .common import (
+    DEFAULT_LITERAL,
+    _cap,
+    _flatten_fields,
+    _jesc,
+    _manifest,
+    _ns,
+    _pkg,
+    _write,
+    qualified_version,
+)
 from .sections import _write_scalar_section, _write_table_section
 
 
@@ -516,7 +526,7 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
         "Bundle-ManifestVersion: 2",
         f"Bundle-Name: {r.display_name} Shared Resource Design",
         f"Bundle-SymbolicName: {pkg}.design;singleton:=true",
-        f"Bundle-Version: {d.palette.version}",
+        f"Bundle-Version: {qualified_version(d.palette.version)}",
         f"Bundle-Vendor: {d.palette.provider}",
         "Bundle-RequiredExecutionEnvironment: JavaSE-17",
         "Bundle-ActivationPolicy: lazy",

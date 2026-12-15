@@ -30,7 +30,16 @@ from ..java_emitter import Class as JavaClass
 from ..java_emitter import Field as JavaField
 from ..java_emitter import Interface as JavaInterface
 from ..render_model import RenderModel
-from .common import JAVA_TYPE, _cap, _flatten_fields, _manifest, _ns, _pkg, _write
+from .common import (
+    JAVA_TYPE,
+    _cap,
+    _flatten_fields,
+    _manifest,
+    _ns,
+    _pkg,
+    _write,
+    qualified_version,
+)
 
 # Activities of one palette live in separate bundles, so a static in shared code exists once per bundle.
 # The resource object is the one thing they all hold, so it carries the state they must share
@@ -497,7 +506,7 @@ def _runtime_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
         "Bundle-ManifestVersion: 2",
         f"Bundle-Name: {r.display_name} Shared Resource Runtime",
         f"Bundle-SymbolicName: {pkg}.runtime",
-        f"Bundle-Version: {d.palette.version}",
+        f"Bundle-Version: {qualified_version(d.palette.version)}",
         f"Bundle-Vendor: {d.palette.provider}",
         "Bundle-RequiredExecutionEnvironment: JavaSE-17",
         f"Service-Component: OSGI-INF/{lower}factory.xml",

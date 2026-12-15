@@ -5,7 +5,17 @@ from pathlib import Path
 
 from ..descriptor import Descriptor, SharedResource
 from ..render_model import RenderModel
-from .common import DEFAULT_LITERAL, ECORE_TYPE, _cap, _flatten_fields, _manifest, _ns, _pkg, _write
+from .common import (
+    DEFAULT_LITERAL,
+    ECORE_TYPE,
+    _cap,
+    _flatten_fields,
+    _manifest,
+    _ns,
+    _pkg,
+    _write,
+    qualified_version,
+)
 
 
 def _model_ecore_text(
@@ -263,7 +273,7 @@ def _model_manifest_lines(
         "Bundle-ManifestVersion: 2",
         f"Bundle-Name: {r.display_name} Shared Resource Model",
         f"Bundle-SymbolicName: {pkg}.model;singleton:=true",
-        f"Bundle-Version: {d.palette.version}",
+        f"Bundle-Version: {qualified_version(d.palette.version)}",
         f"Bundle-Vendor: {d.palette.provider}",
         "Bundle-RequiredExecutionEnvironment: JavaSE-17",
         "Bundle-ClassPath: .",
@@ -283,6 +293,7 @@ def _model_manifest_lines(
         " org.eclipse.emf.ecore;version=\"[2.0.0,3.0.0)\",",
         " org.eclipse.emf.ecore.impl;version=\"[2.0.0,3.0.0)\",",
         " org.eclipse.emf.ecore.plugin;version=\"[2.0.0,3.0.0)\",",
+        " org.eclipse.emf.ecore.util;version=\"[2.0.0,3.0.0)\",",
         " org.eclipse.emf.ecore.xmi;version=\"[2.0.0,3.0.0)\",",
         " org.eclipse.osgi.util,",
         " org.osgi.service.component;version=\"[1.3.0,2.0.0)\"",

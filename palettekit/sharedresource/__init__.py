@@ -10,7 +10,7 @@ from pathlib import Path
 
 from ..descriptor import Descriptor
 from ..render_model import RenderModel, as_render_model
-from .common import _feature, _pkg, _validate
+from .common import _feature, _pkg, _validate, qualified_version
 from .design import _design_project
 from .model import _model_project
 from .runtime import _runtime_project
@@ -35,7 +35,7 @@ def generate_shared_resources(descriptor: Descriptor | RenderModel, workspace: P
             ("runtime.feature", f"{r.display_name} Runtime", [f"{pkg}.model", f"{pkg}.runtime"]),
         ]:
             proj = workspace / f"{pkg}.{suffix}"
-            _feature(proj, f"{pkg}.{suffix}", label, rm.palette.version, rm.palette.provider, plugins)
+            _feature(proj, f"{pkg}.{suffix}", label, qualified_version(rm.palette.version), rm.palette.provider, plugins)
             created.append(proj)
         for suffix in ("model", "design", "runtime"):
             created.append(workspace / f"{pkg}.{suffix}")
