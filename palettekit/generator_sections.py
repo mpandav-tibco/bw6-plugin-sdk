@@ -4,9 +4,20 @@ from __future__ import annotations
 
 from .descriptor import Descriptor
 from .java_emitter import (
-    Assign, BinOp, Call, CallStmt, Comment, Field as JavaField, Lit, New, Raw, Ref,
-    java_string, render_member, render_statements,
+    Assign,
+    BinOp,
+    Call,
+    CallStmt,
+    Comment,
+    Lit,
+    New,
+    Raw,
+    Ref,
+    java_string,
+    render_member,
+    render_statements,
 )
+from .java_emitter import Field as JavaField
 from .render_model import RenderModel, as_render_model
 
 _SPINNER_TYPES = {"int", "integer", "short"}
@@ -41,10 +52,8 @@ def _prop_is_resource_ref(rm: RenderModel, prop) -> bool:
     # Activity-level resource applies to the first general property only when
     # that property does not declare a control of its own (a combo, spinner,
     # enum, ... must never silently become a resource chooser).
-    if a.resource and not _looks_like_plain_property(prop) \
-            and prop == (a.general_properties[0] if a.general_properties else a.property):
-        return True
-    return False
+    return bool(a.resource and not _looks_like_plain_property(prop)
+                and prop == (a.general_properties[0] if a.general_properties else a.property))
 
 
 def _prop_resource_name(rm: RenderModel, prop) -> str | None:
@@ -345,7 +354,7 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
         if kind == "radio":
             group_name = prop.name + "Group"
             decls.append(field("org.eclipse.swt.widgets.Composite", group_name))
-            for i, ev in enumerate(enum_vals):
+            for i, _ev in enumerate(enum_vals):
                 decls.append(field("org.eclipse.swt.widgets.Button", f"{prop.name}Radio{i}"))
             creates.append(label_create(prop, False))
             creates.append(stmt(Assign(Ref(group_name), New(

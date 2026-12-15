@@ -158,7 +158,7 @@ activities:
     input: [{name: value, type: string}]
     output: [{name: ok, type: boolean}]
 """)
-        with self.assertRaises(Exception):
+        with self.assertRaises(ValueError):
             load(d / "palette.yaml")
 
 

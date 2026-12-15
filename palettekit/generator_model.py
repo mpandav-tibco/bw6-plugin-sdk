@@ -19,7 +19,6 @@ def _ecore_type(prop_type: str) -> str:
 
 def write_model_files(rm: RenderModel | Descriptor, out_dir: Path) -> None:
     rm = as_render_model(rm)
-    descriptor = rm.descriptor
     a = rm.activity
     p = rm.palette
     model_dir = out_dir / f"{p.package}.palette.{p.name.lower()}.model" / "model"

@@ -121,12 +121,12 @@ def verify_workspace(workspace: Path) -> None:
                 problems.append(f"missing Bundle-SymbolicName in {mf}")
             if "Bundle-Version:" not in body:
                 problems.append(f"missing Bundle-Version in {mf}")
-        if not is_feature and (project.name.endswith('.design') or '.design.' in project.name):
-            if not (project / 'plugin.xml').is_file():
-                problems.append(f"missing plugin.xml in design project {project}")
-        if not is_feature and (project.name.endswith('.runtime') or '.runtime.' in project.name):
-            if not any((project / 'OSGI-INF').glob('*.xml')):
-                problems.append(f"missing OSGI-INF component descriptor in runtime project {project}")
+        if not is_feature and (project.name.endswith('.design') or '.design.' in project.name) \
+                and not (project / 'plugin.xml').is_file():
+            problems.append(f"missing plugin.xml in design project {project}")
+        if not is_feature and (project.name.endswith('.runtime') or '.runtime.' in project.name) \
+                and not any((project / 'OSGI-INF').glob('*.xml')):
+            problems.append(f"missing OSGI-INF component descriptor in runtime project {project}")
 
     if problems:
         raise SystemExit("[palettekit] verification failed:\n - " + "\n - ".join(problems))

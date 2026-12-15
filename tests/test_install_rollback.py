@@ -37,9 +37,12 @@ class InstallRollbackTest(unittest.TestCase):
             palette_dst = home / "bw" / "palettes" / d.palette.name.lower() / d.palette.version
 
             with mock.patch("palettekit.build._run_p2", side_effect=RuntimeError("boom")), \
-                 mock.patch("palettekit.build._p2_ius", return_value="com.acme.bw.demotools.palette.demotools.design.feature.feature.group"):
-                with self.assertRaises(RuntimeError):
-                    install(d, home, out, studio=True)
+                 mock.patch(
+                     "palettekit.build._p2_ius",
+                     return_value="com.acme.bw.demotools.palette.demotools.design"
+                                  ".feature.feature.group"), \
+                 self.assertRaises(RuntimeError):
+                install(d, home, out, studio=True)
 
             self.assertFalse(link.exists())
             self.assertFalse(palette_dst.exists())

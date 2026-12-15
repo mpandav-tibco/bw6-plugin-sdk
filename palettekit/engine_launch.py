@@ -6,26 +6,18 @@ import json
 import os
 import platform
 import re
-import shlex
 import subprocess
 import sys
-import tempfile
 import time
-import urllib.parse
-import urllib.request
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from .engine_control import READY_TOKEN, READY_TEXT, IMPAIRED_TOKEN
-from .engine_config import (_bundle_name_for_path, _extend_base_config,
-                            generate_config, stage_app_projects)
+from .engine_control import IMPAIRED_TOKEN, READY_TEXT, READY_TOKEN
+from .engine_discovery import (
+    detect_os,
+    discover_java,
+    discover_launcher,
+)
 from .errors import EngineConfigurationError
-
-from .engine_discovery import (auto_detect_bw_home, auto_detect_tibco_home,
-                               detect_os, discover_java, discover_launcher,
-                               discover_bw_projects, find_appnode_config,
-                               find_studio_sources, select_source)
-
 
 _LOG_LOGGER = re.compile(
     r'(<logger\s+name="com\.tibco\.bw\.palette\.generalactivities\.Log")(\s*>.*?)'
@@ -176,8 +168,8 @@ def build_launch_config(args, config_dir: Path):
 
     # allow custom jvm/engine args file (like customArgEngine), appended before -classpath
     if args.custom_args_file:
-        extra_lines = [l.strip() for l in Path(args.custom_args_file).read_text().splitlines()
-                       if l.strip() and not l.strip().startswith("#")]
+        extra_lines = [line.strip() for line in Path(args.custom_args_file).read_text().splitlines()
+                       if line.strip() and not line.strip().startswith("#")]
         idx = argv.index("-classpath")
         argv[idx:idx] = extra_lines
 

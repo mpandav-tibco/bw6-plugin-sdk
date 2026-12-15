@@ -2,8 +2,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from palettekit.manifest import (entries, fold, get, headers, merge, read_text,
-                                 symbolic_name, version, write)
+from palettekit.manifest import (
+    entries,
+    fold,
+    get,
+    headers,
+    merge,
+    read_text,
+    symbolic_name,
+    version,
+    write,
+)
 
 
 class ManifestTest(unittest.TestCase):

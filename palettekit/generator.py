@@ -10,8 +10,20 @@ from pathlib import Path
 from . import fsutil
 from .descriptor import Descriptor
 from .java_emitter import (
-    Access, ArrayInit, Assign, BinOp, Call, CallStmt, Comment, Decl, If, Lit, Raw, Ref,
-    java_escape, render_statements,
+    Access,
+    ArrayInit,
+    Assign,
+    BinOp,
+    Call,
+    CallStmt,
+    Comment,
+    Decl,
+    If,
+    Lit,
+    Raw,
+    Ref,
+    java_escape,
+    render_statements,
 )
 from .render_model import RenderModel, as_render_model
 from .schema import generate_activity_xsd
@@ -27,7 +39,6 @@ _DYNAMIC_ONLY_TEMPLATES = (
 
 def context_for(rm: RenderModel | Descriptor) -> dict[str, str]:
     rm = as_render_model(rm)
-    descriptor = rm.descriptor
     a = rm.activity
     p = rm.palette
     prop = a.property

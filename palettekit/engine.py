@@ -7,6 +7,7 @@ This module keeps the stable import surface used by the CLI and tests.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import subprocess
 import sys
@@ -14,16 +15,25 @@ import tempfile
 import time
 from pathlib import Path
 
-from .engine_config import generate_config, stage_app_projects, _bundle_name_for_path, _extend_base_config
+from .engine_config import (
+    _extend_base_config,
+    generate_config,
+    stage_app_projects,
+)
 from .engine_control import (
-    READY_TOKEN, READY_TEXT, IMPAIRED_TOKEN, eprint,
-    fetch_osgi, run_osgi_command, run_tests_via_rest, summarize_applications,
+    eprint,
+    fetch_osgi,
+    run_osgi_command,
+    run_tests_via_rest,
+    summarize_applications,
     wait_for_ready_app,
 )
 from .engine_discovery import (
-    auto_detect_bw_home, auto_detect_tibco_home, detect_os,
-    discover_java, discover_launcher, discover_bw_projects,
-    find_appnode_config, find_studio_sources, select_source,
+    auto_detect_bw_home,
+    auto_detect_tibco_home,
+    discover_bw_projects,
+    find_studio_sources,
+    select_source,
 )
 from .engine_launch import build_launch_config, default_template
 from .errors import EngineConfigurationError
@@ -75,10 +85,8 @@ def _stop_process(proc: subprocess.Popen) -> None:
     if proc.poll() is not None:
         return
     if proc.stdin is not None:
-        try:
+        with contextlib.suppress(OSError):
             proc.stdin.close()
-        except OSError:
-            pass
     proc.terminate()
     try:
         proc.wait(timeout=10)

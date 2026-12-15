@@ -17,7 +17,8 @@ Everything except the user-owned class is regenerated on every build.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field as dc_field
+from dataclasses import dataclass
+from dataclasses import field as dc_field
 
 from .descriptor import Field
 
@@ -72,7 +73,7 @@ class _Node:
     field: Field
     kind: str                  # scalar | object | list-scalar | list-object
     java_type: str             # element/boxed type, or nested class name
-    nested: "_Class | None" = None
+    nested: _Class | None = None
     item_name: str = ""
 
 
@@ -176,9 +177,7 @@ def _render_class(cls: _Class, *, read: bool, write: bool, outer: bool, x: str) 
     for node in cls.nodes:
         f = node.field
         v = member_name(f.name)
-        if node.kind == "scalar":
-            body += [f"private {node.java_type} {v};"]
-        elif node.kind == "object":
+        if node.kind == "scalar" or node.kind == "object":
             body += [f"private {node.java_type} {v};"]
         else:
             body += [f"private final List<{node.java_type}> {v} = new ArrayList<{node.java_type}>();"]
@@ -418,7 +417,7 @@ def render_sync_logic(*, package: str, activity: str, constants: str, model_type
             "        return code;",
             "    }",
             "",
-            f"    /** The fault data the process sees, or null. */",
+            "    /** The fault data the process sees, or null. */",
             f"    public {fault_name} getData() {{",
             "        return data;",
             "    }",
@@ -500,7 +499,7 @@ def render_sync_logic(*, package: str, activity: str, constants: str, model_type
             "        }",
             "        b.endElement();",
             "        b.endDocument();",
-            f"        return new ActivityFault(activityContext, e.getCode(), e.getMessage(),",
+            "        return new ActivityFault(activityContext, e.getCode(), e.getMessage(),",
             f"                model.getFirstChildElement(b.getNode()), new QName(ns, \"{fault_name}\"), e.getCause());",
             "    }",
         ] if fault_cls else []),

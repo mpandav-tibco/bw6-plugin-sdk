@@ -711,7 +711,7 @@ def preview_structure(model: dict) -> dict:
     for act in model.get("activities") or []:
         if not isinstance(act, dict):
             continue
-        def _activity_fields(key):
+        def _activity_fields(key, act=act):
             out = []
             for x in act.get(key) or []:
                 if not isinstance(x, dict):

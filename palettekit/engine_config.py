@@ -2,19 +2,20 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
-import re
 import shutil
 import subprocess
-import tempfile
-import zipfile
 from pathlib import Path
 
 from . import manifest as manifestlib
 from .bwinstall import link_location
 from .engine_control import eprint
-from .engine_discovery import (collect_module_dirs, discover_osgi_framework,
-                               _is_java_project, _module_property)
+from .engine_discovery import (
+    _is_java_project,
+    collect_module_dirs,
+    discover_osgi_framework,
+)
 
 
 def get_target_platform(tibco_home: Path, bw_home: str):
@@ -95,7 +96,7 @@ def _start_values_map():
 
 def _get_start_value(key: str) -> str:
     m = _start_values_map()
-    return m[key] if key in m else "@start"
+    return m.get(key, "@start")
 
 def _add_reference(builder: list, file: Path, key: str):
     # mirrors addReference() using Path.removeTrailingSeparator semantics
@@ -118,9 +119,9 @@ def add_plugins_from_dir(target: Path, builder: list, bundle_names: list):
         lib_folder = f / 'lib'
         if lib_folder.exists():
             lib_abs = str(lib_folder)
-            if 'com.tibco.bw.jdbc.datasourcefactory.datadirect' not in lib_abs:
-                if lib_folder.is_dir() and not _has_db_jar(lib_folder):
-                    continue
+            if 'com.tibco.bw.jdbc.datasourcefactory.datadirect' not in lib_abs \
+                    and lib_folder.is_dir() and not _has_db_jar(lib_folder):
+                continue
 
         split = f.name.split('_')
         base = split[0]
@@ -438,8 +439,8 @@ public class Activator implements BundleActivator, SynchronousBundleListener {
     import shutil
     shutil.rmtree(config_dir / "_bootstrap_src", ignore_errors=True)
     shutil.rmtree(config_dir / "_bootstrap_classes", ignore_errors=True)
-    try: manifest.unlink()
-    except Exception: pass
+    with contextlib.suppress(Exception):
+        manifest.unlink()
     return jar_path
 
 def generate_config(config_dir: Path, tibco_home: Path, bw_home: str, module_dirs: list[str], session_projects: list[Path] | None = None):
@@ -479,10 +480,12 @@ def generate_config(config_dir: Path, tibco_home: Path, bw_home: str, module_dir
     for p in (session_projects or []):
         pp = Path(p).resolve()
         if pp not in seen:
-            seen.add(pp); all_projects.append(pp)
+            seen.add(pp)
+            all_projects.append(pp)
     for p in collect_module_dirs(module_dirs):
         if p not in seen:
-            seen.add(p); all_projects.append(p)
+            seen.add(p)
+            all_projects.append(p)
 
     required_dev_properties_projects = []
 
@@ -535,9 +538,9 @@ def generate_config(config_dir: Path, tibco_home: Path, bw_home: str, module_dir
     dev_projects = list(required_dev_properties_projects)
     # also include modules that have target/classes or bin (common BW java modules)
     for project in all_projects:
-        if project not in dev_projects:
-            if (project / 'target' / 'classes').exists() or (project / 'bin').exists():
-                dev_projects.append(project)
+        if project not in dev_projects \
+                and ((project / 'target' / 'classes').exists() or (project / 'bin').exists()):
+            dev_projects.append(project)
     for req in dev_projects:
         bundle_classpath = _read_bundle_classpath(req)
         path_string = ""
@@ -605,7 +608,7 @@ def _extend_base_config(base_config: Path, config_dir: Path, app_projects: list[
     """
     config_dir.mkdir(parents=True, exist_ok=True)
     lines = base_config.read_text().splitlines()
-    base = next((l.split('=', 1)[1] for l in lines if l.startswith('osgi.bundles=')), '')
+    base = next((line.split('=', 1)[1] for line in lines if line.startswith('osgi.bundles=')), '')
     existing = [entry for entry in base.split(',') if entry]
     app_paths = [p.resolve() for p in app_projects]
     app_names = {_manifest_name(p) for p in app_projects}
@@ -683,7 +686,7 @@ def _extend_base_config(base_config: Path, config_dir: Path, app_projects: list[
         kept.append('reference:file:' + p.resolve().as_posix() + _get_start_value(name))
 
     ini = ('osgi.bundles=' + ','.join(kept) + '\n' +
-           '\n'.join(l for l in lines if not l.startswith('osgi.bundles=')) + '\n')
+           '\n'.join(line for line in lines if not line.startswith('osgi.bundles=')) + '\n')
     (config_dir / 'config.ini').write_text(ini)
 
     dev_lines = ['@ignoredot@=true']

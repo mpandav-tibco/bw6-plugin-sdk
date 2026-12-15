@@ -320,6 +320,7 @@ class EngineDiagnosticsTest(unittest.TestCase):
     def test_failure_report_names_the_stalled_application(self):
         import io
         from contextlib import redirect_stderr
+
         from palettekit import engine
         with mock.patch.object(engine, "fetch_osgi", return_value=self.LA), \
                 redirect_stderr(io.StringIO()) as err:
@@ -331,6 +332,7 @@ class EngineDiagnosticsTest(unittest.TestCase):
     def test_failure_report_when_console_is_gone(self):
         import io
         from contextlib import redirect_stderr
+
         from palettekit import engine
         with mock.patch.object(engine, "fetch_osgi", return_value=None), \
                 redirect_stderr(io.StringIO()) as err:

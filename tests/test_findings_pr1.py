@@ -129,9 +129,9 @@ class FsUtilTest(unittest.TestCase):
 
             with mock.patch("palettekit.fsutil.os.rename", side_effect=PermissionError), \
                     mock.patch("palettekit.fsutil.time.sleep"), \
-                    mock.patch("palettekit.fsutil.rmtree", selective):
-                with self.assertRaises(PermissionError):
-                    fsutil.rename(src, dst)
+                    mock.patch("palettekit.fsutil.rmtree", selective), \
+                    self.assertRaises(PermissionError):
+                fsutil.rename(src, dst)
             self.assertTrue(src.exists())
             self.assertFalse(dst.exists(), "partial copy must be cleaned up")
 
@@ -189,9 +189,9 @@ class FsUtilTest(unittest.TestCase):
             src = Path(tmp) / "f"
             src.write_text("x")
             with mock.patch("palettekit.fsutil.os.rename", side_effect=PermissionError), \
-                    mock.patch("palettekit.fsutil.time.sleep"):
-                with self.assertRaises(PermissionError):
-                    fsutil.rename(src, Path(tmp) / "g")
+                    mock.patch("palettekit.fsutil.time.sleep"), \
+                    self.assertRaises(PermissionError):
+                fsutil.rename(src, Path(tmp) / "g")
 
     def test_rmtree_retries(self):
         with tempfile.TemporaryDirectory() as tmp:

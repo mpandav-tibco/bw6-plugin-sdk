@@ -15,8 +15,21 @@ import textwrap
 from dataclasses import dataclass
 
 from .java_emitter import (
-    Assign, Call, CallStmt, Catch, Class, Comment, Field,
-    JavaFile, Lit, Method, Param, Raw, Ref, Return, Try,
+    Assign,
+    Call,
+    CallStmt,
+    Catch,
+    Class,
+    Comment,
+    Field,
+    JavaFile,
+    Lit,
+    Method,
+    Param,
+    Raw,
+    Ref,
+    Return,
+    Try,
 )
 from .render_model import RenderModel, as_render_model
 

@@ -77,9 +77,8 @@ class CompileFailureTest(unittest.TestCase):
                     mock.patch.object(buildmod, "_classpath", lambda home: []), \
                     mock.patch.object(buildmod, "_run_javac", lambda *a: bad):
                 out, err = io.StringIO(), io.StringIO()
-                with redirect_stdout(out), redirect_stderr(err):
-                    with self.assertRaises(BuildError) as ctx:
-                        buildmod.compile_projects(root / "ws", Path("bw"), work, logic_dir=logic)
+                with redirect_stdout(out), redirect_stderr(err), self.assertRaises(BuildError) as ctx:
+                    buildmod.compile_projects(root / "ws", Path("bw"), work, logic_dir=logic)
             self.assertIn(str(logic / "PriceSynchronousActivity.java"), out.getvalue())
             self.assertNotIn(str(copy), out.getvalue())
             self.assertIn("p.runtime.price", str(ctx.exception))

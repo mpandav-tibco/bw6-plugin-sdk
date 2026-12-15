@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
 
-from .descriptor import Descriptor, Activity, SharedResource
+from .descriptor import Activity, Descriptor, SharedResource
 
 
 @dataclass(frozen=True)
@@ -26,7 +25,7 @@ class RenderModel:
     def source(self):
         return self.descriptor.source
 
-    def with_activity(self, activity: Activity) -> "RenderModel":
+    def with_activity(self, activity: Activity) -> RenderModel:
         return RenderModel(
             descriptor=self.descriptor,
             activity=activity,

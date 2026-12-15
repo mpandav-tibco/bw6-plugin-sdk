@@ -22,7 +22,7 @@ import os
 import shutil
 import tempfile
 from contextlib import redirect_stderr, redirect_stdout
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 from palettekit.cli import main as cli_main
@@ -48,7 +48,7 @@ def _normalise(path: Path) -> bytes:
     return data.replace(b"\r\n", b"\n")
 
 
-@lru_cache(maxsize=None)
+@cache
 def generate_example(name: str) -> dict[str, bytes]:
     """Generate one example in a temp copy and return workspace files by path."""
     with tempfile.TemporaryDirectory() as td:
@@ -61,7 +61,7 @@ def generate_example(name: str) -> dict[str, bytes]:
                 for path in sorted(workspace.rglob("*")) if path.is_file()}
 
 
-@lru_cache(maxsize=None)
+@cache
 def generate_stub(name: str) -> dict[str, bytes]:
     """Generate one example without its logic/ folder; return created stubs."""
     with tempfile.TemporaryDirectory() as td:
@@ -101,16 +101,14 @@ def _high_signal(files: dict[str, bytes]) -> list[str]:
     selected = []
     for rel in sorted(files):
         base = rel.rsplit("/", 1)[-1]
-        if base in ("plugin.xml", "MANIFEST.MF", "feature.xml", "plugin.properties"):
-            selected.append(rel)
-        elif "/OSGI-INF/" in rel and base.endswith(".xml"):
-            selected.append(rel)
-        elif base.endswith(".xsd"):
-            selected.append(rel)
-        elif base.endswith(("Input.java", "Output.java", "ActivityBase.java")):
-            selected.append(rel)
-        elif base.endswith(("SynchronousActivity.java", "AsynchronousActivity.java",
-                            "EventSource.java")) and "/runtime/" in rel:
+        if (
+            base in ("plugin.xml", "MANIFEST.MF", "feature.xml", "plugin.properties")
+            or "/OSGI-INF/" in rel and base.endswith(".xml")
+            or base.endswith(".xsd")
+            or base.endswith(("Input.java", "Output.java", "ActivityBase.java"))
+            or base.endswith(("SynchronousActivity.java", "AsynchronousActivity.java",
+                              "EventSource.java")) and "/runtime/" in rel
+        ):
             selected.append(rel)
     return selected
 

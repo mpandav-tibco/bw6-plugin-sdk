@@ -7,7 +7,7 @@ from pathlib import Path
 
 from palettekit.descriptor import load
 from palettekit.generator import render
-from palettekit.logic_codegen import render_sync_logic, getter_name, member_name
+from palettekit.logic_codegen import getter_name, member_name, render_sync_logic
 from palettekit.render_model import build_render_model
 from palettekit.runtime_templates import build_runtime_sources
 from palettekit.scaffold import init as scaffold_init

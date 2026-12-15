@@ -13,7 +13,7 @@ class SRPacksTest(unittest.TestCase):
         for pack in packs:
             with tempfile.TemporaryDirectory() as td:
                 p = Path(td) / "palette.yaml"
-                rel = pack.relative_to(root)
+                pack.relative_to(root)
                 p.write_text(
                     "schemaVersion: 1\n"
                     "palette: {name: PackTest, package: com.acme.pack}\n"

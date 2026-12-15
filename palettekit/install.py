@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import gzip
 import json
 import re
@@ -208,7 +209,7 @@ def _discard_backups(backup_palette, backup_link) -> None:
         backup_link.unlink(missing_ok=True)
 
 def install(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = True) -> None:
-    from .build import _bw_paths, _require_path, _p2_launcher, _run_p2
+    from .build import _bw_paths, _p2_launcher, _require_path, _run_p2
     paths = _bw_paths(bw_home)
     version = descriptor.palette.version
     palette_name = descriptor.palette.name.lower()
@@ -330,7 +331,6 @@ def install(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = Tru
         report["pre_palette_ius_versioned"] = pre_palette_ius_versioned
         # idempotent: if target versioned IUs are already installed, skip p2 reinstall
         target_ius = set(filter(None, (ius or "").split(",")))
-        target_ids = {u.split("/", 1)[0] for u in target_ius}
         installed_target = {u for u in pre_versioned if u in target_ius}
         if target_ius and installed_target == target_ius:
             print("[palettekit] target palette IUs already installed; skipping p2 install")
@@ -415,7 +415,7 @@ def install(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = Tru
 
 def repair(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = True) -> dict:
     """Inspect and repair a palette installation using install-report/state."""
-    from .build import _bw_paths, _require_path, _p2_launcher, _run_p2
+    from .build import _bw_paths, _p2_launcher, _require_path, _run_p2
     paths = _bw_paths(bw_home)
     version = descriptor.palette.version
     palette_name = descriptor.palette.name.lower()
@@ -499,10 +499,8 @@ def repair(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = True
             _require_path(paths["java"], "bundled JRE java")
             _require_path(dest, "Business Studio installation")
             # uninstall existing palette IUs first (idempotent/safe)
-            try:
+            with contextlib.suppress(Exception):
                 _p2_uninstall(descriptor, bw_home)
-            except Exception:
-                pass
             cmd = [
                 str(paths["java"]), "-jar", str(launcher),
                 "-application", "org.eclipse.equinox.p2.director",
