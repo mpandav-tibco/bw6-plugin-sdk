@@ -64,8 +64,8 @@ def _get_plugin_platform_dirs(palettes_path: Path):
         for p in palettes_path.rglob('*'):
             if p.is_dir() and p.name == 'runtime':
                 result.append(p)
-    except Exception:
-        pass
+    except Exception as exc:
+        eprint(f"[palettekit] WARN: could not scan palette dirs under {palettes_path}: {exc}")
     return result
 
 def _has_db_jar(lib_folder: Path) -> bool:
@@ -167,8 +167,8 @@ def _add_palette_link_bundles(tibco_home: Path, bw_home: str, builder: list, bun
                 before = len(bundle_names)
                 add_plugins_from_dir(plugins, builder, bundle_names)
                 added += len(bundle_names) - before
-        except Exception:
-            pass
+        except Exception as exc:
+            eprint(f"[palettekit] WARN: could not read palette link {link}: {exc}")
     return added
 
 def ensure_emf_bootstrap_bundle(config_dir: Path, tibco_home: Path, bw_home: str) -> Path | None:
@@ -408,11 +408,11 @@ public class Activator implements BundleActivator, SynchronousBundleListener {
     javac = "javac"
     cmd = [javac, "-source", "1.8", "-target", "1.8", "-classpath", os.pathsep.join(cp_parts),
            "-d", str(classes_dir), str(src_dir / "Activator.java")]
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if r.returncode != 0:
         # retry without -source/-target 1.8 (newer javac)
         cmd2 = [javac, "-classpath", os.pathsep.join(cp_parts), "-d", str(classes_dir), str(src_dir / "Activator.java")]
-        r = subprocess.run(cmd2, capture_output=True, text=True)
+        r = subprocess.run(cmd2, capture_output=True, text=True, check=False)
         if r.returncode != 0:
             eprint("[palettekit] WARN: EMF bootstrap compile failed: " + (r.stderr or r.stdout)[-800:])
             return None
@@ -431,7 +431,7 @@ public class Activator implements BundleActivator, SynchronousBundleListener {
         "\n", encoding="utf-8")
     jar_path = config_dir / "com.palettekit.engine.bootstrap_1.0.0.jar"
     jar_cmd = ["jar", "cfm", str(jar_path), str(manifest), "-C", str(classes_dir), "."]
-    r = subprocess.run(jar_cmd, capture_output=True, text=True)
+    r = subprocess.run(jar_cmd, capture_output=True, text=True, check=False)
     if r.returncode != 0:
         eprint("[palettekit] WARN: EMF bootstrap jar failed: " + (r.stderr or r.stdout)[-400:])
         return None

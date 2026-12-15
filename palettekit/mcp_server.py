@@ -764,7 +764,9 @@ def serve(descriptor: str | Path = "palette.yaml", root: str | Path | None = Non
                     try:
                         with redirect_stdout(sys.stderr):
                             response = server.handle(message)
-                    except Exception:  # noqa: BLE001 - notifications never answer
+                    except Exception as exc:  # noqa: BLE001 - notifications never answer
+                        print(f"[palettekit] warning: could not handle notification {method}: {exc}",
+                              file=sys.stderr)
                         continue
                     # A malformed "notification" (e.g. {}) still deserves the
                     # JSON-RPC error response with a null id; real notifications

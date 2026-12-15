@@ -54,8 +54,8 @@ def _pump_output(proc: subprocess.Popen, lines: queue.Queue[str | None],
                     log_f.write(line)
                     log_f.flush()
                 lines.put(line)
-        except Exception:
-            pass
+        except Exception as exc:
+            eprint(f"[palettekit] warning: could not read engine output: {exc}")
         finally:
             if log_f:
                 log_f.close()

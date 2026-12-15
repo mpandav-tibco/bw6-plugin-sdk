@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -113,7 +114,9 @@ def template_catalog() -> list[dict]:
             try:
                 load(path)  # only offer valid examples
                 text = path.read_text(encoding="utf-8")
-            except Exception:  # noqa: BLE001 - skip broken examples
+            except Exception as exc:  # noqa: BLE001 - skip broken examples
+                print(f"[palettekit] warning: skipping broken example {path}: {exc}",
+                      file=sys.stderr)
                 continue
             items.append({"name": path.parent.name, "path": str(path), "yaml": text})
     return items

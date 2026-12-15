@@ -195,7 +195,7 @@ class ResourceReferenceTest(unittest.TestCase):
         self.assertTrue(sources)
         with tempfile.TemporaryDirectory() as td:
             result = subprocess.run(["javac", "-proc:none", "-d", td, "-cp", os.pathsep.join(_bw_jars()), *sources],
-                                    capture_output=True, text=True)
+                                    capture_output=True, text=True, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
 
 

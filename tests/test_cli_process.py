@@ -19,7 +19,7 @@ from palettekit.cli_process import (
 def _process_alive(pid: int) -> bool:
     if os.name == "nt":  # os.kill(pid, 0) is not a liveness probe on Windows
         out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"],
-                             capture_output=True, text=True).stdout
+                             capture_output=True, text=True, check=False).stdout
         return str(pid) in out.split()
     try:
         os.kill(pid, 0)
@@ -31,7 +31,7 @@ def _process_alive(pid: int) -> bool:
         return True
     # A zombie still answers signal 0; treat it as gone.
     out = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)],
-                         capture_output=True, text=True).stdout.strip()
+                         capture_output=True, text=True, check=False).stdout.strip()
     return bool(out) and not out.startswith("Z")
 
 

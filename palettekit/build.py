@@ -330,7 +330,7 @@ def run_emf_codegen(workspace: Path, bw_home: Path, work: Path, jobs: int = 2) -
                 "-application", "org.eclipse.emf.codegen.ecore.Generator",
                 "-model", str(_native_path(genmodel)), str(target),
             ],
-            capture_output=True, text=True,
+            capture_output=True, text=True, check=False,
         )
         generated = target / "src"
         if not generated.is_dir() or not any(generated.rglob("*.java")):
@@ -388,7 +388,7 @@ def _run_javac(javac: Path, work: Path, project: Path, sources: list[str],
     lines = ["-nowarn", "-proc:none", "-source", "8", "-target", "8", "-encoding", "UTF-8",
              "-cp", os.pathsep.join(classpath), "-d", str(project), *sources]
     argfile.write_text("\n".join(lines))
-    return subprocess.run([str(javac), f"@{argfile}"], capture_output=True, text=True)
+    return subprocess.run([str(javac), f"@{argfile}"], capture_output=True, text=True, check=False)
 
 
 _JAVAC_FILE = re.compile(r"^(?P<path>.+?\.java)(?=:\d+: )", re.MULTILINE)
@@ -569,7 +569,7 @@ def copy_features(workspace: Path, dist: Path, version: str) -> None:
 
 def _run_p2(cmd: list[str], label: str) -> None:
     """Run a p2 application and print only the meaningful progress lines."""
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     output = (proc.stdout or "") + (proc.stderr or "")
     if proc.returncode != 0:
         log = Path(os.environ.get("PALETTEKIT_LOG_DIR", tempfile.gettempdir())) / f"palettekit-p2-{label}.log"

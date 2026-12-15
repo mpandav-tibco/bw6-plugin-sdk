@@ -45,24 +45,24 @@ class GoldenRenderTest(unittest.TestCase):
             tmp = Path(tmp)
             # init
             r = subprocess.run(BIN + ["init", str(tmp / "proj"), "--name", "MyTool", "--package", "com.example.mytool"],
-                               cwd=ROOT, capture_output=True, text=True)
+                               cwd=ROOT, capture_output=True, text=True, check=False)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             desc = tmp / "proj" / "palette.yaml"
             self.assertTrue(desc.exists())
 
             # plan
-            r = subprocess.run(BIN + ["plan", "-d", str(desc)], cwd=ROOT, capture_output=True, text=True)
+            r = subprocess.run(BIN + ["plan", "-d", str(desc)], cwd=ROOT, capture_output=True, text=True, check=False)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("MyTool 1.0.0", r.stdout)
 
             # generate
             out = tmp / "build"
-            r = subprocess.run(BIN + ["generate", "-d", str(desc), "-o", str(out)], cwd=ROOT, capture_output=True, text=True)
+            r = subprocess.run(BIN + ["generate", "-d", str(desc), "-o", str(out)], cwd=ROOT, capture_output=True, text=True, check=False)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertTrue((out / "workspace").is_dir())
 
             # clean
-            r = subprocess.run(BIN + ["clean", "-o", str(out)], cwd=ROOT, capture_output=True, text=True)
+            r = subprocess.run(BIN + ["clean", "-o", str(out)], cwd=ROOT, capture_output=True, text=True, check=False)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertFalse(out.exists())
 
@@ -70,7 +70,7 @@ class GoldenRenderTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "out"
             r = subprocess.run(BIN + ["generate", "-d", str(ROOT / "examples/sdk-palette/palette.yaml"), "-o", str(out)],
-                               cwd=ROOT, capture_output=True, text=True)
+                               cwd=ROOT, capture_output=True, text=True, check=False)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             # shared resource projects created
             self.assertTrue((out / "workspace" / "com.acme.bw.connect.sharedresource.apiconnection.model").is_dir())
