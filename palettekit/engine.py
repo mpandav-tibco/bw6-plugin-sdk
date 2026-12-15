@@ -90,7 +90,7 @@ def _stop_process(proc: subprocess.Popen) -> None:
     proc.terminate()
     try:
         proc.wait(timeout=10)
-    except Exception:
+    except subprocess.TimeoutExpired:
         proc.kill()
 
 
@@ -201,8 +201,8 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         argv_cmd, meta = build_launch_config(args, config_dir)
-    except Exception as ex:
-        eprint(f"ERROR: {ex}")
+    except Exception as ex:  # noqa: BLE001 - engine command boundary: report launch-config failures as exit 2
+        eprint(f"ERROR: {type(ex).__name__}: {ex}")
         return 2
 
     desc = {

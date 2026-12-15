@@ -45,7 +45,7 @@ def verify_workspace(workspace: Path) -> None:
     for xsd in (p for p in files if p.suffix == ".xsd"):
         try:
             root = ET.parse(xsd).getroot()
-        except Exception as e:  # noqa: BLE001
+        except (OSError, ET.ParseError) as e:
             problems.append(f"invalid XSD {xsd}: {e}")
             continue
         names = [e.get("name") for e in root if e.tag.endswith("element") and e.get("name")]
@@ -57,7 +57,7 @@ def verify_workspace(workspace: Path) -> None:
     for comp in (p for p in files if p.parent.name == "OSGI-INF" and p.suffix == ".xml"):
         try:
             root = ET.parse(comp).getroot()
-        except Exception as e:  # noqa: BLE001
+        except (OSError, ET.ParseError) as e:
             problems.append(f"invalid component XML {comp}: {e}")
             continue
         factory = root.get("factory")
@@ -84,7 +84,7 @@ def verify_workspace(workspace: Path) -> None:
     for plugin_xml in (p for p in files if p.name == "plugin.xml"):
         try:
             root = ET.parse(plugin_xml).getroot()
-        except Exception as e:  # noqa: BLE001
+        except (OSError, ET.ParseError) as e:
             problems.append(f"invalid plugin.xml {plugin_xml}: {e}")
             continue
         for cfg in root.iter("config"):

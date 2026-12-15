@@ -114,8 +114,8 @@ def template_catalog() -> list[dict]:
             try:
                 load(path)  # only offer valid examples
                 text = path.read_text(encoding="utf-8")
-            except Exception as exc:  # noqa: BLE001 - skip broken examples
-                print(f"[palettekit] warning: skipping broken example {path}: {exc}",
+            except Exception as exc:  # noqa: BLE001 - catalog scan boundary: log and skip broken examples
+                print(f"[palettekit] warning: skipping broken example {path}: {type(exc).__name__}: {exc}",
                       file=sys.stderr)
                 continue
             items.append({"name": path.parent.name, "path": str(path), "yaml": text})
@@ -182,8 +182,8 @@ def start_job(action: str, descriptor: Path, out: str, bw_home: str | None) -> d
                     _JOB["log"] += line
             code = proc.wait()
             _JOB.update(ok=(code == 0), log=_JOB["log"] + f"\n[exit {code}]")
-        except Exception as e:  # noqa: BLE001 - surfaced to the UI
-            _JOB.update(ok=False, log=_JOB["log"] + f"\n{e}")
+        except Exception as e:  # noqa: BLE001 - job thread boundary: the failure is surfaced in the UI job log
+            _JOB.update(ok=False, log=_JOB["log"] + f"\n{type(e).__name__}: {e}")
         finally:
             _JOB.update(running=False)
 
@@ -257,7 +257,9 @@ def _remember_document(root: Path, text: str) -> dict:
         if rt is not None:
             try:
                 doc = rt.load(text)
-            except Exception:  # noqa: BLE001 - invalid text is handled by validate_text
+            except Exception as exc:  # noqa: BLE001 - round-trip parse boundary: log it and fall back to the PyYAML path (doc=None)
+                print(f"[palettekit] warning: could not round-trip parse descriptor text: {type(exc).__name__}: {exc}",
+                      file=sys.stderr)
                 doc = None
         entry = {"source": text, "doc": doc}
         _RT_DOCS[key] = entry
@@ -643,8 +645,8 @@ def validate_text(text: str) -> tuple[bool, str]:
         path.write_text(text, encoding="utf-8")
         try:
             load(path)
-        except Exception as e:  # noqa: BLE001 - surfaced to the UI
-            return False, str(e)
+        except Exception as e:  # noqa: BLE001 - validation boundary: descriptor load failures are returned to the UI
+            return False, f"{type(e).__name__}: {e}"
     return True, ""
 
 
@@ -801,7 +803,7 @@ def make_handler(root: Path):
         def _json(self, obj, code: int = 200) -> None:
             self._send(code, json.dumps(obj).encode("utf-8"), "application/json")
 
-        def do_GET(self):  # noqa: N802 - http.server API
+        def do_GET(self):
             path = self.path.split("?")[0]
             if path == "/api/state":
                 return self._json(descriptor_state(self.descriptor))
@@ -838,7 +840,7 @@ def make_handler(root: Path):
             host = self.headers.get("Host") or ""
             return origin in {f"http://{host}", f"https://{host}"}
 
-        def do_POST(self):  # noqa: N802 - http.server API
+        def do_POST(self):
             if not self._origin_allowed():
                 return self._json({"ok": False, "error": "cross-origin request rejected"}, 403)
             length = int(self.headers.get("Content-Length") or 0)
@@ -871,8 +873,8 @@ def make_handler(root: Path):
                     return self._json({"ok": False, "error": "model must be an object"}, 400)
                 try:
                     return self._json({"ok": True, "plan": plan_text(model)})
-                except Exception as e:  # noqa: BLE001 - surfaced to the UI
-                    return self._json({"ok": False, "error": str(e)})
+                except Exception as e:  # noqa: BLE001 - HTTP request boundary: plan failures are returned to the UI
+                    return self._json({"ok": False, "error": f"{type(e).__name__}: {e}"})
             if path == "/api/file":
                 out = write_project_file(self.descriptor.parent,
                                          str(payload.get("path") or ""),

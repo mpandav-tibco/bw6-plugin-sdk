@@ -408,9 +408,10 @@ def install(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = Tru
                 print("[palettekit] attempting to restore previous Studio features")
                 _run_p2(restore_cmd, "restore")
                 report["restore"] = "attempted_success"
-            except Exception as rex:
-                report["restore"] = f"failed: {rex}"
-                print("[palettekit] WARNING: could not restore previous Studio features; Studio may need manual repair")
+            except Exception as rex:  # noqa: BLE001 - best-effort Studio restore in install rollback: report it, then re-raise the original failure
+                report["restore"] = f"failed: {type(rex).__name__}: {rex}"
+                print(f"[palettekit] WARNING: could not restore previous Studio features ({type(rex).__name__}: {rex}); "
+                      "Studio may need manual repair")
                 print(f"[palettekit] repair hint: reinstall previous palette version or run p2 director with previous IUs: {previous_ius}")
         _write_install_report(descriptor, bw_home, palette_dst, report)
         raise
@@ -433,8 +434,8 @@ def repair(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = True
     if report_path.exists():
         try:
             report = json.loads(report_path.read_text())
-        except Exception:
-            report = {"warning": "could not parse install-report.json"}
+        except (OSError, ValueError) as exc:  # ValueError covers JSONDecodeError and undecodable text
+            report = {"warning": f"could not parse install-report.json: {type(exc).__name__}: {exc}"}
 
     dist = out / "dist"
     palette_src = dist / "palette" / version
@@ -444,8 +445,8 @@ def repair(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = True
     if repo and repo.is_dir():
         try:
             expected_ius = _p2_ius(descriptor, bw_home, versioned=True, palette_dir=palette_dst if (palette_dst / "p2repos").is_dir() else palette_src)
-        except Exception:
-            expected_ius = report.get("installed_ius", "")
+        except OSError:
+            expected_ius = report.get("installed_ius", "")  # fall back to the IUs recorded at install time
     else:
         expected_ius = report.get("installed_ius", "")
 
@@ -505,7 +506,7 @@ def repair(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = True
             _require_path(paths["java"], "bundled JRE java")
             _require_path(dest, "Business Studio installation")
             # uninstall existing palette IUs first (idempotent/safe)
-            with contextlib.suppress(Exception):
+            with contextlib.suppress(OSError, subprocess.SubprocessError):
                 _p2_uninstall(descriptor, bw_home)
             cmd = [
                 str(paths["java"]), "-jar", str(launcher),

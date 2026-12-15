@@ -266,8 +266,8 @@ def _project_and_rel(rel: Path) -> tuple[str, Path]:
 def _generate_icons(out_dir: Path, ctx: dict[str, str]) -> None:
     try:
         from PIL import Image, ImageDraw, ImageFont
-    except Exception:
-        return
+    except ImportError:
+        return  # PIL is optional: keep the template icons unchanged
     color = (0, 112, 168, 255)
     for path in out_dir.rglob("*.png"):
         size = None
@@ -287,8 +287,8 @@ def _generate_icons(out_dir: Path, ctx: dict[str, str]) -> None:
             letter = ctx["ACTIVITY_NAME"][:1].upper()
         try:
             font = ImageFont.truetype("Helvetica.ttc", max(8, int(size * 0.62)))
-        except Exception:
-            font = ImageFont.load_default()
+        except OSError:
+            font = ImageFont.load_default()  # named font unavailable on this system
         box = draw.textbbox((0, 0), letter, font=font)
         draw.text(
             ((size - (box[2] - box[0])) / 2 - box[0], (size - (box[3] - box[1])) / 2 - box[1]),

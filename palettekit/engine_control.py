@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import http.client
 import queue
 import subprocess
 import sys
@@ -54,8 +55,8 @@ def _pump_output(proc: subprocess.Popen, lines: queue.Queue[str | None],
                     log_f.write(line)
                     log_f.flush()
                 lines.put(line)
-        except Exception as exc:
-            eprint(f"[palettekit] warning: could not read engine output: {exc}")
+        except Exception as exc:  # noqa: BLE001 - engine output pump thread boundary: log and signal EOF in finally
+            eprint(f"[palettekit] warning: could not read engine output: {type(exc).__name__}: {exc}")
         finally:
             if log_f:
                 log_f.close()
@@ -115,9 +116,9 @@ def run_osgi_command(port: int, command: str):
             body = resp.read().decode("utf-8", errors="ignore")
             print(body)
             return 0, body
-    except Exception as e:
-        eprint(f"OSGi command '{command}' failed: {e}")
-        return 1, str(e)
+    except (OSError, ValueError, http.client.HTTPException) as e:
+        eprint(f"OSGi command '{command}' failed: {type(e).__name__}: {e}")
+        return 1, f"{type(e).__name__}: {e}"
 
 
 def fetch_osgi(port: int, command: str, timeout: float = 10) -> str | None:
@@ -130,8 +131,8 @@ def fetch_osgi(port: int, command: str, timeout: float = 10) -> str | None:
     try:
         with urllib.request.urlopen(url, timeout=timeout) as resp:
             return resp.read().decode("utf-8", errors="ignore")
-    except Exception:  # noqa: BLE001 - diagnostics must never raise
-        return None
+    except (OSError, ValueError, http.client.HTTPException):
+        return None  # quiet diagnostic probe: any failure reads as "not reachable"
 
 
 def summarize_applications(la_output: str) -> list[str]:
@@ -158,8 +159,8 @@ def run_tests_via_rest(port: int, suite_file: str | None):
     # enable debug (like BWTestRunner)
     try:
         urllib.request.urlopen(base + "/tests/enabledebug", timeout=30).read()
-    except Exception as e:
-        eprint(f"enabledebug failed: {e}")
+    except (OSError, ValueError, http.client.HTTPException) as e:
+        eprint(f"enabledebug failed: {type(e).__name__}: {e}")
 
     if not suite_file:
         print("No --suite-xml provided; skipping /tests/runtest call (engine is up).")
@@ -175,6 +176,6 @@ def run_tests_via_rest(port: int, suite_file: str | None):
         body = e.read().decode("utf-8", errors="ignore")
         eprint(f"runtest failed: HTTP {e.code}: {body[:4000]}")
         return 2, body
-    except Exception as e:
-        eprint(f"runtest failed: {e}")
-        return 2, str(e)
+    except (OSError, ValueError, http.client.HTTPException) as e:
+        eprint(f"runtest failed: {type(e).__name__}: {e}")
+        return 2, f"{type(e).__name__}: {e}"

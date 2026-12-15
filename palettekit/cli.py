@@ -72,8 +72,8 @@ def _dev_loop(descriptor, bw_home: Path, out: Path, interval: float, once: bool,
                     buildmod.install(descriptor, bw_home, out)
                     last = _with_created(current, _fingerprint(descriptor, root))
                     print("[palettekit] dev cycle complete")
-                except Exception as e:  # noqa: BLE001
-                    print(f"[palettekit] dev cycle failed: {e}")
+                except Exception as e:  # noqa: BLE001 - dev watch loop boundary: log the failed cycle and keep watching
+                    print(f"[palettekit] dev cycle failed: {type(e).__name__}: {e}", file=sys.stderr)
                     # Keep watching; next change or retry will pick up.
                     last = current
             if once:
@@ -282,7 +282,7 @@ def _main(argv: list[str] | None = None) -> int:
         bw = bw_dir(bw_home)
         try:
             bw_rel = str(bw.relative_to(bw_home))
-        except Exception:
+        except ValueError:
             bw_rel = str(bw)
         argv = ["engine", "--tibco-home", str(bw_home),
                 "--bw-home", bw_rel,
@@ -340,12 +340,12 @@ def _main(argv: list[str] | None = None) -> int:
     if args.command == "validate":
         try:
             descriptor = load(args.descriptor)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - validate command boundary: any descriptor load failure is INVALID
             if getattr(args, "json", False):
                 import json
-                print(json.dumps({"ok": False, "error": str(e)}, indent=2))
+                print(json.dumps({"ok": False, "error": f"{type(e).__name__}: {e}"}, indent=2))
             else:
-                print(f"[palettekit] INVALID: {e}")
+                print(f"[palettekit] INVALID: {type(e).__name__}: {e}")
             return 1
         import yaml as _yaml
 
