@@ -1115,20 +1115,8 @@ def _write_design_icons(
             dest.write_bytes(_png(int(size), int(size)))
 
 
-def _write_table_section(
-    af: Field,
-    *,
-    name: str,
-    lower: str,
-    pkg: str,
-    section_pkg: str,
-    section_dir: Path,
-) -> str:
-    """Write one array-of-objects table section and return its class name."""
-    ts_name = f"{name}{_cap(af.name)}Section"
-    item_class = name + _cap(af.name) + "Entry"
-    cols = af.fields
-    col_meta = {str(c.get('name')): c for c in (getattr(af, 'columns', None) or []) if isinstance(c, dict)}
+def _table_columns(cols: list[Field], col_meta: dict) -> tuple:
+    """Collect column constants, creates and label/value/set cases."""
     col_consts = []
     col_creates = []
     col_label_cases = []
@@ -1191,9 +1179,12 @@ def _write_table_section(
         else:
             col_set_cases.append(If(column, then=(
                 CallStmt(Call(Ref("item"), setter, [Ref("value")])),)))
-    ncols = len(cols)
+    return col_consts, col_creates, col_label_cases, col_value_cases, col_set_cases, editor_creates
 
-    label_provider = AnonClass("ITableLabelProvider", members=(
+
+def _table_label_provider(item_class: str, col_label_cases: list) -> AnonClass:
+    """Build the table label provider."""
+    return AnonClass("ITableLabelProvider", members=(
         Method("org.eclipse.swt.graphics.Image", "getColumnImage",
                params=(Param("Object", "element"), Param("int", "columnIndex")),
                body=(Return(Lit(None)),),
@@ -1222,7 +1213,10 @@ def _write_table_section(
                body=(), modifiers=("public",), annotations=("Override",)),
     ))
 
-    cell_modifier = AnonClass("ICellModifier", members=(
+
+def _table_cell_modifier(item_class: str, col_value_cases: list) -> AnonClass:
+    """Build the table cell modifier."""
+    return AnonClass("ICellModifier", members=(
         Method("boolean", "canModify",
                params=(Param("Object", "element"), Param("String", "property")),
                body=(Return(Not(Call(None, "isReadOnly", []))),),
@@ -1295,6 +1289,17 @@ def _write_table_section(
                modifiers=("public",), annotations=("Override",)),
     ))
 
+
+def _table_create_method(
+    *,
+    cols: list[Field],
+    col_creates: list,
+    editor_creates: list,
+    label_provider: AnonClass,
+    cell_modifier: AnonClass,
+    ncols: int,
+) -> Method:
+    """Build the table section `createChildControl` method."""
     def _selection_listener(action: str) -> AnonClass:
         return AnonClass("org.eclipse.swt.events.SelectionAdapter", members=(
             Method("void", "widgetSelected",
@@ -1303,7 +1308,7 @@ def _write_table_section(
                    modifiers=("public",), annotations=("Override",)),
         ))
 
-    create_method = Method(
+    return Method(
         "void", "createChildControl",
         params=(Param("FormToolkit", "toolkit"), Param("Composite", "parent")),
         body=(
@@ -1372,6 +1377,15 @@ def _write_table_section(
         ),
         modifiers=("protected",), annotations=("Override",))
 
+
+def _table_row_methods(
+    af: Field,
+    *,
+    name: str,
+    lower: str,
+    item_class: str,
+) -> tuple:
+    """Build the add-row, remove-selected and init-bindings methods."""
     containment = f"get{_cap(af.name)}"
     add_row_method = Method(
         "void", "addRow", body=(
@@ -1435,6 +1449,44 @@ def _write_table_section(
                                    [Call(Cast(name, Ref("input")), containment, [])])),)),
         ),
         modifiers=("protected",), annotations=("Override",))
+    return add_row_method, remove_method, init_bindings_method
+
+
+def _write_table_section(
+    af: Field,
+    *,
+    name: str,
+    lower: str,
+    pkg: str,
+    section_pkg: str,
+    section_dir: Path,
+) -> str:
+    """Write one array-of-objects table section and return its class name."""
+    ts_name = f"{name}{_cap(af.name)}Section"
+    item_class = name + _cap(af.name) + "Entry"
+    cols = af.fields
+    col_meta = {str(c.get('name')): c for c in (getattr(af, 'columns', None) or []) if isinstance(c, dict)}
+    col_consts, col_creates, col_label_cases, col_value_cases, col_set_cases, editor_creates = _table_columns(cols, col_meta)
+    ncols = len(cols)
+
+    label_provider = _table_label_provider(item_class, col_label_cases)
+    cell_modifier = _table_cell_modifier(item_class, col_value_cases)
+
+    create_method = _table_create_method(
+        cols=cols,
+        col_creates=col_creates,
+        editor_creates=editor_creates,
+        label_provider=label_provider,
+        cell_modifier=cell_modifier,
+        ncols=ncols,
+    )
+
+    add_row_method, remove_method, init_bindings_method = _table_row_methods(
+        af,
+        name=name,
+        lower=lower,
+        item_class=item_class,
+    )
 
     _write(section_dir / f"{ts_name}.java", JavaFile(
         package=section_pkg,
@@ -1474,292 +1526,490 @@ def _write_table_section(
     return ts_name
 
 
-def _write_scalar_section(
-    sec_name: str,
-    fields_in_group: list[Field],
+def _scalar_group_prefix(f: Field, declared_groups: set) -> tuple:
+    """Return the group-section prefix statements and parent composite for a field."""
+    group_prefix = []
+    create_parent = 'parent'
+    _group = getattr(f, 'group', None)
+    if _group:
+        _gname = str(_group.get('name') or 'group')
+        _gvar = 'group' + _cap(re.sub(r'[^A-Za-z0-9]+', '', _gname))
+        if _gvar not in declared_groups:
+            declared_groups.add(_gvar)
+            _glabel = str(_group.get('label') or _gname)
+            section_style = Ref("org.eclipse.ui.forms.widgets.Section.TWISTIE"
+                                " | org.eclipse.ui.forms.widgets.Section.TITLE_BAR")
+            if not _group.get('collapsed'):
+                section_style = BinOp(section_style, "|",
+                                      Ref("org.eclipse.ui.forms.widgets.Section.EXPANDED"))
+            group_prefix.append(_jstmt(
+                Decl("org.eclipse.ui.forms.widgets.Section", f"{_gvar}Section",
+                     Call(Ref("toolkit"), "createSection", [Ref("parent"), section_style])),
+                CallStmt(Call(Ref(f"{_gvar}Section"), "setText", [Lit(_glabel)])),
+                CallStmt(Call(Ref(f"{_gvar}Section"), "setLayoutData",
+                              [New("org.eclipse.swt.layout.GridData",
+                                   [Ref("org.eclipse.swt.SWT.FILL"),
+                                    Ref("org.eclipse.swt.SWT.FILL"),
+                                    Lit(True), Lit(False), Lit(2), Lit(1)])])),
+                Decl("org.eclipse.swt.widgets.Composite", f"{_gvar}Composite",
+                     Call(Ref("toolkit"), "createComposite", [Ref(f"{_gvar}Section")])),
+                CallStmt(Call(Ref(f"{_gvar}Composite"), "setLayout",
+                              [New("org.eclipse.swt.layout.GridLayout", [Lit(2), Lit(False)])])),
+                CallStmt(Call(Ref(f"{_gvar}Section"), "setClient", [Ref(f"{_gvar}Composite")])),
+            ))
+        create_parent = _gvar + 'Composite'
+    return group_prefix, create_parent
+
+
+def _scalar_field_boolean(fname: str, label: str, tooltip: str, literal: str, *, field_decls: list, field_creates: list, field_binds: list) -> str:
+    """Append declarations/creates/binds for a boolean field; return its read-only target."""
+    field_decls.append(_jfield("com.tibco.bw.design.field.SRAttributeBindingField", f"{fname}BindingField"))
+    field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Row"))
+    field_creates.append(_jstmt(Assign(Ref(f"{fname}Row"), Call(Ref("BWFieldFactory.getInstance()"), "createComposite", [Ref("parent"), Lit(2)]))))
+    field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Row"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False), Lit(2), Lit(1)])]))))
+    field_creates.append(_jstmt(Assign(Ref(f"{fname}BindingField"), Call(Ref("com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory"), "createAttributeBindingCheckButton", [Ref(f"{fname}Row"), Lit(label), Lit(tooltip)]))))
+    field_binds.append(_jstmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(f"{fname}BindingField"), Ref("getInput()"), Ref(literal)]))))
+    ro_target = fname + "Row"
+    return ro_target
+
+
+def _scalar_field_int(f: Field, fname: str, label: str, tooltip: str, literal: str, *, field_decls: list, field_creates: list, field_binds: list) -> str:
+    """Append declarations/creates/binds for an integer field; return its read-only target."""
+    field_decls.append(_jfield("com.tibco.bw.design.field.SRAttributeBindingField", f"{fname}BindingField"))
+    field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Row"))
+    field_creates.append(_jstmt(Assign(Ref(f"{fname}Row"), Call(Ref("BWFieldFactory.getInstance()"), "createComposite", [Ref("parent"), Lit(2)]))))
+    field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Row"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False), Lit(2), Lit(1)])]))))
+    field_creates.append(_jstmt(Assign(Ref(f"{fname}BindingField"), Call(Ref("com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory"), "createAttributeBindingSpinner", [Ref(f"{fname}Row"), Lit(label), Lit(tooltip), Lit("")]))))
+    field_binds.append(_jstmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(f"{fname}BindingField"), Ref("getInput()"), Ref(literal)]))))
+    _val = getattr(f, 'validation', None) or {}
+    _min, _max = _val.get('min'), _val.get('max')
+    if _min is not None or _max is not None:
+        try:
+            _min_i = int(_min) if _min is not None else None
+            _max_i = int(_max) if _max is not None else None
+        except (TypeError, ValueError):
+            _min_i = _max_i = None
+        if _min_i is not None or _max_i is not None:
+            _body = [Decl("org.eclipse.swt.widgets.Spinner", "_spinner",
+                          Cast("org.eclipse.swt.widgets.Spinner",
+                               Call(Ref(f"{fname}BindingField.getControls()"), "get", [Lit(0)])))]
+            if _min_i is not None:
+                _body.append(CallStmt(Call(Ref("_spinner"), "setMinimum", [Lit(_min_i)])))
+            if _max_i is not None:
+                _body.append(CallStmt(Call(Ref("_spinner"), "setMaximum", [Lit(_max_i)])))
+            field_binds.append(_jstmt(
+                If(BinOp(Call(Ref(f"{fname}BindingField.getControls()"), "get", [Lit(0)]),
+                         "instanceof", Ref("org.eclipse.swt.widgets.Spinner")),
+                   then=tuple(_body)),
+            ))
+    ro_target = fname + "Row"
+    return ro_target
+
+
+def _scalar_field_resource(f: Field, fname: str, label: str, tooltip: str, *, field_decls: list, field_creates: list, field_binds: list) -> str:
+    """Append declarations/creates/binds for a resource-reference field; return its read-only target."""
+    rtype = str(getattr(f, 'resource_type'))
+    if rtype.startswith('{') and '}' in rtype:
+        ns_r, local_r = rtype[1:].split('}', 1)
+        prefix_r = ns_r.rstrip('/').split('/')[-1].lower() if '/' in ns_r else local_r.lower()
+    else:
+        ns_r, local_r, prefix_r = rtype, rtype, rtype.lower()
+    qn_name = fname.upper() + '_QNAME'
+    field_decls.append(_jfield("javax.xml.namespace.QName", qn_name, init=New("javax.xml.namespace.QName", [Lit(ns_r), Lit(local_r), Lit(prefix_r)]), modifiers=("protected", "static", "final")))
+    prefix_name = _cap(fname)
+    extension = (getattr(f, 'resource_file_extension', '')
+                 or local_r[:1].lower() + local_r[1:] + 'Resource')
+    field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Row"))
+    if getattr(f, 'resource_viewer', 'resource') == 'identity':
+        field_decls.append(_jfield("com.tibco.bw.sharedresource.common.design.viewer.IdentityReferenceViewer", f"{fname}Viewer"))
+        field_creates.append(_jstmt(
+            Assign(Ref(f"{fname}Row"), Call(Ref("BWFieldFactory.getInstance()"), "createComposite", [Ref("parent"), Lit(2)])),
+            CallStmt(Call(Ref(f"{fname}Row"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False), Lit(2), Lit(1)])])),
+            Assign(Ref(f"{fname}Viewer"), Call(Ref("com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory"), "createIdentityReferenceViewer", [Ref("toolkit"), Ref(f"{fname}Row"), Lit(label), Lit(tooltip), Ref(qn_name), Lit(extension)])),
+        ))
+        field_binds.append(_jstmt(CallStmt(Call(None, "bindIndentityReference", [Ref(f"{fname}Viewer"), Ref(qn_name)]))))
+        ro_target = fname + "Row"
+    else:
+        field_decls.append(_jfield("org.eclipse.ui.forms.widgets.ImageHyperlink", f"{fname}Link"))
+        field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Control"))
+        field_decls.append(_jfield("com.tibco.bw.sharedresource.common.design.viewer.BWResourceReferenceViewer", f"{fname}Viewer"))
+        field_creates.append(_jstmt(
+            Assign(Ref(f"{fname}Row"), Call(Ref("BWFieldFactory.getInstance()"), "createComposite", [Ref("parent"), Lit(2)])),
+            CallStmt(Call(Ref(f"{fname}Row"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False), Lit(2), Lit(1)])])),
+            Assign(Ref(f"{fname}Link"), Call(Ref("toolkit"), "createImageHyperlink", [Ref(f"{fname}Row"), Ref("org.eclipse.swt.SWT.NONE")])),
+            CallStmt(Call(Ref(f"{fname}Link"), "setText", [Lit(label)])),
+            CallStmt(Call(Ref(f"{fname}Link"), "setToolTipText", [Lit(tooltip)])),
+            Assign(Ref(f"{fname}Control"), Call(Ref("BWFieldFactory.getInstance()"), "createComposite", [Ref(f"{fname}Row"), Lit(2)])),
+            Assign(Ref(f"{fname}Viewer"), Call(Ref("com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory"), "createBWResourceReferenceViewer", [Ref("toolkit"), Ref(f"{fname}Control"), Ref(f"{fname}Link"), Lit(prefix_name), Ref(qn_name), Lit(extension)])),
+        ))
+        field_binds.append(_jstmt(CallStmt(Call(None, "bindBWNamedResourceReference", [Ref(f"{fname}Viewer"), Lit(prefix_name)]))))
+        ro_target = fname + "Row"
+    return ro_target
+
+
+def _scalar_field_keyvalue(fname: str, literal: str, label: str, tooltip: str, *, field_decls: list, field_creates: list, field_binds: list, extra_methods: list) -> str:
+    """Append declarations/creates/binds for a key/value field; return its read-only target."""
+    _d, _c, _b, _m = _keyvalue_fragments(fname, literal, label, tooltip)
+    field_decls.append(_d)
+    field_creates.append(_c)
+    field_binds.append(_b)
+    extra_methods.extend(_m)
+    ro_target = fname + "Cell"
+    return ro_target
+
+
+def _scalar_field_enum(f: Field, fname: str, label: str, tooltip: str, literal: str, modprop: bool, *, field_decls: list, field_creates: list, field_binds: list) -> str:
+    """Append declarations/creates/binds for an enum field; return its read-only target."""
+    enum_vals = list(getattr(f, 'enum', []) or [])
+    if modprop:
+        field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Cell"))
+        field_decls.append(_jfield("org.eclipse.swt.custom.CCombo", f"{fname}Combo"))
+        field_decls.append(_jfield("com.tibco.bw.design.field.SRAttributeBindingField", f"{fname}BindingField"))
+        field_creates.append(_jstmt(
+            Assign(Ref(f"{fname}Label"), Call(Ref("BWFieldFactory.getInstance()"), "createLabel", [Ref("parent"), Lit(label), Lit(False)])),
+            Assign(Ref(f"{fname}Cell"), New("org.eclipse.swt.widgets.Composite", [Ref("parent"), Ref("org.eclipse.swt.SWT.NONE")])),
+            Decl("org.eclipse.swt.layout.GridLayout", f"{fname}CellLayout", New("org.eclipse.swt.layout.GridLayout", [Lit(2), Lit(False)])),
+            Assign(Access(Ref(f"{fname}CellLayout"), "marginWidth"), Lit(0)),
+            Assign(Access(Ref(f"{fname}CellLayout"), "marginHeight"), Lit(0)),
+            Assign(Access(Ref(f"{fname}CellLayout"), "horizontalSpacing"), Lit(0)),
+            CallStmt(Call(Ref(f"{fname}Cell"), "setLayout", [Ref(f"{fname}CellLayout")])),
+            CallStmt(Call(Ref(f"{fname}Cell"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False)])])),
+            Assign(Ref(f"{fname}Combo"), New("org.eclipse.swt.custom.CCombo", [Ref(f"{fname}Cell"), BinOp(Ref("org.eclipse.swt.SWT.BORDER"), "|", Ref("org.eclipse.swt.SWT.READ_ONLY"))])),
+            CallStmt(Call(Ref(f"{fname}Combo"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False)])])),
+        ))
+        for ev in enum_vals:
+            field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Combo"), "add", [Lit(str(ev))]))))
+        if tooltip:
+            field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Combo"), "setToolTipText", [Lit(tooltip)]))))
+        field_creates.append(_jstmt(Assign(Ref(f"{fname}BindingField"), Call(Ref("BWFieldFactory.getInstance()"), "createSRAttributeBindingField", [Ref(f"{fname}Cell"), Ref(f"{fname}Combo"), Ref("com.tibco.bw.design.util.PropertyTypeQnameConstants.STRING_PRIMITIVE"), Ref(f"{fname}Label")]))))
+        field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}BindingField"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.LEFT"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(False), Lit(False)])]))))
+        field_binds.append(_jstmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(f"{fname}BindingField"), Ref("getInput()"), Ref(literal)]))))
+        ro_target = fname + "Cell"
+    else:
+        field_decls.append(_jfield("org.eclipse.swt.custom.CCombo", f"{fname}Combo"))
+        field_creates.append(_jstmt(
+            Assign(Ref(f"{fname}Label"), Call(Ref("BWFieldFactory.getInstance()"), "createLabel", [Ref("parent"), Lit(label), Lit(False)])),
+            Assign(Ref(f"{fname}Combo"), New("org.eclipse.swt.custom.CCombo", [Ref("parent"), BinOp(Ref("org.eclipse.swt.SWT.BORDER"), "|", Ref("org.eclipse.swt.SWT.READ_ONLY"))])),
+            CallStmt(Call(Ref(f"{fname}Combo"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False)])])),
+        ))
+        for ev in enum_vals:
+            field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Combo"), "add", [Lit(str(ev))]))))
+        if tooltip:
+            field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Combo"), "setToolTipText", [Lit(tooltip)]))))
+        field_binds.append(_jstmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(f"{fname}Combo"), Ref("getInput()"), Ref(literal)]))))
+        ro_target = fname + "Combo"
+    return ro_target
+
+
+def _scalar_field_file(fname: str, label: str, tooltip: str, literal: str, modprop: bool, *, field_decls: list, field_creates: list, field_binds: list) -> str:
+    """Append declarations/creates/binds for a file field; return its read-only target."""
+    field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Cell"))
+    field_decls.append(_jfield("org.eclipse.swt.widgets.Text", f"{fname}Text"))
+    if modprop:
+        field_decls.append(_jfield("com.tibco.bw.design.field.SRAttributeBindingField", f"{fname}BindingField"))
+    field_creates.append(_jstmt(
+        Assign(Ref(f"{fname}Label"), Call(Ref("BWFieldFactory.getInstance()"), "createLabel", [Ref("parent"), Lit(label), Lit(False)])),
+        Assign(Ref(f"{fname}Cell"), New("org.eclipse.swt.widgets.Composite", [Ref("parent"), Ref("org.eclipse.swt.SWT.NONE")])),
+        Decl("org.eclipse.swt.layout.GridLayout", f"{fname}CellLayout", New("org.eclipse.swt.layout.GridLayout", [Lit(3 if modprop else 2), Lit(False)])),
+        Assign(Access(Ref(f"{fname}CellLayout"), "marginWidth"), Lit(0)),
+        Assign(Access(Ref(f"{fname}CellLayout"), "marginHeight"), Lit(0)),
+        Assign(Access(Ref(f"{fname}CellLayout"), "horizontalSpacing"), Lit(4)),
+        CallStmt(Call(Ref(f"{fname}Cell"), "setLayout", [Ref(f"{fname}CellLayout")])),
+        CallStmt(Call(Ref(f"{fname}Cell"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False)])])),
+        Assign(Ref(f"{fname}Text"), New("org.eclipse.swt.widgets.Text", [Ref(f"{fname}Cell"), Ref("org.eclipse.swt.SWT.BORDER")])),
+        CallStmt(Call(Ref(f"{fname}Text"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False)])])),
+    ))
+    if modprop:
+        field_creates.append(_jstmt(Assign(Ref(f"{fname}BindingField"), Call(Ref("BWFieldFactory.getInstance()"), "createSRAttributeBindingField", [Ref(f"{fname}Cell"), Ref(f"{fname}Text"), Ref("com.tibco.bw.design.util.PropertyTypeQnameConstants.STRING_PRIMITIVE"), Ref(f"{fname}Label")]))))
+        field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}BindingField"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.LEFT"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(False), Lit(False)])]))))
+    field_creates.append(_jstmt(
+        Decl("org.eclipse.swt.widgets.Button", f"{fname}Browse",
+             Call(Ref("toolkit"), "createButton",
+                  [Ref(f"{fname}Cell"), Lit("Browse..."), Ref("org.eclipse.swt.SWT.PUSH")])),
+        CallStmt(Call(Ref(f"{fname}Browse"), "addSelectionListener", [AnonClass(
+            "org.eclipse.swt.events.SelectionAdapter",
+            members=(Method(
+                "void", "widgetSelected",
+                params=(Param("org.eclipse.swt.events.SelectionEvent", "e"),),
+                body=(
+                    Decl("org.eclipse.swt.widgets.FileDialog", "dlg",
+                         New("org.eclipse.swt.widgets.FileDialog",
+                             [Call(Ref("parent"), "getShell", []),
+                              Ref("org.eclipse.swt.SWT.OPEN")])),
+                    Decl("String", "p", Call(Ref("dlg"), "open", [])),
+                    If(BinOp(Ref("p"), "!=", Lit(None)),
+                       then=(CallStmt(Call(Ref(f"{fname}Text"), "setText",
+                                           [Ref("p")])),)),
+                ),
+                modifiers=("public",), annotations=("Override",)),),
+        )])),
+    ))
+    if tooltip:
+        field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Text"), "setToolTipText", [Lit(tooltip)]))))
+    field_binds.append(_jstmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(f"{fname}{'BindingField' if modprop else 'Text'}"), Ref("getInput()"), Ref(literal)]))))
+    ro_target = fname + "Cell"
+    return ro_target
+
+
+def _scalar_field_text(f: Field, fname: str, label: str, tooltip: str, literal: str, *, field_decls: list, field_creates: list, field_binds: list) -> str:
+    """Append declarations/creates/binds for a plain text field; return its read-only target."""
+    field_decls.append(_jfield("com.tibco.bw.design.field.SRAttributeBindingField", f"{fname}BindingField"))
+    field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Row"))
+    helper = 'createAttributeBindingPasswordText' if f.type == 'password' else 'createAttributeBindingText'
+    field_creates.append(_jstmt(Assign(Ref(f"{fname}Row"), Call(Ref("BWFieldFactory.getInstance()"), "createComposite", [Ref("parent"), Lit(2)]))))
+    field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Row"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False), Lit(2), Lit(1)])]))))
+    field_creates.append(_jstmt(Assign(Ref(f"{fname}BindingField"), Call(Ref("com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory"), helper, [Ref(f"{fname}Row"), Lit(label), Lit(tooltip)]))))
+    field_binds.append(_jstmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(f"{fname}BindingField"), Ref("getInput()"), Ref(literal)]))))
+    ro_target = fname + "Row"
+    _val = getattr(f, 'validation', None) or {}
+    if _val.get('regex'):
+        _controls = Call(Ref(f"{fname}BindingField.getControls()"), "get", [Lit(0)])
+        field_binds.append(_jstmt(
+            If(BinOp(_controls, "instanceof", Ref("org.eclipse.swt.widgets.Text")),
+               then=(
+                   Decl("org.eclipse.swt.widgets.Text", f"{fname}Text",
+                        Cast("org.eclipse.swt.widgets.Text", _controls), final=True),
+                   CallStmt(Call(Ref(f"{fname}Text"), "addListener", [
+                       Ref("org.eclipse.swt.SWT.Modify"),
+                       AnonClass("org.eclipse.swt.widgets.Listener", members=(
+                           Method(
+                               "void", "handleEvent",
+                               params=(Param("org.eclipse.swt.widgets.Event", "e"),),
+                               body=(
+                                   Decl("String", "_v",
+                                        Call(Ref(f"{fname}Text"), "getText", [])),
+                                   Decl("boolean", "_ok", BinOp(
+                                       Call(Ref("_v"), "isEmpty", []), "||",
+                                       Call(Ref("_v"), "matches",
+                                            [Lit(str(_val['regex']))]))),
+                                   CallStmt(Call(Ref(f"{fname}Text"),
+                                                 "setToolTipText",
+                                                 [Ternary(Ref("_ok"), Lit(""),
+                                                          Lit(str(_val.get('message', 'Invalid value'))))])),
+                               ),
+                               modifiers=("public",), annotations=("Override",)),),
+                   )])),
+               )),
+        ))
+    if getattr(f, 'placeholder', ''):
+        _text_control = Cast("org.eclipse.swt.widgets.Text",
+                             Call(Ref(f"{fname}BindingField.getControls()"), "get", [Lit(0)]))
+        field_creates.append(_jstmt(
+            If(BinOp(Call(Ref(f"{fname}BindingField.getControls()"), "get", [Lit(0)]),
+                     "instanceof", Ref("org.eclipse.swt.widgets.Text")),
+               then=(CallStmt(Call(_text_control, "setMessage", [Lit(f.placeholder)])),)),
+        ))
+    return ro_target
+
+
+def _scalar_field(
+    f: Field,
     *,
     name: str,
     lower: str,
-    pkg: str,
-    section_pkg: str,
-    section_dir: Path,
-) -> str | None:
-    """Write one scalar section and return its class name (None if empty)."""
-    fields_in_group = [f for f in fields_in_group if not getattr(f, 'hidden', False)]
-    if not fields_in_group:
-        return None
-    sec_id = _cap(re.sub(r'[^A-Za-z0-9]+', '', sec_name)) or 'General'
-    class_name = f"{name}MainSection" if sec_id.lower() == 'general' else f"{name}{sec_id}Section"
+    needs_enable_helper: bool,
+    field_decls: list,
+    field_creates: list,
+    field_binds: list,
+    extra_methods: list,
+    declared_groups: set,
+) -> bool:
+    """Build one field and return whether the enable helper is needed."""
+    fname = f.name
+    label = _label(f)
+    tooltip = str(getattr(f, "tooltip", "") or "").strip()
+    feature_accessor = f"get{name}_{_cap(fname)}"
+    literal = f"{_cap(lower)}Package.eINSTANCE.{feature_accessor}()"
+    modprop = bool(getattr(f, "module_property", True))
+    ro_target = None
+    create_start = len(field_creates)
+    group_prefix, create_parent = _scalar_group_prefix(f, declared_groups)
+    field_decls.append(_jfield("org.eclipse.swt.widgets.Label", f"{fname}Label"))
+    if f.type in ("boolean", "bool"):
+        ro_target = _scalar_field_boolean(fname, label, tooltip, literal, field_decls=field_decls, field_creates=field_creates, field_binds=field_binds)
+    elif f.type in ("int", "integer", "short", "long"):
+        ro_target = _scalar_field_int(f, fname, label, tooltip, literal, field_decls=field_decls, field_creates=field_creates, field_binds=field_binds)
+    elif getattr(f, 'resource_type', None):
+        ro_target = _scalar_field_resource(f, fname, label, tooltip, field_decls=field_decls, field_creates=field_creates, field_binds=field_binds)
+    elif getattr(f, 'control', None) == 'keyvalue':
+        ro_target = _scalar_field_keyvalue(fname, literal, label, tooltip, field_decls=field_decls, field_creates=field_creates, field_binds=field_binds, extra_methods=extra_methods)
+    elif getattr(f, 'enum', None) and f.type == 'string':
+        ro_target = _scalar_field_enum(f, fname, label, tooltip, literal, modprop, field_decls=field_decls, field_creates=field_creates, field_binds=field_binds)
+    elif f.type == 'file' or getattr(f, 'control', None) == 'file':
+        ro_target = _scalar_field_file(fname, label, tooltip, literal, modprop, field_decls=field_decls, field_creates=field_creates, field_binds=field_binds)
+    else:
+        ro_target = _scalar_field_text(f, fname, label, tooltip, literal, field_decls=field_decls, field_creates=field_creates, field_binds=field_binds)
+    # read-only controls are disabled after creation (value still binds and saves)
+    if getattr(f, 'read_only', False) and ro_target:
+        field_binds.append(_jstmt(CallStmt(Call(None, "setEnabledRecursive", [Ref(ro_target), Lit(False)]))))
+        needs_enable_helper = True
+    if group_prefix:
+        field_creates[create_start:create_start] = group_prefix
+    if create_parent != 'parent':
+        for _i in range(create_start + len(group_prefix), len(field_creates)):
+            field_creates[_i] = re.sub(r'\bparent\b', create_parent, field_creates[_i])
+    return needs_enable_helper
 
-    field_decls = []
-    field_creates = []
-    field_binds = []
-    extra_methods = []
-    declared_groups = set()
-    needs_enable_helper = False
-    for f in fields_in_group:
-        fname = f.name
-        label = _label(f)
-        tooltip = str(getattr(f, "tooltip", "") or "").strip()
-        feature_accessor = f"get{name}_{_cap(fname)}"
-        literal = f"{_cap(lower)}Package.eINSTANCE.{feature_accessor}()"
-        modprop = bool(getattr(f, "module_property", True))
-        ro_target = None
-        create_start = len(field_creates)
-        group_prefix = []
-        create_parent = 'parent'
-        _group = getattr(f, 'group', None)
-        if _group:
-            _gname = str(_group.get('name') or 'group')
-            _gvar = 'group' + _cap(re.sub(r'[^A-Za-z0-9]+', '', _gname))
-            if _gvar not in declared_groups:
-                declared_groups.add(_gvar)
-                _glabel = str(_group.get('label') or _gname)
-                section_style = Ref("org.eclipse.ui.forms.widgets.Section.TWISTIE"
-                                    " | org.eclipse.ui.forms.widgets.Section.TITLE_BAR")
-                if not _group.get('collapsed'):
-                    section_style = BinOp(section_style, "|",
-                                          Ref("org.eclipse.ui.forms.widgets.Section.EXPANDED"))
-                group_prefix.append(_jstmt(
-                    Decl("org.eclipse.ui.forms.widgets.Section", f"{_gvar}Section",
-                         Call(Ref("toolkit"), "createSection", [Ref("parent"), section_style])),
-                    CallStmt(Call(Ref(f"{_gvar}Section"), "setText", [Lit(_glabel)])),
-                    CallStmt(Call(Ref(f"{_gvar}Section"), "setLayoutData",
-                                  [New("org.eclipse.swt.layout.GridData",
-                                       [Ref("org.eclipse.swt.SWT.FILL"),
-                                        Ref("org.eclipse.swt.SWT.FILL"),
-                                        Lit(True), Lit(False), Lit(2), Lit(1)])])),
-                    Decl("org.eclipse.swt.widgets.Composite", f"{_gvar}Composite",
-                         Call(Ref("toolkit"), "createComposite", [Ref(f"{_gvar}Section")])),
-                    CallStmt(Call(Ref(f"{_gvar}Composite"), "setLayout",
-                                  [New("org.eclipse.swt.layout.GridLayout", [Lit(2), Lit(False)])])),
-                    CallStmt(Call(Ref(f"{_gvar}Section"), "setClient", [Ref(f"{_gvar}Composite")])),
-                ))
-            create_parent = _gvar + 'Composite'
-        field_decls.append(_jfield("org.eclipse.swt.widgets.Label", f"{fname}Label"))
-        if f.type in ("boolean", "bool"):
-            field_decls.append(_jfield("com.tibco.bw.design.field.SRAttributeBindingField", f"{fname}BindingField"))
-            field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Row"))
-            field_creates.append(_jstmt(Assign(Ref(f"{fname}Row"), Call(Ref("BWFieldFactory.getInstance()"), "createComposite", [Ref("parent"), Lit(2)]))))
-            field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Row"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False), Lit(2), Lit(1)])]))))
-            field_creates.append(_jstmt(Assign(Ref(f"{fname}BindingField"), Call(Ref("com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory"), "createAttributeBindingCheckButton", [Ref(f"{fname}Row"), Lit(label), Lit(tooltip)]))))
-            field_binds.append(_jstmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(f"{fname}BindingField"), Ref("getInput()"), Ref(literal)]))))
-            ro_target = fname + "Row"
-        elif f.type in ("int", "integer", "short", "long"):
-            field_decls.append(_jfield("com.tibco.bw.design.field.SRAttributeBindingField", f"{fname}BindingField"))
-            field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Row"))
-            field_creates.append(_jstmt(Assign(Ref(f"{fname}Row"), Call(Ref("BWFieldFactory.getInstance()"), "createComposite", [Ref("parent"), Lit(2)]))))
-            field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Row"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False), Lit(2), Lit(1)])]))))
-            field_creates.append(_jstmt(Assign(Ref(f"{fname}BindingField"), Call(Ref("com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory"), "createAttributeBindingSpinner", [Ref(f"{fname}Row"), Lit(label), Lit(tooltip), Lit("")]))))
-            field_binds.append(_jstmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(f"{fname}BindingField"), Ref("getInput()"), Ref(literal)]))))
-            _val = getattr(f, 'validation', None) or {}
-            _min, _max = _val.get('min'), _val.get('max')
-            if _min is not None or _max is not None:
-                try:
-                    _min_i = int(_min) if _min is not None else None
-                    _max_i = int(_max) if _max is not None else None
-                except (TypeError, ValueError):
-                    _min_i = _max_i = None
-                if _min_i is not None or _max_i is not None:
-                    _body = [Decl("org.eclipse.swt.widgets.Spinner", "_spinner",
-                                  Cast("org.eclipse.swt.widgets.Spinner",
-                                       Call(Ref(f"{fname}BindingField.getControls()"), "get", [Lit(0)])))]
-                    if _min_i is not None:
-                        _body.append(CallStmt(Call(Ref("_spinner"), "setMinimum", [Lit(_min_i)])))
-                    if _max_i is not None:
-                        _body.append(CallStmt(Call(Ref("_spinner"), "setMaximum", [Lit(_max_i)])))
-                    field_binds.append(_jstmt(
-                        If(BinOp(Call(Ref(f"{fname}BindingField.getControls()"), "get", [Lit(0)]),
-                                 "instanceof", Ref("org.eclipse.swt.widgets.Spinner")),
-                           then=tuple(_body)),
-                    ))
-            ro_target = fname + "Row"
-        elif getattr(f, 'resource_type', None):
-            rtype = str(getattr(f, 'resource_type'))
-            if rtype.startswith('{') and '}' in rtype:
-                ns_r, local_r = rtype[1:].split('}', 1)
-                prefix_r = ns_r.rstrip('/').split('/')[-1].lower() if '/' in ns_r else local_r.lower()
-            else:
-                ns_r, local_r, prefix_r = rtype, rtype, rtype.lower()
-            qn_name = fname.upper() + '_QNAME'
-            field_decls.append(_jfield("javax.xml.namespace.QName", qn_name, init=New("javax.xml.namespace.QName", [Lit(ns_r), Lit(local_r), Lit(prefix_r)]), modifiers=("protected", "static", "final")))
-            prefix_name = _cap(fname)
-            extension = (getattr(f, 'resource_file_extension', '')
-                         or local_r[:1].lower() + local_r[1:] + 'Resource')
-            field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Row"))
-            if getattr(f, 'resource_viewer', 'resource') == 'identity':
-                field_decls.append(_jfield("com.tibco.bw.sharedresource.common.design.viewer.IdentityReferenceViewer", f"{fname}Viewer"))
-                field_creates.append(_jstmt(
-                    Assign(Ref(f"{fname}Row"), Call(Ref("BWFieldFactory.getInstance()"), "createComposite", [Ref("parent"), Lit(2)])),
-                    CallStmt(Call(Ref(f"{fname}Row"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False), Lit(2), Lit(1)])])),
-                    Assign(Ref(f"{fname}Viewer"), Call(Ref("com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory"), "createIdentityReferenceViewer", [Ref("toolkit"), Ref(f"{fname}Row"), Lit(label), Lit(tooltip), Ref(qn_name), Lit(extension)])),
-                ))
-                field_binds.append(_jstmt(CallStmt(Call(None, "bindIndentityReference", [Ref(f"{fname}Viewer"), Ref(qn_name)]))))
-                ro_target = fname + "Row"
-            else:
-                field_decls.append(_jfield("org.eclipse.ui.forms.widgets.ImageHyperlink", f"{fname}Link"))
-                field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Control"))
-                field_decls.append(_jfield("com.tibco.bw.sharedresource.common.design.viewer.BWResourceReferenceViewer", f"{fname}Viewer"))
-                field_creates.append(_jstmt(
-                    Assign(Ref(f"{fname}Row"), Call(Ref("BWFieldFactory.getInstance()"), "createComposite", [Ref("parent"), Lit(2)])),
-                    CallStmt(Call(Ref(f"{fname}Row"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False), Lit(2), Lit(1)])])),
-                    Assign(Ref(f"{fname}Link"), Call(Ref("toolkit"), "createImageHyperlink", [Ref(f"{fname}Row"), Ref("org.eclipse.swt.SWT.NONE")])),
-                    CallStmt(Call(Ref(f"{fname}Link"), "setText", [Lit(label)])),
-                    CallStmt(Call(Ref(f"{fname}Link"), "setToolTipText", [Lit(tooltip)])),
-                    Assign(Ref(f"{fname}Control"), Call(Ref("BWFieldFactory.getInstance()"), "createComposite", [Ref(f"{fname}Row"), Lit(2)])),
-                    Assign(Ref(f"{fname}Viewer"), Call(Ref("com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory"), "createBWResourceReferenceViewer", [Ref("toolkit"), Ref(f"{fname}Control"), Ref(f"{fname}Link"), Lit(prefix_name), Ref(qn_name), Lit(extension)])),
-                ))
-                field_binds.append(_jstmt(CallStmt(Call(None, "bindBWNamedResourceReference", [Ref(f"{fname}Viewer"), Lit(prefix_name)]))))
-                ro_target = fname + "Row"
-        elif getattr(f, 'control', None) == 'keyvalue':
-            _d, _c, _b, _m = _keyvalue_fragments(fname, literal, label, tooltip)
-            field_decls.append(_d)
-            field_creates.append(_c)
-            field_binds.append(_b)
-            extra_methods.extend(_m)
-            ro_target = fname + "Cell"
-        elif getattr(f, 'enum', None) and f.type == 'string':
-            enum_vals = list(getattr(f, 'enum', []) or [])
-            if modprop:
-                field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Cell"))
-                field_decls.append(_jfield("org.eclipse.swt.custom.CCombo", f"{fname}Combo"))
-                field_decls.append(_jfield("com.tibco.bw.design.field.SRAttributeBindingField", f"{fname}BindingField"))
-                field_creates.append(_jstmt(
-                    Assign(Ref(f"{fname}Label"), Call(Ref("BWFieldFactory.getInstance()"), "createLabel", [Ref("parent"), Lit(label), Lit(False)])),
-                    Assign(Ref(f"{fname}Cell"), New("org.eclipse.swt.widgets.Composite", [Ref("parent"), Ref("org.eclipse.swt.SWT.NONE")])),
-                    Decl("org.eclipse.swt.layout.GridLayout", f"{fname}CellLayout", New("org.eclipse.swt.layout.GridLayout", [Lit(2), Lit(False)])),
-                    Assign(Access(Ref(f"{fname}CellLayout"), "marginWidth"), Lit(0)),
-                    Assign(Access(Ref(f"{fname}CellLayout"), "marginHeight"), Lit(0)),
-                    Assign(Access(Ref(f"{fname}CellLayout"), "horizontalSpacing"), Lit(0)),
-                    CallStmt(Call(Ref(f"{fname}Cell"), "setLayout", [Ref(f"{fname}CellLayout")])),
-                    CallStmt(Call(Ref(f"{fname}Cell"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False)])])),
-                    Assign(Ref(f"{fname}Combo"), New("org.eclipse.swt.custom.CCombo", [Ref(f"{fname}Cell"), BinOp(Ref("org.eclipse.swt.SWT.BORDER"), "|", Ref("org.eclipse.swt.SWT.READ_ONLY"))])),
-                    CallStmt(Call(Ref(f"{fname}Combo"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False)])])),
-                ))
-                for ev in enum_vals:
-                    field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Combo"), "add", [Lit(str(ev))]))))
-                if tooltip:
-                    field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Combo"), "setToolTipText", [Lit(tooltip)]))))
-                field_creates.append(_jstmt(Assign(Ref(f"{fname}BindingField"), Call(Ref("BWFieldFactory.getInstance()"), "createSRAttributeBindingField", [Ref(f"{fname}Cell"), Ref(f"{fname}Combo"), Ref("com.tibco.bw.design.util.PropertyTypeQnameConstants.STRING_PRIMITIVE"), Ref(f"{fname}Label")]))))
-                field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}BindingField"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.LEFT"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(False), Lit(False)])]))))
-                field_binds.append(_jstmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(f"{fname}BindingField"), Ref("getInput()"), Ref(literal)]))))
-                ro_target = fname + "Cell"
-            else:
-                field_decls.append(_jfield("org.eclipse.swt.custom.CCombo", f"{fname}Combo"))
-                field_creates.append(_jstmt(
-                    Assign(Ref(f"{fname}Label"), Call(Ref("BWFieldFactory.getInstance()"), "createLabel", [Ref("parent"), Lit(label), Lit(False)])),
-                    Assign(Ref(f"{fname}Combo"), New("org.eclipse.swt.custom.CCombo", [Ref("parent"), BinOp(Ref("org.eclipse.swt.SWT.BORDER"), "|", Ref("org.eclipse.swt.SWT.READ_ONLY"))])),
-                    CallStmt(Call(Ref(f"{fname}Combo"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False)])])),
-                ))
-                for ev in enum_vals:
-                    field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Combo"), "add", [Lit(str(ev))]))))
-                if tooltip:
-                    field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Combo"), "setToolTipText", [Lit(tooltip)]))))
-                field_binds.append(_jstmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(f"{fname}Combo"), Ref("getInput()"), Ref(literal)]))))
-                ro_target = fname + "Combo"
-        elif f.type == 'file' or getattr(f, 'control', None) == 'file':
-            field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Cell"))
-            field_decls.append(_jfield("org.eclipse.swt.widgets.Text", f"{fname}Text"))
-            if modprop:
-                field_decls.append(_jfield("com.tibco.bw.design.field.SRAttributeBindingField", f"{fname}BindingField"))
-            field_creates.append(_jstmt(
-                Assign(Ref(f"{fname}Label"), Call(Ref("BWFieldFactory.getInstance()"), "createLabel", [Ref("parent"), Lit(label), Lit(False)])),
-                Assign(Ref(f"{fname}Cell"), New("org.eclipse.swt.widgets.Composite", [Ref("parent"), Ref("org.eclipse.swt.SWT.NONE")])),
-                Decl("org.eclipse.swt.layout.GridLayout", f"{fname}CellLayout", New("org.eclipse.swt.layout.GridLayout", [Lit(3 if modprop else 2), Lit(False)])),
-                Assign(Access(Ref(f"{fname}CellLayout"), "marginWidth"), Lit(0)),
-                Assign(Access(Ref(f"{fname}CellLayout"), "marginHeight"), Lit(0)),
-                Assign(Access(Ref(f"{fname}CellLayout"), "horizontalSpacing"), Lit(4)),
-                CallStmt(Call(Ref(f"{fname}Cell"), "setLayout", [Ref(f"{fname}CellLayout")])),
-                CallStmt(Call(Ref(f"{fname}Cell"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False)])])),
-                Assign(Ref(f"{fname}Text"), New("org.eclipse.swt.widgets.Text", [Ref(f"{fname}Cell"), Ref("org.eclipse.swt.SWT.BORDER")])),
-                CallStmt(Call(Ref(f"{fname}Text"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False)])])),
-            ))
-            if modprop:
-                field_creates.append(_jstmt(Assign(Ref(f"{fname}BindingField"), Call(Ref("BWFieldFactory.getInstance()"), "createSRAttributeBindingField", [Ref(f"{fname}Cell"), Ref(f"{fname}Text"), Ref("com.tibco.bw.design.util.PropertyTypeQnameConstants.STRING_PRIMITIVE"), Ref(f"{fname}Label")]))))
-                field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}BindingField"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.LEFT"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(False), Lit(False)])]))))
-            field_creates.append(_jstmt(
-                Decl("org.eclipse.swt.widgets.Button", f"{fname}Browse",
-                     Call(Ref("toolkit"), "createButton",
-                          [Ref(f"{fname}Cell"), Lit("Browse..."), Ref("org.eclipse.swt.SWT.PUSH")])),
-                CallStmt(Call(Ref(f"{fname}Browse"), "addSelectionListener", [AnonClass(
-                    "org.eclipse.swt.events.SelectionAdapter",
-                    members=(Method(
-                        "void", "widgetSelected",
-                        params=(Param("org.eclipse.swt.events.SelectionEvent", "e"),),
-                        body=(
-                            Decl("org.eclipse.swt.widgets.FileDialog", "dlg",
-                                 New("org.eclipse.swt.widgets.FileDialog",
-                                     [Call(Ref("parent"), "getShell", []),
-                                      Ref("org.eclipse.swt.SWT.OPEN")])),
-                            Decl("String", "p", Call(Ref("dlg"), "open", [])),
-                            If(BinOp(Ref("p"), "!=", Lit(None)),
-                               then=(CallStmt(Call(Ref(f"{fname}Text"), "setText",
-                                                   [Ref("p")])),)),
-                        ),
-                        modifiers=("public",), annotations=("Override",)),),
-                )])),
-            ))
-            if tooltip:
-                field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Text"), "setToolTipText", [Lit(tooltip)]))))
-            field_binds.append(_jstmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(f"{fname}{'BindingField' if modprop else 'Text'}"), Ref("getInput()"), Ref(literal)]))))
-            ro_target = fname + "Cell"
+
+def _scalar_rule_control(rule, fields_in_group: list[Field]):
+    """Resolve the listen/read expressions for a rule controller field."""
+    ctrl = rule.field
+    read_expr = None
+    listen_expr = None
+    listen_kind = None  # selection | modify
+    for ff in fields_in_group:
+        if ff.name != ctrl:
+            continue
+        controls = Call(Ref(f"{ff.name}BindingField.getControls()"), "get", [Lit(0)])
+        if getattr(ff, 'enum', None) and ff.type == 'string':
+            listen_expr = Ref(ff.name + 'Combo')
+            read_expr = Call(listen_expr, 'getText', [])
+            listen_kind = 'modify'
+        elif ff.type in ('boolean', 'bool'):
+            listen_expr = Cast('org.eclipse.swt.widgets.Button', controls)
+            read_expr = Call(listen_expr, 'getSelection', [])
+            listen_kind = 'selection'
+        elif ff.type in ('int', 'integer', 'short', 'long'):
+            listen_expr = Cast('org.eclipse.swt.widgets.Spinner', controls)
+            read_expr = Call(listen_expr, 'getText', [])
+            listen_kind = 'modify'
+        elif getattr(ff, 'control', None) == 'file':
+            listen_expr = Ref(ff.name + 'Text')
+            read_expr = Call(listen_expr, 'getText', [])
+            listen_kind = 'modify'
+        elif getattr(ff, 'resource_type', None) or getattr(ff, 'control', None) == 'keyvalue':
+            break  # cannot read this control's value reliably
         else:
-            field_decls.append(_jfield("com.tibco.bw.design.field.SRAttributeBindingField", f"{fname}BindingField"))
-            field_decls.append(_jfield("org.eclipse.swt.widgets.Composite", f"{fname}Row"))
-            helper = 'createAttributeBindingPasswordText' if f.type == 'password' else 'createAttributeBindingText'
-            field_creates.append(_jstmt(Assign(Ref(f"{fname}Row"), Call(Ref("BWFieldFactory.getInstance()"), "createComposite", [Ref("parent"), Lit(2)]))))
-            field_creates.append(_jstmt(CallStmt(Call(Ref(f"{fname}Row"), "setLayoutData", [New("org.eclipse.swt.layout.GridData", [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"), Lit(True), Lit(False), Lit(2), Lit(1)])]))))
-            field_creates.append(_jstmt(Assign(Ref(f"{fname}BindingField"), Call(Ref("com.tibco.bw.sharedresource.common.design.util.BWSRFieldFactory"), helper, [Ref(f"{fname}Row"), Lit(label), Lit(tooltip)]))))
-            field_binds.append(_jstmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(f"{fname}BindingField"), Ref("getInput()"), Ref(literal)]))))
-            ro_target = fname + "Row"
-            _val = getattr(f, 'validation', None) or {}
-            if _val.get('regex'):
-                _controls = Call(Ref(f"{fname}BindingField.getControls()"), "get", [Lit(0)])
-                field_binds.append(_jstmt(
-                    If(BinOp(_controls, "instanceof", Ref("org.eclipse.swt.widgets.Text")),
-                       then=(
-                           Decl("org.eclipse.swt.widgets.Text", f"{fname}Text",
-                                Cast("org.eclipse.swt.widgets.Text", _controls), final=True),
-                           CallStmt(Call(Ref(f"{fname}Text"), "addListener", [
-                               Ref("org.eclipse.swt.SWT.Modify"),
-                               AnonClass("org.eclipse.swt.widgets.Listener", members=(
-                                   Method(
-                                       "void", "handleEvent",
-                                       params=(Param("org.eclipse.swt.widgets.Event", "e"),),
-                                       body=(
-                                           Decl("String", "_v",
-                                                Call(Ref(f"{fname}Text"), "getText", [])),
-                                           Decl("boolean", "_ok", BinOp(
-                                               Call(Ref("_v"), "isEmpty", []), "||",
-                                               Call(Ref("_v"), "matches",
-                                                    [Lit(str(_val['regex']))]))),
-                                           CallStmt(Call(Ref(f"{fname}Text"),
-                                                         "setToolTipText",
-                                                         [Ternary(Ref("_ok"), Lit(""),
-                                                                  Lit(str(_val.get('message', 'Invalid value'))))])),
-                                       ),
-                                       modifiers=("public",), annotations=("Override",)),),
-                           )])),
-                       )),
-                ))
-            if getattr(f, 'placeholder', ''):
-                _text_control = Cast("org.eclipse.swt.widgets.Text",
-                                     Call(Ref(f"{fname}BindingField.getControls()"), "get", [Lit(0)]))
-                field_creates.append(_jstmt(
-                    If(BinOp(Call(Ref(f"{fname}BindingField.getControls()"), "get", [Lit(0)]),
-                             "instanceof", Ref("org.eclipse.swt.widgets.Text")),
-                       then=(CallStmt(Call(_text_control, "setMessage", [Lit(f.placeholder)])),)),
-                ))
-        # read-only controls are disabled after creation (value still binds and saves)
-        if getattr(f, 'read_only', False) and ro_target:
-            field_binds.append(_jstmt(CallStmt(Call(None, "setEnabledRecursive", [Ref(ro_target), Lit(False)]))))
-            needs_enable_helper = True
-        if group_prefix:
-            field_creates[create_start:create_start] = group_prefix
-        if create_parent != 'parent':
-            for _i in range(create_start + len(group_prefix), len(field_creates)):
-                field_creates[_i] = re.sub(r'\bparent\b', create_parent, field_creates[_i])
+            listen_expr = Cast('org.eclipse.swt.widgets.Text', controls)
+            read_expr = Call(listen_expr, 'getText', [])
+            listen_kind = 'modify'
+        break
+    return listen_expr, read_expr, listen_kind
 
+
+def _scalar_rule_condition(rule, read_expr, listen_kind):
+    """Build the combined rule condition, or None when the rule has none."""
+    conds = []
+    if listen_kind == 'selection':
+        if rule.equals is not None:
+            conds.append(read_expr if str(rule.equals).lower() == 'true' else Not(read_expr))
+        if rule.not_equals is not None:
+            conds.append(Not(read_expr) if str(rule.not_equals).lower() == 'true' else read_expr)
+    else:
+        if rule.equals is not None:
+            conds.append(Call(Lit(rule.equals), 'equals', [read_expr]))
+        if rule.not_equals is not None:
+            conds.append(Not(Call(Lit(rule.not_equals), 'equals', [read_expr])))
+        if rule.in_values:
+            conds.append(Call(Call(Ref('java.util.Arrays'), 'asList',
+                                   [Lit(v) for v in rule.in_values]),
+                              'contains', [read_expr]))
+    if not conds:
+        return None
+    cond = conds[0]
+    for extra in conds[1:]:
+        cond = BinOp(cond, '&&', extra)
+    return cond
+
+
+def _scalar_rule_update(
+    f: Field,
+    mode: str,
+    rule,
+    local: str,
+    fields_in_group: list[Field],
+    *,
+    vis_updates: list,
+    controller_widgets: set,
+) -> None:
+    """Append the visibility/enablement update for one declared rule."""
+    listen_expr, read_expr, listen_kind = _scalar_rule_control(rule, fields_in_group)
+    if read_expr is None:
+        return
+    listen_text = listen_expr.render()
+    if isinstance(listen_expr, (Cast, BinOp, Ternary)):
+        listen_text = f"({listen_text})"
+    controller_widgets.add((listen_text, listen_kind))
+    if getattr(f, 'control', None) == 'keyvalue':
+        return
+    if getattr(f,'resource_type',None):
+        target = f.name + 'Field.getViewer().getControl()'
+    elif getattr(f,'enum',None) and f.type=='string':
+        target = f.name + 'Combo'
+    elif getattr(f,'control',None) == 'file':
+        target = f.name + 'Cell'
+    else:
+        target = f.name + 'Row'
+    cond = _scalar_rule_condition(rule, read_expr, listen_kind)
+    if cond is None:
+        return
+    # for module-prop fields wrapped in a cell, hide the whole cell composite
+    is_helper = (f.type in ('string', 'password', 'int', 'integer', 'short', 'long', 'boolean', 'bool')
+                 and not getattr(f, 'resource_type', None)
+                 and not getattr(f, 'enum', None) and not getattr(f, 'control', None) == 'file')
+    is_modprop_cell = (not is_helper) and (
+        (f.type in ('string','password','int','integer','short','long','boolean','bool','file') and getattr(f,'module_property',True) and not getattr(f,'resource_type',None))
+        or (getattr(f,'enum',None) and f.type == 'string' and getattr(f,'module_property',True))
+        or (f.type == 'file')
+    )
+    if is_helper:
+        ctrl_to_hide = f.name + 'Row'
+    elif is_modprop_cell:
+        ctrl_to_hide = f.name + 'Cell'
+    elif getattr(f,'resource_type',None):
+        ctrl_to_hide = f.name + 'Row'
+    else:
+        ctrl_to_hide = target
+    if mode == 'required':
+        _req_label = _label(f)
+        label_expr = (f.name + 'BindingField.getFieldLabel()' if is_helper
+                      else f.name + 'Link' if getattr(f, 'resource_type', None)
+                      else f.name + 'Label')
+        vis_updates.append(Block((
+            Decl("boolean", local, cond),
+            If(BinOp(Ref(label_expr), "!=", Lit(None)),
+               then=(CallStmt(Call(Ref(label_expr), "setText",
+                                  [Ternary(Ref(local), Lit(f"{_req_label} *"), Lit(_req_label))])),)),
+        )))
+    elif mode == 'enabled':
+        vis_updates.append(Block((
+            Decl("boolean", local, cond),
+            If(BinOp(Ref(ctrl_to_hide), "!=", Lit(None)),
+               then=(CallStmt(Call(None, "setEnabledRecursive",
+                                  [Ref(ctrl_to_hide), Ref(local)])),)),
+        )))
+    else:
+        _label_ctrl = (f.name + 'BindingField.getFieldLabel()' if is_helper
+                       else f.name + 'Label')
+        _target_ctrl = Cast("org.eclipse.swt.widgets.Control", Ref(ctrl_to_hide))
+        vis_updates.append(Block((
+            Decl("boolean", local, cond),
+            If(BinOp(Ref(_label_ctrl), "!=", Lit(None)),
+               then=(
+                   CallStmt(Call(Ref(_label_ctrl), "setVisible", [Ref(local)])),
+                   If(BinOp(Call(Ref(_label_ctrl), "getLayoutData", []), "instanceof",
+                            Ref("org.eclipse.swt.layout.GridData")),
+                      then=(Assign(Access(Cast("org.eclipse.swt.layout.GridData",
+                                               Call(Ref(_label_ctrl), "getLayoutData", [])),
+                                          "exclude"),
+                                   Not(Ref(local))),)),
+               )),
+            If(BinOp(Ref(ctrl_to_hide), "!=", Lit(None)),
+               then=(
+                   CallStmt(Call(_target_ctrl, "setVisible", [Ref(local)])),
+                   CallStmt(Call(_target_ctrl, "setEnabled", [Ref(local)])),
+                   If(BinOp(Call(_target_ctrl, "getLayoutData", []), "instanceof",
+                            Ref("org.eclipse.swt.layout.GridData")),
+                      then=(Assign(Access(Cast("org.eclipse.swt.layout.GridData",
+                                               Call(_target_ctrl, "getLayoutData", [])),
+                                          "exclude"),
+                                   Not(Ref(local))),)),
+               )),
+        )))
+
+
+def _scalar_rules(fields_in_group: list[Field]) -> tuple:
+    """Collect declared rules and build their visibility/enablement updates."""
     # visibility/enablement rules: every declared rule applies independently.
     # visibleWhen toggles visibility + layout exclusion, enabledWhen toggles
     # enablement recursively and requiredWhen toggles the " *" label marker.
@@ -1786,137 +2036,12 @@ def _write_scalar_section(
                 'visible': '_vis', 'enabled': '_en', 'required': '_req'}[mode]
             rules_to_apply.append((f, mode, rule, local))
     for f, mode, rule, local in rules_to_apply:
-        ctrl = rule.field
-        read_expr = None
-        listen_expr = None
-        listen_kind = None  # selection | modify
-        for ff in fields_in_group:
-            if ff.name != ctrl:
-                continue
-            controls = Call(Ref(f"{ff.name}BindingField.getControls()"), "get", [Lit(0)])
-            if getattr(ff, 'enum', None) and ff.type == 'string':
-                listen_expr = Ref(ff.name + 'Combo')
-                read_expr = Call(listen_expr, 'getText', [])
-                listen_kind = 'modify'
-            elif ff.type in ('boolean', 'bool'):
-                listen_expr = Cast('org.eclipse.swt.widgets.Button', controls)
-                read_expr = Call(listen_expr, 'getSelection', [])
-                listen_kind = 'selection'
-            elif ff.type in ('int', 'integer', 'short', 'long'):
-                listen_expr = Cast('org.eclipse.swt.widgets.Spinner', controls)
-                read_expr = Call(listen_expr, 'getText', [])
-                listen_kind = 'modify'
-            elif getattr(ff, 'control', None) == 'file':
-                listen_expr = Ref(ff.name + 'Text')
-                read_expr = Call(listen_expr, 'getText', [])
-                listen_kind = 'modify'
-            elif getattr(ff, 'resource_type', None) or getattr(ff, 'control', None) == 'keyvalue':
-                break  # cannot read this control's value reliably
-            else:
-                listen_expr = Cast('org.eclipse.swt.widgets.Text', controls)
-                read_expr = Call(listen_expr, 'getText', [])
-                listen_kind = 'modify'
-            break
-        if read_expr is None:
-            continue
-        listen_text = listen_expr.render()
-        if isinstance(listen_expr, (Cast, BinOp, Ternary)):
-            listen_text = f"({listen_text})"
-        controller_widgets.add((listen_text, listen_kind))
-        if getattr(f, 'control', None) == 'keyvalue':
-            continue
-        if getattr(f,'resource_type',None):
-            target = f.name + 'Field.getViewer().getControl()'
-        elif getattr(f,'enum',None) and f.type=='string':
-            target = f.name + 'Combo'
-        elif getattr(f,'control',None) == 'file':
-            target = f.name + 'Cell'
-        else:
-            target = f.name + 'Row'
-        conds = []
-        if listen_kind == 'selection':
-            if rule.equals is not None:
-                conds.append(read_expr if str(rule.equals).lower() == 'true' else Not(read_expr))
-            if rule.not_equals is not None:
-                conds.append(Not(read_expr) if str(rule.not_equals).lower() == 'true' else read_expr)
-        else:
-            if rule.equals is not None:
-                conds.append(Call(Lit(rule.equals), 'equals', [read_expr]))
-            if rule.not_equals is not None:
-                conds.append(Not(Call(Lit(rule.not_equals), 'equals', [read_expr])))
-            if rule.in_values:
-                conds.append(Call(Call(Ref('java.util.Arrays'), 'asList',
-                                       [Lit(v) for v in rule.in_values]),
-                                  'contains', [read_expr]))
-        if not conds:
-            continue
-        cond = conds[0]
-        for extra in conds[1:]:
-            cond = BinOp(cond, '&&', extra)
-        # for module-prop fields wrapped in a cell, hide the whole cell composite
-        is_helper = (f.type in ('string', 'password', 'int', 'integer', 'short', 'long', 'boolean', 'bool')
-                     and not getattr(f, 'resource_type', None)
-                     and not getattr(f, 'enum', None) and not getattr(f, 'control', None) == 'file')
-        is_modprop_cell = (not is_helper) and (
-            (f.type in ('string','password','int','integer','short','long','boolean','bool','file') and getattr(f,'module_property',True) and not getattr(f,'resource_type',None))
-            or (getattr(f,'enum',None) and f.type == 'string' and getattr(f,'module_property',True))
-            or (f.type == 'file')
-        )
-        if is_helper:
-            ctrl_to_hide = f.name + 'Row'
-        elif is_modprop_cell:
-            ctrl_to_hide = f.name + 'Cell'
-        elif getattr(f,'resource_type',None):
-            ctrl_to_hide = f.name + 'Row'
-        else:
-            ctrl_to_hide = target
-        if mode == 'required':
-            _req_label = _label(f)
-            label_expr = (f.name + 'BindingField.getFieldLabel()' if is_helper
-                          else f.name + 'Link' if getattr(f, 'resource_type', None)
-                          else f.name + 'Label')
-            vis_updates.append(Block((
-                Decl("boolean", local, cond),
-                If(BinOp(Ref(label_expr), "!=", Lit(None)),
-                   then=(CallStmt(Call(Ref(label_expr), "setText",
-                                      [Ternary(Ref(local), Lit(f"{_req_label} *"), Lit(_req_label))])),)),
-            )))
-        elif mode == 'enabled':
-            vis_updates.append(Block((
-                Decl("boolean", local, cond),
-                If(BinOp(Ref(ctrl_to_hide), "!=", Lit(None)),
-                   then=(CallStmt(Call(None, "setEnabledRecursive",
-                                      [Ref(ctrl_to_hide), Ref(local)])),)),
-            )))
-        else:
-            _label_ctrl = (f.name + 'BindingField.getFieldLabel()' if is_helper
-                           else f.name + 'Label')
-            _target_ctrl = Cast("org.eclipse.swt.widgets.Control", Ref(ctrl_to_hide))
-            vis_updates.append(Block((
-                Decl("boolean", local, cond),
-                If(BinOp(Ref(_label_ctrl), "!=", Lit(None)),
-                   then=(
-                       CallStmt(Call(Ref(_label_ctrl), "setVisible", [Ref(local)])),
-                       If(BinOp(Call(Ref(_label_ctrl), "getLayoutData", []), "instanceof",
-                                Ref("org.eclipse.swt.layout.GridData")),
-                          then=(Assign(Access(Cast("org.eclipse.swt.layout.GridData",
-                                                   Call(Ref(_label_ctrl), "getLayoutData", [])),
-                                              "exclude"),
-                                       Not(Ref(local))),)),
-                   )),
-                If(BinOp(Ref(ctrl_to_hide), "!=", Lit(None)),
-                   then=(
-                       CallStmt(Call(_target_ctrl, "setVisible", [Ref(local)])),
-                       CallStmt(Call(_target_ctrl, "setEnabled", [Ref(local)])),
-                       If(BinOp(Call(_target_ctrl, "getLayoutData", []), "instanceof",
-                                Ref("org.eclipse.swt.layout.GridData")),
-                          then=(Assign(Access(Cast("org.eclipse.swt.layout.GridData",
-                                                   Call(_target_ctrl, "getLayoutData", [])),
-                                              "exclude"),
-                                       Not(Ref(local))),)),
-                   )),
-            )))
+        _scalar_rule_update(f, mode, rule, local, fields_in_group, vis_updates=vis_updates, controller_widgets=controller_widgets)
+    return vis_updates, controller_widgets
 
+
+def _scalar_visibility(vis_updates: list, controller_widgets: set) -> tuple:
+    """Build the visibility methods, hook and controller listeners."""
     vis_methods = []
     vis_hook = None
     vis_listeners = []
@@ -1969,7 +2094,11 @@ def _write_scalar_section(
                     then=(CallStmt(Call(Ref(cw), "addSelectionListener",
                                        [AnonClass("org.eclipse.swt.events.SelectionAdapter",
                                                   members=(selection_listener,))])),)))
+    return vis_methods, vis_hook, vis_listeners
 
+
+def _scalar_enable_helper(fields_in_group: list[Field], needs_enable_helper: bool, extra_methods: list) -> bool:
+    """Append the recursive enable helper when needed; return whether it is needed."""
     if any(getattr(f, 'enabled_when', None) for f in fields_in_group):
         needs_enable_helper = True
     if needs_enable_helper:
@@ -1990,7 +2119,11 @@ def _write_scalar_section(
                                                  [Ref("_child"), Ref("_enabled")])),)),)),
             ),
             modifiers=("private", "static")))
+    return needs_enable_helper
 
+
+def _scalar_value_maps(fields_in_group: list[Field], *, name: str, lower: str, field_binds: list) -> None:
+    """Append value-map listeners to the field bindings."""
     # value maps: changing one field updates another (e.g. scheme -> port)
     for f in fields_in_group:
         vmap = getattr(f, 'value_map', None)
@@ -2040,6 +2173,51 @@ def _write_scalar_section(
             Ref(ctrl), "addSelectionListener",
             [AnonClass("org.eclipse.swt.events.SelectionAdapter", members=(map_listener,))])),),
             level=2))
+
+
+def _write_scalar_section(
+    sec_name: str,
+    fields_in_group: list[Field],
+    *,
+    name: str,
+    lower: str,
+    pkg: str,
+    section_pkg: str,
+    section_dir: Path,
+) -> str | None:
+    """Write one scalar section and return its class name (None if empty)."""
+    fields_in_group = [f for f in fields_in_group if not getattr(f, 'hidden', False)]
+    if not fields_in_group:
+        return None
+    sec_id = _cap(re.sub(r'[^A-Za-z0-9]+', '', sec_name)) or 'General'
+    class_name = f"{name}MainSection" if sec_id.lower() == 'general' else f"{name}{sec_id}Section"
+
+    field_decls = []
+    field_creates = []
+    field_binds = []
+    extra_methods = []
+    declared_groups = set()
+    needs_enable_helper = False
+    for f in fields_in_group:
+        needs_enable_helper = _scalar_field(
+            f,
+            name=name,
+            lower=lower,
+            needs_enable_helper=needs_enable_helper,
+            field_decls=field_decls,
+            field_creates=field_creates,
+            field_binds=field_binds,
+            extra_methods=extra_methods,
+            declared_groups=declared_groups,
+        )
+
+    vis_updates, controller_widgets = _scalar_rules(fields_in_group)
+
+    vis_methods, vis_hook, vis_listeners = _scalar_visibility(vis_updates, controller_widgets)
+
+    needs_enable_helper = _scalar_enable_helper(fields_in_group, needs_enable_helper, extra_methods)
+
+    _scalar_value_maps(fields_in_group, name=name, lower=lower, field_binds=field_binds)
 
     decls_s = "\n".join(field_decls) if field_decls else "    // no scalar fields"
     creates_s = "\n".join(field_creates) if field_creates else "        // no scalar fields"
