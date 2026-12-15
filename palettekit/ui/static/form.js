@@ -79,7 +79,8 @@ function paletteForm(obj, path) {
     ${textInput(obj, 'package', 'Package', path)}
     ${textInput(obj, 'namespace', 'Namespace', path)}
     ${textInput(obj, 'version', 'Version', path)}
-    ${textInput(obj, 'provider', 'Provider', path)}`;
+    ${textInput(obj, 'provider', 'Provider', path)}
+    ${textInput(obj, 'icon', 'Icon', path, { hint: 'PNG relative to palette.yaml (32x32 recommended)' })}`;
 }
 
 function demoForm(obj, path) {
@@ -91,6 +92,7 @@ function srForm(obj, path) {
   return `<h2>Shared Resource</h2>
     ${textInput(obj, 'name', 'Name', path)}
     ${textInput(obj, 'displayName', 'Display name', path)}
+    ${textInput(obj, 'icon', 'Icon', path, { hint: 'PNG relative to palette.yaml (32x32 recommended)' })}
     <div class="actions">
       <button data-add="field" data-sr="${idx}">Add field</button>
       <button data-remove='${esc(JSON.stringify(path))}'>Remove resource</button>
@@ -157,6 +159,7 @@ function activityForm(obj, path) {
     ${selectInput(obj, 'schema', 'Schema', ['inline', 'dynamic'], path)}
     ${textInput(obj, 'resource', 'Shared resource', path)}
     ${textInput(obj, 'runtimeTemplate', 'Runtime template', path)}
+    ${textInput(obj, 'icon', 'Icon', path, { hint: 'PNG relative to palette.yaml (32x32 recommended)' })}
     <div class="hint">${(obj.properties || []).length} properties, ${(obj.customTabs || []).length} custom tabs, ${(obj.input || []).length} inputs,
       ${(obj.output || []).length} outputs, ${(obj.fault || []).length} faults</div>
     <div class="actions"><button data-remove='${esc(JSON.stringify(path))}'>Remove activity</button></div>`;

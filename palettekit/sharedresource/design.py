@@ -5,6 +5,7 @@ import shutil
 from pathlib import Path
 
 from ..descriptor import Field, SharedResource
+from ..icons import write_icon_variants
 from ..java_emitter import (
     Access,
     Call,
@@ -375,8 +376,19 @@ def _write_design_icons(
     *,
     proj: Path,
     lower: str,
+    icon: Path | None = None,
+    label: str = "shared resource icon",
 ) -> None:
-    """Copy the example icons, or write minimal placeholders."""
+    """Copy the example icons, or write minimal placeholders.
+
+    A descriptor ``icon`` replaces both slots (16/48) the design
+    ``plugin.xml`` references.
+    """
+    if icon is not None:
+        targets = [(16, proj / "icons" / "obj16" / f"{lower}.png"),
+                   (48, proj / "icons" / "obj48" / f"{lower}.png")]
+        write_icon_variants(Path(icon), targets, label=label)
+        return
     # copy icons from existing template if present? generate simple placeholders by reusing generator icons
     # Create minimal png icons by copying from the apiconnection example if available at runtime is not possible.
     # We'll generate via generator._generate_icons-like approach by writing a tiny valid PNG? Easier: copy from example in repo.
@@ -539,4 +551,6 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
     _write_design_icons(
         proj=proj,
         lower=lower,
+        icon=getattr(r, "icon", None),
+        label=f"shared resource {r.name}.icon",
     )

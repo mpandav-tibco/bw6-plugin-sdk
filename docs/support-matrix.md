@@ -26,6 +26,7 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 | Shared-resource features | default, label, tooltip, required/optional, moduleProperty, enum, section, control, hidden, placeholder, readOnly, priority, columns, group, valueMap, resource reference, `visibleWhen`/`enabledWhen`/`requiredWhen`, validation |
 | Activity properties | General tab (always) and Advanced tab (generated only when the activity declares `tab: advanced` properties); text, password, combo, checkbox, radio, spinner, file picker, directory picker, datetime, table (typed rows), activity reference; extra custom tabs (`customTabs`) with a hand-written, user-owned section class under `logic/design/` (see Limitations) |
 | Descriptors | single-file and multi-file (`ref`) composition, `schemaVersion: 1` |
+| Icons | optional PNG `icon` on the palette, on activities and on shared resources (path relative to `palette.yaml`, at most 1 MiB); the 16/32 palette, 16/32/48 activity and 16/48 shared-resource variants are derived from the one file - see Limitations for SVG and scaling |
 | Commands | `init`, `validate`, `plan`, `generate`, `docs`, `build`, `install` (including `install --package <zip>`), `package`, `uninstall`, `repair`, `dev` (watch/rebuild only), `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference` |
 | Generated documentation | `palettekit docs -d palette.yaml [-o OUT]` renders a self-contained HTML user guide (no network, one shared stylesheet) from the descriptor; `build` also writes it to `dist/palette/<version>/doc/` unless `--no-docs` is given. Palette `documentation` (overview/links) and activity `documentation` feed the pages; all descriptor text is HTML-escaped |
 | Headless engine | sync/starter/async activities, shared resources, `.bwt` suites, OSGi console, clean exit, JUnit 5 extension |
@@ -197,6 +198,16 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   reimplemented; custom SR template packs follow the BW6 SR patterns instead.
 - **Designer preview is approximate** - it shows the structural Studio UI, not
   SWT rendering; see [UI.md](UI.md).
+- **Custom icons.** `icon` accepts only PNG files (SVG is rejected at load
+  time; there is no SVG renderer without a new dependency). Variants are
+  scaled with Pillow when it is installed, otherwise with a built-in scaler
+  for 8-bit non-interlaced PNGs; an interlaced or 16-bit icon without Pillow
+  fails generation with a message to install Pillow or supply an already
+  correctly sized PNG. Derived variants keep the aspect ratio on a
+  transparent square and the referenced bundle slots are the existing
+  palette/activity/shared-resource ones, but rendering of custom icons in
+  Studio is not verified beyond the generated slots and a `--no-install`
+  build.
 - **Generated user guide is descriptor-only.** `palettekit docs` renders text
   and tables from the descriptor (activities, properties, schemas, shared
   resources, plus the generated message code and logger name); it contains

@@ -10,6 +10,8 @@ from urllib.parse import urlparse
 
 import yaml
 
+from .icons import validate_icon_path
+
 ACTIVITY_KINDS = {"starter", "sync", "async", "signalin"}
 ACTIVITY_KIND_ALIASES = {"signal-in": "signalin", "signal_in": "signalin"}
 EVENT_SOURCE_KINDS = frozenset({"starter", "signalin"})
@@ -190,6 +192,7 @@ class Activity:
     input: list[Field] = dataclass_field(default_factory=list)
     output: list[Field] = dataclass_field(default_factory=list)
     fault: list[Field] = dataclass_field(default_factory=list)
+    icon: Path | None = None          # optional PNG, resolved against the descriptor file
 
     @property
     def is_event_source(self) -> bool:
@@ -222,6 +225,7 @@ class SharedResource:
     name: str
     display_name: str
     fields: list[Field] = dataclass_field(default_factory=list)
+    icon: Path | None = None          # optional PNG, resolved against the descriptor file
 
 
 @dataclass
@@ -245,6 +249,7 @@ class Palette:
     version: str
     provider: str
     documentation: PaletteDocumentation = dataclass_field(default_factory=PaletteDocumentation)
+    icon: Path | None = None          # optional PNG, resolved against the descriptor file
 
 
 @dataclass
@@ -291,6 +296,18 @@ def _require_segment(value: object, label: str) -> str:
         if part in JAVA_RESERVED:
             raise ValueError(f"{label} segment {part!r} is a reserved Java word: {value!r}")
     return value
+
+
+def _icon_or_none(item: dict, base_dir: Path | None, label: str) -> Path | None:
+    """The optional ``icon`` PNG of a palette/activity/shared-resource entry.
+
+    The path is relative to the descriptor file (an absolute path is kept
+    as-is); a present-but-invalid value fails loading via
+    :func:`palettekit.icons.validate_icon_path`.
+    """
+    if "icon" not in item:
+        return None
+    return validate_icon_path(item.get("icon"), base_dir or Path("."), label)
 
 
 def _require_qname(value: str, label: str) -> str:
@@ -1111,7 +1128,7 @@ def _merge_documentation(top: PaletteDocumentation, nested: PaletteDocumentation
     return PaletteDocumentation(overview=nested.overview or top.overview, links=links)
 
 
-def _parse_activity(raw: dict) -> Activity:
+def _parse_activity(raw: dict, base_dir: Path | None = None) -> Activity:
     name = _require_identifier(raw.get("name"), "activity name", lowercased=True)
     kind = _normalize_activity_kind(raw.get("kind", "sync"))
     schema = raw.get("schema", "inline")
@@ -1151,6 +1168,7 @@ def _parse_activity(raw: dict) -> Activity:
         input=_parse_fields(raw.get("input"), xsd_only=True, owner=f"activity {name}"),
         output=_parse_fields(raw.get("output"), xsd_only=True, owner=f"activity {name}"),
         fault=_parse_fields(raw.get("fault"), xsd_only=True, owner=f"activity {name}"),
+        icon=_icon_or_none(raw, base_dir, f"activity {name}.icon"),
     )
     _validate_property_rules(activity_obj)
     return activity_obj
@@ -1266,6 +1284,7 @@ def _parse_shared_resources(raw: list | None, base_dir: Path | None = None) -> l
             name=name,
             display_name=str(item.get("displayName", name)),
             fields=_parse_fields(item.get("fields"), owner=f"shared resource {name}"),
+            icon=_icon_or_none(item, base_dir, f"shared resource {name}.icon"),
         )
         _validate_shared_resource_rules(resource)
         out.append(resource)
@@ -1326,7 +1345,7 @@ def _validate_schema_version(path: Path, data: dict) -> None:
 
 def _parse_activities(path: Path, data: dict) -> list[Activity]:
     activity_items = _resolve_items(data.get("activities") or [], path.parent, "activity")
-    activities = [_parse_activity(a) for a in activity_items]
+    activities = [_parse_activity(a, path.parent) for a in activity_items]
     if not activities:
         raise ValueError(f"{path}: descriptor must declare at least one activity")
     names = [a.name for a in activities]
@@ -1389,7 +1408,8 @@ def _validate_activities_against_shared_resources(
                 path, activity, prop, shared_names, shared_by_name)
 
 
-def _parse_palette(data: dict, documentation: PaletteDocumentation | None = None) -> Palette:
+def _parse_palette(data: dict, documentation: PaletteDocumentation | None = None,
+                   base_dir: Path | None = None) -> Palette:
     p = data.get("palette") or {}
     name = _require_identifier(p.get("name"), "palette.name", lowercased=True)
     package = _require_segment(p.get("package"), "palette.package")
@@ -1411,6 +1431,7 @@ def _parse_palette(data: dict, documentation: PaletteDocumentation | None = None
         version=version,
         provider=str(p.get("provider", "Example Corp")),
         documentation=documentation or PaletteDocumentation(),
+        icon=_icon_or_none(p if isinstance(p, dict) else {}, base_dir, "palette.icon"),
     )
 
 
@@ -1436,7 +1457,8 @@ def load(path: str | Path) -> Descriptor:
         palette_raw.get("documentation") if isinstance(palette_raw, dict) else None,
         "palette.documentation")
     top_doc = _parse_documentation(data.get("documentation"), "documentation")
-    palette = _parse_palette(data, _merge_documentation(top_doc, nested_doc))
+    palette = _parse_palette(data, _merge_documentation(top_doc, nested_doc),
+                             base_dir=path.parent)
     return Descriptor(
         palette=palette,
         activities=activities,

@@ -8,6 +8,7 @@ palette:
   namespace: http://ns.acme.com/bw/palette/uishowcase
   version: 1.0.0
   provider: ACME Corp
+  icon: icons/palette.png
 
 sharedResources:
   - name: ShowcaseClient
@@ -110,6 +111,7 @@ sharedResources:
 
 activities:
   - name: RunShowcase
+    icon: icons/activity.png
     description: Opens the UI Showcase Client shared resource.
     kind: sync
     schema: inline

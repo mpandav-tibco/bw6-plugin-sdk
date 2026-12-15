@@ -199,6 +199,7 @@ def descriptor_schema() -> dict:
             "kind": {"enum": sorted(ACTIVITY_KINDS | set(ACTIVITY_KIND_ALIASES))},
             "schema": {"enum": sorted(SCHEMA_MODES)},
             "resource": _IDENTIFIER,
+            "icon": {"type": "string"},
             "runtimeTemplate": {"type": "string"},
             "customTabs": {"type": "array", "items": {"$ref": "#/$defs/customTab"}},
             "property": {"anyOf": [{"$ref": "#/$defs/property"},
@@ -217,6 +218,7 @@ def descriptor_schema() -> dict:
             "name": _IDENTIFIER,
             "displayName": {"type": "string"},
             "display_name": {"type": "string"},
+            "icon": {"type": "string"},
             "fields": {"type": "array", "items": {"$ref": "#/$defs/field"}},
         },
     }
@@ -231,6 +233,7 @@ def descriptor_schema() -> dict:
             "namespace": {"type": "string"},
             "version": {"type": "string"},
             "provider": {"type": "string"},
+            "icon": {"type": "string"},
             "documentation": {"$ref": "#/$defs/documentation"},
         },
     }

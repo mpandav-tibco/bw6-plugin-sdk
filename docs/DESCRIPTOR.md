@@ -35,6 +35,7 @@ Entries in `activities` and `sharedResources` can be inlined or loaded from anot
 | `version` | no | base version (a build timestamp is appended as the qualifier) |
 | `provider` | no | bundle/feature vendor |
 | `documentation` | no | overview text and external links for the generated HTML user guide (see below) |
+| `icon` | no | palette PNG shown in the Studio palette drawer (see [Icons](#icons)) |
 
 ```yaml
 palette:
@@ -44,6 +45,7 @@ palette:
   namespace: http://ns.acme.com/bw/palette/demotools
   version: 1.2.0
   provider: ACME Corp
+  icon: icons/palette.png
 ```
 
 `name` is lower-cased into activity IDs (`bw.demotools.priceorder`), bundle segments and class prefixes; `package` becomes the Eclipse bundle and Java package; `displayName` is the drawer label; `namespace` is the EMF package URI and the base of each activity XSD namespace; `version` is the bundle version before the build qualifier; `provider` is the vendor shown in Studio and p2 metadata.
@@ -62,6 +64,26 @@ palette:
 
 - `overview` is a string shown on the guide's home page.
 - `links` is a list of `{label, url}` mappings; both parts are required strings and `url` must be an `http`/`https` URL with a host. Anything else (relative URLs, other schemes, missing host, unknown keys) fails descriptor loading.
+
+### Icons
+
+`palette.icon`, an activity's `icon` and a shared resource's `icon` name a PNG (relative to the `palette.yaml` file; an absolute path is kept as-is) that replaces the generated placeholder icon in Studio:
+
+```yaml
+palette:
+  icon: icons/palette.png        # design bundle: icons/obj16/<palette>_16x16.png, icons/obj32/<palette>_32x32.png
+activities:
+  - name: PriceOrder
+    icon: icons/price-order.png  # model bundle: icons/obj16|obj32|obj48/<palette>_<activity>_<N>x<N>.png
+sharedResources:
+  - name: ApiConnection
+    icon: icons/api-connection.png  # design bundle: icons/obj16/<resource>.png, icons/obj48/<resource>.png
+```
+
+- The file is checked when the descriptor loads: it must exist, be a non-empty PNG (the PNG signature is verified, whatever the file name), and be at most 1 MiB. An SVG path is rejected with a clear error - there is no SVG renderer without a new hard dependency. A shared resource's `icon` drives the same 16/48 slots its wizard, editor and property type already reference.
+- Any PNG size is accepted: generation derives the 16/32 (48 for activities and shared resources) variants, preserving the aspect ratio and centring the artwork on a transparent square. A slot that already matches the source size is copied unchanged. A 32x32 PNG with a transparent background is recommended (48x48 if the activity's diagram icon must stay crisp).
+- Scaling uses Pillow when it is installed. Pillow is optional: without it, generation falls back to a built-in scaler for common 8-bit, non-interlaced PNGs, and only fails (with a message to install Pillow or supply an already correctly sized PNG) for encodings that scaler cannot read, such as interlaced or 16-bit PNGs.
+- Without `icon`, generation is unchanged: the placeholder initial-letter icons are generated exactly as before.
 
 ## `demo`
 
@@ -86,13 +108,14 @@ Optional shared resources that activities can bind to. Multiple resources are su
 sharedResources:
   - name: ApiConnection
     displayName: API Connection
+    icon: icons/api-connection.png
     fields:
       - { name: baseUrl, type: string, default: http://localhost:8080 }
       - { name: apiKey, type: password, label: API key }
       - { name: timeout, type: int, default: 30000, optional: true }
 ```
 
-`name` is the type name activities reference with `resource: ApiConnection`; `displayName` is the editor title; `fields` drive both the EMF model and the generated design UI. `build` generates a model, design and runtime bundle plus feature projects for every shared resource.
+`name` is the type name activities reference with `resource: ApiConnection`; `displayName` is the editor title; `fields` drive both the EMF model and the generated design UI. `build` generates a model, design and runtime bundle plus feature projects for every shared resource. The optional `icon` PNG (see [Icons](#icons)) replaces the shared resource's 16/48 design icons.
 
 ### Shared-resource field keys
 
@@ -222,6 +245,7 @@ Each activity in the list is generated as its own bundle set and merged into the
 | `name` | yes | activity type name (`PriceOrder`), classes and schema element names |
 | `description` | no | palette tooltip |
 | `documentation` | no | longer description shown on the activity's generated-docs page (string) |
+| `icon` | no | activity PNG shown on the process canvas and in the palette (see [Icons](#icons)) |
 | `kind` | no | `sync` (default), `async`, `starter` (event source) or `signalin` (Signal-In event source; aliases `signal-in` and `signal_in`, normalized to `signalin`) |
 | `schema` | no | `inline` (default) or `dynamic` (Input/Output Editor) |
 | `resource` | no | shared resource name declared in `sharedResources`; valid for every kind |

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import fsutil
 from .descriptor import Descriptor
+from .icons import write_icon_variants
 from .java_emitter import (
     Access,
     ArrayInit,
@@ -340,6 +341,37 @@ def _generate_icons(out_dir: Path, ctx: dict[str, str]) -> None:
             font=font,
         )
         img.save(path)
+
+
+def _apply_palette_icon(rm: RenderModel, out_dir: Path) -> None:
+    icon = getattr(rm.palette, "icon", None)
+    if not icon:
+        return
+    lower = rm.palette.name.lower()
+    design = out_dir / f"{rm.palette.package}.palette.{lower}.design"
+    targets = [(size, design / "icons" / f"obj{size}" / f"{lower}_{size}x{size}.png")
+               for size in (16, 32)]
+    write_icon_variants(Path(icon), targets, label="palette.icon")
+
+
+def _apply_activity_icon(rm: RenderModel, out_dir: Path) -> None:
+    icon = getattr(rm.activity, "icon", None)
+    if not icon:
+        return
+    palette_lower = rm.palette.name.lower()
+    activity_lower = rm.activity.name.lower()
+    model = out_dir / f"{rm.palette.package}.palette.{palette_lower}.model"
+    targets = [(size, model / "icons" / f"obj{size}"
+                / f"{palette_lower}_{activity_lower}_{size}x{size}.png")
+               for size in (16, 32, 48)]
+    write_icon_variants(Path(icon), targets, label=f"activity {rm.activity.name}.icon")
+
+
+def _apply_descriptor_icons(rm: RenderModel, out_dir: Path) -> None:
+    """Replace the generated placeholder icons with descriptor icons, if any."""
+    _apply_palette_icon(rm, out_dir)
+    _apply_activity_icon(rm, out_dir)
+
 
 def _write_model_files(rm: RenderModel | Descriptor, out_dir: Path) -> None:
     from .generator_model import write_model_files
@@ -685,6 +717,7 @@ def render(d: Descriptor | RenderModel, out_dir: str | Path,
     staged = _collect_template_files(rm, Path(template_root), out, ctx)
     _write_templates(staged, out, ctx)
     _generate_icons(out, ctx)
+    _apply_descriptor_icons(rm, out)
     _write_runtime_sources(rm, out, ctx)
     _write_custom_tab_sections(rm, out)
     _write_activity_schema(rm, out)
