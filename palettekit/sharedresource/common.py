@@ -5,8 +5,8 @@ import re
 from pathlib import Path
 
 from ..descriptor import Descriptor, Field, SharedResource
-from ..java_emitter import Field as JavaField, java_escape, render_member, render_statements
-
+from ..java_emitter import Field as JavaField
+from ..java_emitter import java_escape, render_member, render_statements
 
 JAVA_TYPE = {
     "string": "String",
@@ -119,8 +119,8 @@ def _fix_binding_field_layout(code: str) -> str:
         nxt = lines[i + 1] if i + 1 < len(lines) else ''
         if f'{name}.setLayoutData' not in nxt:
             out.append(f'        {name}.setLayoutData(new org.eclipse.swt.layout.GridData(org.eclipse.swt.SWT.LEFT, org.eclipse.swt.SWT.CENTER, false, false));')
-    binding_names = [re.search(r'(\w+BindingField) = ', line).group(1)
-                     for line in out if re.search(r'(\w+BindingField) = ', line)]
+    binding_names = [m.group(1)
+                     for line in out if (m := re.search(r'(\w+BindingField) = ', line))]
     if binding_names:
         idx = next((i for i, line in enumerate(out) if 'void initBindings()' in line), None)
         if idx is not None:

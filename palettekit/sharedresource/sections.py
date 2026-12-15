@@ -16,9 +16,8 @@ from ..java_emitter import (
     CallStmt,
     Cast,
     Catch,
-    Class as JavaClass,
     Decl,
-    Field as JavaField,
+    Expr,
     For,
     ForC,
     If,
@@ -31,11 +30,14 @@ from ..java_emitter import (
     Raw,
     Ref,
     Return,
+    Stmt,
     Ternary,
     Try,
     While,
     render_statements,
 )
+from ..java_emitter import Class as JavaClass
+from ..java_emitter import Field as JavaField
 from .common import _cap, _jfield, _jstmt, _label, _literal, _write
 from .keyvalue import _keyvalue_fragments
 
@@ -43,7 +45,7 @@ from .keyvalue import _keyvalue_fragments
 def _table_columns(cols: list[Field], col_meta: dict) -> tuple:
     """Collect column constants, creates and label/value/set cases."""
     col_consts = []
-    col_creates = []
+    col_creates: list[Stmt] = []
     col_label_cases = []
     col_value_cases = []
     col_set_cases = []
@@ -462,7 +464,7 @@ def _scalar_group_prefix(f: Field, declared_groups: set) -> tuple:
         if _gvar not in declared_groups:
             declared_groups.add(_gvar)
             _glabel = str(_group.get('label') or _gname)
-            section_style = Ref("org.eclipse.ui.forms.widgets.Section.TWISTIE"
+            section_style: Expr = Ref("org.eclipse.ui.forms.widgets.Section.TWISTIE"
                                 " | org.eclipse.ui.forms.widgets.Section.TITLE_BAR")
             if not _group.get('collapsed'):
                 section_style = BinOp(section_style, "|",
@@ -515,7 +517,7 @@ def _scalar_field_int(f: Field, fname: str, label: str, tooltip: str, literal: s
         except (TypeError, ValueError):
             _min_i = _max_i = None
         if _min_i is not None or _max_i is not None:
-            _body = [Decl("org.eclipse.swt.widgets.Spinner", "_spinner",
+            _body: list[Stmt] = [Decl("org.eclipse.swt.widgets.Spinner", "_spinner",
                           Cast("org.eclipse.swt.widgets.Spinner",
                                Call(Ref(f"{fname}BindingField.getControls()"), "get", [Lit(0)])))]
             if _min_i is not None:
@@ -533,7 +535,7 @@ def _scalar_field_int(f: Field, fname: str, label: str, tooltip: str, literal: s
 
 def _scalar_field_resource(f: Field, fname: str, label: str, tooltip: str, *, field_decls: list, field_creates: list, field_binds: list) -> str:
     """Append declarations/creates/binds for a resource-reference field; return its read-only target."""
-    rtype = str(getattr(f, 'resource_type'))
+    rtype = str(f.resource_type)
     if rtype.startswith('{') and '}' in rtype:
         ns_r, local_r = rtype[1:].split('}', 1)
         prefix_r = ns_r.rstrip('/').split('/')[-1].lower() if '/' in ns_r else local_r.lower()
@@ -779,8 +781,8 @@ def _scalar_field(
 def _scalar_rule_control(rule, fields_in_group: list[Field]):
     """Resolve the listen/read expressions for a rule controller field."""
     ctrl = rule.field
-    read_expr = None
-    listen_expr = None
+    read_expr: Expr | None = None
+    listen_expr: Expr | None = None
     listen_kind = None  # selection | modify
     for ff in fields_in_group:
         if ff.name != ctrl:
@@ -871,7 +873,7 @@ def _scalar_rule_update(
     # for module-prop fields wrapped in a cell, hide the whole cell composite
     is_helper = (f.type in ('string', 'password', 'int', 'integer', 'short', 'long', 'boolean', 'bool')
                  and not getattr(f, 'resource_type', None)
-                 and not getattr(f, 'enum', None) and not getattr(f, 'control', None) == 'file')
+                 and not getattr(f, 'enum', None) and getattr(f, 'control', None) != 'file')
     is_modprop_cell = (not is_helper) and (
         (f.type in ('string','password','int','integer','short','long','boolean','bool','file') and getattr(f,'module_property',True) and not getattr(f,'resource_type',None))
         or (getattr(f,'enum',None) and f.type == 'string' and getattr(f,'module_property',True))
@@ -941,8 +943,8 @@ def _scalar_rules(fields_in_group: list[Field]) -> tuple:
     # A hidden field still gets its enabled/required updates: they are
     # harmless while invisible and the state is already correct when the
     # field becomes visible again.
-    vis_updates = []
-    controller_widgets = set()
+    vis_updates: list[Block] = []
+    controller_widgets: set[tuple[str, str | None]] = set()
     rules_to_apply = []
     for f in fields_in_group:
         declared = []
@@ -1077,7 +1079,7 @@ def _scalar_value_maps(fields_in_group: list[Field], *, name: str, lower: str, f
         map_cases = []
         for key, value in (vmap.get('values') or {}).items():
             if f.type in ('int', 'integer', 'short', 'long'):
-                model_value = Call(Ref("Integer"), "valueOf", [Lit(int(value))])
+                model_value: Expr = Call(Ref("Integer"), "valueOf", [Lit(int(value))])
             elif f.type in ('boolean', 'bool'):
                 model_value = Call(Ref("Boolean"), "valueOf",
                                    [Lit(str(value).lower() == 'true')])
@@ -1117,11 +1119,11 @@ def _write_scalar_section(
     sec_id = _cap(re.sub(r'[^A-Za-z0-9]+', '', sec_name)) or 'General'
     class_name = f"{name}MainSection" if sec_id.lower() == 'general' else f"{name}{sec_id}Section"
 
-    field_decls = []
-    field_creates = []
-    field_binds = []
-    extra_methods = []
-    declared_groups = set()
+    field_decls: list[str] = []
+    field_creates: list[str] = []
+    field_binds: list[str] = []
+    extra_methods: list[Method] = []
+    declared_groups: set[str] = set()
     needs_enable_helper = False
     for f in fields_in_group:
         needs_enable_helper = _scalar_field(
