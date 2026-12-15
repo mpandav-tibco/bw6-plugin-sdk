@@ -66,7 +66,14 @@ ce79af4d4f3fef6158573b8b0297c06dc9ea67b1e6afe61a8e902972c103c89b  com.acme.bw.as
 37ed6eae5bb241e3df21f6276c8a6f69ce6e02734ec2538c2783de6881f27bd3  com.acme.bw.asynctools.palette.asynctools.runtime/src/com/acme/bw/asynctools/palette/asynctools/runtime/ApiConnection.java
 8f4e39114edc0d19d1d2174b92c3bb695445b0b3fb1c5e209e125525f98f0d00  com.acme.bw.asynctools.palette.asynctools.runtime/src/com/acme/bw/asynctools/palette/asynctools/runtime/Resources.properties
 821bf4fe5a2f8169abd7571268f26c469ccfcef482dd17b684c196c7058b9b59  com.acme.bw.asynctools.palette.asynctools.runtime/src/com/acme/bw/asynctools/palette/asynctools/runtime/RuntimeMessageBundle.java
+d24a705ce0aff7085238d1f01d202e6edb2954d02c54634a24e467555b033a5e  com.acme.bw.asynctools.palette.asynctools.runtime/src/com/acme/bw/asynctools/palette/asynctools/runtime/SubmitJobActivityBase.java
 f6182e7fa26f199900e2e9cad6773433e05ed0262f37d69c3d528afb1232861e  com.acme.bw.asynctools.palette.asynctools.runtime/src/com/acme/bw/asynctools/palette/asynctools/runtime/SubmitJobAsynchronousActivity.java
+fe3b647b088a80bc129e9f8ed9ac65555dccdbd327dac1267f60dd4f4523f5f6  com.acme.bw.asynctools.palette.asynctools.runtime/src/com/acme/bw/asynctools/palette/asynctools/runtime/SubmitJobFault.java
+09e283073f8683edc4febb6fa03281adfdd33f61288e83d3a1942edeb16b7aff  com.acme.bw.asynctools.palette.asynctools.runtime/src/com/acme/bw/asynctools/palette/asynctools/runtime/SubmitJobFaultException.java
+3cdf1c0d72011315ef22b694c2649f53f09f8bb8c403ea9f70d519b2c50584e4  com.acme.bw.asynctools.palette.asynctools.runtime/src/com/acme/bw/asynctools/palette/asynctools/runtime/SubmitJobInput.java
+67ac6d714086f49171838115c4a58de6740494ff2a169bd877eb1f78fde10048  com.acme.bw.asynctools.palette.asynctools.runtime/src/com/acme/bw/asynctools/palette/asynctools/runtime/SubmitJobJob.java
+f128aac661a7e6865fa81450aa2c101faec51ed2d7664d746e6608cc6e78635d  com.acme.bw.asynctools.palette.asynctools.runtime/src/com/acme/bw/asynctools/palette/asynctools/runtime/SubmitJobOutput.java
+e6654af4eadc10c5781720983eef1b97eca032ad9110914c7cac10a4375ba732  com.acme.bw.asynctools.palette.asynctools.runtime/src/com/acme/bw/asynctools/palette/asynctools/runtime/SubmitJobXml.java
 b4b971b43cd7d6a0a69649b593a4d265f7424eb3e1379536392edd5e035146b5  com.acme.bw.asynctools.palette.asynctools.runtime/src/com/acme/bw/asynctools/palette/asynctools/runtime/fault/ASYNCTOOLSActivityBaseException.java
 445fe55d2ee0d1c6325dfcabf8c6f3bb28ca143cfece764cd3aad0ecb4e21e09  com.acme.bw.asynctools.palette.asynctools.runtime/src/com/acme/bw/asynctools/palette/asynctools/runtime/fault/ASYNCTOOLSActivityLifecycleFault.java
 55302520bbae41e710a69fbd9cacf86c9ec5bfa11cea22e8ca1d69130ed4cd15  com.acme.bw.asynctools.palette.asynctools.runtime/src/com/acme/bw/asynctools/palette/asynctools/runtime/fault/SubmitJobFault.java
