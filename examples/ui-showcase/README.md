@@ -12,6 +12,7 @@ generated Studio UI can be inspected field by field.
 | Native BW | `resourceType`, `resourceFileExtension`, `resourceViewer: resource` and `identity` |
 | Behaviour | `valueMap`, `readOnly`, `placeholder` |
 | Arrays | `columns` with label, width and checkbox editor |
+| Custom sections | `customSections` with hand-written `logic/design/ShowcaseClientDiagnosticsSection.java`; its two fields (`section: Diagnostics`) are model-only |
 | Icons | `palette.icon` and activity `icon` (`icons/palette.png`, `icons/activity.png`, both 32x32) |
 
 Set `BW_HOME` to your BusinessWorks 6 installation and run everything from the
@@ -61,6 +62,10 @@ initials.
 - Under TLS, toggle `Use TLS` to show/hide the SSL Client resource viewer; the
   Identity Provider uses the identity viewer.
 - `Tags` is an array with a two-column table (text and checkbox editors).
+- The **Diagnostics** section is hand-written
+  (`logic/design/ShowcaseClientDiagnosticsSection.java`): its Debug Level
+  and Trace File text controls bind the two model-only fields declared with
+  `section: Diagnostics`.
 
 ## 6. Look for in the generated workspace
 

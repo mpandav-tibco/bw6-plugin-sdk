@@ -23,7 +23,7 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 | Activities per palette | multiple; each generated as its own bundle set and merged |
 | Shared resources | multiple per palette; model/design/runtime/features generated; activities can bind them by name, and fields can reference native BW resources |
 | Shared-resource field types | string, password, int, long, short, boolean, float, double, decimal, object, array, file |
-| Shared-resource features | default, label, tooltip, required/optional, moduleProperty, enum, section, control, hidden, placeholder, readOnly, priority, columns, group, valueMap, resource reference, `visibleWhen`/`enabledWhen`/`requiredWhen`, validation |
+| Shared-resource features | default, label, tooltip, required/optional, moduleProperty, enum, section, control, hidden, placeholder, readOnly, priority, columns, group, valueMap, resource reference, `visibleWhen`/`enabledWhen`/`requiredWhen`, validation, user-owned custom sections (`customSections`, see Limitations) |
 | Activity properties | General tab (always) and Advanced tab (generated only when the activity declares `tab: advanced` properties); text, password, combo, checkbox, radio, spinner, file picker, directory picker, datetime, table (typed rows), activity reference; extra custom tabs (`customTabs`) with a hand-written, user-owned section class under `logic/design/` (see Limitations) |
 | Descriptors | single-file and multi-file (`ref`) composition, `schemaVersion: 1` |
 | Icons | optional PNG `icon` on the palette, on activities and on shared resources (path relative to `palette.yaml`, at most 1 MiB); the 16/32 palette, 16/32/48 activity and 16/48 shared-resource variants are derived from the one file - see Limitations for SVG and scaling |
@@ -79,6 +79,19 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   conditional rules) and the hand-written section binds them. The skeleton compiles
   against BW and the `plugin.xml` registration follows the PDK shape, but rendering
   of a custom tab in Studio is not verified.
+- **Custom shared-resource sections are hand-written.** `customSections`
+  registers extra sections on the generated SR form page: the section class
+  `logic/design/<Resource><Section>Section.java` PaletteKit creates once as a
+  compiling skeleton (extending BW's `AbstractBWSharedResourceSection`) and
+  never overwrites, copied into the SR design bundle and instantiated by the
+  generated `<Resource>Page` after the generated sections (shared-resource
+  sections are not registered through `plugin.xml`). Fields declared with
+  `section: <custom section>` are model attributes only (no generated
+  control, no conditional rules) and the hand-written section binds them. A
+  resource declaring `customSections` no longer gets the non-compiled
+  `templates/SRSectionTemplate.java.txt` starter (resources without custom
+  sections keep that template unchanged). The skeleton compiles against BW,
+  but rendering of a custom section in Studio is not verified.
 - **Activity property UI.** The General tab is always generated; the Advanced
   tab (section class and `plugin.xml` registration) is generated only when an
   activity declares at least one `tab: advanced` property, so activities
@@ -207,7 +220,7 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   as `defaultValueLiteral` on the generated Ecore attributes, so the typed
   getters (`activityConfig.getX()`) return the default for a never-set property.
 - **Native TIBCO shared resources** (JMS/JDBC/HTTP/SSL/Identity etc.) are not
-  reimplemented; custom SR template packs follow the BW6 SR patterns instead.
+  reimplemented.
 - **Designer preview is approximate** - it shows the structural Studio UI, not
   SWT rendering; see [UI.md](UI.md).
 - **Custom icons.** `icon` accepts only PNG files (SVG is rejected at load

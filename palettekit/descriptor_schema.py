@@ -189,6 +189,15 @@ def descriptor_schema() -> dict:
             "label": {"type": "string"},
         },
     }
+    custom_section = {
+        "type": "object",
+        "required": ["name"],
+        "additionalProperties": False,
+        "properties": {
+            "name": _IDENTIFIER,
+            "label": {"type": "string"},
+        },
+    }
     activity = {
         "type": "object",
         "required": ["name"],
@@ -219,6 +228,7 @@ def descriptor_schema() -> dict:
             "displayName": {"type": "string"},
             "display_name": {"type": "string"},
             "icon": {"type": "string"},
+            "customSections": {"type": "array", "items": {"$ref": "#/$defs/customSection"}},
             "fields": {"type": "array", "items": {"$ref": "#/$defs/field"}},
         },
     }
@@ -285,6 +295,7 @@ def descriptor_schema() -> dict:
             "field": field,
             "property": prop,
             "customTab": custom_tab,
+            "customSection": custom_section,
             "activity": activity,
             "sharedResource": shared_resource,
             "palette": palette,
