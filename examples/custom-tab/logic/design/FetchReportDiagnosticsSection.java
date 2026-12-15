@@ -12,7 +12,9 @@ import com.acme.bw.tabtools.palette.tabtools.model.tabtools.FetchReport;
 import com.acme.bw.tabtools.palette.tabtools.model.tabtools.TabToolsPackage;
 
 /**
- * The hand-written Diagnostics tab of the FetchReport activity.
+ * The hand-written Diagnostics tab of the FetchReport activity: a Debug Level
+ * and a Trace File text control bound to the two model-only properties
+ * declared with {@code tab: Diagnostics} in palette.yaml.
  *
  * <p>PaletteKit creates this file once under {@code logic/design/} and
  * never overwrites it; edit it freely. Properties declared with
@@ -22,6 +24,11 @@ import com.acme.bw.tabtools.palette.tabtools.model.tabtools.TabToolsPackage;
  */
 public class FetchReportDiagnosticsSection extends AbstractBWTransactionalSection {
 
+    private Text debugLevel;
+    private AttributeBindingField debugLevelField;
+    private Text traceFile;
+    private AttributeBindingField traceFileField;
+
     @Override
     protected Class<?> getModelClass() {
         return FetchReport.class;
@@ -29,26 +36,30 @@ public class FetchReportDiagnosticsSection extends AbstractBWTransactionalSectio
 
     @Override
     protected void initBindings() {
-        // Bind your controls to the model here.
+        getBindingManager().bind(debugLevelField, getInput(),
+                TabToolsPackage.eINSTANCE.getFetchReport_DebugLevel());
+        getBindingManager().bind(traceFileField, getInput(),
+                TabToolsPackage.eINSTANCE.getFetchReport_TraceFile());
     }
 
     @Override
     protected Composite doCreateControl(final Composite root) {
         Composite parent = BWFieldFactory.getInstance().createComposite(root, 2);
-        // Example: a text control bound to the 'debugLevel' model property.
-        // Declare these fields in the class:
-        //     private Text debugLevel;
-        //     private AttributeBindingField debugLevelField;
-        // Create the control here:
-        //     BWFieldFactory.getInstance().createLabel(parent, "Debug Level", true);
-        //     debugLevel = BWFieldFactory.getInstance().createTextBox(parent);
-        //     debugLevelField = BWFieldFactory.getInstance().createAttributeBindingField(
-        //             parent, AttributeBindingField.getAllModes(), debugLevel,
-        //             PropertyTypeQnameConstants.STRING_PRIMITIVE, false);
-        //     debugLevelField.setDefaultPropertyPrefix("DebugLevel");
-        // Then bind it in initBindings():
-        //     getBindingManager().bind(debugLevelField, getInput(),
-        //             TabToolsPackage.eINSTANCE.getFetchReport_DebugLevel());
+
+        BWFieldFactory.getInstance().createLabel(parent, "Debug Level", true);
+        debugLevel = BWFieldFactory.getInstance().createTextBox(parent);
+        debugLevelField = BWFieldFactory.getInstance().createAttributeBindingField(
+                parent, AttributeBindingField.getAllModes(), debugLevel,
+                PropertyTypeQnameConstants.STRING_PRIMITIVE, false);
+        debugLevelField.setDefaultPropertyPrefix("DebugLevel");
+
+        BWFieldFactory.getInstance().createLabel(parent, "Trace File", true);
+        traceFile = BWFieldFactory.getInstance().createTextBox(parent);
+        traceFileField = BWFieldFactory.getInstance().createAttributeBindingField(
+                parent, AttributeBindingField.getAllModes(), traceFile,
+                PropertyTypeQnameConstants.STRING_PRIMITIVE, false);
+        traceFileField.setDefaultPropertyPrefix("TraceFile");
+
         return parent;
     }
 }
