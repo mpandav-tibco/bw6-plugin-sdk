@@ -22,15 +22,14 @@ public class RunShowcaseSynchronousActivity<N> extends RunShowcaseActivityBase<N
     @Override
     protected RunShowcaseOutput execute(final RunShowcaseInput input) throws Exception {
         final RunShowcaseOutput output = new RunShowcaseOutput();
-        // TODO: implement the activity logic.
-        //
-        // Input (read these):
-        //   input.getRequest() -> String  (required)
-        //
-        // Output (fill these; required fields must be set or the activity faults):
-        //   output.setResponse(<String>)  (required)
-        //
-        // Throw any exception to raise an activity fault.
+        // Demo logic: echo the request together with the property values set
+        // on the General tab, so a run shows that the new controls (file,
+        // directory, datetime, target activity) reached the runtime.
+        output.setResponse("RunShowcase got '" + input.getRequest()
+                + "' (configFile=" + activityConfig.getConfigFile()
+                + ", workDir=" + activityConfig.getWorkDir()
+                + ", runAt=" + activityConfig.getRunAt()
+                + ", targetActivity=" + activityConfig.getTargetActivity() + ")");
         return output;
     }
 }
