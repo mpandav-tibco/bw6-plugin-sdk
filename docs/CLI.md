@@ -151,7 +151,7 @@ palettekit engine [-h] [--bw-home BW_HOME] [-w WORKSPACE] [--app APP]
 
 ```
 palettekit test [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
-                       [--workspace WORKSPACE] [--port PORT]
+                       [--unit] [--workspace WORKSPACE] [--port PORT]
                        [--timeout TIMEOUT] [--suite-xml SUITE_XML]
                        [--report-out REPORT_OUT] [--dry-run] [--generate-demo]
                        [--demo-dir DEMO_DIR] [--force] [--demo-export]
@@ -163,6 +163,7 @@ palettekit test [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
 | `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
 | `-o, --out OUT` | output directory |
 | `--bw-home BW_HOME` |  |
+| `--unit` | run the generated per-activity JUnit 5 logic tests (logic/test) without starting the BW engine |
 | `--workspace, -w WORKSPACE` | Studio workspace with a BWApplication launch configuration |
 | `--port PORT` |  |
 | `--timeout TIMEOUT` | seconds to wait for the application to be ready |

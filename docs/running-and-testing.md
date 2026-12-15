@@ -166,6 +166,34 @@ descriptor without `demo.appDir`, or a demo folder without a module and
 `.application` project, exits with code `2` and a message saying what is
 missing.
 
+### `palettekit test --unit` (engine-free logic tests)
+
+`--unit` runs generated JUnit 5 tests for your activity logic without
+starting a BW engine. This is the fast feedback loop for the code under
+`logic/`; the engine-backed `palettekit test` above remains the way to test
+the whole process.
+
+```bash
+palettekit test --unit -d palette.yaml --bw-home "$BW_HOME" -o build
+# [palettekit] created .../logic/test/FetchDataLogicTest.java - this file is yours ...
+# [palettekit] building runtime workspace at build/workspace
+# ...
+# [palettekit] unit tests: 1 passed, 0 failed, 1 aborted/skipped, 2 found
+```
+
+- The first run creates `logic/test/<Activity>LogicTest.java` per activity
+  (user-owned, created once - see [Testing your logic](ACTIVITY-LOGIC.md#testing-your-logic)
+  for what each kind's test does and what needs the engine).
+- The workspace under `-o` is built (render + EMF codegen + compile) and
+  reused while the descriptor and `logic/` are unchanged, so re-runs only
+  recompile the tests. The JUnit 5 jars come from the BW installation
+  (`eclipse-platform/.../plugins`), the compiled test classes and the tiny
+  Platform Launcher runner land in `<out>/unit-tests/` - no Maven/Gradle.
+- Exit `0` means every non-aborted test passed; aborted tests (for example
+  the sync exception-propagation test while your logic does not throw for
+  the sample input) are reported as skipped. Missing BW/JUnit jars, missing
+  tests, or a compile failure exit `1` with an actionable message.
+
 ## Running the engine directly
 
 `palettekit engine` starts a real BusinessWorks 6 engine, deploys a BW

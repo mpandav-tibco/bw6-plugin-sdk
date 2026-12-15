@@ -393,6 +393,8 @@ def _copy_logic_helpers(rm: RenderModel, runtime_pkg: str, source_root: Path) ->
     if logic is None or not logic.is_dir():
         return
     for path in sorted(logic.rglob("*.java")):
+        if path.relative_to(logic).parts[0] == "test":
+            continue  # logic/test holds JUnit tests, compiled only by test --unit
         if _ACTIVITY_CLASS_FILE.search(path.name):
             continue
         pkg = ".".join((runtime_pkg, *path.relative_to(logic).parent.parts))

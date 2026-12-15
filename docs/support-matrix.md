@@ -30,6 +30,7 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 | Generated documentation | `palettekit docs -d palette.yaml [-o OUT]` renders a self-contained HTML user guide (no network, one shared stylesheet) from the descriptor; `build` also writes it to `dist/palette/<version>/doc/` unless `--no-docs` is given. Palette `documentation` (overview/links) and activity `documentation` feed the pages; all descriptor text is HTML-escaped |
 | Headless engine | sync/starter/async activities, shared resources, `.bwt` suites, OSGi console, clean exit, JUnit 5 extension |
 | Demo app generation | `palettekit test --generate-demo` drives `bwdesign` to create the BW module/application, process, `.bwp` and `.bwt`, validate the app and optionally export an EAR (the palette must be installed in Studio) |
+| Unit tests (engine-free) | `palettekit test --unit` creates user-owned `logic/test/<Activity>LogicTest.java` stubs once, builds the workspace, compiles them with the JUnit 5 jars shipped with BW and runs them via the JUnit Platform Launcher (no engine, no Maven); covers typed `execute(input)` (sync), `start(input, job)` over a Proxy controller (async) and the output bean + `writeFields` (starter/signalin) - see Limitations for what needs the engine |
 | Distribution packaging | `palettekit package` produces one deterministic `<Name>-<version>.zip` (palette payload, manual `INSTALL.md`, silent-install properties, BOM descriptors, Ant `release_build.xml`, `MANIFEST.json`/`SHA256SUMS`); `palettekit install --package` verifies integrity (tamper and zip-slip safe) and reuses the normal install flow. The Universal Installer files are generated and structure-validated only (see Limitations) |
 
 ## Limitations
@@ -53,6 +54,18 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
 - **Studio run coverage.** Sync activities are validated in Studio;
   multi-activity starter/async palettes are verified in the headless engine but
   still need the full Studio run matrix.
+- **Unit tests without the engine are logic-only.** `palettekit test --unit`
+  calls the typed logic entry point directly and builds `activityConfig`
+  through the EMF Factory, but it cannot exercise XML decoding/encoding
+  through a `ProcessContext` (`execute(N, ...)`/`postExecute`), `emit`/
+  `newEvent` for starter/signalin activities, BW's shared-resource injection
+  (the resource field stays `null` unless the test sets a mock), or process
+  starters. Starter `writeFields` is exercised against a real TxDM-bridge
+  `FragmentBuilder` when that bridge is on the BW classpath (BW 6.13 verified)
+  and falls back to a recording `FragmentBuilder` proxy otherwise. Activities
+  with a custom `runtimeTemplate` get no generated test, and a pre-existing
+  raw-API activity class gets a bean/raw-entry-point test instead of the
+  typed one.
 - **Activity property UI.** General/Advanced tabs generate text, password, combo,
   checkbox, radio, spinner, file-picker, directory-picker, datetime, table
   and activity-reference controls. The datetime, table and activity-reference

@@ -74,6 +74,7 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 | `palettekit/engine_control.py` | readiness detection, OSGi console and `/bwut` HTTP control |
 | `palettekit/engine_suite.py` | turn `.bwt` files into the engine's `TestSuiteDTO` XML |
 | `palettekit/engine_test.py` | `palettekit test` command |
+| `palettekit/unit_test.py` | generated per-activity JUnit tests under `logic/test/` (created once) and the engine-free `palettekit test --unit` runner (workspace build reuse, JUnit jars from BW, Platform Launcher runner) |
 | `palettekit/cliref.py` | render the CLI reference from argparse |
 | `palettekit/cli.py` | CLI entrypoint (`init`, `validate`, `plan`, `generate`, `docs`, `build`, `install`, `uninstall`, `repair`, `dev`, `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference`) |
 | `palettekit/ui/` | local designer server and frontend |
