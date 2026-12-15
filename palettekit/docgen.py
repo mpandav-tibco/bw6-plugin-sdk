@@ -305,6 +305,8 @@ def _property_control(activity: Any, prop: Any) -> str:
 def _declared_control(prop: Any, control: str) -> str:
     if control == "radio" and bool(_attr(prop, "module_property", True)):
         return "combo"
+    if control == "activityreference":
+        return "activity reference"
     return control
 
 
@@ -351,6 +353,7 @@ def _property_allowed_html(activity: Any, prop: Any, resource_pages: dict[str, s
     if values_from:
         parts.append(values_from)
     parts += _property_ref_parts(prop, resource_pages)
+    parts += [n for n in (_columns_note(prop), _activity_filter_note(prop)) if n]
     validation = _validation_text(_attr(prop, "validation", None))
     if validation:
         parts.append(f"Validation: {validation}")
@@ -570,6 +573,10 @@ def _field_control(fld: Any) -> str:
         return "BW resource picker"
     if control == "keyvalue":
         return "key/value table"
+    if control == "table":
+        return "table"
+    if control.lower() == "activityreference":
+        return "activity reference"
     if control:
         return control
     return _field_control_by_type(fld, ftype)
@@ -593,6 +600,13 @@ def _columns_note(fld: Any) -> str:
         return ""
     labels = [str(_attr(c, "label", "") or _attr(c, "name", "")) for c in columns]
     return "Table columns: " + ", ".join(labels)
+
+
+def _activity_filter_note(fld: Any) -> str:
+    allowed = _attr(fld, "activity_filter", None) or _attr(fld, "activityFilter", None) or []
+    if not allowed:
+        return ""
+    return "Activities: " + ", ".join(str(a) for a in allowed)
 
 
 def _bw_resource_note(fld: Any) -> str:
@@ -621,7 +635,7 @@ def _field_notes_list(fld: Any) -> list[str]:
     if placeholder:
         notes.append(f"Placeholder: {placeholder}")
     notes += [n for n in (_group_text(fld), _columns_note(fld), _value_map_note(fld),
-                          _bw_resource_note(fld)) if n]
+                          _bw_resource_note(fld), _activity_filter_note(fld)) if n]
     return notes
 
 

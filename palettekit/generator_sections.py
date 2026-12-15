@@ -97,18 +97,27 @@ _CONTROL_KINDS = {
 }
 
 
+def _control_name(prop) -> str:
+    """Canonical control name of a property (``activityReference`` stays camelCase)."""
+    control = str(getattr(prop, "control", None) or "").strip().lower()
+    return "activityReference" if control == "activityreference" else control
+
+
 def _property_kind(prop) -> str:
     """Pick the native SWT control for a property (before module wrapping).
 
     Precedence is unchanged: a boolean type is a checkbox even when another
     control is declared, a declared checkbox/radio/spinner/combo beats enum
     ``combo``, and a numeric type with no declared control is a spinner
-    ahead of ``combo``.
+    ahead of ``combo``. Table/activity-reference controls are structural
+    (a row list / an activity name), never a checkbox, so they win first.
     """
     ptype = getattr(prop, "type", "string")
-    control = (getattr(prop, "control", None) or "").lower()
+    control = _control_name(prop)
     enum = list(getattr(prop, "enum", []) or [])
     values_from = getattr(prop, "values_from", None)
+    if control in ("table", "activityReference"):
+        return control
     if ptype in ("boolean", "bool"):
         return "checkbox"
     if control in ("checkbox", "radio", "spinner", "combo", "file", "directory", "datetime"):
@@ -128,7 +137,7 @@ def _primitive_qname(prop, kind: str) -> str:
         return "INTEGER_PRIMITIVE"
     if kind == "password":
         return "PASSWORD_PRIMITIVE"
-    if kind in ("file", "directory", "datetime"):
+    if kind in ("file", "directory", "datetime", "table", "activityReference"):
         return "STRING_PRIMITIVE"
     if ptype in ("double", "float", "decimal"):
         return "DOUBLE_PRIMITIVE"
@@ -515,6 +524,12 @@ class _PropContext:
     is_target: bool
     file_extensions: list[str] = field(default_factory=list)
     file_dialog_title: str = ""
+    columns: list = field(default_factory=list)
+    activity_filter: list[str] = field(default_factory=list)
+
+
+def _prop_str_list(prop, attr: str) -> list[str]:
+    return [str(v) for v in (getattr(prop, attr, None) or [])]
 
 
 def _make_prop_context(ctx: _SectionContext, prop: Property) -> _PropContext:
@@ -542,8 +557,10 @@ def _make_prop_context(ctx: _SectionContext, prop: Property) -> _PropContext:
         parent_name=f"{prop.name}Row" if is_target else "parent",
         hold_label=bool(getattr(prop, "required_when", None)),
         is_target=is_target,
-        file_extensions=[str(e) for e in (getattr(prop, "file_extensions", None) or [])],
+        file_extensions=_prop_str_list(prop, "file_extensions"),
         file_dialog_title=str(getattr(prop, "file_dialog_title", "") or ""),
+        columns=list(getattr(prop, "columns", None) or []),
+        activity_filter=_prop_str_list(prop, "activity_filter"),
     )
 
 
@@ -789,6 +806,323 @@ def _emit_datetime(ctx: _SectionContext, pc: _PropContext) -> None:
     ctx.helpers.append(_datetime_store_helper(pc))
 
 
+def _model_package_name(rm: RenderModel) -> str:
+    p = rm.palette
+    return f"{p.package}.palette.{p.name.lower()}.model.{p.name.lower()}"
+
+
+def _entry_type_name(ctx: _SectionContext, pc: _PropContext) -> str:
+    return f"{ctx.rm.activity.name}{pc.camel}Entry"
+
+
+def _column_text(column, key: str, default: str = "") -> str:
+    value = column.get(key, default) if isinstance(column, dict) else getattr(column, key, default)
+    return str(value or default)
+
+
+def _column_label(column) -> str:
+    return _column_text(column, "label") or _column_text(column, "name")
+
+
+def _column_is_boolean(column) -> bool:
+    return _column_text(column, "type", "string").lower() in ("boolean", "bool")
+
+
+def _column_is_checkbox(column) -> bool:
+    editor = _column_text(column, "editor").lower()
+    return editor == "checkbox" or (not editor and _column_is_boolean(column))
+
+
+def _column_getter(column) -> str:
+    cap = _column_text(column, "name")
+    cap = cap[:1].upper() + cap[1:]
+    return ("is" if _column_is_boolean(column) else "get") + cap
+
+
+_PRIMITIVE_COLUMN_TYPES = {"int", "integer", "long", "short", "double", "float"}
+
+
+def _column_display(item_var: str, column) -> str:
+    """Java expression rendering one row cell as text (primitive-safe)."""
+    getter = _column_getter(column)
+    if _column_is_boolean(column):
+        return f"String.valueOf({item_var}.{getter}())"
+    if _column_text(column, "type", "string").lower() in _PRIMITIVE_COLUMN_TYPES:
+        return f"String.valueOf({item_var}.{getter}())"
+    return f'{item_var}.{getter}() == null ? "" : String.valueOf({item_var}.{getter}())'
+
+
+def _table_label_provider(pc: _PropContext, entry_fqn: str) -> str:
+    lines = [
+        f"{pc.prop.name}.setLableProvider(new org.eclipse.jface.viewers.ITableLabelProvider() {{",
+        "    @Override",
+        "    public void addListener(org.eclipse.jface.viewers.ILabelProviderListener listener) {",
+        "    }",
+        "    @Override",
+        "    public void removeListener(org.eclipse.jface.viewers.ILabelProviderListener listener) {",
+        "    }",
+        "    @Override",
+        "    public void dispose() {",
+        "    }",
+        "    @Override",
+        "    public boolean isLabelProperty(Object element, String property) {",
+        "        return true;",
+        "    }",
+        "    @Override",
+        "    public org.eclipse.swt.graphics.Image getColumnImage(Object element, int columnIndex) {",
+        "        return null;",
+        "    }",
+        "    @Override",
+        "    public String getColumnText(Object element, int columnIndex) {",
+        f"        if (!(element instanceof {entry_fqn})) {{",
+        '            return "";',
+        "        }",
+        f"        {entry_fqn} item = ({entry_fqn}) element;",
+    ]
+    for i, column in enumerate(pc.columns):
+        expr = _column_display("item", column)
+        lines += [f"        if (columnIndex == {i}) {{", f"            return {expr};", "        }"]
+    lines += ['        return "";', "    }", "});"]
+    return "\n".join(lines)
+
+
+# Descriptor type -> (parse expression, fallback) for cell edits.
+_COLUMN_PARSE = {
+    "int": ("Integer.parseInt(value)", "0"),
+    "integer": ("Integer.parseInt(value)", "0"),
+    "short": ("Short.parseShort(value)", "(short) 0"),
+    "long": ("Long.parseLong(value)", "0L"),
+    "double": ("Double.parseDouble(value)", "0.0"),
+    "float": ("Float.parseFloat(value)", "0f"),
+    "decimal": ("new java.math.BigDecimal(value)", "java.math.BigDecimal.ZERO"),
+}
+
+
+def _apply_column_body(pc: _PropContext) -> list[str]:
+    lines = []
+    for i, column in enumerate(pc.columns):
+        cap = _column_text(column, "name")
+        setter = "set" + cap[:1].upper() + cap[1:]
+        ctype = _column_text(column, "type", "string").lower()
+        if _column_is_boolean(column):
+            body = [f"item.{setter}(Boolean.parseBoolean(value));"]
+        elif ctype in _COLUMN_PARSE:
+            parse, fallback = _COLUMN_PARSE[ctype]
+            body = ["try {", f"    item.{setter}({parse});", "} catch (Exception e) {",
+                    f"    item.{setter}({fallback});", "}"]
+        else:
+            body = [f"item.{setter}(value);"]
+        prefix = "if" if i == 0 else "} else if"
+        lines.append(f"    {prefix} (columnIndex == {i}) {{")
+        lines += [f"        {line}" for line in body]
+    return lines
+
+
+def _table_helpers(ctx: _SectionContext, pc: _PropContext) -> list[str]:
+    """Class-level helpers for one table property (index, apply, add, remove)."""
+    name, camel = pc.prop.name, pc.camel
+    entry_fqn = f"{_model_package_name(ctx.rm)}.{_entry_type_name(ctx, pc)}"
+    factory_fqn = f"{_model_package_name(ctx.rm)}.{ctx.rm.palette.name}Factory"
+    activity = ctx.rm.activity.name
+    lines = [
+        f"    private int {name}ColumnIndex(String property) {{"]
+    for i, column in enumerate(pc.columns):
+        lines.append(f"        if ({java_string(_column_label(column))}.equals(property)) {{")
+        lines.append(f"            return {i};")
+        lines.append("        }")
+    lines += ["        return -1;", "    }", ""]
+
+    lines.append(f"    private void apply{camel}Column({entry_fqn} item, int columnIndex, String value) {{")
+    lines += _apply_column_body(pc)
+    if pc.columns:
+        lines.append("    }")
+    lines.append("    }")
+    lines.append("")
+
+    lines += [
+        f"    private void add{camel}Row() {{",
+        f"        if (!(getInput() instanceof {activity})) {{",
+        "            return;",
+        "        }",
+        f"        {activity} model = ({activity}) getInput();",
+        f"        {entry_fqn} row = {factory_fqn}.eINSTANCE.create{_entry_type_name(ctx, pc)}();",
+        f"        model.get{camel}().add(row);",
+        f"        {name}.getViewer().refresh();",
+        "    }",
+        "",
+        f"    private void remove{camel}Selected() {{",
+        f"        if (!(getInput() instanceof {activity})) {{",
+        "            return;",
+        "        }",
+        f"        {activity} model = ({activity}) getInput();",
+        f"        java.util.List<?> selected = ((org.eclipse.jface.viewers.IStructuredSelection)"
+        f" {name}.getViewer().getSelection()).toList();",
+        f"        model.get{camel}().removeAll(selected);",
+        f"        {name}.getViewer().refresh();",
+        "    }",
+    ]
+    return ["\n".join(lines)]
+
+
+def _table_cell_modifier(pc: _PropContext, entry_fqn: str) -> str:
+    name = pc.prop.name
+    lines = [
+        f"{name}.setCellModifier(new org.eclipse.jface.viewers.ICellModifier() {{",
+        "    @Override",
+        "    public boolean canModify(Object element, String property) {",
+        "        return true;",
+        "    }",
+        "    @Override",
+        "    public Object getValue(Object element, String property) {",
+        f"        if (!(element instanceof {entry_fqn})) {{",
+        '            return "";',
+        "        }",
+        f"        {entry_fqn} item = ({entry_fqn}) element;",
+        f"        int columnIndex = {name}ColumnIndex(property);",
+    ]
+    for i, column in enumerate(pc.columns):
+        getter = _column_getter(column)
+        ctype = _column_text(column, "type", "string").lower()
+        if (_column_is_checkbox(column)
+                and ctype in ("boolean", "bool", "string", "password")) \
+                or _column_is_boolean(column):
+            expr = f"Boolean.valueOf(item.{getter}())"
+        else:
+            expr = _column_display("item", column)
+        lines += [f"        if (columnIndex == {i}) {{", f"            return {expr};", "        }"]
+    lines += [
+        '        return "";',
+        "    }",
+        "    @Override",
+        "    public void modify(Object element, String property, Object value) {",
+        "        Object target = element instanceof org.eclipse.swt.widgets.Item",
+        "                ? ((org.eclipse.swt.widgets.Item) element).getData() : element;",
+        f"        if (!(target instanceof {entry_fqn})) {{",
+        "            return;",
+        "        }",
+        f"        {entry_fqn} item = ({entry_fqn}) target;",
+        '        String s = value == null ? "" : String.valueOf(value);',
+        f"        apply{pc.camel}Column(item, {name}ColumnIndex(property), s);",
+        f"        {name}.getViewer().refresh(item);",
+        "    }",
+        "});",
+    ]
+    return "\n".join(lines)
+
+
+def _emit_table(ctx: _SectionContext, pc: _PropContext) -> None:
+    prop = pc.prop
+    entry_fqn = f"{_model_package_name(ctx.rm)}.{_entry_type_name(ctx, pc)}"
+    ctx.decls.append(ctx.field_decl(
+        "com.tibco.bw.design.field.TableField", prop.name))
+    ctx.decls.append(ctx.field_decl("org.eclipse.swt.widgets.Composite", f"{prop.name}Cell"))
+    ctx.decls.append(ctx.field_decl("org.eclipse.swt.widgets.Button", f"{prop.name}Add"))
+    ctx.decls.append(ctx.field_decl("org.eclipse.swt.widgets.Button", f"{prop.name}Remove"))
+    labels = ArrayInit(tuple(Lit(_column_label(c)) for c in pc.columns), type="String")
+    editors = ArrayInit(tuple(
+        New("org.eclipse.jface.viewers.CheckboxCellEditor" if _column_is_checkbox(c)
+            else "org.eclipse.jface.viewers.TextCellEditor", [Ref(prop.name)])
+        for c in pc.columns), type="org.eclipse.jface.viewers.CellEditor")
+    ctx.creates.append(ctx.statements(
+        Assign(Ref(f"{prop.name}Cell"), New(
+            "org.eclipse.swt.widgets.Composite",
+            [Ref(pc.parent_name), Ref("org.eclipse.swt.SWT.NONE")])),
+        CallStmt(Call(Ref(f"{prop.name}Cell"), "setLayoutData", [New(
+            "org.eclipse.swt.layout.GridData",
+            [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.FILL"),
+             Lit(True), Lit(False)])])),
+        CallStmt(Call(Ref(f"{prop.name}Cell"), "setLayout", [New(
+            "org.eclipse.swt.layout.GridLayout", [Lit(2), Lit(False)])])),
+        Assign(Ref(prop.name), Call(
+            Ref("BWFieldFactory.getInstance()"), "createTableField",
+            [Ref(f"{prop.name}Cell"), labels])),
+        CallStmt(Call(Ref(prop.name), "setLayoutData", [New(
+            "org.eclipse.swt.layout.GridData",
+            [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.FILL"),
+             Lit(True), Lit(True)])])),
+        CallStmt(Call(Ref(prop.name), "setContentProvider",
+                      [Call(Ref("org.eclipse.jface.viewers.ArrayContentProvider"),
+                            "getInstance", [])])),
+    ))
+    for i, column in enumerate(pc.columns):
+        width = column.get("width", 0) if isinstance(column, dict) else getattr(column, "width", 0)
+        if width:
+            ctx.creates.append(ctx.statements(Raw(
+                f"{prop.name}.getColumns().get({i}).getColumn().setWidth({int(width)});")))
+    ctx.creates.append(ctx.statements(Raw(_table_label_provider(pc, entry_fqn))))
+    ctx.creates.append(ctx.statements(CallStmt(Call(
+        Ref(prop.name), "setCellEditors", [editors]))))
+    ctx.creates.append(ctx.statements(Raw(_table_cell_modifier(pc, entry_fqn))))
+    _emit_table_buttons(ctx, pc)
+    ctx.helpers.extend(_table_helpers(ctx, pc))
+
+
+def _button_listener(action: str) -> AnonClass:
+    return AnonClass("org.eclipse.swt.events.SelectionAdapter", members=(
+        Method("void", "widgetSelected",
+               params=(Param("org.eclipse.swt.events.SelectionEvent", "e"),),
+               body=(CallStmt(Call(None, action, [])),),
+               modifiers=("public",), annotations=("Override",)),))
+
+
+def _emit_table_buttons(ctx: _SectionContext, pc: _PropContext) -> None:
+    prop = pc.prop
+    buttons = f"{prop.name}Buttons"
+    ctx.decls.append(ctx.field_decl("org.eclipse.swt.widgets.Composite", buttons))
+    ctx.creates.append(ctx.statements(
+        Assign(Ref(buttons), New("org.eclipse.swt.widgets.Composite",
+                                 [Ref(f"{prop.name}Cell"), Ref("org.eclipse.swt.SWT.NONE")])),
+        CallStmt(Call(Ref(buttons), "setLayoutData", [New(
+            "org.eclipse.swt.layout.GridData",
+            [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.BEGINNING"),
+             Lit(False), Lit(False)])])),
+        CallStmt(Call(Ref(buttons), "setLayout", [New(
+            "org.eclipse.swt.layout.RowLayout",
+            [Ref("org.eclipse.swt.SWT.VERTICAL")])])),
+        Assign(Ref(f"{prop.name}Add"), New(
+            "org.eclipse.swt.widgets.Button",
+            [Ref(buttons), Ref("org.eclipse.swt.SWT.PUSH")])),
+        CallStmt(Call(Ref(f"{prop.name}Add"), "setText", [Lit("+")])),
+        CallStmt(Call(Ref(f"{prop.name}Add"), "addSelectionListener",
+                     [_button_listener(f"add{pc.camel}Row")])),
+        Assign(Ref(f"{prop.name}Remove"), New(
+            "org.eclipse.swt.widgets.Button",
+            [Ref(buttons), Ref("org.eclipse.swt.SWT.PUSH")])),
+        CallStmt(Call(Ref(f"{prop.name}Remove"), "setText", [Lit("-")])),
+        CallStmt(Call(Ref(f"{prop.name}Remove"), "addSelectionListener",
+                     [_button_listener(f"remove{pc.camel}Selected")])),
+    ))
+
+
+def _emit_activity_reference(ctx: _SectionContext, pc: _PropContext) -> None:
+    prop = pc.prop
+    ctx.decls.append(ctx.field_decl(
+        "com.tibco.bw.design.field.ActivityReferenceField", prop.name))
+    if pc.activity_filter:
+        allowed = ", ".join(java_string(a) for a in pc.activity_filter)
+        body = [
+            "        if (toTest == null) {",
+            "            return false;",
+            "        }",
+            "        String typeName = toTest instanceof org.eclipse.emf.ecore.EObject",
+            "                ? ((org.eclipse.emf.ecore.EObject) toTest).eClass().getName()",
+            "                : toTest.getClass().getSimpleName();",
+            f"        return java.util.Arrays.asList({allowed}).contains(typeName);",
+        ]
+    else:
+        body = ["        return true;"]
+    code = "\n".join([
+        f"{prop.name} = BWFieldFactory.getInstance().createActivityReferenceField("
+        f"{pc.parent_name}, new org.eclipse.jface.viewers.IFilter() {{",
+        "    @Override",
+        "    public boolean select(Object toTest) {",
+        *body,
+        "    }",
+        "});",
+    ])
+    ctx.creates.append(ctx.statements(Raw(code)))
+
+
 # One emitter per plain control kind; add an entry here for a new kind.
 _PLAIN_EMITTERS = {
     "checkbox": _emit_checkbox,
@@ -798,6 +1132,8 @@ _PLAIN_EMITTERS = {
     "file": _emit_file,
     "directory": _emit_directory,
     "datetime": _emit_datetime,
+    "table": _emit_table,
+    "activityReference": _emit_activity_reference,
 }
 
 
@@ -826,6 +1162,19 @@ def _emit_binding(ctx: _SectionContext, pc: _PropContext) -> None:
     prop = pc.prop
     if pc.kind == "datetime":
         _emit_datetime_binding(ctx, pc)
+        return
+    if pc.kind == "table":
+        activity = ctx.rm.activity.name
+        ctx.binds.append(ctx.statements(Raw(
+            f"if ({prop.name} != null && getInput() instanceof {activity}) {{\n"
+            f"    {prop.name}.getViewer().setInput((({activity}) getInput()).get{pc.camel}());\n"
+            "}")))
+        return
+    if pc.kind == "activityReference":
+        ctx.binds.append(ctx.bind_call(
+            prop, Ref(pc.literal), Ref("getInput()"),
+            Call(Ref("BWFieldFactory.getInstance()"),
+                 "getActivityTargetToModelUpdateValueStrategy", []), Lit(None)))
         return
     if pc.module_prop:
         wrapper = prop.name + "Field"

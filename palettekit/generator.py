@@ -142,8 +142,14 @@ def _advanced_defaults(a) -> str:
     return Lit("\n".join(lines)).render() if lines else Lit(None).render()
 
 
+def _is_table_property(prop) -> bool:
+    return str(getattr(prop, "control", None) or "").strip().lower() == "table"
+
+
 def _model_helper_defaults(a) -> str:
-    props = a.general_properties
+    # Table properties have no String setter (their model value is the row
+    # list); rows start empty, so they contribute no default line.
+    props = [p for p in a.general_properties if not _is_table_property(p)]
     if not props:
         return render_statements([Comment("no properties declared")], level=2)
     return render_statements(
@@ -153,7 +159,7 @@ def _model_helper_defaults(a) -> str:
 
 
 def _runtime_property_getter(a) -> str:
-    props = a.general_properties
+    props = [p for p in a.general_properties if not _is_table_property(p)]
     if not props:
         return Lit(None).render()
     return Call(Ref("activityConfig"), f"get{_cap(props[0].name)}", []).render()
@@ -161,7 +167,8 @@ def _runtime_property_getter(a) -> str:
 
 def _validator_property_block(a, palette_name: str) -> str:
     """Required-property checks for the validator; a TODO when none exist."""
-    props = a.general_properties
+    # Table properties hold a row list, not a String: no required-value check.
+    props = [p for p in a.general_properties if not _is_table_property(p)]
     if not props:
         return render_statements(
             [Comment("no general properties declared - add validation in begin-custom-code")],

@@ -20,11 +20,24 @@ PROPERTY_TYPES = {
     "double", "float", "decimal",
 }
 PROPERTY_CONTROLS = {"text", "password", "combo", "checkbox", "radio", "spinner",
-                     "file", "directory", "datetime"}
+                     "file", "directory", "datetime", "table", "activityReference"}
 # String-valued picker/datetime controls. The datetime control cannot be a
 # module property (its BW field exposes no databinding value property).
 PICKER_PROPERTY_CONTROLS = {"file", "directory", "datetime"}
-_RADIO_AND_PICKER_CONTROLS = frozenset({"radio"}) | PICKER_PROPERTY_CONTROLS
+# Controls bound manually instead of through an attribute-binding wrapper:
+# a table edits a list of typed rows and an activity reference binds with
+# BW's activity target-to-model strategy, so neither can be a module
+# property. The activity-reference control is canonical camelCase (its
+# descriptor spelling); input is accepted case-insensitively.
+TABLE_REF_PROPERTY_CONTROLS = {"table", "activityReference"}
+_RADIO_AND_PICKER_CONTROLS = (
+    frozenset({"radio"}) | PICKER_PROPERTY_CONTROLS | TABLE_REF_PROPERTY_CONTROLS)
+# Scalar types a table column (one attribute of a generated row) may hold.
+TABLE_COLUMN_TYPES = {
+    "string", "password", "int", "integer", "long", "short", "boolean", "bool",
+    "double", "float", "decimal",
+}
+_TABLE_COLUMN_KEYS = {"name", "label", "type", "width", "editor"}
 SPINNER_PROPERTY_TYPES = {"int", "integer", "short"}
 FIELD_TYPES = {
     "string", "password", "int", "integer", "long", "short", "boolean", "bool",
@@ -78,6 +91,17 @@ class ValueSource:
 
 
 @dataclass
+class TableColumn:
+    """One column of a ``table`` property: an attribute of the generated row."""
+
+    name: str
+    label: str = ""
+    type: str = "string"
+    width: int = 0               # 0 = default column width
+    editor: str = ""             # text | checkbox (auto from type when empty)
+
+
+@dataclass
 class Property:
     name: str
     label: str
@@ -89,9 +113,12 @@ class Property:
     resource: str | None = None   # shared resource name for resourceRef properties
     resource_type: str | None = None  # external BW SR QName, e.g. {http://...}TypeName
     control: str | None = None    # text|password|combo|checkbox|radio|spinner|
-                                  # file|directory|datetime (auto when None)
+                                  # file|directory|datetime|table|
+                                  # activityReference (auto when None)
     file_extensions: list[str] = dataclass_field(default_factory=list)  # file dialog filters
     file_dialog_title: str = ""   # picker dialog title (file/directory controls)
+    columns: list[TableColumn] = dataclass_field(default_factory=list)  # table rows
+    activity_filter: list[str] = dataclass_field(default_factory=list)  # activityRef types
     enum: list[str] = dataclass_field(default_factory=list)  # options for combo/radio
     values_from: ValueSource | None = None  # dynamic combo values
     validation: dict | None = None          # min/max for integer controls
@@ -509,6 +536,134 @@ def _parse_file_extensions(name: str, raw: object) -> list[str]:
     return extensions
 
 
+def _column_width(name: str, raw: object) -> int:
+    if raw is None:
+        return 0
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw <= 0:
+        raise ValueError(
+            f"property {name}: column width must be a positive integer, got {raw!r}")
+    return raw
+
+
+def _parse_table_column(name: str, entry: object, seen: set[str]) -> TableColumn:
+    if not isinstance(entry, dict):
+        raise ValueError(f"property {name}: each entry in 'columns' must be a "
+                         f"mapping with at least a 'name': {entry!r}")
+    unknown = sorted(set(entry) - _TABLE_COLUMN_KEYS)
+    if unknown:
+        raise ValueError(f"property {name}: column has unknown key(s) {unknown}; "
+                         f"allowed keys are {sorted(_TABLE_COLUMN_KEYS)}")
+    col = _require_identifier(entry.get("name"), f"property {name} column name")
+    if col[:1].upper() + col[1:] in seen:
+        raise ValueError(
+            f"property {name}: duplicate column name '{col}' (column names must be "
+            "unique, also ignoring the case of the first letter, because each "
+            "column becomes a Java accessor on the generated row class)")
+    seen.add(col[:1].upper() + col[1:])
+    ctype = str(entry.get("type") or "string").lower()
+    if ctype not in TABLE_COLUMN_TYPES:
+        raise ValueError(
+            f"property {name}: column '{col}' has unsupported type {ctype!r}; "
+            f"supported types are {sorted(TABLE_COLUMN_TYPES)}")
+    editor = str(entry.get("editor") or "").lower()
+    if editor and editor not in ("text", "checkbox"):
+        raise ValueError(
+            f"property {name}: column '{col}' editor must be 'text' or "
+            f"'checkbox', got {editor!r}")
+    return TableColumn(
+        name=col, label=str(entry.get("label") or ""), type=ctype,
+        width=_column_width(name, entry.get("width")), editor=editor)
+
+
+def _parse_table_columns(name: str, raw: object) -> list[TableColumn]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise ValueError(
+            f"property {name}: columns must be a list of column mappings "
+            "(each with at least a 'name')")
+    seen: set[str] = set()
+    return [_parse_table_column(name, entry, seen) for entry in raw]
+
+
+def _parse_activity_filter(name: str, raw: object) -> list[str]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise ValueError(
+            f"property {name}: activityFilter must be a list of activity "
+            "type names (strings)")
+    allowed = []
+    for entry in raw:
+        if not isinstance(entry, str) or not entry.strip():
+            raise ValueError(
+                f"property {name}: activityFilter entries must be non-empty "
+                f"activity type names, got {entry!r}")
+        allowed.append(entry.strip())
+    return allowed
+
+
+def _validate_table_ref_scalar(name: str, *, control: str, ptype: str, enum: list,
+                               module_property: bool, resource_ref: object,
+                               resource_type: object) -> None:
+    if ptype != "string":
+        raise ValueError(
+            f"property {name}: control '{control}' needs type 'string', "
+            f"got type '{ptype}'")
+    if enum:
+        raise ValueError(f"property {name}: control '{control}' cannot use enum")
+    if module_property:
+        raise ValueError(
+            f"property {name}: control '{control}' cannot be a module "
+            "property; set moduleProperty: false (the BW field is bound "
+            "manually and exposes no attribute-binding primitive)")
+    if resource_ref or resource_type:
+        raise ValueError(
+            f"property {name}: control '{control}' cannot be combined with a "
+            "resource reference (resource/resourceType)")
+
+
+def _validate_table_default_columns(name: str, *, control: str, columns: list,
+                                    default: str) -> None:
+    if control != "table":
+        return
+    if default:
+        raise ValueError(
+            f"property {name}: control 'table' cannot have a default; "
+            "table rows start empty")
+    if not columns:
+        raise ValueError(
+            f"property {name}: control 'table' requires a non-empty "
+            "'columns' list (each column needs at least a 'name')")
+
+
+def _validate_table_ref_keys(name: str, *, control: str | None, columns: list,
+                             activity_filter: list) -> None:
+    if control != "table" and columns:
+        raise ValueError(
+            f"property {name}: columns is only supported for control 'table'")
+    if control != "activityReference" and activity_filter:
+        raise ValueError(
+            f"property {name}: activityFilter is only supported for control "
+            "'activityReference'")
+
+
+def _validate_table_ref_control(name: str, *, ptype: str, control: str | None,
+                                enum: list, module_property: bool,
+                                resource_ref: object, resource_type: object,
+                                columns: list, activity_filter: list,
+                                default: str) -> None:
+    if control in TABLE_REF_PROPERTY_CONTROLS:
+        _validate_table_ref_scalar(
+            name, control=control, ptype=ptype, enum=enum,
+            module_property=module_property, resource_ref=resource_ref,
+            resource_type=resource_type)
+        _validate_table_default_columns(
+            name, control=control, columns=columns, default=default)
+    _validate_table_ref_keys(
+        name, control=control, columns=columns, activity_filter=activity_filter)
+
+
 def _validate_picker_property(name: str, *, ptype: str, control: str | None,
                               enum: list, module_property: bool,
                               resource_ref: object, resource_type: object,
@@ -566,7 +721,8 @@ def _build_property(item: dict, *, name: str, ptype: str, control: str | None,
                     module_property: bool, resource_ref: object, resource_type: object,
                     enum: list, values_from: ValueSource | None, validation: object,
                     tab: str, file_extensions: list,
-                    file_dialog_title: str) -> Property:
+                    file_dialog_title: str, columns: list,
+                    activity_filter: list) -> Property:
     return Property(
         name=name,
         label=str(item.get("label", name)),
@@ -580,6 +736,8 @@ def _build_property(item: dict, *, name: str, ptype: str, control: str | None,
         control=control,
         file_extensions=list(file_extensions),
         file_dialog_title=file_dialog_title,
+        columns=list(columns),
+        activity_filter=list(activity_filter),
         enum=[str(x) for x in enum],
         values_from=values_from,
         validation=dict(validation) if isinstance(validation, dict) else None,
@@ -601,25 +759,37 @@ class _PropertyItemInputs:
     enum: list
     file_extensions: list = dataclass_field(default_factory=list)
     file_dialog_title: str = ""
+    columns: list = dataclass_field(default_factory=list)
+    activity_filter: list = dataclass_field(default_factory=list)
+
+
+def _canonical_control(raw: object) -> str | None:
+    """Lower-case a control name, keeping ``activityReference`` camelCase."""
+    control = str(raw or "").strip().lower()
+    if control == "activityreference":
+        return "activityReference"
+    return control or None
 
 
 def _property_item_inputs(item: dict) -> _PropertyItemInputs:
     ptype = str(item.get("type", "string")).lower()
-    control = str(item.get("control", "")).lower().strip() or None
+    control = _canonical_control(item.get("control"))
     # A plain radio has no module-property primitive; only opt in explicitly.
-    # The datetime control likewise defaults to no module property (and
-    # rejects an explicit true during validation).
-    module_default = control not in ("radio", "datetime")
+    # The datetime, table and activity-reference controls likewise default to
+    # no module property (and reject an explicit true during validation).
+    module_default = control not in ("radio", "datetime", *TABLE_REF_PROPERTY_CONTROLS)
     module_property = bool(item.get("moduleProperty", item.get("module_property", module_default)))
     resource_ref = item.get("resource") or item.get("resourceRef")
     resource_type = item.get("resourceType") or item.get("resource_type") or item.get("qname")
     enum = list(item.get("enum") or item.get("options") or [])
+    prop_name = str(item.get("name", "property"))
     return _PropertyItemInputs(
         ptype=ptype, control=control, module_property=module_property,
         resource_ref=resource_ref, resource_type=resource_type, enum=enum,
-        file_extensions=_parse_file_extensions(
-            str(item.get("name", "property")), item.get("fileExtensions")),
-        file_dialog_title=str(item.get("fileDialogTitle") or ""))
+        file_extensions=_parse_file_extensions(prop_name, item.get("fileExtensions")),
+        file_dialog_title=str(item.get("fileDialogTitle") or ""),
+        columns=_parse_table_columns(prop_name, item.get("columns")),
+        activity_filter=_parse_activity_filter(prop_name, item.get("activityFilter")))
 
 
 def _parse_properties(raw: dict | list | None) -> list[Property]:
@@ -648,6 +818,12 @@ def _parse_properties(raw: dict | list | None) -> list[Property]:
             resource_ref=inputs.resource_ref, resource_type=inputs.resource_type,
             file_extensions=inputs.file_extensions,
             file_dialog_title=inputs.file_dialog_title)
+        _validate_table_ref_control(
+            name, ptype=ptype, control=inputs.control, enum=inputs.enum,
+            module_property=inputs.module_property,
+            resource_ref=inputs.resource_ref, resource_type=inputs.resource_type,
+            columns=inputs.columns, activity_filter=inputs.activity_filter,
+            default=str(item.get("default", "")))
         _validate_property_resource_reference(name, inputs.resource_type)
         out.append(_build_property(
             item, name=name, ptype=ptype, control=inputs.control,
@@ -655,13 +831,14 @@ def _parse_properties(raw: dict | list | None) -> list[Property]:
             resource_type=inputs.resource_type, enum=inputs.enum,
             values_from=values_from, validation=validation, tab=tab,
             file_extensions=inputs.file_extensions,
-            file_dialog_title=inputs.file_dialog_title))
+            file_dialog_title=inputs.file_dialog_title,
+            columns=inputs.columns, activity_filter=inputs.activity_filter))
     return out
 
 
 def _property_rule_kind(prop: Property) -> str:
     """Native control a property renders with, mirroring the section generator."""
-    control = (prop.control or "").lower()
+    control = _canonical_control(prop.control) or ""
     if prop.type in ("boolean", "bool") or control == "checkbox":
         return "checkbox"
     if control in _RADIO_AND_PICKER_CONTROLS:
@@ -734,8 +911,8 @@ def _validate_rule_controller(activity: Activity, target: Property, prefix: str,
             f"{prefix} references property '{rule.field}', whose control '{kind}' "
             "cannot drive a conditional rule; supported controllers are "
             "boolean/checkbox, string with a text control and combo/enum string "
-            "properties (password, spinner, radio, file, directory, datetime "
-            "and resource references are not supported)")
+            "properties (password, spinner, radio, file, directory, datetime, "
+            "table, activityReference and resource references are not supported)")
     return kind
 
 

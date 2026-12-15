@@ -89,7 +89,8 @@ class PreviewStructureCharacterizationTest(unittest.TestCase):
                 "properties": [{"name": "mode", "label": "Mode", "type": "string",
                                 "tab": "advanced", "control": "combo", "enum": ["x"],
                                 "valuesFrom": {"property": "src"},
-                                "validation": {"regex": "a"}, "moduleProperty": False}],
+                                "validation": {"regex": "a"}, "moduleProperty": False,
+                                "columns": None, "activityFilter": None}],
             }],
         }
         self.assertEqual(server.preview_structure(model), expected)

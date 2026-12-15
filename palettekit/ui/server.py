@@ -772,16 +772,25 @@ def _preview_activity_fields(act: dict, key: str) -> list[dict]:
 
 
 def _preview_activity_property(x: dict) -> dict:
+    control = str(x.get("control") or "")
+    # Controls bound manually (datetime, table, activityReference, radio)
+    # default to no module property in the descriptor; mirror that here.
+    module_property = x.get("moduleProperty")
+    if module_property is None:
+        module_property = control.lower() not in (
+            "datetime", "table", "activityreference", "radio")
     return {
         "name": str(x.get("name") or ""),
         "label": str(x.get("label") or x.get("name") or ""),
         "type": str(x.get("type") or "string"),
         "tab": str(x.get("tab") or "general"),
-        "control": str(x.get("control") or ""),
+        "control": control,
         "enum": [str(v) for v in x.get("enum") or []],
         "valuesFrom": x.get("valuesFrom"),
         "validation": x.get("validation"),
-        "moduleProperty": bool(x.get("moduleProperty", True)),
+        "moduleProperty": bool(module_property),
+        "columns": x.get("columns"),
+        "activityFilter": x.get("activityFilter"),
     }
 
 
