@@ -9,6 +9,7 @@ from .descriptor import Descriptor, Property, ValueSource
 from .java_emitter import (
     Access,
     AnonClass,
+    ArrayInit,
     Assign,
     BinOp,
     Block,
@@ -90,6 +91,9 @@ _CONTROL_KINDS = {
     "spinner": "spinner",
     "combo": "combo",
     "password": "password",
+    "file": "file",
+    "directory": "directory",
+    "datetime": "datetime",
 }
 
 
@@ -107,7 +111,7 @@ def _property_kind(prop) -> str:
     values_from = getattr(prop, "values_from", None)
     if ptype in ("boolean", "bool"):
         return "checkbox"
-    if control in ("checkbox", "radio", "spinner", "combo"):
+    if control in ("checkbox", "radio", "spinner", "combo", "file", "directory", "datetime"):
         return control
     if ptype in _SPINNER_TYPES and not control:
         return "spinner"
@@ -124,6 +128,8 @@ def _primitive_qname(prop, kind: str) -> str:
         return "INTEGER_PRIMITIVE"
     if kind == "password":
         return "PASSWORD_PRIMITIVE"
+    if kind in ("file", "directory", "datetime"):
+        return "STRING_PRIMITIVE"
     if ptype in ("double", "float", "decimal"):
         return "DOUBLE_PRIMITIVE"
     return "STRING_PRIMITIVE"
@@ -507,6 +513,8 @@ class _PropContext:
     parent_name: str
     hold_label: bool
     is_target: bool
+    file_extensions: list[str] = field(default_factory=list)
+    file_dialog_title: str = ""
 
 
 def _make_prop_context(ctx: _SectionContext, prop: Property) -> _PropContext:
@@ -534,6 +542,8 @@ def _make_prop_context(ctx: _SectionContext, prop: Property) -> _PropContext:
         parent_name=f"{prop.name}Row" if is_target else "parent",
         hold_label=bool(getattr(prop, "required_when", None)),
         is_target=is_target,
+        file_extensions=[str(e) for e in (getattr(prop, "file_extensions", None) or [])],
+        file_dialog_title=str(getattr(prop, "file_dialog_title", "") or ""),
     )
 
 
@@ -690,24 +700,133 @@ def _emit_text(ctx: _SectionContext, pc: _PropContext) -> None:
         Ref("BWFieldFactory.getInstance()"), "createTextBox", [Ref(pc.parent_name)]))))
 
 
+def _picker_title(pc: _PropContext) -> str:
+    return pc.file_dialog_title or pc.prop.label
+
+
+def _emit_file(ctx: _SectionContext, pc: _PropContext) -> None:
+    ctx.decls.append(ctx.field_decl(
+        "com.tibco.bw.design.field.FilePickerField", pc.prop.name))
+    filters = ArrayInit(tuple(Lit(e) for e in pc.file_extensions), type="String")
+    ctx.creates.append(ctx.statements(Assign(Ref(pc.prop.name), Call(
+        Ref("BWFieldFactory.getInstance()"), "createFilePickerField",
+        [Ref(pc.parent_name), filters, Lit(_picker_title(pc))]))))
+    if pc.prop.tooltip:
+        ctx.creates.append(ctx.statements(CallStmt(Call(
+            Call(Ref(pc.prop.name), "getTextField", []), "setToolTipText",
+            [Lit(pc.prop.tooltip)]))))
+
+
+def _emit_directory(ctx: _SectionContext, pc: _PropContext) -> None:
+    ctx.decls.append(ctx.field_decl(
+        "com.tibco.bw.design.field.DirectoryPickerField", pc.prop.name))
+    ctx.creates.append(ctx.statements(Assign(Ref(pc.prop.name), Call(
+        Ref("BWFieldFactory.getInstance()"), "createDirectoryPickerField",
+        [Ref(pc.parent_name), Lit(_picker_title(pc))]))))
+    if pc.prop.tooltip:
+        ctx.creates.append(ctx.statements(CallStmt(Call(
+            Call(Ref(pc.prop.name), "getTextField", []), "setToolTipText",
+            [Lit(pc.prop.tooltip)]))))
+
+
+def _datetime_sync_helper(pc: _PropContext) -> str:
+    """Java helper syncing a datetime model string into the calendar/time widgets."""
+    name, camel, literal = pc.prop.name, pc.camel, pc.literal
+    return "\n".join([
+        f"    private void sync{camel}FromModel() {{",
+        f"        Object _raw = getInput() == null ? null : getInput().eGet({literal});",
+        "        if (_raw == null) {",
+        "            return;",
+        "        }",
+        "        String _value = String.valueOf(_raw).trim();",
+        "        if (_value.isEmpty()) {",
+        "            return;",
+        "        }",
+        "        try {",
+        "            java.time.LocalDateTime _parsed = java.time.LocalDateTime.parse(_value, "
+        "java.time.format.DateTimeFormatter.ofPattern(\"yyyy-MM-dd'T'HH:mm:ss\"));",
+        f"            {name}.getCalenderDate().setDate(_parsed.getYear(), "
+        "_parsed.getMonthValue() - 1, _parsed.getDayOfMonth());",
+        f"            {name}.getTime().setTime(_parsed.getHour(), _parsed.getMinute(), "
+        "_parsed.getSecond());",
+        "        } catch (RuntimeException e) {",
+        "            return;",
+        "        }",
+        "    }",
+    ])
+
+
+def _datetime_store_helper(pc: _PropContext) -> str:
+    """Java helper writing the calendar/time widgets back as an ISO-8601 string."""
+    name, camel, literal = pc.prop.name, pc.camel, pc.literal
+    return "\n".join([
+        f"    private void store{camel}ToModel() {{",
+        "        if (getInput() == null) {",
+        "            return;",
+        "        }",
+        "        java.time.LocalDateTime _value = java.time.LocalDateTime.of(",
+        f"                {name}.getCalenderDate().getYear(), "
+        f"{name}.getCalenderDate().getMonth() + 1, {name}.getCalenderDate().getDay(),",
+        f"                {name}.getTime().getHours(), {name}.getTime().getMinutes(), "
+        f"{name}.getTime().getSeconds());",
+        "        getInput().eSet(" + literal + ", _value.format("
+        "java.time.format.DateTimeFormatter.ofPattern(\"yyyy-MM-dd'T'HH:mm:ss\")));",
+        "    }",
+    ])
+
+
+def _emit_datetime(ctx: _SectionContext, pc: _PropContext) -> None:
+    ctx.decls.append(ctx.field_decl(
+        "com.tibco.bw.design.field.CalenderTimeField", pc.prop.name))
+    ctx.creates.append(ctx.statements(Assign(Ref(pc.prop.name), Call(
+        Ref("BWFieldFactory.getInstance()"), "createCalenderTime", [Ref(pc.parent_name)]))))
+    if pc.prop.tooltip:
+        for accessor in ("getCalenderDate", "getTime"):
+            ctx.creates.append(ctx.statements(CallStmt(Call(
+                Call(Ref(pc.prop.name), accessor, []), "setToolTipText",
+                [Lit(pc.prop.tooltip)]))))
+    ctx.helpers.append(_datetime_sync_helper(pc))
+    ctx.helpers.append(_datetime_store_helper(pc))
+
+
+# One emitter per plain control kind; add an entry here for a new kind.
+_PLAIN_EMITTERS = {
+    "checkbox": _emit_checkbox,
+    "spinner": _emit_spinner,
+    "combo": _emit_combo,
+    "password": _emit_password,
+    "file": _emit_file,
+    "directory": _emit_directory,
+    "datetime": _emit_datetime,
+}
+
+
 def _emit_plain_control(ctx: _SectionContext, pc: _PropContext) -> None:
     """Label plus the control for a non-resource, non-radio property."""
     ctx.creates.append(
         ctx.label_create(pc.prop, pc.module_prop, pc.parent_name, pc.hold_label))
-    if pc.kind == "checkbox":
-        _emit_checkbox(ctx, pc)
-    elif pc.kind == "spinner":
-        _emit_spinner(ctx, pc)
-    elif pc.kind == "combo":
-        _emit_combo(ctx, pc)
-    elif pc.kind == "password":
-        _emit_password(ctx, pc)
-    else:
-        _emit_text(ctx, pc)
+    _PLAIN_EMITTERS.get(pc.kind, _emit_text)(ctx, pc)
+
+
+def _emit_datetime_binding(ctx: _SectionContext, pc: _PropContext) -> None:
+    """Manual binding for datetime: CalenderTimeField has no value property."""
+    prop = pc.prop
+    ctx.binds.append(ctx.statements(CallStmt(Call(None, f"sync{pc.camel}FromModel"))))
+    listener = AnonClass("org.eclipse.swt.events.SelectionAdapter", members=(
+        Method("void", "widgetSelected",
+               params=(Param("org.eclipse.swt.events.SelectionEvent", "e"),),
+               body=(CallStmt(Call(None, f"store{pc.camel}ToModel")),),
+               modifiers=("public",), annotations=("Override",)),))
+    for accessor in ("getCalenderDate", "getTime"):
+        ctx.binds.append(ctx.statements(CallStmt(Call(
+            Call(Ref(prop.name), accessor, []), "addSelectionListener", [listener]))))
 
 
 def _emit_binding(ctx: _SectionContext, pc: _PropContext) -> None:
     prop = pc.prop
+    if pc.kind == "datetime":
+        _emit_datetime_binding(ctx, pc)
+        return
     if pc.module_prop:
         wrapper = prop.name + "Field"
         ctx.decls.append(ctx.field_decl("AttributeBindingField", wrapper))

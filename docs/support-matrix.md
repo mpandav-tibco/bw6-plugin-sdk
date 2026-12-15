@@ -24,7 +24,7 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 | Shared resources | multiple per palette; model/design/runtime/features generated; activities can bind them by name, and fields can reference native BW resources |
 | Shared-resource field types | string, password, int, long, short, boolean, float, double, decimal, object, array, file |
 | Shared-resource features | default, label, tooltip, required/optional, moduleProperty, enum, section, control, hidden, placeholder, readOnly, priority, columns, group, valueMap, resource reference, `visibleWhen`/`enabledWhen`/`requiredWhen`, validation |
-| Activity properties | General and Advanced tabs; text, password, combo, checkbox, radio (see Limitations) |
+| Activity properties | General and Advanced tabs; text, password, combo, checkbox, radio, spinner, file picker, directory picker, datetime (see Limitations) |
 | Descriptors | single-file and multi-file (`ref`) composition, `schemaVersion: 1` |
 | Commands | `init`, `validate`, `plan`, `generate`, `build`, `install`, `uninstall`, `repair`, `dev` (watch/rebuild only), `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference` |
 | Headless engine | sync/starter/async activities, shared resources, `.bwt` suites, OSGi console, clean exit, JUnit 5 extension |
@@ -48,10 +48,17 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   multi-activity starter/async palettes are verified in the headless engine but
   still need the full Studio run matrix.
 - **Activity property UI.** General/Advanced tabs generate text, password, combo,
-  checkbox and radio controls. Shared-resource fields additionally generate
-  spinner, key/value table and file controls. `visibleWhen`/`enabledWhen`/
+  checkbox, radio, spinner, file-picker, directory-picker and datetime
+  controls. The datetime control cannot be a module property (`moduleProperty:
+  true` is rejected at load time) because BW's calendar/time field has no
+  databinding value property; its value is an ISO-8601 string synced manually
+  (empty means unset, but the widget always shows a concrete date/time). File,
+  directory and datetime widgets compile against BW but their rendering in
+  Studio is unverified. Shared-resource fields additionally generate
+  key/value table controls. `visibleWhen`/`enabledWhen`/
   `requiredWhen` rules are generated for shared-resource fields and for
-  activity properties, but rules cannot cross sections (or tabs, for
+  activity properties (picker/datetime properties can be targets but not
+  controllers), but rules cannot cross sections (or tabs, for
   activity properties).
 - **Demo app generation.** `bwdesign` creates the demo application only when
   BW/Studio is installed and the palette is already installed there (the

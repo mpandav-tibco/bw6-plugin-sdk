@@ -102,7 +102,7 @@ const FIELD_KEYS = ['name', 'type', 'label', 'tooltip', 'default', 'optional', '
   'control', 'enum', 'moduleProperty', 'hidden', 'placeholder', 'readOnly', 'priority',
   'resourceType', 'resourceFileExtension', 'resourceViewer', 'itemName', 'itemType'];
 const PROPERTY_KEYS = ['name', 'label', 'type', 'default', 'tooltip', 'tab',
-  'moduleProperty', 'enum', 'control', 'resourceType'];
+  'moduleProperty', 'enum', 'control', 'fileExtensions', 'fileDialogTitle', 'resourceType'];
 
 function prettyLabel(key) {
   return key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());

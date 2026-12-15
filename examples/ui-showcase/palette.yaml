@@ -116,6 +116,15 @@ activities:
     resource: ShowcaseClient
     properties:
       - { name: showcaseClient, label: Showcase Client, moduleProperty: true }
+      - name: configFile
+        label: Config File
+        type: string
+        control: file
+        fileExtensions: ["*.json", "*.xml"]
+        fileDialogTitle: Choose configuration file
+        tooltip: JSON or XML configuration file.
+      - { name: workDir, label: Working Directory, control: directory, fileDialogTitle: Choose working directory, tooltip: "Directory the run writes output to." }
+      - { name: runAt, label: Run At, type: string, control: datetime, default: "2026-01-01T09:00:00", tooltip: "When the run starts (ISO-8601)." }
     input:
       - { name: request, type: string }
     output:

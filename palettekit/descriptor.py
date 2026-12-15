@@ -16,7 +16,12 @@ PROPERTY_TYPES = {
     "string", "password", "int", "integer", "long", "short", "boolean", "bool",
     "double", "float", "decimal",
 }
-PROPERTY_CONTROLS = {"text", "password", "combo", "checkbox", "radio", "spinner"}
+PROPERTY_CONTROLS = {"text", "password", "combo", "checkbox", "radio", "spinner",
+                     "file", "directory", "datetime"}
+# String-valued picker/datetime controls. The datetime control cannot be a
+# module property (its BW field exposes no databinding value property).
+PICKER_PROPERTY_CONTROLS = {"file", "directory", "datetime"}
+_RADIO_AND_PICKER_CONTROLS = frozenset({"radio"}) | PICKER_PROPERTY_CONTROLS
 SPINNER_PROPERTY_TYPES = {"int", "integer", "short"}
 FIELD_TYPES = {
     "string", "password", "int", "integer", "long", "short", "boolean", "bool",
@@ -43,6 +48,8 @@ _SEGMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$")
 _QNAME = re.compile(r"^\{(?P<namespace>[^{}\s]+)\}(?P<local>[^{}\s]+)$")
 # Native BW resource file extension, e.g. sslClientResource or userIdResource.
 _RESOURCE_FILE_EXTENSION = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+# SWT file-dialog filter pattern, e.g. "*.json" (or "*.*" for every file).
+_FILE_EXTENSION = re.compile(r"^\*(\.[A-Za-z0-9]+)+$|^\*\.\*$")
 
 
 @dataclass
@@ -78,7 +85,10 @@ class Property:
     module_property: bool = True  # allow BW module property substitution
     resource: str | None = None   # shared resource name for resourceRef properties
     resource_type: str | None = None  # external BW SR QName, e.g. {http://...}TypeName
-    control: str | None = None    # text|password|combo|checkbox|radio|spinner (auto when None)
+    control: str | None = None    # text|password|combo|checkbox|radio|spinner|
+                                  # file|directory|datetime (auto when None)
+    file_extensions: list[str] = dataclass_field(default_factory=list)  # file dialog filters
+    file_dialog_title: str = ""   # picker dialog title (file/directory controls)
     enum: list[str] = dataclass_field(default_factory=list)  # options for combo/radio
     values_from: ValueSource | None = None  # dynamic combo values
     validation: dict | None = None          # min/max for integer controls
@@ -461,6 +471,70 @@ def _validate_property_values_from(name: str, *, control: str | None, enum: list
         raise ValueError(f"property {name}: valuesFrom is only supported for combo controls")
 
 
+def _parse_file_extensions(name: str, raw: object) -> list[str]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise ValueError(
+            f"property {name}: fileExtensions must be a list of filter patterns "
+            "such as [\"*.json\", \"*.xml\"]")
+    extensions = []
+    for entry in raw:
+        if not isinstance(entry, str) or not _FILE_EXTENSION.match(entry):
+            raise ValueError(
+                f"property {name}: fileExtensions entry {entry!r} is not a valid "
+                "filter pattern (expected e.g. \"*.json\" or \"*.*\")")
+        extensions.append(entry)
+    return extensions
+
+
+def _validate_picker_property(name: str, *, ptype: str, control: str | None,
+                              enum: list, module_property: bool,
+                              resource_ref: object, resource_type: object,
+                              file_extensions: list,
+                              file_dialog_title: str) -> None:
+    if control in PICKER_PROPERTY_CONTROLS:
+        _validate_picker_control(
+            name, ptype=ptype, control=control, enum=enum,
+            module_property=module_property,
+            resource_ref=resource_ref, resource_type=resource_type)
+    _validate_picker_keys(
+        name, control=control, file_extensions=file_extensions,
+        file_dialog_title=file_dialog_title)
+
+
+def _validate_picker_control(name: str, *, ptype: str, control: str,
+                             enum: list, module_property: bool,
+                             resource_ref: object, resource_type: object) -> None:
+    if ptype != "string":
+        raise ValueError(
+            f"property {name}: control '{control}' needs type 'string' "
+            f"(the model value is text), got type '{ptype}'")
+    if enum:
+        raise ValueError(f"property {name}: control '{control}' cannot use enum")
+    if control == "datetime" and module_property:
+        raise ValueError(
+            f"property {name}: control 'datetime' cannot be a module property; "
+            "set moduleProperty: false (the BW calendar/time field exposes no "
+            "databinding value property, so it is bound manually)")
+    if resource_ref or resource_type:
+        raise ValueError(
+            f"property {name}: control '{control}' cannot be combined with a "
+            "resource reference (resource/resourceType)")
+
+
+def _validate_picker_keys(name: str, *, control: str | None,
+                          file_extensions: list,
+                          file_dialog_title: str) -> None:
+    if file_extensions and control != "file":
+        raise ValueError(
+            f"property {name}: fileExtensions is only supported for control 'file'")
+    if file_dialog_title and control not in ("file", "directory"):
+        raise ValueError(
+            f"property {name}: fileDialogTitle is only supported for control "
+            "'file' or 'directory'")
+
+
 def _validate_property_resource_reference(name: str, resource_type: object) -> None:
     _validate_resource_reference(f"property {name}",
                                  str(resource_type) if resource_type else None,
@@ -470,7 +544,8 @@ def _validate_property_resource_reference(name: str, resource_type: object) -> N
 def _build_property(item: dict, *, name: str, ptype: str, control: str | None,
                     module_property: bool, resource_ref: object, resource_type: object,
                     enum: list, values_from: ValueSource | None, validation: object,
-                    tab: str) -> Property:
+                    tab: str, file_extensions: list,
+                    file_dialog_title: str) -> Property:
     return Property(
         name=name,
         label=str(item.get("label", name)),
@@ -482,6 +557,8 @@ def _build_property(item: dict, *, name: str, ptype: str, control: str | None,
         resource=str(resource_ref) if resource_ref else None,
         resource_type=str(resource_type) if resource_type else None,
         control=control,
+        file_extensions=list(file_extensions),
+        file_dialog_title=file_dialog_title,
         enum=[str(x) for x in enum],
         values_from=values_from,
         validation=dict(validation) if isinstance(validation, dict) else None,
@@ -501,20 +578,27 @@ class _PropertyItemInputs:
     resource_ref: object
     resource_type: object
     enum: list
+    file_extensions: list = dataclass_field(default_factory=list)
+    file_dialog_title: str = ""
 
 
 def _property_item_inputs(item: dict) -> _PropertyItemInputs:
     ptype = str(item.get("type", "string")).lower()
     control = str(item.get("control", "")).lower().strip() or None
     # A plain radio has no module-property primitive; only opt in explicitly.
-    module_default = control != "radio"
+    # The datetime control likewise defaults to no module property (and
+    # rejects an explicit true during validation).
+    module_default = control not in ("radio", "datetime")
     module_property = bool(item.get("moduleProperty", item.get("module_property", module_default)))
     resource_ref = item.get("resource") or item.get("resourceRef")
     resource_type = item.get("resourceType") or item.get("resource_type") or item.get("qname")
     enum = list(item.get("enum") or item.get("options") or [])
     return _PropertyItemInputs(
         ptype=ptype, control=control, module_property=module_property,
-        resource_ref=resource_ref, resource_type=resource_type, enum=enum)
+        resource_ref=resource_ref, resource_type=resource_type, enum=enum,
+        file_extensions=_parse_file_extensions(
+            str(item.get("name", "property")), item.get("fileExtensions")),
+        file_dialog_title=str(item.get("fileDialogTitle") or ""))
 
 
 def _parse_properties(raw: dict | list | None) -> list[Property]:
@@ -537,12 +621,20 @@ def _parse_properties(raw: dict | list | None) -> list[Property]:
         _validate_property_control(name, ptype=ptype, control=inputs.control, enum=inputs.enum)
         _validate_property_values_from(
             name, control=inputs.control, enum=inputs.enum, values_from=values_from)
+        _validate_picker_property(
+            name, ptype=ptype, control=inputs.control, enum=inputs.enum,
+            module_property=inputs.module_property,
+            resource_ref=inputs.resource_ref, resource_type=inputs.resource_type,
+            file_extensions=inputs.file_extensions,
+            file_dialog_title=inputs.file_dialog_title)
         _validate_property_resource_reference(name, inputs.resource_type)
         out.append(_build_property(
             item, name=name, ptype=ptype, control=inputs.control,
             module_property=inputs.module_property, resource_ref=inputs.resource_ref,
             resource_type=inputs.resource_type, enum=inputs.enum,
-            values_from=values_from, validation=validation, tab=tab))
+            values_from=values_from, validation=validation, tab=tab,
+            file_extensions=inputs.file_extensions,
+            file_dialog_title=inputs.file_dialog_title))
     return out
 
 
@@ -551,8 +643,8 @@ def _property_rule_kind(prop: Property) -> str:
     control = (prop.control or "").lower()
     if prop.type in ("boolean", "bool") or control == "checkbox":
         return "checkbox"
-    if control == "radio":
-        return "radio"
+    if control in _RADIO_AND_PICKER_CONTROLS:
+        return control
     if control == "spinner" or (prop.type in SPINNER_PROPERTY_TYPES and not control):
         return "spinner"
     if control == "combo" or prop.enum or prop.values_from:
@@ -621,8 +713,8 @@ def _validate_rule_controller(activity: Activity, target: Property, prefix: str,
             f"{prefix} references property '{rule.field}', whose control '{kind}' "
             "cannot drive a conditional rule; supported controllers are "
             "boolean/checkbox, string with a text control and combo/enum string "
-            "properties (password, spinner, radio and resource references are "
-            "not supported)")
+            "properties (password, spinner, radio, file, directory, datetime "
+            "and resource references are not supported)")
     return kind
 
 
