@@ -13,6 +13,8 @@ palette:
 sharedResources:
   - name: ShowcaseClient
     displayName: UI Showcase Client
+    customSections:
+      - { name: Diagnostics, label: Diagnostics }
     fields:
       # Connection: priority ordering, enum, placeholder, validation, valueMap,
       # readOnly, rules and the keyvalue control.
@@ -93,6 +95,11 @@ sharedResources:
         resourceType: "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/identity/subject}SubjectConfiguration"
         resourceFileExtension: userIdResource
         resourceViewer: identity
+
+      # Diagnostics: hand-written custom section (logic/design/ShowcaseClientDiagnosticsSection.java);
+      # these fields are model attributes only and are bound by that section.
+      - { name: debugLevel, type: string, label: Debug Level, default: INFO, section: Diagnostics }
+      - { name: traceFile, type: string, label: Trace File, section: Diagnostics }
 
       # Advanced: collapsible groups and an array edited with column metadata.
       - { name: auditPath, type: string, label: Audit Path, section: Advanced, group: { name: audit, label: Audit Trail, collapsed: true } }

@@ -20,6 +20,9 @@ PROPERTY_TABS = {"general", "advanced"}
 # Custom tab names (compared case-insensitively) that would collide with the
 # generated General/Advanced sections or the Input/Output Editor tabs.
 RESERVED_CUSTOM_TAB_NAMES = frozenset({"general", "advanced", "input", "output"})
+# A shared-resource section named 'General' would be ambiguous with the
+# generated main section (<Resource>MainSection).
+RESERVED_CUSTOM_SECTION_NAMES = frozenset({"general"})
 PROPERTY_TYPES = {
     "string", "password", "int", "integer", "long", "short", "boolean", "bool",
     "double", "float", "decimal",
@@ -179,6 +182,21 @@ class CustomTab:
 
 
 @dataclass
+class CustomSection:
+    """An extra shared-resource form section the author hand-writes.
+
+    ``name`` is a Java identifier (the section class is
+    ``<Resource><name>Section``); ``label`` defaults to ``name``.
+    """
+    name: str
+    label: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.label:
+            self.label = self.name
+
+
+@dataclass
 class Activity:
     name: str
     description: str = ""
@@ -225,7 +243,12 @@ class SharedResource:
     name: str
     display_name: str
     fields: list[Field] = dataclass_field(default_factory=list)
+    custom_sections: list[CustomSection] = dataclass_field(default_factory=list)
     icon: Path | None = None          # optional PNG, resolved against the descriptor file
+
+    def custom_fields(self, section_name: str) -> list[Field]:
+        """Model-only top-level fields declared in the custom section."""
+        return [f for f in self.fields if f.section == section_name]
 
 
 @dataclass
@@ -529,32 +552,41 @@ def _validate_property_tab(item: dict, name: str, custom_tabs=()) -> str:
     return tab
 
 
-def _parse_custom_tab(item, activity_name: str, seen: dict[str, str]) -> CustomTab:
+def _validated_custom_entry(item, *, owner: str, key: str, noun: str,
+                            seen: dict[str, str], reserved: frozenset,
+                            reserved_text: str) -> tuple[str, str]:
+    """Validate one ``{name, label}`` custom tab/section entry."""
     if not isinstance(item, dict):
         raise ValueError(
-            f"activity {activity_name}: customTabs entries must be mappings "
+            f"{owner}: {key} entries must be mappings "
             f"with 'name' and optional 'label': {item!r}")
     unknown = sorted(set(item) - {"name", "label"})
     if unknown:
         raise ValueError(
-            f"activity {activity_name}: custom tab unknown key(s) {unknown}; "
+            f"{owner}: {noun} unknown key(s) {unknown}; "
             "allowed keys are 'name' and 'label'")
-    name = _require_identifier(
-        item.get("name"), f"activity {activity_name} custom tab name")
-    if name.lower() in RESERVED_CUSTOM_TAB_NAMES:
+    name = _require_identifier(item.get("name"), f"{owner} {noun} name")
+    if name.lower() in reserved:
         raise ValueError(
-            f"activity {activity_name}: custom tab name {name!r} is reserved; "
-            "'General', 'Advanced', 'Input' and 'Output' are generated tabs")
+            f"{owner}: {noun} name {name!r} is reserved; {reserved_text}")
     if name.lower() in seen:
         raise ValueError(
-            f"activity {activity_name}: duplicate custom tab name '{name}' "
+            f"{owner}: duplicate {noun} name '{name}' "
             f"(already declared as '{seen[name.lower()]}')")
     seen[name.lower()] = name
     label = item.get("label")
     if label is not None and (not isinstance(label, str) or not label.strip()):
         raise ValueError(
-            f"activity {activity_name}: custom tab {name}: label must be a non-empty string")
-    return CustomTab(name=name, label=label or name)
+            f"{owner}: {noun} {name}: label must be a non-empty string")
+    return name, label or name
+
+
+def _parse_custom_tab(item, activity_name: str, seen: dict[str, str]) -> CustomTab:
+    name, label = _validated_custom_entry(
+        item, owner=f"activity {activity_name}", key="customTabs",
+        noun="custom tab", seen=seen, reserved=RESERVED_CUSTOM_TAB_NAMES,
+        reserved_text="'General', 'Advanced', 'Input' and 'Output' are generated tabs")
+    return CustomTab(name=name, label=label)
 
 
 def _parse_custom_tabs(raw, activity_name: str) -> list[CustomTab]:
@@ -564,6 +596,24 @@ def _parse_custom_tabs(raw, activity_name: str) -> list[CustomTab]:
         raise ValueError(f"activity {activity_name}: customTabs must be a list of mappings")
     seen: dict[str, str] = {}
     return [_parse_custom_tab(item, activity_name, seen) for item in raw]
+
+
+def _parse_custom_section(item, resource_name: str, seen: dict[str, str]) -> CustomSection:
+    name, label = _validated_custom_entry(
+        item, owner=f"shared resource {resource_name}", key="customSections",
+        noun="custom section", seen=seen, reserved=RESERVED_CUSTOM_SECTION_NAMES,
+        reserved_text="'General' is the generated main section")
+    return CustomSection(name=name, label=label)
+
+
+def _parse_custom_sections(raw, resource_name: str) -> list[CustomSection]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise ValueError(
+            f"shared resource {resource_name}: customSections must be a list of mappings")
+    seen: dict[str, str] = {}
+    return [_parse_custom_section(item, resource_name, seen) for item in raw]
 
 
 def _validate_property_validation(name: str, validation: object) -> None:
@@ -1211,6 +1261,46 @@ def _resolve_items(raw: list | None, base_dir: Path, label: str) -> list[dict]:
     return out
 
 
+def _generated_section_class(resource_name: str, section_name: str) -> str:
+    """Class the SR section generator derives for a field ``section`` value.
+
+    Mirrors ``palettekit/sharedresource/sections.py``: ``General`` becomes
+    ``<Resource>MainSection``, anything else ``<Resource><Section>Section``
+    with non-alphanumerics stripped.
+    """
+    sec_id = re.sub(r"[^A-Za-z0-9]+", "", section_name)
+    sec_id = sec_id[:1].upper() + sec_id[1:] if sec_id else "General"
+    if sec_id.lower() == "general":
+        return f"{resource_name}MainSection"
+    return f"{resource_name}{sec_id}Section"
+
+
+def _validate_custom_section_clashes(resource: SharedResource) -> None:
+    """Reject custom sections whose class the generator would also emit.
+
+    A field whose ``section`` exactly names a custom section is model-only
+    (no generated class). Every other generated section class -- the main
+    section, scalar sections and array-table sections -- is reserved.
+    """
+    custom_names = {s.name for s in resource.custom_sections}
+    generated = {f"{resource.name}MainSection".lower()}
+    for f in resource.fields:
+        if f.section in custom_names:
+            continue
+        if f.type == "array" and f.fields:
+            table_class = f"{resource.name}{f.name[:1].upper() + f.name[1:]}Section"
+            generated.add(table_class.lower())
+            continue
+        generated.add(_generated_section_class(resource.name, f.section).lower())
+    for section in resource.custom_sections:
+        cls = f"{resource.name}{section.name}Section"
+        if cls.lower() in generated:
+            raise ValueError(
+                f"shared resource {resource.name}: custom section '{section.name}' "
+                f"clashes with generated section class '{cls}'; choose another name "
+                "(a field section with that name is already generated)")
+
+
 def _validate_shared_resource_rules(resource: SharedResource) -> None:
     """Reject conditional rules the design generator would silently ignore.
 
@@ -1218,12 +1308,15 @@ def _validate_shared_resource_rules(resource: SharedResource) -> None:
     actually rendered. A rule pointing at a field in another section (or at a
     hidden/unknown field) never reaches the generated Java.
     """
+    custom_names = {s.name for s in resource.custom_sections}
     rendered: dict[str, Field] = {}
     top_level: dict[str, Field] = {}
     for f in resource.fields:
         top_level[f.name] = f
         if getattr(f, "hidden", False):
             continue
+        if f.section in custom_names:
+            continue  # model-only: no generated control renders it
         if f.type == "array" and f.fields:
             continue  # rendered as a table, not as a form field
         rendered[f.name] = f
@@ -1231,13 +1324,18 @@ def _validate_shared_resource_rules(resource: SharedResource) -> None:
     def section(f: Field) -> str:
         return str(getattr(f, "section", "General") or "General")
 
-    def check(f: Field, path: str) -> None:
+    def check(f: Field, path: str, *, top: bool = True) -> None:
         for label, attr in (("visibleWhen", "visible_when"),
                             ("enabledWhen", "enabled_when"),
                             ("requiredWhen", "required_when")):
             rule = getattr(f, attr, None)
             if not rule:
                 continue
+            if top and f.section in custom_names:
+                raise ValueError(
+                    f"shared resource {resource.name}: field '{path}' declares {label} but is "
+                    f"in custom section '{f.section}'; conditional rules are not generated "
+                    "for custom sections (implement them in your hand-written section class)")
             if rendered.get(f.name) is not f:
                 raise ValueError(
                     f"shared resource {resource.name}: field '{path}' declares {label} but is "
@@ -1245,7 +1343,13 @@ def _validate_shared_resource_rules(resource: SharedResource) -> None:
                     "rules only apply to visible top-level fields")
             target = rendered.get(rule.field)
             if target is None:
-                hidden = top_level.get(rule.field)
+                referenced = top_level.get(rule.field)
+                if referenced is not None and referenced.section in custom_names:
+                    raise ValueError(
+                        f"shared resource {resource.name}: field '{path}' {label} references "
+                        f"field '{rule.field}' in custom section '{referenced.section}'; "
+                        "conditional rules cannot reference a custom-section field")
+                hidden = referenced
                 if hidden is not None and getattr(hidden, "hidden", False):
                     raise ValueError(
                         f"shared resource {resource.name}: field '{path}' {label} references "
@@ -1266,7 +1370,7 @@ def _validate_shared_resource_rules(resource: SharedResource) -> None:
                     f"field '{rule.field}', whose value cannot be read by the generated UI "
                     "code (BW resource reference or key/value table)")
         for child in f.fields:
-            check(child, f"{path}.{child.name}")
+            check(child, f"{path}.{child.name}", top=False)
 
     for f in resource.fields:
         check(f, f.name)
@@ -1284,8 +1388,10 @@ def _parse_shared_resources(raw: list | None, base_dir: Path | None = None) -> l
             name=name,
             display_name=str(item.get("displayName", name)),
             fields=_parse_fields(item.get("fields"), owner=f"shared resource {name}"),
+            custom_sections=_parse_custom_sections(item.get("customSections"), name),
             icon=_icon_or_none(item, base_dir, f"shared resource {name}.icon"),
         )
+        _validate_custom_section_clashes(resource)
         _validate_shared_resource_rules(resource)
         out.append(resource)
     return out

@@ -38,6 +38,7 @@ from .common import (
     _write,
     qualified_version,
 )
+from .custom_sections import write_custom_sections
 from .sections import _write_scalar_section, _write_table_section
 
 
@@ -185,12 +186,14 @@ def _write_page(
     section_dir: Path,
     scalar_section_classes: list[str],
     table_section_classes: list[str],
+    custom_section_classes: list[str] | None = None,
 ) -> None:
     """Write the `<Name>Page.java` design form page."""
     # page
     section_adds = tuple(
         CallStmt(Call(None, "addSectionControl", [Ref("body"), New(sc)]))
-        for sc in (*scalar_section_classes, *table_section_classes)
+        for sc in (*scalar_section_classes, *table_section_classes,
+                   *(custom_section_classes or []))
     )
     _write(section_dir / f"{name}Page.java", JavaFile(
         package=section_pkg,
@@ -343,6 +346,10 @@ def _write_design_templates(
     """Write `build.properties` and the design-time section templates."""
     _write(proj / "build.properties", "bin.includes = META-INF/,\\n               .\\n               plugin.xml,\\n               icons/\\nsource.. = src/\\n")
 
+    if r.custom_sections:
+        # The compiling, registered user-owned stubs under logic/design/
+        # replace the non-compiled starter templates for this resource.
+        return
 
     # Optional starter template (non-compiled) for custom SR UI section/table editor.
     array_fields = [f for f in r.fields if f.type == "array" and f.fields]
@@ -450,8 +457,12 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
     )
 
     # --- sections / editor generation (auto-registered) ---
-    array_fields = [f for f in r.fields if f.type == "array" and f.fields]
-    scalar_fields = [f for f in r.fields if not (f.type == "array" and f.fields)]
+    custom_names = {s.name for s in r.custom_sections}
+    array_fields = [f for f in r.fields
+                    if f.type == "array" and f.fields and f.section not in custom_names]
+    scalar_fields = [f for f in r.fields
+                     if not (f.type == "array" and f.fields)
+                     and f.section not in custom_names]
 
     # group scalar fields by section name (preserve order)
     groups = []
@@ -493,6 +504,8 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
             section_dir=section_dir,
         ))
 
+    custom_section_classes = write_custom_sections(rm, r, section_dir=section_dir)
+
     _write_page(
         r=r,
         name=name,
@@ -501,6 +514,7 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
         section_dir=section_dir,
         scalar_section_classes=scalar_section_classes,
         table_section_classes=table_section_classes,
+        custom_section_classes=custom_section_classes,
     )
 
     editor_class = _write_editor(

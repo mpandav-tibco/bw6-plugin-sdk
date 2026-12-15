@@ -133,9 +133,32 @@ fields:
     priority: 10
 ```
 
-- `section` groups fields into one form section (default `General`); each section becomes its own generated section class.
+- `section` groups fields into one form section (default `General`); each section becomes its own generated section class. The exception is a section declared under `customSections`: fields naming it are model attributes only and are bound by your hand-written section class (see [Custom sections](#custom-sections)).
 - `priority` (integer) renders higher first within its section; declaration order breaks ties.
 - The Studio editor shows one page per shared resource with the sections in field order.
+
+#### Custom sections
+
+`customSections` declares extra form sections whose UI the palette author hand-writes, for controls PaletteKit does not generate (the shared-resource analogue of activity [`customTabs`](#custom-tabs)):
+
+```yaml
+sharedResources:
+  - name: ApiConnection
+    customSections:
+      - { name: Diagnostics, label: Diagnostics }
+      - { name: Audit }          # label defaults to the name
+    fields:
+      - { name: baseUrl, type: string, default: http://localhost:8080 }
+      - { name: debugLevel, type: string, label: Debug Level, default: INFO, section: Diagnostics }
+      - { name: traceFile, type: string, label: Trace File, section: Diagnostics }
+```
+
+- `name` is a Java identifier, unique per shared resource (case-insensitively). `label` defaults to `name`. Malformed entries (not a mapping, missing `name`, unknown keys, empty/non-string `label`) are rejected when the descriptor loads, with the same validation as activity `customTabs`.
+- `General` is reserved (it is the generated main section), and a custom section whose class `<Resource><Name>Section` would also be generated - the main section class `<Resource>MainSection`, a scalar section class derived from a field's `section` value, or an array-table section class - is rejected as a clash. A field whose `section` differs only in case from a custom section therefore fails loading instead of silently generating a colliding class.
+- A field with `section: <custom section name>` becomes a model attribute only: the EMF attribute (with its default) and the runtime getter exist, but no control is generated in any generated section. Conditional rules (`visibleWhen`/`enabledWhen`/`requiredWhen`) on such a field, or referencing one, are rejected at load time, because there is no generated section to implement them; implement them in your section class instead.
+- For each custom section, `palettekit generate` (and `build`) creates `logic/design/<Resource><Section>Section.java` once and never overwrites it. It is a compiling skeleton in package `<palette package>.sharedresource.<resource>.design.sections` extending BW's `AbstractBWSharedResourceSection`, with `getSectionHeaderLabel()` returning the section `label`, an empty `initBindings()` and a `createChildControl` containing a commented example binding the section's first scalar field. Edit it freely; the copy compiled into the design bundle has its `package` line and model-package import kept in sync, like the runtime stubs under `logic/`. The file is copied into the design bundle's `src/` during generation, in the same package as the generated sections, so `palettekit build` compiles it (and the design stubs under `logic/design/` are part of the `palettekit dev` fingerprint).
+- Registration follows the generated sections: the generated `<Resource>Page` instantiates each custom section with `addSectionControl(body, new <Resource><Section>Section())` after the generated scalar and table sections, in declaration order. Shared-resource sections are shown through that form page, so they are not registered through `plugin.xml` (the `propertySections` extension is the activity editor's mechanism). For a resource that declares `customSections`, the non-compiled `templates/SRSectionTemplate.java.txt` starter (and its plugin.xml snippet) is no longer written - the stub replaces it; resources without custom sections keep those templates unchanged.
+- Rendering of hand-written sections in Studio is not verified beyond compilation and registration.
 
 #### Controls
 
