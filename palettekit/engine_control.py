@@ -101,13 +101,6 @@ def wait_for_ready_app(proc: subprocess.Popen, timeout_seconds: float,
             impaired_line = line.strip()
 
 
-def wait_for_ready(proc: subprocess.Popen, timeout_minutes: float):
-    """Wait for any BW application to be ready (backwards-compatible wrapper)."""
-    ready, impaired, _ready_line, _impaired_line = wait_for_ready_app(
-        proc, timeout_minutes * 60)
-    return ready, impaired
-
-
 def run_osgi_command(port: int, command: str):
     url = f"http://localhost:{port}/bw/framework.json/osgi?command={urllib.parse.quote(command)}"
     req = urllib.request.Request(url, method="GET")

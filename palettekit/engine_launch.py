@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import platform
 import re
@@ -208,26 +207,4 @@ def wait_for_ready_app(proc: subprocess.Popen, timeout_minutes: float, app_names
             if time.time() > deadline:
                 return ready, impaired, ready_line, impaired_line
             time.sleep(0.1)
-
-def _write_engine_descriptor(path: Path, *, source: str, source_info: dict, tibco_home: Path, bw_home: str, config_dir: Path, argv: list[str], app_projects: list[Path], port: int):
-    desc = {
-        "version": 1,
-        "source": source,
-        "source_info": {k: str(v) for k, v in source_info.items() if v},
-        "tibco_home": str(tibco_home),
-        "bw_home": bw_home,
-        "port": port,
-        "config_dir": str(config_dir),
-        "config_ini": str(config_dir / "config.ini"),
-        "dev_properties": str(config_dir / "dev.properties"),
-        "launch_argv": argv,
-        "apps": [str(p) for p in app_projects],
-        "created_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-    }
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(desc, indent=2) + "\n", encoding="utf-8")
-    return path
-
-def _load_engine_descriptor(path: Path):
-    return json.loads(path.read_text(encoding="utf-8"))
 

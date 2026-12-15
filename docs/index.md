@@ -127,8 +127,9 @@ the [tutorial](tutorial.md) builds one end to end.
   works without BW.
 - **Python 3.10+** - only while the CLI is distributed as a Python package;
   a standalone binary would bundle it.
-- Optional: `ruamel.yaml` for comment-preserving designer edits,
-  `jsonschema` for schema enforcement in `palettekit validate`.
+- Optional: `ruamel.yaml` for comment-preserving designer edits.
+  `jsonschema` for schema enforcement in `palettekit validate` is a required
+  dependency and ships with the install.
 
 Platform and version support (macOS, Windows, Linux, engine coverage) lives
 in the [support matrix](support-matrix.md).

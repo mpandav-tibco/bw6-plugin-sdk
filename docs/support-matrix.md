@@ -96,12 +96,11 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
 - **Install is not transactional.** p2 profile operations are external and
   stateful. Install has preflight, filesystem rollback and best-effort restore;
   use `palettekit repair` and the [runbook](install-repair-runbook.md).
-- **Optional dependencies.** `ruamel.yaml` (comment-preserving designer edits,
-  installed with `palettekit[roundtrip]`) and `jsonschema` (descriptor schema
-  enforcement) are optional, not required dependencies. Without them the
-  designer drops comments and `validate` skips schema checks; the fallback paths
-  are only covered by a mocked test (`ruamel.yaml`) or not at all
-  (`jsonschema`).
+- **Optional dependency.** Only `ruamel.yaml` is optional: it provides
+  comment-preserving designer edits, is installed with
+  `palettekit[roundtrip]`, and without it the designer drops comments (the
+  fallback path is only covered by a mocked test). `jsonschema` (descriptor
+  schema enforcement) is a required dependency and ships with the install.
 - **No release packaging.** PaletteKit is installed from the checkout; no
   wheel/sdist is published. A locally built wheel now ships the `palettekit`
   package including `palettekit.ui`, its static/vendor assets and the palette
