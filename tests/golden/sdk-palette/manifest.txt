@@ -144,7 +144,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.co
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.acme.bw.connect.palette.acmeconnect.model.invokeasync/.classpath
 05d80f0961a4407df41bcb10b8e365a43472e554e64ad8dffe3e585e9c5945ba  com.acme.bw.connect.palette.acmeconnect.model.invokeasync/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.connect.palette.acmeconnect.model.invokeasync/.settings/org.eclipse.jdt.core.prefs
-acc48886e9e40dc15b5adbeabb335a02e33caf023f3f5c4cb701e34fc7a2eddf  com.acme.bw.connect.palette.acmeconnect.model.invokeasync/META-INF/MANIFEST.MF
+45c472e27d5d23df922e7dbfa74267377d5cb00fbf4138198bd1669b20e6493b  com.acme.bw.connect.palette.acmeconnect.model.invokeasync/META-INF/MANIFEST.MF
 91e8ab355713b660884be4dff77e351d4d58451fbb7ed1bf40fd121c0da76955  com.acme.bw.connect.palette.acmeconnect.model.invokeasync/META-INF/module.msv
 fe30a545ff3c093e69033f698eca8af3c13e159e1173af6756f30dbf64e88f85  com.acme.bw.connect.palette.acmeconnect.model.invokeasync/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.connect.palette.acmeconnect.model.invokeasync/icons/obj16/acmeconnect_invokeasync_16x16.png
@@ -169,7 +169,7 @@ b8fe535188391aab67ad9e39396faee123eb408c6d557c65d68de600c9864be3  com.acme.bw.co
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.acme.bw.connect.palette.acmeconnect.model.lookupcustomer/.classpath
 a102e3580f947bd08509ac5fc7b61946db7282aa7f6b67bd8f8aadd990ad5994  com.acme.bw.connect.palette.acmeconnect.model.lookupcustomer/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.connect.palette.acmeconnect.model.lookupcustomer/.settings/org.eclipse.jdt.core.prefs
-84181dad848ac76015aa4d453eb3a2c5eeb169b4e22d8e4ca7a1f52ea60a6ba7  com.acme.bw.connect.palette.acmeconnect.model.lookupcustomer/META-INF/MANIFEST.MF
+6dc0b3306fb67af0b29cacd46574fcecdb38943dbb713e2f047b404ef34ef98c  com.acme.bw.connect.palette.acmeconnect.model.lookupcustomer/META-INF/MANIFEST.MF
 91e8ab355713b660884be4dff77e351d4d58451fbb7ed1bf40fd121c0da76955  com.acme.bw.connect.palette.acmeconnect.model.lookupcustomer/META-INF/module.msv
 fe30a545ff3c093e69033f698eca8af3c13e159e1173af6756f30dbf64e88f85  com.acme.bw.connect.palette.acmeconnect.model.lookupcustomer/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.connect.palette.acmeconnect.model.lookupcustomer/icons/obj16/acmeconnect_lookupcustomer_16x16.png
@@ -194,7 +194,7 @@ b38a75974a902b25b79f8f9823d88a4492aee6dd37073af6dd44dae12fc84f33  com.acme.bw.co
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.acme.bw.connect.palette.acmeconnect.model.receiveevent/.classpath
 068d563117beb91f28405e81782e86aea862fa847384cd475f29764864e2ddc6  com.acme.bw.connect.palette.acmeconnect.model.receiveevent/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.connect.palette.acmeconnect.model.receiveevent/.settings/org.eclipse.jdt.core.prefs
-b6a762c379c0fc0185ef97e8df6a9afb31eea4b53d80ae0d87ba933226c00d80  com.acme.bw.connect.palette.acmeconnect.model.receiveevent/META-INF/MANIFEST.MF
+0ed637e7237c5999626fb3bd6a43bd9ecc07b04ee6d03763eb64e13993b94026  com.acme.bw.connect.palette.acmeconnect.model.receiveevent/META-INF/MANIFEST.MF
 91e8ab355713b660884be4dff77e351d4d58451fbb7ed1bf40fd121c0da76955  com.acme.bw.connect.palette.acmeconnect.model.receiveevent/META-INF/module.msv
 fe30a545ff3c093e69033f698eca8af3c13e159e1173af6756f30dbf64e88f85  com.acme.bw.connect.palette.acmeconnect.model.receiveevent/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.connect.palette.acmeconnect.model.receiveevent/icons/obj16/acmeconnect_receiveevent_16x16.png
@@ -219,7 +219,7 @@ e6f201ce087a6bc4ebfed3cfdd03053d17ec105406671ef325707f54a8afda8c  com.acme.bw.co
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.acme.bw.connect.palette.acmeconnect.model.sendrequest/.classpath
 f139508c23a431a4dc7f3f510b284eebc353ca8962385b79d1643dfe852695ae  com.acme.bw.connect.palette.acmeconnect.model.sendrequest/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.connect.palette.acmeconnect.model.sendrequest/.settings/org.eclipse.jdt.core.prefs
-a627110668e87274df8a75bb4a2826b3b6eaeede76f13458e6f8e362550552ae  com.acme.bw.connect.palette.acmeconnect.model.sendrequest/META-INF/MANIFEST.MF
+44f1a3a1404ed58062a8f774f1cac71b20de9123234c47843e29bea401410586  com.acme.bw.connect.palette.acmeconnect.model.sendrequest/META-INF/MANIFEST.MF
 91e8ab355713b660884be4dff77e351d4d58451fbb7ed1bf40fd121c0da76955  com.acme.bw.connect.palette.acmeconnect.model.sendrequest/META-INF/module.msv
 fe30a545ff3c093e69033f698eca8af3c13e159e1173af6756f30dbf64e88f85  com.acme.bw.connect.palette.acmeconnect.model.sendrequest/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.connect.palette.acmeconnect.model.sendrequest/icons/obj16/acmeconnect_sendrequest_16x16.png
@@ -244,7 +244,7 @@ d4ad4aad7d8eda92cabe52a62d43c076c95def69cc86993bd3c62ac800052e38  com.acme.bw.co
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.acme.bw.connect.palette.acmeconnect.model.transformorder/.classpath
 4602d30fd837fd898e35ca0b96e829f5a7c2d678b381572d4a4ae3afc30c8fa8  com.acme.bw.connect.palette.acmeconnect.model.transformorder/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.connect.palette.acmeconnect.model.transformorder/.settings/org.eclipse.jdt.core.prefs
-a1b40d14ed4ef73c862b37ccba858f9e3cea414af2e57ebec263e9e3e71f877f  com.acme.bw.connect.palette.acmeconnect.model.transformorder/META-INF/MANIFEST.MF
+72aa4d700a7a6a723a7581655153bacd5bc4487aba9c083b949a0fd8fc03cb1d  com.acme.bw.connect.palette.acmeconnect.model.transformorder/META-INF/MANIFEST.MF
 91e8ab355713b660884be4dff77e351d4d58451fbb7ed1bf40fd121c0da76955  com.acme.bw.connect.palette.acmeconnect.model.transformorder/META-INF/module.msv
 fe30a545ff3c093e69033f698eca8af3c13e159e1173af6756f30dbf64e88f85  com.acme.bw.connect.palette.acmeconnect.model.transformorder/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.connect.palette.acmeconnect.model.transformorder/icons/obj16/acmeconnect_transformorder_16x16.png

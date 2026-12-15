@@ -49,7 +49,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.mu
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.acme.bw.multitools.palette.multitools.model.alpha/.classpath
 218cc11535bee4d57d86ffab9fdbd56df9616ca30dc6d9bf3453e862574ddc43  com.acme.bw.multitools.palette.multitools.model.alpha/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.multitools.palette.multitools.model.alpha/.settings/org.eclipse.jdt.core.prefs
-4af498b357e50c067a289c2c5030625ec934dbaab7672ca1616af0166eb3c64a  com.acme.bw.multitools.palette.multitools.model.alpha/META-INF/MANIFEST.MF
+e55d1e40d9e8a0c1bd1c18153b0d0936a38255d98ac3f409e642d54ca9be8194  com.acme.bw.multitools.palette.multitools.model.alpha/META-INF/MANIFEST.MF
 91e8ab355713b660884be4dff77e351d4d58451fbb7ed1bf40fd121c0da76955  com.acme.bw.multitools.palette.multitools.model.alpha/META-INF/module.msv
 fe30a545ff3c093e69033f698eca8af3c13e159e1173af6756f30dbf64e88f85  com.acme.bw.multitools.palette.multitools.model.alpha/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.multitools.palette.multitools.model.alpha/icons/obj16/multitools_alpha_16x16.png
@@ -74,7 +74,7 @@ e4904205d3f803f6a4b6fd2db36e6d22d0d8081db00896279d837fb37f5eb56c  com.acme.bw.mu
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.acme.bw.multitools.palette.multitools.model.beta/.classpath
 77cadb0b75fd5f2a4ceed79449af11f56f49c344daf54da2f3f2e43c8bfbb3ec  com.acme.bw.multitools.palette.multitools.model.beta/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.multitools.palette.multitools.model.beta/.settings/org.eclipse.jdt.core.prefs
-6034b498b47dd51f5ac6c9d63a68f3dcb7e208259a129e4a90e47cecfb7c4fe4  com.acme.bw.multitools.palette.multitools.model.beta/META-INF/MANIFEST.MF
+874591416752b2b5ecf15cad1becf6fa958726970f73175ae7e9019530556d84  com.acme.bw.multitools.palette.multitools.model.beta/META-INF/MANIFEST.MF
 91e8ab355713b660884be4dff77e351d4d58451fbb7ed1bf40fd121c0da76955  com.acme.bw.multitools.palette.multitools.model.beta/META-INF/module.msv
 fe30a545ff3c093e69033f698eca8af3c13e159e1173af6756f30dbf64e88f85  com.acme.bw.multitools.palette.multitools.model.beta/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.multitools.palette.multitools.model.beta/icons/obj16/multitools_beta_16x16.png

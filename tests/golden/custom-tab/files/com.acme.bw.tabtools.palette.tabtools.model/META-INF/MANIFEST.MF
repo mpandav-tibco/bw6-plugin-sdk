@@ -24,6 +24,7 @@ Import-Package:
  org.eclipse.emf.ecore;version="[0.0.0,3.0.0)",
  org.eclipse.emf.ecore.impl;version="[0.0.0,3.0.0)",
  org.eclipse.emf.ecore.plugin;version="[0.0.0,3.0.0)",
+ org.eclipse.emf.ecore.util;version="[0.0.0,3.0.0)",
  org.eclipse.emf.ecore.xml.type;version="[0.0.0,3.0.0)",
  org.eclipse.osgi.util;version="[0.0.0,2.0.0)"
 Provide-Capability: com.tibco.bw.model; name=bw.tabtools

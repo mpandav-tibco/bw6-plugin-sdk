@@ -10,9 +10,12 @@ from pathlib import Path, PurePosixPath
 from unittest import mock
 
 from palettekit.bwdesign import (
+    BwDesignResult,
     DemoActivity,
     DemoApp,
     activity_type_id,
+    configure_demo_process,
+    configure_process_text,
     console_commands,
     console_script,
     console_value,
@@ -42,6 +45,47 @@ def _descriptor(activities: list[Activity]) -> Descriptor:
         ),
         activities=activities,
     )
+
+
+def _encode_attr(text: str) -> str:
+    return (text.replace("&", "&amp;").replace("<", "&lt;")
+            .replace(">", "&gt;").replace('"', "&quot;"))
+
+
+def _bwp_text(activity: str = "FetchReport", type_id: str = "bw.tabtools.fetchreport",
+              *, scalable: str = "true", value_attrs: str = 'Endpoint=""',
+              signalin: bool = False) -> str:
+    """A minimal MainProcess.bwp shaped like bwdesign's own output."""
+    xslt = ('<?xml version="1.0" encoding="UTF-8"?> '
+            '<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" '
+            'xmlns:tns="http://example.com/x" version="2.0"> '
+            f'<xsl:template name="{activity}-input" match="/"> '
+            f'<tns:{activity}Input/></xsl:template> </xsl:stylesheet>')
+    config = (f'<bwext:BWActivity activityTypeID="{type_id}">'
+              '<activityConfig><properties name="config">'
+              f'<type href="http://example.com/x#//{activity}"/>'
+              f'<value {value_attrs} xsi:type="x:{activity}"/>'
+              '</properties></activityConfig></bwext:BWActivity>')
+    if signalin:
+        body = ('<bpws:extensionActivity><tibex:receiveEvent '
+                f'eventTimeout="60" name="{activity}" variable="{activity}">'
+                '<bpws:targets><bpws:target linkName="TimerLink"/></bpws:targets>'
+                f'<tibex:eventSource>{config}</tibex:eventSource>'
+                '</tibex:receiveEvent></bpws:extensionActivity>')
+    else:
+        body = ('<bpws:extensionActivity>'
+                f'<tibex:activityExtension inputVariable="{activity}-input" '
+                f'name="{activity}" outputVariable="{activity}">'
+                '<tibex:inputBindings><tibex:inputBinding '
+                f'expression="{_encode_attr(xslt)}" '
+                'expressionLanguage="urn:oasis:names:tc:wsbpel:2.0:sublang:xslt1.0"/>'
+                f'</tibex:inputBindings><tibex:config>{config}</tibex:config>'
+                '</tibex:activityExtension></bpws:extensionActivity>')
+    return ('<?xml version="1.0" encoding="UTF-8"?>'
+            '<bpws:process name="demo.MainProcess" '
+            'targetNamespace="http://xmlns.example.com/1">'
+            f'<tibex:ProcessInfo scalable="{scalable}" singleton="true"/>'
+            f'{body}</bpws:process>')
 
 
 def _write_executable(path: Path, body: str) -> Path:
@@ -127,6 +171,20 @@ class ActivityIdTest(unittest.TestCase):
         self.assertEqual(sample_value("string", "custom"), "custom")
         self.assertEqual(sample_value("boolean"), "true")
 
+    def test_sample_value_by_control(self):
+        self.assertEqual(sample_value("string", "", control="file"), "config.json")
+        self.assertEqual(sample_value("string", "", control="directory"), "output")
+        self.assertEqual(sample_value("string", "", control="datetime"),
+                         "2026-01-15T10:30:00")
+        self.assertEqual(sample_value("string", "", control="activityReference"),
+                         "Timer")
+        self.assertEqual(sample_value("string", "", options=("Fast", "Safe")), "Fast")
+        # an explicit default still wins over the control sample
+        self.assertEqual(sample_value("string", "given.json", control="file"),
+                         "given.json")
+        self.assertEqual(sample_value("string", "2024-02-02T00:00:00",
+                                      control="datetime"), "2024-02-02T00:00:00")
+
     def test_console_value_quotes_spaces_and_quotes(self):
         self.assertEqual(console_value("plain"), "plain")
         self.assertEqual(console_value("two words"), '"two words"')
@@ -138,15 +196,15 @@ class ActivityIdTest(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 console_value(value)
 
-    def test_newline_property_cannot_inject_console_command(self):
+    def test_newline_property_value_is_rejected(self):
         injected = ("ok\nsystem:createActivity DemoApp "
                     "demoapp.MainProcess bw.evil")
         app = DemoApp(name="DemoApp", activities=(DemoActivity(
             name="A", type_id="bw.x.a", properties=(("p", injected),)),))
         with self.assertRaises(ValueError):
-            console_commands(app, tests=False)
+            configure_process_text(_bwp_text(), app)
 
-    def test_descriptor_newline_default_cannot_inject_console_command(self):
+    def test_descriptor_newline_default_is_rejected(self):
         descriptor = _descriptor([Activity(
             name="A",
             properties=[Property(
@@ -156,11 +214,43 @@ class ActivityIdTest(unittest.TestCase):
         )])
         app = demo_app_from_descriptor(descriptor)
         with self.assertRaises(ValueError):
-            console_commands(app, tests=False)
+            configure_process_text(_bwp_text("A", "bw.x.a"), app)
 
     def test_console_script_rejects_newline_in_command(self):
         with self.assertRaises(ValueError):
             console_script(["system:createActivity A B C\nexit"])
+
+    def test_run_console_passes_absolute_workspace(self):
+        # bwdesign runs with cwd = its bin dir, so a relative -data would
+        # land in <BW>/bin/<relative> and collide across runs/examples.
+        import palettekit.bwdesign as bwdesign_module
+        seen = {}
+
+        class FakeProc:
+            returncode = 0
+
+            def communicate(self, script, timeout=None):
+                return "ok", None
+
+        def fake_popen(argv, **kwargs):
+            seen["argv"] = argv
+            return FakeProc()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            old_cwd = Path.cwd()
+            try:
+                import os as _os
+                _os.chdir(tmp)
+                with mock.patch.object(bwdesign_module.subprocess, "Popen",
+                                       side_effect=fake_popen):
+                    result = run_console(Path("bwdesign"), ["x"],
+                                         Path("relws"), timeout=5)
+                expected = str(Path(tmp) / "relws")
+            finally:
+                _os.chdir(old_cwd)
+        self.assertTrue(result.ok, result)
+        self.assertEqual(seen["argv"][2], expected)
+        self.assertTrue(Path(expected).is_absolute())
 
     def test_strip_ansi_and_error_lines(self):
         text = "\x1b[1m[ERROR]boom\x1b[m\nok\n[ERROR] second "
@@ -222,6 +312,230 @@ class DescriptorMetadataTest(unittest.TestCase):
                          (("orderId", "value"), ("note", "hello")))
         self.assertEqual(app.activities[1].outputs, ("orderId",))
 
+    def test_samples_by_control_and_table_excluded(self):
+        descriptor = _descriptor([Activity(
+            name="RunShowcase", kind="sync",
+            properties=[
+                Property(name="configFile", label="Config File", control="file"),
+                Property(name="workDir", label="Work Dir", control="directory"),
+                Property(name="runAt", label="Run At", control="datetime"),
+                Property(name="headers", label="Headers", control="table",
+                         columns=[]),
+                Property(name="target", label="Target",
+                         control="activityReference"),
+                Property(name="mode", label="Mode", enum=["Fast", "Safe"]),
+            ],
+            input=[Field(name="state", type="string", enum=["On", "Off"])],
+        )])
+        app = demo_app_from_descriptor(descriptor)
+        # the table property is containment rows, not a scalar attribute: it
+        # cannot be set as a sample value and is skipped (not required)
+        self.assertEqual(app.activities[0].properties, (
+            ("configFile", "config.json"),
+            ("workDir", "output"),
+            ("runAt", "2026-01-15T10:30:00"),
+            ("target", "Timer"),
+            ("mode", "Fast"),
+        ))
+        self.assertEqual(app.activities[0].inputs, (("state", "On"),))
+
+
+class ConfigureProcessTextTest(unittest.TestCase):
+    def _app(self, activity: DemoActivity) -> DemoApp:
+        return DemoApp(name="DemoApp", activities=(activity,))
+
+    def _fetch(self, **kwargs) -> DemoActivity:
+        return DemoActivity(name="FetchReport",
+                            type_id="bw.tabtools.fetchreport", **kwargs)
+
+    def _xslt(self, text: str) -> str:
+        import html as _html
+        import re as _re
+        match = _re.search(r'expression="([^"]*)"', text)
+        self.assertIsNotNone(match)
+        return _html.unescape(match.group(1))
+
+    def test_properties_become_value_attributes(self):
+        app = self._app(self._fetch(properties=(
+            ("endpoint", "https://x?a=1&b=<2>"), ("traceFile", "trace.log"))))
+        text = configure_process_text(_bwp_text(), app)
+        self.assertIn('Endpoint="https://x?a=1&amp;b=&lt;2&gt;"', text)
+        self.assertIn('TraceFile="trace.log"', text)
+
+    def test_simple_input_becomes_value_of(self):
+        app = self._app(self._fetch(inputs=(("reportId", "R-1"),)))
+        text = configure_process_text(_bwp_text(), app)
+        self.assertIn("<tns:FetchReportInput><reportId>"
+                      "<xsl:value-of select=\"'R-1'\"/></reportId>"
+                      "</tns:FetchReportInput>", self._xslt(text))
+
+    def test_input_value_with_apostrophe(self):
+        app = self._app(self._fetch(inputs=(("reportId", "it's"),)))
+        text = configure_process_text(_bwp_text(), app)
+        self.assertIn('select="&quot;it\'s&quot;"', self._xslt(text))
+
+    def test_input_value_with_both_quotes_uses_concat(self):
+        app = self._app(self._fetch(inputs=(("reportId", "a'b\"c"),)))
+        text = configure_process_text(_bwp_text(), app)
+        self.assertIn("concat(", self._xslt(text))
+
+    def test_unknown_activity_type_is_an_error(self):
+        app = self._app(DemoActivity(name="Nope", type_id="bw.x.nope",
+                                     properties=(("p", "v"),)))
+        with self.assertRaises(ValueError):
+            configure_process_text(_bwp_text(), app)
+
+    def test_newline_input_value_is_rejected(self):
+        app = self._app(self._fetch(inputs=(("reportId", "a\nb"),)))
+        with self.assertRaises(ValueError):
+            configure_process_text(_bwp_text(), app)
+
+    def test_signalin_gets_single_appnode_and_conversation(self):
+        activity = DemoActivity(name="SignalReceived",
+                                type_id="bw.signaltools.signalreceived",
+                                kind="signalin",
+                                properties=(("signalName", "orders"),))
+        app = self._app(activity)
+        text = _bwp_text("SignalReceived", "bw.signaltools.signalreceived",
+                         value_attrs="", signalin=True)
+        text = configure_process_text(text, app)
+        self.assertIn('scalable="false"', text)
+        self.assertIn('set="Conversation"', text)
+        self.assertIn('SignalName="orders"', text)
+        # idempotent: a second pass does not stack another correlation
+        again = configure_process_text(text, app)
+        self.assertEqual(again.count('set="Conversation"'), 1)
+
+    def test_missing_fault_element_is_added_inline(self):
+        # bwdesign references <Activity>Fault in its activityerror schema;
+        # palettes without fault fields define no such element, which the
+        # runtime cannot resolve.  The demo adds an empty inline definition.
+        segment = ('<tibex:Types>'
+                   '<xsd:schema targetNamespace="http://ns.acme.com/bw/palette/tabtools/FetchReport" '
+                   'xmlns:xsd="http://www.w3.org/2001/XMLSchema">'
+                   '<xsd:element name="FetchReportInput"/></xsd:schema>'
+                   '<schema targetNamespace="http://tns.tibco.com/bw/palette/internal/activityerror+bw.tabtools.fetchreport" '
+                   'xmlns:Q1="http://ns.acme.com/bw/palette/tabtools/FetchReport">'
+                   '<element ref="Q1:FetchReportFault"/></schema></tibex:Types>')
+        text = _bwp_text().replace("</bpws:process>", segment + "</bpws:process>")
+        app = self._app(self._fetch())
+        configured = configure_process_text(text, app)
+        self.assertIn('<xsd:element name="FetchReportFault">', configured)
+        again = configure_process_text(configured, app)
+        self.assertEqual(again.count('name="FetchReportFault"'), 1)
+
+    def test_existing_fault_element_is_kept(self):
+        segment = ('<tibex:Types>'
+                   '<xsd:schema targetNamespace="http://ns.acme.com/bw/palette/tabtools/FetchReport" '
+                   'xmlns:xsd="http://www.w3.org/2001/XMLSchema">'
+                   '<xsd:element name="FetchReportFault"/></xsd:schema>'
+                   '<schema targetNamespace="http://tns.tibco.com/bw/palette/internal/activityerror+bw.tabtools.fetchreport" '
+                   'xmlns:Q1="http://ns.acme.com/bw/palette/tabtools/FetchReport">'
+                   '<element ref="Q1:FetchReportFault"/></schema></tibex:Types>')
+        text = _bwp_text().replace("</bpws:process>", segment + "</bpws:process>")
+        configured = configure_process_text(text, self._app(self._fetch()))
+        self.assertEqual(configured.count('name="FetchReportFault"'), 1)
+
+    def test_non_signalin_process_stays_scalable(self):
+        app = self._app(self._fetch(properties=(("endpoint", "x"),)))
+        text = configure_process_text(_bwp_text(), app)
+        self.assertIn('scalable="true"', text)
+        self.assertNotIn("Conversation", text)
+
+    def test_configure_demo_process_edits_bwp_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = Path(tmp) / "DemoApp"
+            bwp = module / "Processes" / "demoapp" / "MainProcess.bwp"
+            bwp.parent.mkdir(parents=True)
+            app = self._app(self._fetch(inputs=(("reportId", "R-9"),)))
+            raw = _bwp_text().replace("><", ">\r\n<")
+            bwp.write_bytes(raw.encode("utf-8"))
+            result = configure_demo_process(app, module)
+            self.assertEqual(result, bwp)
+            data = bwp.read_bytes()
+            self.assertIn(b"R-9", data)
+            self.assertIn(b"\r\n", data)  # original line endings preserved
+
+    def test_configure_demo_process_without_bwp_is_noop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = Path(tmp) / "DemoApp"
+            module.mkdir()
+            self.assertIsNone(
+                configure_demo_process(self._app(self._fetch()), module))
+
+
+class MaterializeTwoPhaseTest(unittest.TestCase):
+    def test_materialize_configures_between_create_and_validate(self):
+        app = DemoApp(name="DemoApp", activities=(DemoActivity(
+            name="FetchReport", type_id="bw.tabtools.fetchreport",
+            inputs=(("reportId", "R-7"),)),))
+        calls: list[list[str]] = []
+        seen_at_validate: list[str] = []
+
+        def fake_run(bwdesign, commands, workspace, *, timeout=900):
+            workspace = Path(workspace)
+            calls.append(list(commands))
+            if len(calls) == 1:
+                bwp = (workspace / "DemoApp" / "Processes" / "demoapp"
+                       / "MainProcess.bwp")
+                bwp.parent.mkdir(parents=True, exist_ok=True)
+                bwp.write_text(_bwp_text(), encoding="utf-8")
+                (workspace / "DemoApp.application").mkdir(
+                    parents=True, exist_ok=True)
+            else:
+                bwp = (workspace / "DemoApp" / "Processes" / "demoapp"
+                       / "MainProcess.bwp")
+                seen_at_validate.append(bwp.read_text(encoding="utf-8"))
+            return BwDesignResult(returncode=0, output="ok", workspace=workspace)
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch("palettekit.bwdesign.run_console",
+                           side_effect=fake_run):
+            build = materialize_demo_app(app, Path(tmp) / "ws",
+                                         Path("bwdesign"), timeout=5)
+        self.assertTrue(build.ok, build)
+        self.assertEqual(calls[1], ["system:validate DemoApp"])
+        self.assertNotIn("configureActivity", " ".join(calls[0]))
+        self.assertIn("R-7", seen_at_validate[0])
+
+    def test_materialize_clears_stale_projects_and_retries_validation(self):
+        app = DemoApp(name="DemoApp", activities=(DemoActivity(
+            name="FetchReport", type_id="bw.tabtools.fetchreport",
+            inputs=(("reportId", "R-7"),)),))
+        calls: list[list[str]] = []
+        stale_seen: list[bool] = []
+
+        def fake_run(bwdesign, commands, workspace, *, timeout=900):
+            workspace = Path(workspace)
+            calls.append(list(commands))
+            if len(calls) == 1:
+                stale_seen.append((workspace / "DemoApp" / "keep.txt").exists())
+                bwp = (workspace / "DemoApp" / "Processes" / "demoapp"
+                       / "MainProcess.bwp")
+                bwp.parent.mkdir(parents=True, exist_ok=True)
+                bwp.write_text(_bwp_text(), encoding="utf-8")
+                (workspace / "DemoApp.application").mkdir(
+                    parents=True, exist_ok=True)
+                return BwDesignResult(returncode=0, output="ok",
+                                      workspace=workspace)
+            if len(calls) == 2:  # first validation hangs (Eclipse deadlock)
+                return BwDesignResult(returncode=None, output="",
+                                      timed_out=True, workspace=workspace)
+            return BwDesignResult(returncode=0, output="ok", workspace=workspace)
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch("palettekit.bwdesign.run_console",
+                           side_effect=fake_run):
+            stale = Path(tmp) / "ws" / "DemoApp" / "keep.txt"
+            stale.parent.mkdir(parents=True)
+            stale.write_text("previous run", encoding="utf-8")
+            build = materialize_demo_app(app, Path(tmp) / "ws",
+                                         Path("bwdesign"), timeout=5)
+        self.assertEqual(stale_seen, [False])
+        self.assertTrue(build.ok, build)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(calls[1], calls[2])
+
 
 class ConsoleCommandsTest(unittest.TestCase):
     def _app(self, *activities: DemoActivity, **kwargs) -> DemoApp:
@@ -233,7 +547,7 @@ class ConsoleCommandsTest(unittest.TestCase):
             properties=(("strictMode", "false"),),
             inputs=(("orderId", "ORD 1"),),
         ))
-        commands = console_commands(app, tests=False)
+        commands = console_commands(app)
         self.assertEqual(commands[0],
                          "system:createBWApplicationModule DemoApp MainProcess 1.0.0")
         self.assertIn("system:createActivity DemoApp demoapp.MainProcess "
@@ -242,10 +556,12 @@ class ConsoleCommandsTest(unittest.TestCase):
                       "bw.acmeconnect.transformorder", commands)
         self.assertIn("system:linkActivity -c DemoApp demoapp.MainProcess "
                       "Timer TransformOrder", commands)
-        self.assertIn('system:configureActivity -v DemoApp demoapp.MainProcess '
-                      'TransformOrder strictMode false', commands)
-        self.assertIn('system:configureActivity -nv DemoApp demoapp.MainProcess '
-                      'TransformOrder orderId "ORD 1"', commands)
+        # configureActivity/createTest* are not available in the headless
+        # bwdesign profile (BW 6.13): properties and inputs are written into
+        # the generated .bwp instead (see ConfigureProcessTextTest)
+        self.assertFalse(any(c.startswith(("system:configureActivity",
+                                             "createTest", "addInput",
+                                             "addAssertion")) for c in commands))
 
     def test_starter_is_used_instead_of_timer(self):
         app = self._app(
@@ -253,7 +569,7 @@ class ConsoleCommandsTest(unittest.TestCase):
             DemoActivity(name="ReceiveEvent", type_id="bw.acmeconnect.receiveevent",
                          kind="starter"),
         )
-        commands = console_commands(app, tests=False)
+        commands = console_commands(app)
         self.assertNotIn("system:createActivity DemoApp demoapp.MainProcess "
                          "bw.generalactivities.timer", commands)
         # the starter is created first even when it is listed later
@@ -264,40 +580,10 @@ class ConsoleCommandsTest(unittest.TestCase):
         self.assertIn("system:linkActivity -c DemoApp demoapp.MainProcess "
                       "ReceiveEvent TransformOrder", commands)
 
-    def test_test_artifacts_and_assertions(self):
-        app = self._app(
-            DemoActivity(name="ReceiveEvent", type_id="bw.acmeconnect.receiveevent",
-                         kind="starter", test_input=True),
-            DemoActivity(name="TransformOrder", type_id="bw.acmeconnect.transformorder",
-                         test_assertions=("TransformOrder",)),
-        )
-        commands = console_commands(app)
-        self.assertIn("createTestFolder DemoApp", commands)
-        self.assertIn("createTestSuite DemoApp DemoApp/Tests MainProcessTests.bwts", commands)
-        self.assertIn('createTestFile -process DemoApp demoapp MainProcess.bwt '
-                      '"demoapp.MainProcess"', commands)
-        self.assertIn("addInput DemoApp MainProcess.bwt demoapp.MainProcess ReceiveEvent",
-                      commands)
-        self.assertIn('addAssertion -process DemoApp demoapp MainProcess.bwt '
-                      '"demoapp.MainProcess" TransformOrder activity', commands)
-
-    def test_test_input_and_assertions_are_opt_in(self):
-        app = self._app(DemoActivity(
-            name="ReceiveEvent", type_id="bw.acmeconnect.receiveevent", kind="starter"))
-        commands = console_commands(app)
-        self.assertFalse(any(c.startswith("addInput") for c in commands))
-        self.assertFalse(any(c.startswith("addAssertion") for c in commands))
-
-    def test_test_artifacts_can_be_disabled(self):
-        app = self._app(DemoActivity(name="A", type_id="bw.x.a"), create_tests=False)
-        self.assertFalse(any(c.startswith("createTest") for c in console_commands(app)))
-        self.assertTrue(any(c.startswith("createTest")
-                            for c in console_commands(app, tests=True)))
-
     def test_validate_and_export(self):
         app = self._app(DemoActivity(name="A", type_id="bw.x.a"))
-        commands = console_commands(app, tests=False, validate=True,
-                                   export_to=PurePosixPath("/tmp/out dir"))
+        commands = console_commands(app, validate=True,
+                                    export_to=PurePosixPath("/tmp/out dir"))
         self.assertIn("system:validate DemoApp", commands)
         self.assertIn('system:export -e DemoApp.application "/tmp/out dir"', commands)
 
@@ -611,7 +897,8 @@ class EngineTestIntegrationTest(unittest.TestCase):
             text = out.getvalue()
             self.assertIn("system:createBWApplicationModule DemoToolsDemo", text)
             self.assertIn("bw.demotools.priceorder", text)
-            self.assertIn("createTestFile", text)
+            self.assertIn("system:validate DemoToolsDemo", text)
+            self.assertIn("configured in the generated .bwp", text)
 
     def test_generate_demo_without_bw_fails_clearly(self):
         from palettekit.engine_test import run_test_command

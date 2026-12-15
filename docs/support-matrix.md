@@ -29,7 +29,7 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 | Commands | `init`, `validate`, `plan`, `generate`, `docs`, `build`, `install` (including `install --package <zip>`), `package`, `uninstall`, `repair`, `dev` (watch/rebuild only), `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference` |
 | Generated documentation | `palettekit docs -d palette.yaml [-o OUT]` renders a self-contained HTML user guide (no network, one shared stylesheet) from the descriptor; `build` also writes it to `dist/palette/<version>/doc/` unless `--no-docs` is given. Palette `documentation` (overview/links) and activity `documentation` feed the pages; all descriptor text is HTML-escaped |
 | Headless engine | sync/starter/async activities, shared resources, `.bwt` suites, OSGi console, clean exit, JUnit 5 extension |
-| Demo app generation | `palettekit test --generate-demo` drives `bwdesign` to create the BW module/application, process, `.bwp` and `.bwt`, validate the app and optionally export an EAR (the palette must be installed in Studio) |
+| Demo app generation | `palettekit test --generate-demo` drives `bwdesign` to create the BW module/application and process `.bwp`, writes sample properties/inputs into the `.bwp`, validates the app and optionally exports an EAR (the palette must be installed in Studio; no `.bwt` is created) |
 | Unit tests (engine-free) | `palettekit test --unit` creates user-owned `logic/test/<Activity>LogicTest.java` stubs once, builds the workspace, compiles them with the JUnit 5 jars shipped with BW and runs them via the JUnit Platform Launcher (no engine, no Maven); covers typed `execute(input)` (sync), `start(input, job)` over a Proxy controller (async) and the output bean + `writeFields` (starter/signalin) - see Limitations for what needs the engine |
 | Distribution packaging | `palettekit package` produces one deterministic `<Name>-<version>.zip` (palette payload, manual `INSTALL.md`, silent-install properties, BOM descriptors, Ant `release_build.xml`, `MANIFEST.json`/`SHA256SUMS`); `palettekit install --package` verifies integrity (tamper and zip-slip safe) and reuses the normal install flow. The Universal Installer files are generated and structure-validated only (see Limitations) |
 
@@ -93,21 +93,21 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   tabs, for activity properties).
 - **Demo app generation.** `bwdesign` creates the demo application only when
   BW/Studio is installed and the palette is already installed there (the
-  command fails fast with an install hint otherwise). Complex or repeating
-  activity input nodes are skipped: the console's `configureActivity` fills
-  one leaf value at a time and sibling leaves of the same repeating parent
-  overwrite each other. The console command set is version dependent:
-
-  | Console command | BW 6.12 | BW 6.13 |
-  |---|---|---|
-  | `createTestSuite`, `createTestFile` | available | not available (`Command not found`) |
-  | `addInput`, `addAssertion` | fail in some headless workspaces; opt-in | not verified |
-
-  On 6.13 the `.bwt` test commands fail, so `--generate-demo` reports the
-  console errors and does not publish the demo application. Mock inputs and
-  assertions are opt-in metadata (`test_input`, `test_assertions`) because
-  those commands fail in some BW 6.12 headless workspaces; the generated
-  `.bwt` is a valid smoke test without them.
+  command fails fast with an install hint otherwise). The headless console
+  profile has no `configureActivity`, `createTestFolder`, `createTestSuite`,
+  `createTestFile`, `addInput` or `addAssertion` commands (BW 6.13 answers
+  `Command not found`; the same profile on Windows BW 6.12 lacks them too),
+  so PaletteKit creates the module/process with the console, writes sample
+  property values and simple input mappings into the generated `.bwp`
+  itself, and validates in a second console session. No `.bwt` test file is
+  created. Complex or repeating activity input nodes and table properties
+  are skipped: a table holds typed rows, not a scalar sample value, and no
+  validator requires a row. A `signalin` activity is not a process starter:
+  the demo process starts with a Timer, is configured for Single AppNode
+  activation (`scalable="false"`) and the Signal-In gets a Conversation
+  correlation. Activities declared without fault fields get an empty inline
+  `<Activity>Fault` element in the demo `.bwp`, because the runtime cannot
+  resolve the fault reference bwdesign emits otherwise.
 - **Dynamic schema selections are design-time only.** The Input/Output Editor
   stores the selected QName in the activity model; the generated runtime does
   not consume it automatically, so activity logic must honour a custom element

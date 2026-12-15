@@ -566,6 +566,26 @@ class BundleVersionJarCopyTest(unittest.TestCase):
             self.assertTrue((dist / "runtime" / "plugins" / "plain.runtime_1.0.0.jar").is_file())
             self.assertFalse(any(dist.rglob("*feature*.jar")))
 
+    def test_jar_plugins_includes_source_resources(self):
+        # messages.properties sits in src-custom next to Messages.java; the jar
+        # must carry it at its package path, the .java sources stay out.
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td) / "ws"
+            dist = Path(td) / "dist"
+            self.make_project(ws, "p.model.one", "Manifest-Version: 1.0\n", {
+                "src-custom/com/acme/model/utils/messages.properties": "K=V\n",
+                "src-custom/com/acme/model/utils/Messages.java": "class Messages{}",
+                "src/com/acme/model/data.txt": "data",
+                "src/com/acme/model/Code.java": "class Code{}"})
+            with redirect_stdout(io.StringIO()):
+                buildmod.jar_plugins(ws, dist, "1.0.0")
+            jar = dist / "design" / "plugins" / "p.model.one_1.0.0.jar"
+            with zipfile.ZipFile(jar) as zf:
+                names = zf.namelist()
+            self.assertIn("com/acme/model/utils/messages.properties", names)
+            self.assertIn("com/acme/model/data.txt", names)
+            self.assertFalse(any(n.endswith(".java") for n in names))
+
     def test_copy_features_kinds_and_junk_removal(self):
         with tempfile.TemporaryDirectory() as td:
             ws = Path(td) / "ws"

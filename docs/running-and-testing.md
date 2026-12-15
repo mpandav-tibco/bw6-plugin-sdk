@@ -103,21 +103,27 @@ palettekit test -d palette.yaml -o build --bw-home "$BW_HOME" \
 
 When BW is installed but no demo application exists yet, `--generate-demo`
 creates it with BW's own headless designer console instead of hand-written
-`.bwp`/`.bwt` XML:
+`.bwp` XML:
 
 ```bash
 palettekit test -d palette.yaml -o build --bw-home "$BW_HOME" --generate-demo
 ```
 
-The generated console script calls `system:createBWApplicationModule`,
-`system:createActivity`, `system:linkActivity`, `system:configureActivity`,
-`createTestFolder`, `createTestSuite` and `createTestFile`; the workspace and
-console log are kept under `<out>/bwdesign-workspace/`. The activity metadata
-comes from the descriptor: the type ID is
+The console script calls `system:createBWApplicationModule`,
+`system:createActivity` and `system:linkActivity` in a first session; the
+workspace and console log are kept under `<out>/bwdesign-workspace/`. The
+headless profile has no `configureActivity` or `createTest*` commands (BW
+6.13 reports `Command not found` for them), so PaletteKit writes the sample
+property values and simple input mappings into the generated `.bwp` itself
+and runs `system:validate` (and optionally `system:export`) in a second
+session on the same workspace; no `.bwt` test is created. The activity
+metadata comes from the descriptor: the type ID is
 `bw.<palette.name>.<activity.name>` (lower-cased), `kind: starter` decides
 whether the activity is the process starter (otherwise a Timer starter is
-inserted), properties and simple input fields are configured with
-`configureActivity`, and `demo.appDir` is not required.
+inserted; a `signalin` activity also gets the Timer, because a Signal-In is
+not a process starter, and the process is configured for Single AppNode
+activation with a Conversation correlation), and `demo.appDir` is not
+required.
 
 Generation writes to `<out>/demo-bwapp` by default; the descriptor's
 `demo.appDir` is only a read location and is never overwritten unless it is
@@ -126,18 +132,18 @@ directory and swapped into place only after a successful run, so a failed or
 partial run leaves an existing demo application untouched. An existing
 non-empty target is refused unless `--force` is given. Descriptor values with
 control characters (newlines, tabs, ...) are rejected instead of being written
-into the console script, because the console reads one command per line.
+into the generated process.
 
 `--dry-run` prints the console script without starting BW. Without
 `--generate-demo` (or without a BW installation) `test` keeps its previous
 behaviour: it uses `demo.appDir` and prints Maven/Studio instructions when the
 headless engine cannot run. The palette must already be installed in Studio so
-`bwdesign` can resolve the activity type; complex/repeating input fields are
-skipped because the console sets one leaf value at a time. Mock inputs
-(`addInput`) and assertions (`addAssertion`) are opt-in metadata
-(`test_input`, `test_assertions`) because those console commands fail in some
-BW 6.12 headless workspaces; the generated `.bwt` is a valid smoke test without
-them.
+`bwdesign` can resolve the activity type; complex/repeating input fields and
+table properties are skipped (a table holds typed rows, not a scalar sample
+value, and no validator requires a row). Sample values come from the
+descriptor default when present, otherwise per control: a plausible path for
+file/directory properties, ISO-8601 for `datetime`, the first enum value for
+combo properties, and the Timer activity name for `activityReference`.
 
 Real output for an example without `.bwt` files:
 

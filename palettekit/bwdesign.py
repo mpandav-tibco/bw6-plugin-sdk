@@ -6,17 +6,16 @@ The console exposes the same project/process/activity operations as Studio::
 
     system:createBWApplicationModule DemoApp MainProcess 1.0.0
     system:createActivity DemoApp demoapp.MainProcess bw.generalactivities.timer
-    system:configureActivity -nv DemoApp demoapp.MainProcess Log message hello
-    createTestFolder DemoApp
-    createTestSuite DemoApp DemoApp/Tests MainProcessTests.bwts
-    createTestFile -process DemoApp demoapp MainProcess.bwt "demoapp.MainProcess"
     system:validate DemoApp
     system:export -e DemoApp.application /tmp/out
 
-PaletteKit uses that console instead of hand-writing ``.bwp``/``.bwt`` XML:
+PaletteKit uses that console instead of hand-writing ``.bwp`` XML:
 this module turns a descriptor (plus the activity metadata the SDK already
 knows) into a console script, runs it in a throw-away Eclipse workspace and
-collects the generated BW projects.
+collects the generated BW projects.  The headless profile has no
+``configureActivity``/``createTest*`` commands, so property values and simple
+input mappings are written into the generated ``.bwp`` between the creation
+run and the validation run (see :func:`configure_process_text`).
 
 Everything here is optional: :func:`find_bwdesign` returns ``None`` when BW is
 not installed, and callers fall back to the pre-built demo application.
@@ -25,6 +24,7 @@ not installed, and callers fall back to the pre-built demo application.
 from __future__ import annotations
 
 import contextlib
+import html
 import os
 import re
 import shutil
@@ -77,6 +77,16 @@ _SAMPLE_VALUES = {
     "file": "file.txt",
 }
 
+#: Plausible demo values by property control (used when a property carries
+#: no explicit default).  ``table`` rows are containment objects, not scalar
+#: values, so table properties get no sample and are skipped by the demo.
+_CONTROL_SAMPLE_VALUES = {
+    "file": "config.json",
+    "directory": "output",
+    "datetime": "2026-01-15T10:30:00",
+    "activityreference": "Timer",
+}
+
 _COMPOSITE_TYPES = {"object", "array"}
 
 
@@ -100,18 +110,13 @@ class DemoActivity:
     properties: tuple[tuple[str, str], ...] = ()
     inputs: tuple[tuple[str, str], ...] = ()
     outputs: tuple[str, ...] = ()
-    #: Add a mock input file for a starter activity (``addInput``).  Off by
-    #: default: BW 6.12's console addInput/addAssertion commands fail in a
-    #: headless workspace on some builds, so this stays opt-in.
-    test_input: bool = False
-    #: Activity display names to add an output assertion for in the .bwt.
-    test_assertions: tuple[str, ...] = ()
 
     @property
     def is_starter(self) -> bool:
-        # A Signal-In is a process starter too: it starts the process, so the
-        # demo process needs no Timer in front of it.
-        return self.kind in ("starter", "signalin")
+        # Only a genuine process starter may head the demo process.  A
+        # Signal-In is not one: BW requires a starter (a Timer is inserted)
+        # in front of it, and the process must run on a single AppNode.
+        return self.kind == "starter"
 
 
 @dataclass(frozen=True)
@@ -124,9 +129,6 @@ class DemoApp:
     package: str = ""               # defaults to name.lower()
     version: str = "1.0.0"
     activities: tuple[DemoActivity, ...] = ()
-    test_suite: str = "MainProcessTests"
-    test_file: str = "MainProcess"
-    create_tests: bool = True
 
     @property
     def application(self) -> str:
@@ -191,10 +193,22 @@ def micro_version(version: str) -> str:
     return ".".join(parts[:3])
 
 
-def sample_value(type_name: str, default: str = "") -> str:
-    """A deterministic demo value for a descriptor field/property type."""
+def sample_value(type_name: str, default: str = "", *, control: str | None = None,
+                 options: Iterable[str] = ()) -> str:
+    """A deterministic demo value for a descriptor field/property type.
+
+    An explicit descriptor default wins; otherwise a control-specific sample
+    (file/directory path, ISO-8601 datetime, the inserted Timer activity),
+    then the first enum option, then the per-type sample.
+    """
     if default not in ("", None):
         return str(default)
+    control_sample = _CONTROL_SAMPLE_VALUES.get(str(control or "").lower())
+    if control_sample is not None:
+        return control_sample
+    choices = [str(option) for option in options if str(option) != ""]
+    if choices:
+        return choices[0]
     return _SAMPLE_VALUES.get(str(type_name or "string").lower(), "value")
 
 
@@ -209,17 +223,19 @@ def _simple_inputs(fields) -> tuple[tuple[str, str], ...]:
     for field in fields or ():
         if str(field.type or "string").lower() in _COMPOSITE_TYPES:
             continue
-        values.append((field.name, sample_value(field.type, field.default)))
+        values.append((field.name, sample_value(
+            field.type, field.default, options=getattr(field, "enum", ()) or ())))
     return tuple(values)
 
 
-def demo_app_from_descriptor(descriptor, *, name: str | None = None,
-                             create_tests: bool = True) -> DemoApp:
+def demo_app_from_descriptor(descriptor, *, name: str | None = None) -> DemoApp:
     """Build the console metadata for ``descriptor``.
 
     The descriptor is the SDK's activity metadata source: palette/activity
     names give the QName, ``kind`` says starter vs activity, properties and
-    input fields give the values to configure.
+    input fields give the values to configure.  Table properties are skipped:
+    they hold typed containment rows, not a scalar sample value, and no
+    validator requires a row to be present.
     """
     activities = []
     for activity in descriptor.activities:
@@ -228,8 +244,11 @@ def demo_app_from_descriptor(descriptor, *, name: str | None = None,
             type_id=activity_type_id(descriptor.palette.name, activity.name),
             kind=activity.kind,
             properties=tuple(
-                (prop.name, sample_value(prop.type, prop.default))
+                (prop.name, sample_value(prop.type, prop.default,
+                                         control=prop.control,
+                                         options=prop.enum or ()))
                 for prop in activity.properties
+                if str(prop.control or "").lower() != "table"
             ),
             inputs=_simple_inputs(activity.input),
             outputs=tuple(field.name for field in activity.output),
@@ -239,7 +258,6 @@ def demo_app_from_descriptor(descriptor, *, name: str | None = None,
         palette_name=descriptor.palette.name,
         version=descriptor.palette.version,
         activities=tuple(activities),
-        create_tests=create_tests,
     )
 
 
@@ -272,10 +290,16 @@ def _ordered_activities(app: DemoApp) -> list[DemoActivity]:
     return [starter] + [a for a in activities if a is not starter]
 
 
-def console_commands(app: DemoApp, *, tests: bool | None = None,
-                     validate: bool = False,
+def console_commands(app: DemoApp, *, validate: bool = False,
                      export_to: str | Path | None = None) -> list[str]:
-    """The ``bwdesign`` console script for *app* (one command per line)."""
+    """The ``bwdesign`` console script for *app* (one command per line).
+
+    Only module/activity creation and linking go through the console: the
+    headless bwdesign profile has no ``configureActivity`` or ``createTest*``
+    commands (BW 6.13 reports ``Command not found``), so property values and
+    input mappings are written into the generated ``.bwp`` by
+    :func:`configure_process_text` between creation and validation.
+    """
     qname = app.process_qname
     commands = [
         f"system:createBWApplicationModule {app.name} {app.process} {micro_version(app.version)}"
@@ -291,32 +315,6 @@ def console_commands(app: DemoApp, *, tests: bool | None = None,
             commands.append(
                 f"system:linkActivity -c {app.name} {qname} {previous} {activity.name}")
         previous = activity.name
-        for attribute, value in activity.properties:
-            commands.append(
-                f"system:configureActivity -v {app.name} {qname} {activity.name} "
-                f"{attribute} {console_value(value)}")
-        for node, value in activity.inputs:
-            commands.append(
-                f"system:configureActivity -nv {app.name} {qname} {activity.name} "
-                f"{node} {console_value(value)}")
-
-    if tests if tests is not None else app.create_tests:
-        commands += [
-            f"createTestFolder {app.name}",
-            f"createTestSuite {app.name} {app.name}/Tests {app.test_suite}.bwts",
-            (f'createTestFile -process {app.name} {app.package or app.name.lower()} '
-             f'{app.test_file}.bwt "{qname}"'),
-        ]
-        starter = next((a for a in ordered if a.is_starter), None)
-        if (starter is not None and starter.test_input
-                and starter.type_id != TIMER_ACTIVITY_TYPE_ID):
-            commands.append(
-                f"addInput {app.name} {app.test_file}.bwt {qname} {starter.name}")
-        for activity in ordered:
-            for node in activity.test_assertions:
-                commands.append(
-                    f'addAssertion -process {app.name} {app.package or app.name.lower()} '
-                    f'{app.test_file}.bwt "{qname}" {node} activity')
 
     if validate:
         commands.append(f"system:validate {app.name}")
@@ -324,6 +322,231 @@ def console_commands(app: DemoApp, *, tests: bool | None = None,
         commands.append(
             f"system:export -e {app.application} {console_value(export_to)}")
     return commands
+
+
+def _escape_xml_attr(value: str) -> str:
+    """Escape *value* for a double-quoted XML attribute."""
+    return (str(value).replace("&", "&amp;").replace("<", "&lt;")
+            .replace(">", "&gt;").replace('"', "&quot;"))
+
+
+def _check_console_safe(value: object) -> None:
+    if _CONTROL_CHARS.search(str(value)):
+        raise ValueError(f"console value contains a control character: {value!r}")
+
+
+def _cap_first(name: str) -> str:
+    return name[:1].upper() + name[1:]
+
+
+def _xpath_string_literal(value: str) -> str:
+    """An XPath 1.0 string literal evaluating to *value*."""
+    if "'" not in value:
+        return f"'{value}'"
+    if '"' not in value:
+        return f'"{value}"'
+    quoted = []
+    for index, part in enumerate(value.split("'")):
+        if index:
+            quoted.append("\"'\"")
+        if part:
+            quoted.append(f"'{part}'")
+    return "concat(" + ", ".join(quoted) + ")"
+
+
+def _input_child_xml(node: str, value: str) -> str:
+    if not re.fullmatch(r"[A-Za-z_][\w.-]*", node):
+        raise ValueError(f"invalid input node name: {node!r}")
+    select = _escape_xml_attr(_xpath_string_literal(value))
+    return f'<{node}><xsl:value-of select="{select}"/></{node}>'
+
+
+def _xslt_with_inputs(xslt: str, inputs: tuple[tuple[str, str], ...]) -> str:
+    """Replace the template's (empty) root element content with input cells."""
+    match = re.search(r"(<xsl:template\b[^>]*>)(.*?)(</xsl:template>)", xslt, re.DOTALL)
+    if not match:
+        return xslt
+    inner = match.group(2).strip()
+    root = re.match(r"<([A-Za-z_][\w.-]*(?::[A-Za-z_][\w.-]*)?)\b[^>]*?(/?)>", inner)
+    if not root:
+        return xslt
+    matched = root.group(0)
+    opening = matched[:-2].rstrip() + ">" if matched.endswith("/>") else matched
+    children = "".join(_input_child_xml(node, value) for node, value in inputs)
+    return (xslt[:match.start(2)] + opening + children
+            + f"</{root.group(1)}>" + xslt[match.end(2):])
+
+
+def _set_input_binding(text: str, activity: DemoActivity) -> str:
+    """Write *activity*'s simple inputs into its ``tibex:inputBinding`` XSLT."""
+    tag = re.search(
+        rf'<tibex:activityExtension\b[^>]*\bname="{re.escape(activity.name)}"[^>]*>',
+        text)
+    if not tag:
+        return text  # event-source activities have no input binding
+    end = text.find("</tibex:activityExtension>", tag.end())
+    if end < 0:
+        return text
+    segment = text[tag.start():end]
+    expr = re.search(r'expression="([^"]*)"', segment)
+    if not expr:
+        return text
+    xslt = _xslt_with_inputs(html.unescape(expr.group(1)), activity.inputs)
+    segment = (segment[:expr.start(1)] + _escape_xml_attr(xslt)
+               + segment[expr.end(1):])
+    return text[:tag.start()] + segment + text[end:]
+
+
+def _set_value_attribute(text: str, type_id: str, attribute: str, value: str) -> str:
+    """Set one EMF attribute on the activity's ``<value>`` config element."""
+    marker = re.search(rf'activityTypeID="{re.escape(type_id)}"', text)
+    if not marker:
+        raise ValueError(f"activity type {type_id} not found in the generated process")
+    tag_match = re.search(r"<value\b[^>]*>", text[marker.end():])
+    if not tag_match:
+        raise ValueError(f"no configuration value element for activity type {type_id}")
+    start = marker.end() + tag_match.start()
+    stop = marker.end() + tag_match.end()
+    tag = tag_match.group(0)
+    escaped = _escape_xml_attr(value)
+    existing = re.search(rf'\b{re.escape(attribute)}="[^"]*"', tag)
+    if existing:
+        new_tag = tag[:existing.start()] + f'{attribute}="{escaped}"' + tag[existing.end():]
+    elif tag.endswith("/>"):
+        new_tag = tag[:-2].rstrip() + f' {attribute}="{escaped}"/>'
+    else:
+        new_tag = tag[:-1].rstrip() + f' {attribute}="{escaped}">'
+    return text[:start] + new_tag + text[stop:]
+
+
+def _set_single_appnode(text: str) -> str:
+    """Set the process activation to Single AppNode (``scalable="false"``)."""
+    match = re.search(r"<tibex:ProcessInfo\b[^>]*>", text)
+    if not match:
+        return text
+    tag = match.group(0)
+    if 'scalable="' in tag:
+        new_tag = re.sub(r'scalable="[^"]*"', 'scalable="false"', tag, count=1)
+    elif tag.endswith("/>"):
+        new_tag = tag[:-2].rstrip() + ' scalable="false"/>'
+    else:
+        new_tag = tag
+    return text[:match.start()] + new_tag + text[match.end():]
+
+
+def _conversation_correlation(process_ns: str) -> str:
+    """The Conversation correlation BW expects on a Signal-In activity."""
+    xslt = ('<?xml version="1.0" encoding="UTF-8"?> '
+            '<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" '
+            f'xmlns:Q1="{process_ns}" version="2.0"> '
+            '<xsl:template name="CorrelationKey" match="/">'
+            '<Q1:Key><xsl:value-of select="&quot;true&quot;"/></Q1:Key>'
+            '</xsl:template> </xsl:stylesheet>')
+    encoded = _escape_xml_attr(xslt)
+    language = "urn:oasis:names:tc:wsbpel:2.0:sublang:xslt1.0"
+    return ('<bpws:correlations><bpws:correlation initiate="no" set="Conversation">'
+            f'<tibex:Initiate><tibex:query expression="{encoded}" '
+            f'expressionLanguage="{language}"/>'
+            f'<tibex:queryDesign expression="{encoded}" '
+            f'expressionLanguage="{language}"/>'
+            '</tibex:Initiate></bpws:correlation></bpws:correlations>')
+
+
+def _add_conversation(text: str, type_id: str) -> str:
+    marker = text.find(f'activityTypeID="{type_id}"')
+    if marker < 0:
+        raise ValueError(f"activity type {type_id} not found in the generated process")
+    source = text.rfind("<tibex:eventSource>", 0, marker)
+    block_start = text.rfind("<tibex:receiveEvent", 0, marker)
+    if source < 0 or block_start < 0:
+        return text
+    if 'set="Conversation"' in text[block_start:source]:
+        return text
+    namespace = re.search(r'<bpws:process\b[^>]*\btargetNamespace="([^"]*)"', text)
+    correlation = _conversation_correlation(namespace.group(1) if namespace else "")
+    return text[:source] + correlation + text[source:]
+
+
+def _ensure_fault_element(text: str, activity: DemoActivity) -> str:
+    """Define an empty ``<Activity>Fault`` inline when the process references it.
+
+    bwdesign emits an activityerror schema referencing the activity's fault
+    element; palettes declared without fault fields define no such element
+    in their XSD, and the runtime cannot resolve the reference.  Adding an
+    empty inline definition in the copied Types schema resolves it.
+    """
+    fault = f"{activity.name}Fault"
+    if re.search(rf'<(?:\w+:)?element\s+name="{re.escape(fault)}"', text):
+        return text
+    ref = re.search(rf'<element\b[^>]*\bref="(\w+):{re.escape(fault)}"', text)
+    if not ref:
+        return text
+    schema_start = text.rfind("<schema", 0, ref.start())
+    if schema_start < 0:
+        return text
+    schema_tag = text[schema_start:text.find(">", schema_start)]
+    namespace = re.search(rf'xmlns:{re.escape(ref.group(1))}="([^"]+)"', schema_tag)
+    if not namespace:
+        return text
+    target = re.search(rf'targetNamespace="{re.escape(namespace.group(1))}"', text)
+    if not target:
+        return text
+    close = re.search(r"</(?:\w+:)?schema>", text[target.start():])
+    if not close:
+        return text
+    insert_at = target.start() + close.start()
+    opening = text.rfind("<", 0, target.start())
+    prefix_match = re.match(r"<(\w+):schema\b", text[opening:target.start()])
+    prefix = prefix_match.group(1) + ":" if prefix_match else ""
+    element = (f'<{prefix}element name="{fault}">'
+               f'<{prefix}complexType><{prefix}sequence/>'
+               f'</{prefix}complexType></{prefix}element>')
+    return text[:insert_at] + element + text[insert_at:]
+
+
+def configure_process_text(text: str, app: DemoApp) -> str:
+    """Configure the generated process in *text* (a ``.bwp`` document).
+
+    Sets each demo activity's property attributes on its EMF ``<value>``
+    element and its simple inputs as ``xsl:value-of`` cells in the input
+    binding, and — for Signal-In activities — Single AppNode activation plus
+    the Conversation correlation.  Values with control characters are
+    rejected, as with console values.
+    """
+    for activity in app.activities:
+        for _name, value in (*activity.properties, *activity.inputs):
+            _check_console_safe(value)
+    for activity in app.activities:
+        if activity.inputs:
+            text = _set_input_binding(text, activity)
+        text = _ensure_fault_element(text, activity)
+        for name, value in activity.properties:
+            text = _set_value_attribute(text, activity.type_id, _cap_first(name), value)
+    signalins = [a for a in app.activities if a.kind == "signalin"]
+    if signalins:
+        text = _set_single_appnode(text)
+        for activity in signalins:
+            text = _add_conversation(text, activity.type_id)
+    return text
+
+
+def configure_demo_process(app: DemoApp, module_dir: str | Path) -> Path | None:
+    """Configure *app*'s generated ``.bwp`` under *module_dir*, in place.
+
+    Returns the process file that was configured, or ``None`` when the module
+    has no ``.bwp`` yet.  Line endings and encoding of the file are preserved.
+    """
+    module_dir = Path(module_dir)
+    candidates = (sorted(module_dir.rglob(f"{app.process}.bwp"))
+                  or sorted(module_dir.rglob("*.bwp")))
+    if not candidates:
+        return None
+    process_file = candidates[0]
+    text = process_file.read_bytes().decode("utf-8")
+    configured = configure_process_text(text, app)
+    if configured != text:
+        process_file.write_bytes(configured.encode("utf-8"))
+    return process_file
 
 
 def console_script(commands: Iterable[str]) -> str:
@@ -428,7 +651,9 @@ def run_console(bwdesign: Path, commands: Sequence[str], workspace: Path, *,
     The command script and console log are kept in the workspace for debugging.
     """
     bwdesign = Path(bwdesign)
-    workspace = Path(workspace)
+    # The launcher runs from its own bin directory, so a relative -data
+    # would resolve there and collide across runs; always pass absolute.
+    workspace = Path(os.path.abspath(str(workspace)))
     workspace.mkdir(parents=True, exist_ok=True)
     script = console_script(commands)
     (workspace / "bwdesign-commands.txt").write_text(script, encoding="utf-8")
@@ -483,6 +708,78 @@ def _copy_project(source: Path, destination: Path, *,
     return target
 
 
+def _combine_results(first: BwDesignResult,
+                     second: BwDesignResult) -> BwDesignResult:
+    return BwDesignResult(
+        returncode=second.returncode,
+        output=(first.output or "") + (second.output or ""),
+        errors=first.errors + second.errors,
+        timed_out=first.timed_out or second.timed_out,
+        workspace=second.workspace or first.workspace,
+    )
+
+
+def _clear_stale_projects(workspace: Path, app: DemoApp) -> None:
+    """Remove a previous run's same-named projects from the throw-away workspace."""
+    for stale in (workspace / app.name, workspace / app.application):
+        if stale.is_dir():
+            shutil.rmtree(stale)
+        elif stale.exists():
+            stale.unlink()
+
+
+def _followup_commands(app: DemoApp, *, validate: bool,
+                       export_to: Path | None) -> list[str]:
+    """Console commands for the second session (validate and/or export)."""
+    followups = []
+    if validate:
+        followups.append(f"system:validate {app.name}")
+    if export_to is not None:
+        followups.append(
+            f"system:export -e {app.application} {console_value(export_to)}")
+    return followups
+
+
+def _run_followups(app: DemoApp, workspace: Path, bwdesign: Path,
+                   followups: list[str], *, timeout: float) -> BwDesignResult:
+    """Configure the generated process, then run the follow-up commands.
+
+    A validation session can deadlock in Eclipse's job manager
+    ("Compacting resource model"); one retry clears it, and a clean retry
+    replaces the hung attempt (which produced no output).
+    """
+    configure_demo_process(app, workspace / app.name)
+    result = run_console(bwdesign, followups, workspace, timeout=timeout)
+    if not result.timed_out:
+        return result
+    retry = run_console(bwdesign, followups, workspace, timeout=timeout)
+    if not retry.timed_out and not retry.errors and retry.returncode == 0:
+        return retry
+    return _combine_results(result, retry)
+
+
+def _copy_outputs(app: DemoApp, workspace: Path, destination: Path | None,
+                  export_to: Path | None, *,
+                  replace: bool) -> tuple[Path | None, Path | None, Path | None]:
+    """Copy the created projects to *destination*; return module, application, EAR."""
+    module_path = workspace / app.name
+    application_path = workspace / app.application
+    module = module_path if module_path.is_dir() else None
+    application = application_path if application_path.is_dir() else None
+    if destination is not None:
+        destination = Path(destination)
+        destination.mkdir(parents=True, exist_ok=True)
+        if module is not None:
+            module = _copy_project(module, destination, replace=replace)
+        if application is not None:
+            application = _copy_project(application, destination, replace=replace)
+    ear = None
+    if export_to is not None and Path(export_to).is_dir():
+        ears = sorted(Path(export_to).glob("*.ear"))
+        ear = ears[-1] if ears else None
+    return module, application, ear
+
+
 def materialize_demo_app(app: DemoApp, workspace: Path, bwdesign: Path, *,
                          destination: Path | None = None,
                          timeout: float = 900,
@@ -495,38 +792,30 @@ def materialize_demo_app(app: DemoApp, workspace: Path, bwdesign: Path, *,
     An existing same-named project is only replaced with ``replace=True``.
     The console keeps running after a failed command, so the result is only
     ``ok`` when it reported no error lines at all.
+
+    Creation and validation run as two console sessions in the same
+    workspace: properties and inputs are written into the generated ``.bwp``
+    between them, because the headless console cannot configure activities.
     """
     workspace = Path(workspace)
-    commands = tuple(console_commands(
-        app, validate=validate, export_to=export_to))
+    _clear_stale_projects(workspace, app)
+    commands = tuple(console_commands(app))
     console = run_console(bwdesign, commands, workspace, timeout=timeout)
-    module_path = workspace / app.name
-    application_path = workspace / app.application
-    module = module_path if module_path.is_dir() else None
-    application = application_path if application_path.is_dir() else None
-
-    copied_module = copied_application = None
-    if destination is not None:
-        destination = Path(destination)
-        destination.mkdir(parents=True, exist_ok=True)
-        if module is not None:
-            copied_module = _copy_project(module, destination, replace=replace)
-        if application is not None:
-            copied_application = _copy_project(application, destination,
-                                               replace=replace)
-
-    ear = None
-    if export_to is not None and Path(export_to).is_dir():
-        ears = sorted(Path(export_to).glob("*.ear"))
-        ear = ears[-1] if ears else None
-
+    followups = _followup_commands(app, validate=validate, export_to=export_to)
+    if followups:
+        result = _run_followups(app, workspace, bwdesign, followups,
+                                timeout=timeout)
+        console = _combine_results(console, result)
+        commands += tuple(followups)
+    module, application, ear = _copy_outputs(
+        app, workspace, destination, export_to, replace=replace)
     return DemoBuild(
         app=app,
         console=console,
         commands=commands,
         workspace=workspace,
-        module=copied_module or module,
-        application=copied_application or application,
+        module=module,
+        application=application,
         destination=destination,
         ear=ear,
     )
