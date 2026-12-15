@@ -26,10 +26,11 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 | Shared-resource features | default, label, tooltip, required/optional, moduleProperty, enum, section, control, hidden, placeholder, readOnly, priority, columns, group, valueMap, resource reference, `visibleWhen`/`enabledWhen`/`requiredWhen`, validation |
 | Activity properties | General and Advanced tabs; text, password, combo, checkbox, radio, spinner, file picker, directory picker, datetime (see Limitations) |
 | Descriptors | single-file and multi-file (`ref`) composition, `schemaVersion: 1` |
-| Commands | `init`, `validate`, `plan`, `generate`, `docs`, `build`, `install`, `uninstall`, `repair`, `dev` (watch/rebuild only), `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference` |
+| Commands | `init`, `validate`, `plan`, `generate`, `docs`, `build`, `install` (including `install --package <zip>`), `package`, `uninstall`, `repair`, `dev` (watch/rebuild only), `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference` |
 | Generated documentation | `palettekit docs -d palette.yaml [-o OUT]` renders a self-contained HTML user guide (no network, one shared stylesheet) from the descriptor; `build` also writes it to `dist/palette/<version>/doc/` unless `--no-docs` is given. Palette `documentation` (overview/links) and activity `documentation` feed the pages; all descriptor text is HTML-escaped |
 | Headless engine | sync/starter/async activities, shared resources, `.bwt` suites, OSGi console, clean exit, JUnit 5 extension |
 | Demo app generation | `palettekit test --generate-demo` drives `bwdesign` to create the BW module/application, process, `.bwp` and `.bwt`, validate the app and optionally export an EAR (the palette must be installed in Studio) |
+| Distribution packaging | `palettekit package` produces one deterministic `<Name>-<version>.zip` (palette payload, manual `INSTALL.md`, silent-install properties, BOM descriptors, Ant `release_build.xml`, `MANIFEST.json`/`SHA256SUMS`); `palettekit install --package` verifies integrity (tamper and zip-slip safe) and reuses the normal install flow. The Universal Installer files are generated and structure-validated only (see Limitations) |
 
 ## Limitations
 
@@ -125,7 +126,17 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   wheel/sdist is published. A locally built wheel now ships the `palettekit`
   package including `palettekit.ui`, its static/vendor assets and the palette
   templates, but it does not ship the SDK examples or docs (resolved at runtime
-  only from a checkout).
+  only from a checkout). (Palette distribution zips from `palettekit package`
+  are a separate, per-palette artefact.)
+- **Universal Installer files are templates, not a verified installer build.**
+  The `install/silent-*.properties`, `install/bom/` descriptors and
+  `install/release_build.xml` in a package zip mirror the structure of the
+  PDK packaging templates and are validated as structure only (XML parses,
+  required keys/tokens present, deterministic output). We cannot run TIBCO's
+  Universal Installer or packaging tools in this environment, so building
+  and running a real Universal Installer package from them is unverified;
+  the supported handover path is `palettekit install --package` or the
+  manual steps in the generated `INSTALL.md`.
 - **Referencing BW shared resources.** A shared-resource field with
   `resourceType` now reaches the runtime: the generated resource declares a BW
   dependency on the picked resource and exposes it as
