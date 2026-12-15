@@ -12,11 +12,9 @@ from ..java_emitter import (
     CallStmt,
     Cast,
     Catch,
-    Class as JavaClass,
     Decl,
-    Field as JavaField,
+    Expr,
     If,
-    Interface as JavaInterface,
     JavaFile,
     Lit,
     Method,
@@ -28,9 +26,11 @@ from ..java_emitter import (
     Ternary,
     Try,
 )
+from ..java_emitter import Class as JavaClass
+from ..java_emitter import Field as JavaField
+from ..java_emitter import Interface as JavaInterface
 from ..render_model import RenderModel
 from .common import JAVA_TYPE, _cap, _flatten_fields, _manifest, _ns, _pkg, _write
-
 
 # Activities of one palette live in separate bundles, so a static in shared code exists once per bundle.
 # The resource object is the one thing they all hold, so it carries the state they must share
@@ -154,7 +154,7 @@ def _runtime_impl_fields(r: SharedResource) -> tuple[list, list, list, list]:
 def _runtime_to_string(name: str, to_string_parts: list[str]):
     """Build the impl `toString` expression."""
     if to_string_parts:
-        to_string = Lit(f"{name} [")
+        to_string: Expr = Lit(f"{name} [")
         for i, part in enumerate(to_string_parts):
             if i:
                 to_string = BinOp(to_string, "+", Lit(", "))
@@ -168,7 +168,7 @@ def _runtime_to_string(name: str, to_string_parts: list[str]):
 def _runtime_helpers(ref_fields: list[tuple[str, Field]]) -> tuple:
     """Build the impl private static helper methods."""
     map_param = Param("Map<String, ?>", "config")
-    helpers = (
+    helpers: tuple[Method, ...] = (
         Method("String", "string",
                params=(map_param, Param("String", "key"), Param("String", "fallback")),
                body=(

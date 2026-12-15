@@ -5,8 +5,7 @@ from pathlib import Path
 
 from ..descriptor import Descriptor, SharedResource
 from ..render_model import RenderModel
-from .common import (DEFAULT_LITERAL, ECORE_TYPE, _cap, _flatten_fields, _manifest,
-                       _ns, _pkg, _write)
+from .common import DEFAULT_LITERAL, ECORE_TYPE, _cap, _flatten_fields, _manifest, _ns, _pkg, _write
 
 
 def _model_ecore_text(
@@ -37,7 +36,7 @@ def _model_ecore_text(
         features.append(
             f'    <eStructuralFeatures xsi:type="ecore:EAttribute" name="{fname}" eType="{ECORE_TYPE[f.type]}"{default_attr}>')
         features.append('      <eAnnotations source="dkcontrolconfig">')
-        features.append(f'        <details key="sectionName" value="General"/>')
+        features.append('        <details key="sectionName" value="General"/>')
         features.append(f'        <details key="isRequired" value="{"false" if f.optional else "true"}"/>')
         features.append(f'        <details key="label" value="{_esc(label)}"/>')
         features.append(f'        <details key="isModelProperty" value="{mod}"/>')
@@ -87,7 +86,7 @@ def _model_genmodel_text(
     """Return the model `.genmodel` text."""
     # genmodel
     gen_features = []
-    for fname, f in _flatten_fields(r.fields):
+    for fname, _f in _flatten_fields(r.fields):
         if fname in array_object_names:
             continue  # the containment reference genFeatures below replace it
         gen_features.append(

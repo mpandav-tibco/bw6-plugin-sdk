@@ -4,16 +4,14 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from ..descriptor import SharedResource
+from ..descriptor import Field, SharedResource
 from ..java_emitter import (
     Access,
     Call,
     CallStmt,
     Catch,
-    Class as JavaClass,
     Comment,
     Decl,
-    Field as JavaField,
     JavaFile,
     Lit,
     Method,
@@ -22,11 +20,13 @@ from ..java_emitter import (
     Raw,
     Ref,
     Return,
+    Stmt,
     Try,
 )
+from ..java_emitter import Class as JavaClass
+from ..java_emitter import Field as JavaField
 from ..render_model import RenderModel
-from .common import (DEFAULT_LITERAL, _cap, _flatten_fields, _jesc, _manifest, _ns,
-                       _pkg, _write)
+from .common import DEFAULT_LITERAL, _cap, _flatten_fields, _jesc, _manifest, _ns, _pkg, _write
 from .sections import _write_scalar_section, _write_table_section
 
 
@@ -43,7 +43,7 @@ def _write_wizard(
 ) -> None:
     """Write the `<Name>Wizard.java` design wizard."""
     # wizard
-    setters = []
+    setters: list[Stmt] = []
     array_object_names = {f.name for f in r.fields if f.type == "array" and f.fields}
     for fname, f in _flatten_fields(r.fields):
         if fname in array_object_names:
@@ -55,7 +55,8 @@ def _write_wizard(
             setters.append(CallStmt(Call(Ref("connection"), setter, [Lit(val)])))
         elif f.type in ("int","integer","short","long"):
             default = dval if dval else DEFAULT_LITERAL.get(f.type, "0")
-            if fname.lower() == "timeout" and not dval: default = "30000"
+            if fname.lower() == "timeout" and not dval:
+                default = "30000"
             setters.append(CallStmt(Call(Ref("connection"), setter, [Ref(default)])))
         elif f.type in ("boolean","bool"):
             dv = "true" if str(dval).lower() == "true" else "false"
@@ -336,11 +337,13 @@ def _write_design_icons(
             shutil.copyfile(src_icon, dest)
         else:
             # minimal 1x1 transparent png
-            import base64, zlib, struct
+            import struct
+            import zlib
             def _png(w,h):
                 raw = b"".join(b"\x00" + b"\xff\x00\x00\xff"*w for _ in range(h))
                 def chunk(t,d):
-                    c=struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff); return c
+                    c=struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff)
+                    return c
                 return b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b"")
             dest.write_bytes(_png(int(size), int(size)))
 
@@ -378,7 +381,7 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
 
     # group scalar fields by section name (preserve order)
     groups = []
-    seen_groups = {}
+    seen_groups: dict[str, list[Field]] = {}
     for f in scalar_fields:
         sec = str(getattr(f, 'section', 'General') or 'General')
         if sec not in seen_groups:
