@@ -215,6 +215,57 @@ required output field is unset. Declared `fault:` fields generate no bean for
 a starter: an event source has no activity-fault channel (problems belong in
 the log, or thrown as `ActivityLifecycleFault` from a lifecycle hook).
 
+## Testing your logic
+
+`palettekit test --unit` runs engine-free JUnit 5 tests for each activity of
+the palette. The first run creates one user-owned test per built-in activity
+under `logic/test/<Activity>LogicTest.java` (in the activity's runtime
+package, exactly like the `logic/` stubs: created once, never overwritten -
+delete the file and re-run to regenerate it). The command builds the runtime
+workspace if needed, compiles `logic/test/*.java` against the BW classpath
+plus the JUnit 5 jars shipped with BW, runs them through the JUnit Platform
+Launcher and exits `0` when every non-aborted test passes, `1` otherwise
+(missing BW/JUnit jars or missing tests print guidance instead of a
+traceback):
+
+```bash
+palettekit test --unit -d palette.yaml --bw-home "$BW_HOME" -o build
+```
+
+What the generated tests exercise, per kind:
+
+- `sync`: the activity is instantiated, `activityConfig` is built through
+  the generated model Factory with the descriptor's property defaults, a
+  typed `<Activity>Input` is populated with sample values (every field set;
+  objects and arrays get one element) and `execute(input)` is called
+  directly - the test is in the same package, so the `protected` method is
+  reachable. It asserts a non-null output and leaves commented assertion
+  hints per output field for you to enable. A second test checks that an
+  exception thrown by your logic propagates; it aborts (skips) until your
+  logic actually throws for the sample input.
+- `async`: `start(input, job)` is called with a test `<Activity>Job` built
+  over a `java.lang.reflect.Proxy` `AsyncActivityController` that captures
+  `setDone`/`setPending`/`setReady`; the test asserts the job completed or
+  was parked.
+- `starter` / `signalin`: the typed `<Activity>Output` bean is populated
+  with sample values, its getters are asserted, and `writeFields` is run
+  against a genxdm `FragmentBuilder` created without an engine (the TxDM
+  bridge `ProcessingContext` when present on the BW classpath, otherwise a
+  recording `FragmentBuilder` proxy - `writeFields` only calls
+  `startElement`/`text`/`endElement`). The event source is also instantiated
+  with its config.
+
+What these tests cannot exercise without the engine (use `palettekit test`
+or `palettekit engine` for those): XML node decoding/encoding through a
+`ProcessContext`, `postExecute`, `emit`/`newEvent`, BW injecting the shared
+resource field (set a mock resource on the activity field in your test if
+your logic dereferences it), and anything your logic expects from a running
+process (connections opened in `onStart`, engine services, ...). Activities
+with a custom `runtimeTemplate` directory get no generated test. A pre-existing
+raw-API class (`extends AsyncActivity<N>` / `SyncActivity<N>` directly, not
+the generated `<Activity>ActivityBase`) gets a matching raw/bean test instead
+of a typed call that would not compile.
+
 ## Migrating a raw-API async/starter class
 
 The generated base class is additive and its name never collides with yours.

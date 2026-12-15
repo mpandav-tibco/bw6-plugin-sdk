@@ -184,6 +184,9 @@ def _add_test_parser(sub: argparse._SubParsersAction) -> None:
     p_test = sub.add_parser("test", help="run the descriptor's demo BW application through the engine")
     _add_common_args(p_test)
     p_test.add_argument("--bw-home")
+    p_test.add_argument("--unit", action="store_true",
+                        help="run the generated per-activity JUnit 5 logic tests "
+                             "(logic/test) without starting the BW engine")
     p_test.add_argument("--workspace", "-w",
                         help="Studio workspace with a BWApplication launch configuration")
     p_test.add_argument("--port", type=int, default=8090)
@@ -398,6 +401,13 @@ def _cmd_engine(args: argparse.Namespace) -> int:
 
 
 def _cmd_test(args: argparse.Namespace) -> int:
+    if getattr(args, "unit", False):
+        from .unit_test import run_unit_tests
+        return run_unit_tests(
+            descriptor=Path(args.descriptor).expanduser(),
+            bw_home=_bw_home(args.bw_home) if args.bw_home or os.environ.get("BW_HOME") else None,
+            out=Path(args.out).expanduser(),
+        )
     from . import engine_test
     return engine_test.run_test_command(
         descriptor=Path(args.descriptor).expanduser(),
