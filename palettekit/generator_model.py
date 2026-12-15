@@ -54,8 +54,12 @@ def write_model_files(rm: RenderModel | Descriptor, out_dir: Path) -> None:
     for prop in props:
         section = "Advanced" if prop.tab == "advanced" else "General"
         caml = prop.name[:1].upper() + prop.name[1:]
+        default_attr = (
+            f' defaultValueLiteral="{_xml_escape(prop.default)}"' if prop.default != "" else ""
+        )
         lines += [
-            f'    <eStructuralFeatures xsi:type="ecore:EAttribute" name="{caml}" eType="{_ecore_type(prop.type)}">',
+            f'    <eStructuralFeatures xsi:type="ecore:EAttribute" name="{caml}"'
+            f' eType="{_ecore_type(prop.type)}"{default_attr}>',
             '      <eAnnotations source="dkcontrolconfig">',
             f'        <details key="sectionName" value="{section}"/>',
             '        <details key="isRequired" value="false"/>',

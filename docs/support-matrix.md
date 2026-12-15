@@ -131,10 +131,9 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   `resourceFileExtension`, and malformed QNames/extensions or conditional rules
   that cross sections fail descriptor validation (see
   [SDK-VALIDATION.md](SDK-VALIDATION.md)).
-- **Advanced-tab defaults reach the runtime only once edited.** A fresh activity
-  keeps defaults of advanced properties in the `AdvancedConfig` string; the typed
-  getter (`activityConfig.getX()`) returns `null` until the property is edited in
-  Studio, so connector code must treat `null` as the default.
+- **Property defaults are EMF defaults.** Activity property defaults are emitted
+  as `defaultValueLiteral` on the generated Ecore attributes, so the typed
+  getters (`activityConfig.getX()`) return the default for a never-set property.
 - **Native TIBCO shared resources** (JMS/JDBC/HTTP/SSL/Identity etc.) are not
   reimplemented; custom SR template packs follow the BW6 SR patterns instead.
 - **Designer preview is approximate** - it shows the structural Studio UI, not

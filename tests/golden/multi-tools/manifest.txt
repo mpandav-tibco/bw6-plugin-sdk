@@ -55,7 +55,7 @@ fe30a545ff3c093e69033f698eca8af3c13e159e1173af6756f30dbf64e88f85  com.acme.bw.mu
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.multitools.palette.multitools.model.alpha/icons/obj16/multitools_alpha_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.multitools.palette.multitools.model.alpha/icons/obj32/multitools_alpha_32x32.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.multitools.palette.multitools.model.alpha/icons/obj48/multitools_alpha_48x48.png
-95ef52f7186531b407eaefcbd2f0d8a25025ecd3efbe5b00bc8e977652633793  com.acme.bw.multitools.palette.multitools.model.alpha/model/multitools.activity.ecore
+8b89c31d989d2858632576c4236c4249425d30a8abbdc14df18e368d79d43f91  com.acme.bw.multitools.palette.multitools.model.alpha/model/multitools.activity.ecore
 c340434ed6f3e0d2872f81743a94f4096cde5bfc8ea621754b085fb338f2103c  com.acme.bw.multitools.palette.multitools.model.alpha/model/multitools.activity.genmodel
 9efa4472e102893f1812b3a0d9127df939c51380ed052f1f7f85be5c72c5ebd3  com.acme.bw.multitools.palette.multitools.model.alpha/plugin.properties
 8f953158808aac4c7f90fbd85b08d96325628935866eab9870e2339e8314768d  com.acme.bw.multitools.palette.multitools.model.alpha/plugin.xml
@@ -80,7 +80,7 @@ fe30a545ff3c093e69033f698eca8af3c13e159e1173af6756f30dbf64e88f85  com.acme.bw.mu
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.multitools.palette.multitools.model.beta/icons/obj16/multitools_beta_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.multitools.palette.multitools.model.beta/icons/obj32/multitools_beta_32x32.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.multitools.palette.multitools.model.beta/icons/obj48/multitools_beta_48x48.png
-e0f068266a7ecd671817b3c933354f17a5d797c88bd1c380237a173690e81855  com.acme.bw.multitools.palette.multitools.model.beta/model/multitools.activity.ecore
+4ba43ac9bb4e122022331c264047424bdf7ea76badf7caf5c5bc683bb26a9b9a  com.acme.bw.multitools.palette.multitools.model.beta/model/multitools.activity.ecore
 7005927a5afc9d0647f0cfa0b197fde94e5330d26e971e7f99a988155063c46a  com.acme.bw.multitools.palette.multitools.model.beta/model/multitools.activity.genmodel
 9efa4472e102893f1812b3a0d9127df939c51380ed052f1f7f85be5c72c5ebd3  com.acme.bw.multitools.palette.multitools.model.beta/plugin.properties
 f5b3fd0b1678d5c2f241315cf686ad018930224b1b9107f02007a41609940074  com.acme.bw.multitools.palette.multitools.model.beta/plugin.xml
