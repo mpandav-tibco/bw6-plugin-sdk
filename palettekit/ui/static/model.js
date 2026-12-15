@@ -15,6 +15,7 @@ export function kindOf(path) {
   if (path[0] === 'sharedResources') return path.length === 2 ? 'sr' : 'srfield';
   if (path[0] === 'activities') {
     if (path.length === 2) return 'activity';
+    if (path[2] === 'customTabs') return 'customtab';
     if (path[2] === 'properties') return 'property';
     return 'schemafield';
   }
@@ -31,5 +32,6 @@ export function nodeTitle(model, path) {
   if (kind === 'srfield' || kind === 'schemafield') return obj.label || obj.name || 'Field';
   if (kind === 'activity') return obj.name || 'Activity';
   if (kind === 'property') return obj.label || obj.name || 'Property';
+  if (kind === 'customtab') return obj.label || obj.name || 'Custom tab';
   return obj.name || obj.displayName || path[path.length - 1];
 }

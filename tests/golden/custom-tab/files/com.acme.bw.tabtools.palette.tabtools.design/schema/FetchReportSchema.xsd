@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<xsd:schema xmlns:tns="http://ns.acme.com/bw/palette/tabtools/FetchReport" xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+            targetNamespace="http://ns.acme.com/bw/palette/tabtools/FetchReport">
+
+  <xsd:element name="FetchReportInput">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="reportId" type="xsd:string"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+
+  <xsd:element name="FetchReportOutput">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="reportText" type="xsd:string"/>
+        <xsd:element name="debugLevel" minOccurs="0" type="xsd:string"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+
+</xsd:schema>

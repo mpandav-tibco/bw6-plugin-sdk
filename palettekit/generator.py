@@ -104,6 +104,13 @@ def context_for(rm: RenderModel | Descriptor) -> dict[str, str]:
         fragment = (TEMPLATE_ROOT.parent / "common" / "input-output-editor-sections.xml").read_text()
         editor_sections = _subst(fragment, ctx).rstrip("\n")
     ctx["INPUT_OUTPUT_EDITOR_SECTIONS"] = editor_sections
+    from .custom_tabs import custom_property_sections, custom_property_tabs, custom_tab_labels
+    custom_sections = custom_property_sections(rm)
+    if custom_sections and editor_sections:
+        custom_sections += "\n"
+    ctx["CUSTOM_TAB_SECTIONS"] = custom_sections
+    ctx["CUSTOM_TAB_TABS"] = custom_property_tabs(rm)
+    ctx["CUSTOM_TAB_LABELS"] = custom_tab_labels(rm)
     return ctx
 
 
@@ -397,6 +404,8 @@ def _copy_logic_helpers(rm: RenderModel, runtime_pkg: str, source_root: Path) ->
             continue  # logic/test holds JUnit tests, compiled only by test --unit
         if _ACTIVITY_CLASS_FILE.search(path.name):
             continue
+        if path.relative_to(logic).parts[:1] == ("design",):
+            continue  # hand-written custom-tab sections belong to the design bundle
         pkg = ".".join((runtime_pkg, *path.relative_to(logic).parent.parts))
         text = _normalise_user_text(path.read_text(encoding="utf-8", errors="surrogateescape"),
                                     rm, runtime_pkg, helper_pkg=pkg)
@@ -425,6 +434,54 @@ def _user_owned_text(source, rm: RenderModel, runtime_pkg: str) -> str:
     path.write_text(text, encoding="utf-8", errors="surrogateescape", newline="\n")
     print(f"[palettekit] created {path} - this file is yours; it is never overwritten")
     return text
+
+
+def _design_stub_text(rm: RenderModel, tab) -> str:
+    """Source text of a hand-written custom-tab section (design analogue).
+
+    The stub lives once under ``logic/design/`` and is never rewritten; the
+    copy compiled into the design bundle has its ``package`` line (and the
+    model imports, which derive from the descriptor) kept in sync.
+    """
+    from .custom_tabs import design_package, render_custom_section_stub, section_class_name
+
+    logic = logic_dir_for(rm)
+    if logic is None:
+        return render_custom_section_stub(rm, tab)
+    path = logic / "design" / f"{section_class_name(rm.activity.name, tab.name)}.java"
+    pkg = design_package(rm)
+    if path.is_file():
+        text = path.read_text(encoding="utf-8", errors="surrogateescape")
+        text = _normalise_user_text(text, rm, pkg, helper_pkg=pkg)
+        palette_lower = rm.palette.name.lower()
+        package_type = (f"{rm.palette.package}.palette.{palette_lower}.model."
+                        f"{palette_lower}.{rm.palette.name}Package")
+        return re.sub(r"^(\s*)import\s+[\w.]+\.model\.[\w.]+Package\s*;",
+                      lambda m: f"{m.group(1)}import {package_type};",
+                      text, flags=re.MULTILINE)
+    text = render_custom_section_stub(rm, tab)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", errors="surrogateescape", newline="\n")
+    print(f"[palettekit] created {path} - this file is yours; it is never overwritten")
+    return text
+
+
+def _write_custom_tab_sections(rm: RenderModel, out_dir: Path) -> None:
+    """Copy each hand-written custom-tab section into the design bundle."""
+    if not rm.activity.custom_tabs:
+        return
+    from .custom_tabs import design_package, section_class_name
+
+    palette = rm.palette
+    project = out_dir / f"{palette.package}.palette.{palette.name.lower()}.design"
+    pkg = design_package(rm)
+    target_dir = (project / "src").joinpath(*pkg.split("."))
+    target_dir.mkdir(parents=True, exist_ok=True)
+    for tab in rm.activity.custom_tabs:
+        text = _design_stub_text(rm, tab)
+        name = f"{section_class_name(rm.activity.name, tab.name)}.java"
+        (target_dir / name).write_text(
+            text, encoding="utf-8", errors="surrogateescape", newline="\n")
 
 
 def _prepare_out_dir(out_dir: str | Path) -> Path:
@@ -595,6 +652,7 @@ def render(d: Descriptor | RenderModel, out_dir: str | Path,
     _write_templates(staged, out, ctx)
     _generate_icons(out, ctx)
     _write_runtime_sources(rm, out, ctx)
+    _write_custom_tab_sections(rm, out)
     _write_activity_schema(rm, out)
     # Regenerate ecore/genmodel for all declared properties (supports multiple properties).
     _write_model_files(rm, out)

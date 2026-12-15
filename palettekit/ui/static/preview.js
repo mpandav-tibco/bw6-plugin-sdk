@@ -31,7 +31,8 @@ export function renderPreview(p) {
     parts.push('</div>');
   }
   (p.activities || []).forEach((a, i) => {
-    const tabs = [['general', 'General'], ['advanced', 'Advanced'], ['input', 'Input Editor'], ['output', 'Output Editor']]
+    const customTabs = (a.customTabs || []).map((t) => [t.name, t.label || t.name]);
+    const tabs = [['general', 'General'], ['advanced', 'Advanced'], ...customTabs, ['input', 'Input Editor'], ['output', 'Output Editor']]
       .map(([key, label], n) => `<span class="pv-tab${n === 0 ? ' active' : ''}" data-act="${i}" data-tab="${key}">${label}</span>`).join('');
     parts.push(`<div class="pv-section pv-activity"><div class="pv-title">${icon((a.kind === 'starter' || a.kind === 'signalin') ? 'starter' : 'activity')} Activity: ${esc(a.name)}
       <span class="pv-badge">${esc(a.kind)}</span></div>

@@ -1,0 +1,24 @@
+palette:
+  name: TabTools
+  displayName: Tab Tools
+  package: com.acme.bw.tabtools
+  namespace: http://ns.acme.com/bw/palette/tabtools
+  version: 1.0.0
+  provider: ACME Corp
+
+activities:
+  - name: FetchReport
+    description: Fetches a report with an optional hand-written Diagnostics tab.
+    kind: sync
+    customTabs:
+      - { name: Diagnostics, label: Diagnostics }
+    properties:
+      - { name: endpoint, label: Endpoint, default: "https://example.com/reports" }
+      - { name: timeout, label: Timeout (seconds), type: int, default: "30", tab: advanced }
+      - { name: debugLevel, label: Debug Level, default: INFO, tab: Diagnostics }
+      - { name: traceFile, label: Trace File, tab: Diagnostics }
+    input:
+      - { name: reportId, type: string }
+    output:
+      - { name: reportText, type: string }
+      - { name: debugLevel, type: string, optional: true }

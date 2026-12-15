@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+
+   <extension
+         point="com.tibco.bw.design.Palette">
+      <paletteDrawer
+            expanded="false"
+            largeIcon="icons/obj32/tabtools_32x32.png"
+            name="%tabtools.palette.name"
+            paletteID="bw.tabtools"
+            priority="500"
+            productID="bw.tabtools.product"
+            smallIcon="icons/obj16/tabtools_16x16.png"
+            tooltip="%tabtools.palette.tooltip">
+      </paletteDrawer>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.tabtools.fetchreport"
+            name="%tabtools.activity.fetchreport.name"
+            
+            type="Standard"
+            priority="100"
+            tooltip="%tabtools.activity.fetchreport.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.tabtools">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.tabtools.fetchreport"
+            signatureClass="com.acme.bw.tabtools.palette.tabtools.design.fetchreport.FetchReportSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.tabtools.fetchreport"
+            eClassName="FetchReport"
+            ePackageNSURI="http://ns.acme.com/bw/palette/tabtools"
+            instanceName="%tabtools.activity.default.fetchreport.name"
+            modelHelperClass="com.acme.bw.tabtools.palette.tabtools.design.fetchreport.FetchReportModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.acme.bw.tabtools.palette.tabtools.design.fetchreport.FetchReportGeneralSection"
+               filter="com.acme.bw.tabtools.palette.tabtools.design.fetchreport.FetchReportGeneralSection"
+               id="bw.tabtools.fetchreport.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.tabtools.palette.tabtools.design.fetchreport.FetchReportAdvancedSection"
+               filter="com.acme.bw.tabtools.palette.tabtools.design.fetchreport.FetchReportAdvancedSection"
+               id="bw.tabtools.fetchreport.advanced"
+               tab="tibco.bw.activity.property.tab.advanced">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.tabtools.palette.tabtools.design.fetchreport.FetchReportDiagnosticsSection"
+               filter="com.acme.bw.tabtools.palette.tabtools.design.fetchreport.FetchReportDiagnosticsSection"
+               id="bw.tabtools.fetchreport.diagnostics"
+               tab="bw.tabtools.fetchreport.diagnostics">
+         </propertySection>
+      </propertySections>
+   </extension>
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertyTabs">
+      <propertyTabs
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertyTab
+               afterTab="tibco.bw.activity.property.tab.general"
+               category="primary"
+               id="bw.tabtools.fetchreport.diagnostics"
+               label="%bw.tabtools.fetchreport.diagnostics">
+         </propertyTab>
+      </propertyTabs>
+   </extension>
+   
+</plugin>

@@ -135,7 +135,7 @@ def descriptor_schema() -> dict:
                               "resourceref", "resource", "sharedresource"]},
             "default": _SCALAR,
             "tooltip": {"type": "string"},
-            "tab": {"enum": ["general", "advanced"]},
+            "tab": _IDENTIFIER,
             "moduleProperty": {"type": "boolean"},
             "module_property": {"type": "boolean"},
             "resource": {"type": "string"},
@@ -180,6 +180,15 @@ def descriptor_schema() -> dict:
             "links": {"type": "array", "items": {"$ref": "#/$defs/documentationLink"}},
         },
     }
+    custom_tab = {
+        "type": "object",
+        "required": ["name"],
+        "additionalProperties": False,
+        "properties": {
+            "name": _IDENTIFIER,
+            "label": {"type": "string"},
+        },
+    }
     activity = {
         "type": "object",
         "required": ["name"],
@@ -191,6 +200,7 @@ def descriptor_schema() -> dict:
             "schema": {"enum": sorted(SCHEMA_MODES)},
             "resource": _IDENTIFIER,
             "runtimeTemplate": {"type": "string"},
+            "customTabs": {"type": "array", "items": {"$ref": "#/$defs/customTab"}},
             "property": {"anyOf": [{"$ref": "#/$defs/property"},
                                     {"type": "array", "items": {"$ref": "#/$defs/property"}}]},
             "properties": {"anyOf": [{"$ref": "#/$defs/property"},
@@ -271,6 +281,7 @@ def descriptor_schema() -> dict:
             "column": column,
             "field": field,
             "property": prop,
+            "customTab": custom_tab,
             "activity": activity,
             "sharedResource": shared_resource,
             "palette": palette,

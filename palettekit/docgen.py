@@ -291,7 +291,13 @@ def _looks_plain(prop: Any) -> bool:
                 or _attr(prop, "values_from", None))
 
 
+def _custom_tabs(activity: Any) -> list:
+    return list(_attr(activity, "custom_tabs", None) or _attr(activity, "customTabs", None) or [])
+
+
 def _property_control(activity: Any, prop: Any) -> str:
+    if _tab_of(prop) not in ("general", "advanced"):
+        return "custom (hand-written section)"
     if _attr(prop, "resource_type", None):
         return "BW resource reference"
     if _attr(prop, "resource", None):
@@ -526,7 +532,26 @@ def _property_tabs_sections(activity: Any, props: list,
         tab_props = [p for p in props if _tab_of(p) == tab]
         empty = f"No properties are declared on the {heading}."
         sections.append(_property_table(activity, tab_props, resource_pages, heading, empty))
+    for tab in _custom_tabs(activity):
+        tab_name = str(_attr(tab, "name", "") or "")
+        label = str(_attr(tab, "label", "") or tab_name)
+        heading = f"{label} tab"
+        tab_props = [p for p in props if _tab_of(p) == tab_name]
+        name = str(_attr(activity, "name", "Activity"))
+        empty = (f"No properties are declared on the {heading}; its section class "
+                 f"{name}{tab_name}Section is hand-written under logic/design/.")
+        sections.append(_property_table(activity, tab_props, resource_pages, heading, empty))
     return sections
+
+
+def _custom_tabs_note(activity: Any) -> str:
+    custom_tabs = _custom_tabs(activity)
+    if not custom_tabs:
+        return ""
+    labels = ", ".join(str(_attr(t, "label", "") or _attr(t, "name", "")) for t in custom_tabs)
+    return (f"<p>Custom tabs ({_esc(labels)}) are hand-written sections "
+            "under <code>logic/design/</code>; their properties are model "
+            "attributes bound by those section classes.</p>")
 
 
 def _activity_body(descriptor: Any, activity: Any, resource_pages: dict[str, str]) -> str:
@@ -541,6 +566,7 @@ def _activity_body(descriptor: Any, activity: Any, resource_pages: dict[str, str
     parts.append("<p>Properties are shown on the General and Advanced tabs of the "
                  "activity editor. A property whose label carries a requiredWhen "
                  "rule shows an asterisk in Studio while the rule matches.</p>")
+    parts.append(_custom_tabs_note(activity))
     parts += _property_tabs_sections(activity, props, resource_pages)
     parts.append(_schema_section("Input", list(_attr(activity, "input", []) or []),
                                  _input_empty_text(activity)))
