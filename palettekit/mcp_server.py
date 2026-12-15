@@ -440,8 +440,8 @@ class McpServer:
             result = handler(arguments)
         except RpcError:
             raise
-        except Exception as e:  # noqa: BLE001 - reported inside the tool result
-            result = ToolResult(f"error: {e}", True)
+        except Exception as e:  # noqa: BLE001 - tool-call boundary: reported inside the tool result
+            result = ToolResult(f"error: {type(e).__name__}: {e}", True)
         finally:
             self._cancel = previous
         return result.as_content()
@@ -494,10 +494,12 @@ class McpServer:
             if notification:
                 return None
             return _error_response(request_id, e.code, e.message)
-        except Exception as e:  # noqa: BLE001 - never crash the stdio loop
+        except Exception as e:  # noqa: BLE001 - stdio dispatch boundary: answer requests, log notifications, never crash the loop
             if notification:
+                print(f"[palettekit] warning: could not handle notification {method}: {type(e).__name__}: {e}",
+                      file=sys.stderr)
                 return None
-            return _error_response(request_id, -32603, f"Internal error: {e}")
+            return _error_response(request_id, -32603, f"Internal error: {type(e).__name__}: {e}")
         if notification:
             return None
         return {"jsonrpc": "2.0", "id": request_id, "result": result}
@@ -578,8 +580,8 @@ class McpServer:
         path = self._descriptor_path(arguments.get("path"))
         try:
             descriptor = load(path)
-        except Exception as e:  # noqa: BLE001 - surfaced to the client
-            return ToolResult(f"error: {e}", True)
+        except Exception as e:  # noqa: BLE001 - tool boundary: descriptor load failures are surfaced to the client
+            return ToolResult(f"error: {type(e).__name__}: {e}", True)
         return ToolResult(format_plan(descriptor), False)
 
     def _tool_preview(self, arguments: dict) -> ToolResult:
@@ -764,8 +766,8 @@ def serve(descriptor: str | Path = "palette.yaml", root: str | Path | None = Non
                     try:
                         with redirect_stdout(sys.stderr):
                             response = server.handle(message)
-                    except Exception as exc:  # noqa: BLE001 - notifications never answer
-                        print(f"[palettekit] warning: could not handle notification {method}: {exc}",
+                    except Exception as exc:  # noqa: BLE001 - notification worker boundary: log to stderr and continue; notifications never answer
+                        print(f"[palettekit] warning: could not handle notification {method}: {type(exc).__name__}: {exc}",
                               file=sys.stderr)
                         continue
                     # A malformed "notification" (e.g. {}) still deserves the
@@ -790,8 +792,8 @@ def serve(descriptor: str | Path = "palette.yaml", root: str | Path | None = Non
                 try:
                     with redirect_stdout(sys.stderr):
                         response = server.handle(message, cancel=token)
-                except Exception as e:  # noqa: BLE001 - never crash the stdio loop
-                    response = _error_response(request_id, -32603, f"Internal error: {e}")
+                except Exception as e:  # noqa: BLE001 - stdio worker boundary: turn failures into a JSON-RPC error response
+                    response = _error_response(request_id, -32603, f"Internal error: {type(e).__name__}: {e}")
                 with state_lock:
                     active.update(id=None, method=None)
                     was_cancelled = request_id in cancelled or (

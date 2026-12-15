@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import zipfile
+import zlib
 from pathlib import Path
 
 
@@ -26,7 +27,8 @@ def read_text(path: Path) -> str:
         try:
             with zipfile.ZipFile(path) as z:
                 return z.read("META-INF/MANIFEST.MF").decode("utf-8", "ignore")
-        except Exception:
+        except (OSError, KeyError, RuntimeError, NotImplementedError, zipfile.BadZipFile, zlib.error):
+            # Unreadable/corrupt jar, unsupported compression, or no such entry.
             return ""
     return path.read_text(errors="ignore") if path.is_file() else ""
 

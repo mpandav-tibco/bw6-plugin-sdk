@@ -206,7 +206,7 @@ def auto_detect_bw_home(tibco_home: str, explicit: str = ""):
         best = sorted(candidates)[-1]
         try:
             return str(best.relative_to(th))
-        except Exception:
+        except ValueError:
             return str(best)
     # fallback to old behavior
     for pattern in ['bw6/*/bw', 'bw6/*', 'bw/*/bw', 'bw/*']:
@@ -215,7 +215,7 @@ def auto_detect_bw_home(tibco_home: str, explicit: str = ""):
             best = hits[-1]
             try:
                 return str(best.relative_to(th))
-            except Exception:
+            except ValueError:
                 return str(best)
     return explicit or ""
 

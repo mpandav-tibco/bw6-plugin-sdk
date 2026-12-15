@@ -64,7 +64,7 @@ def _get_plugin_platform_dirs(palettes_path: Path):
         for p in palettes_path.rglob('*'):
             if p.is_dir() and p.name == 'runtime':
                 result.append(p)
-    except Exception as exc:
+    except OSError as exc:
         eprint(f"[palettekit] WARN: could not scan palette dirs under {palettes_path}: {exc}")
     return result
 
@@ -75,8 +75,8 @@ def _has_db_jar(lib_folder: Path) -> bool:
                 return True
             if child.is_dir() and _has_db_jar(child):
                 return True
-    except Exception:
-        return False
+    except OSError:
+        return False  # an unreadable/missing folder holds no db jar
     return False
 
 def _start_values_map():
@@ -110,8 +110,8 @@ def add_plugins_from_dir(target: Path, builder: list, bundle_names: list):
     """Mirrors ConfigFileGenerator.addPluginsFromDir()."""
     try:
         files = sorted(target.iterdir())
-    except Exception:
-        return
+    except OSError:
+        return  # a missing/unreadable dir contributes no plugins
     for f in files:
         if 'DS_Store' in f.name:
             continue
@@ -167,7 +167,7 @@ def _add_palette_link_bundles(tibco_home: Path, bw_home: str, builder: list, bun
                 before = len(bundle_names)
                 add_plugins_from_dir(plugins, builder, bundle_names)
                 added += len(bundle_names) - before
-        except Exception as exc:
+        except (OSError, ValueError) as exc:  # ValueError covers undecodable link text
             eprint(f"[palettekit] WARN: could not read palette link {link}: {exc}")
     return added
 
@@ -439,7 +439,7 @@ public class Activator implements BundleActivator, SynchronousBundleListener {
     import shutil
     shutil.rmtree(config_dir / "_bootstrap_src", ignore_errors=True)
     shutil.rmtree(config_dir / "_bootstrap_classes", ignore_errors=True)
-    with contextlib.suppress(Exception):
+    with contextlib.suppress(OSError):
         manifest.unlink()
     return jar_path
 

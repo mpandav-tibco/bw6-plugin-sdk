@@ -34,7 +34,7 @@ activities:
 """)
     try:
         _write_hello_logic(descriptor)
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:  # cleanup follows, then SystemExit is raised from e
         # e.g. a name/package the descriptor validation rejects: leave nothing
         # behind, so the user can simply run init again.
         descriptor.unlink(missing_ok=True)
