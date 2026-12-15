@@ -204,10 +204,10 @@ Each activity in the list is generated as its own bundle set and merged into the
 |---|---|---|
 | `name` | yes | activity type name (`PriceOrder`), classes and schema element names |
 | `description` | no | palette tooltip |
-| `kind` | no | `sync` (default), `async` or `starter` (event source) |
+| `kind` | no | `sync` (default), `async`, `starter` (event source) or `signalin` (Signal-In event source; aliases `signal-in` and `signal_in`, normalized to `signalin`) |
 | `schema` | no | `inline` (default) or `dynamic` (Input/Output Editor) |
 | `resource` | no | shared resource name declared in `sharedResources`; valid for every kind |
-| `runtimeTemplate` | no | override the generated runtime class (your own code goes in `logic/`, see [Writing activity logic](ACTIVITY-LOGIC.md)); a template directory, or one of the generic variants `sync`, `async`, `starter`; any other value must be an existing template directory, otherwise loading the descriptor fails |
+| `runtimeTemplate` | no | override the generated runtime class (your own code goes in `logic/`, see [Writing activity logic](ACTIVITY-LOGIC.md)); a template directory, or one of the generic variants `sync`, `async`, `starter`, `signalin`; any other value must be an existing template directory, otherwise loading the descriptor fails |
 | `property` / `properties` | no | activity properties shown in the General and Advanced tabs |
 | `input` | no | input schema fields |
 | `output` | no | output schema fields |
@@ -230,11 +230,13 @@ activities:
   - { name: PriceOrder, kind: sync }         # default
   - { name: SubmitOrder, kind: async }
   - { name: OrderReceived, kind: starter }
+  - { name: SignalReceived, kind: signalin }    # aliases: signal-in, signal_in
 ```
 
 - `sync` generates a typed base class plus the user-owned `PriceOrderSynchronousActivity`; you implement `execute(input)` and return the output.
 - `async` generates a user-owned `SubmitOrderAsynchronousActivity` skeleton on the raw BW API (`controller.setDone`).
 - `starter` generates a user-owned `OrderReceivedEventSource`: an event source with no input signature that starts a process per event.
+- `signalin` generates the same typed event-source runtime as a starter (a user-owned `<Activity>EventSource` with `<Activity>ActivityBase<N> extends EventSource<N>`, typed output and `emit(...)`), with a different design-time registration: its `plugin.xml` activity type is only `type="Signalin"` (no `isEventSource="true"` / `canCreateInstance="true"`, which a starter carries) and the ecore `dkactivityconfig` `activitytype` is `Signal-In` instead of `Process Starter`.
 
 `palettekit plan` lists the runtime class each activity produces.
 

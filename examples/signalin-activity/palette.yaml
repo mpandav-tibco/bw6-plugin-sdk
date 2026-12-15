@@ -1,0 +1,24 @@
+# Signal-In palette: a single event-source activity of kind ``signalin``.
+# A Signal-In has no input schema; it is generated with the same typed
+# event-source runtime as a process starter. The design-time registration
+# differs: plugin.xml carries type="Signalin" without the starter-only
+# isEventSource/canCreateInstance attributes, and the ecore dkactivityconfig
+# activitytype is "Signal-In".
+palette:
+  name: SignalTools
+  displayName: Signal Tools
+  package: com.acme.bw.signaltools
+  namespace: http://ns.acme.com/bw/palette/signaltools
+  version: 1.0.0
+  provider: ACME Corp
+
+activities:
+  - name: SignalReceived
+    kind: signalin
+    schema: inline
+    description: Receives a signal and starts a process instance for every signal.
+    properties:
+      - { name: signalName, label: Signal Name, default: "order-received" }
+    output:
+      - { name: signalId, type: string }
+      - { name: payload, type: string }

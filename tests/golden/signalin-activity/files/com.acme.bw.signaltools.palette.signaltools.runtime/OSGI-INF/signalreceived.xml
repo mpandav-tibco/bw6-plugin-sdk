@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Overridable true -->
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.1.0" factory="com.tibco.bw.palette.signaltools.SignalReceived" name="bw.signaltools.signalreceived">
+   <implementation class="com.acme.bw.signaltools.palette.signaltools.runtime.SignalReceivedEventSource"/>
+   <property name="activityTypeID" type="String" value="bw.signaltools.signalreceived"/>
+   <property name="modelPackageClass" type="String" value="com.acme.bw.signaltools.palette.signaltools.model.signaltools.SignalToolsPackage"/>
+   <property name="runtimeClass" type="String" value="com.acme.bw.signaltools.palette.signaltools.runtime.SignalReceivedEventSource"/>
+</scr:component>

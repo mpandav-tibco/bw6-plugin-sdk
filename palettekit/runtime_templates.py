@@ -1,7 +1,7 @@
 """Runtime activity sources for the built-in variants.
 
 This replaces the ``@@PLACEHOLDER@@`` Java templates under
-``templates/variants``: every built-in kind (``sync``, ``async``, ``starter``)
+``templates/variants``: every built-in kind (``sync``, ``async``, ``starter``, ``signalin``)
 renders typed generated text sources plus one user-owned activity class (see
 ``logic_codegen`` / ``logic_codegen_async``).  ``RuntimeSource.java_file`` is
 kept for compatibility with emitter-built sources.
@@ -59,6 +59,7 @@ def _runtime_class_name(rm: RenderModel) -> str:
         "sync": f"{name}SynchronousActivity",
         "async": f"{name}AsynchronousActivity",
         "starter": f"{name}EventSource",
+        "signalin": f"{name}EventSource",
     }.get(rm.activity.kind, f"{name}SynchronousActivity")
 
 
@@ -81,7 +82,7 @@ def _shared_resource(rm: RenderModel) -> tuple[str, str, str] | None:
 # ---------------------------------------------------------------------------
 #
 # A default activity of any kind is a typed base class (generated) plus a
-# user-owned subclass: ``sync`` in logic_codegen, ``async``/``starter`` in
+# user-owned subclass: ``sync`` in logic_codegen, ``async``/``starter``/``signalin`` in
 # logic_codegen_async.  The base class is additive, so an existing user-owned
 # class written against the raw BW runtime API keeps compiling.
 
@@ -158,6 +159,7 @@ def _resource_ctx(rm: RenderModel) -> dict[str, str]:
 _BUILDERS = {
     "async": _async_sources,
     "starter": _starter_sources,
+    "signalin": _starter_sources,
 }
 
 

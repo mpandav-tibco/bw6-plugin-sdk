@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from palettekit.descriptor import ACTIVITY_KINDS, FIELD_TYPES
+from palettekit.descriptor import ACTIVITY_KIND_ALIASES, ACTIVITY_KINDS, FIELD_TYPES
 from palettekit.descriptor_schema import descriptor_schema, schema_json, semantic_errors
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,7 +26,7 @@ class DescriptorSchemaTest(unittest.TestCase):
     def test_enums_come_from_descriptor_constants(self):
         schema = descriptor_schema()
         self.assertEqual(schema["$defs"]["activity"]["properties"]["kind"]["enum"],
-                         sorted(ACTIVITY_KINDS))
+                         sorted(ACTIVITY_KINDS | set(ACTIVITY_KIND_ALIASES)))
         self.assertEqual(schema["$defs"]["field"]["properties"]["type"]["enum"],
                          sorted(FIELD_TYPES))
 

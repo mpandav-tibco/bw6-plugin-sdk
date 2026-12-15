@@ -67,15 +67,16 @@ def context_for(rm: RenderModel | Descriptor) -> dict[str, str]:
             "sync": f"{a.name}SynchronousActivity",
             "async": f"{a.name}AsynchronousActivity",
             "starter": f"{a.name}EventSource",
+            "signalin": f"{a.name}EventSource",
         }[a.kind],
-        "ACTIVITY_TYPE": "Starter" if a.kind == "starter" else "Standard",
-        "ACTIVITY_TYPE_ECORE": {"sync": "Synchronous", "async": "Asynchronous", "starter": "Process Starter"}.get(a.kind, "Synchronous"),
+        "ACTIVITY_TYPE": {"starter": "Starter", "signalin": "Signalin"}.get(a.kind, "Standard"),
+        "ACTIVITY_TYPE_ECORE": {"sync": "Synchronous", "async": "Asynchronous", "starter": "Process Starter", "signalin": "Signal-In"}.get(a.kind, "Synchronous"),
         "EVENT_SOURCE_ATTRS": (
             'isEventSource="true"\n            canCreateInstance="true"'
             if a.kind == "starter"
             else ""
         ),
-        "HAS_INPUT": "false" if a.kind == "starter" else "true",
+        "HAS_INPUT": "false" if a.is_event_source else "true",
         "HAS_OUTPUT": "true",
         "ADVANCED_DEFAULTS": _advanced_defaults(a),
         "VALIDATOR_PROPERTY_BLOCK": _validator_property_block(a, p.name),

@@ -82,7 +82,7 @@
       "required":["name"],
       "properties":{
         "name":{"type":"string"},
-        "kind":{"type":"string","enum":["sync","async","starter"]},
+        "kind":{"type":"string","enum":["sync","async","starter","signalin","signal-in","signal_in"]},
         "schema":{"type":"string","enum":["inline","dynamic"]},
         "resource":{"type":"string"},
         "runtimeTemplate":{"type":"string"},

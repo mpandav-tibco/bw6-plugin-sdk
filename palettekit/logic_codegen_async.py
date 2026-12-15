@@ -1,4 +1,4 @@
-"""Typed activity logic for ``async`` and ``starter`` activities.
+"""Typed activity logic for ``async``, ``starter`` and ``signalin`` activities.
 
 The contract mirrors the ``sync`` one (see :mod:`palettekit.logic_codegen`):
 
@@ -516,9 +516,9 @@ def render_starter_logic(*, package: str, activity: str, constants: str, model_t
                          runtime_class: str, output_fields: list[Field],
                          property_getters: list[str],
                          shared_resource: tuple[str, str, str] | None = None) -> LogicSources:
-    """Render the typed logic files for a ``starter`` (event source) activity.
+    """Render the typed logic files for a ``starter``/``signalin`` (event source) activity.
 
-    A starter has no input: the process instance is created per event.  The
+    A starter (and a Signal-In) has no input: the process instance is created per event.  The
     typed output bean is the event payload; the generated base encodes it and
     raises it with ``eventSourceContext.newEvent``.  Declared ``fault:`` fields
     have no event channel in this shape (a starter fault is not an activity

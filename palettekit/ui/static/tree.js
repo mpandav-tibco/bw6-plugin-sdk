@@ -86,9 +86,12 @@ export function renderTree(model, sel, collapsed) {
 
   const activities = [];
   const starters = [];
+  const signalins = [];
   (m.activities || []).forEach((a, i) => {
     if (!a || typeof a !== 'object') return;
-    (a.kind === 'starter' ? starters : activities).push([a, i]);
+    if (a.kind === 'starter') starters.push([a, i]);
+    else if (a.kind === 'signalin') signalins.push([a, i]);
+    else activities.push([a, i]);
   });
 
   const activityGroup = (title, key, items, kind) => {
@@ -96,7 +99,7 @@ export function renderTree(model, sel, collapsed) {
     if (collapsed.has(key)) return;
     items.forEach(([a, i]) => {
       html.push(treeItem(a.name || `Activity ${i + 1}`, ['activities', i], sel,
-        { icon: a.kind === 'starter' ? 'starter' : 'activity', badge: a.kind || 'sync', level: 1 }));
+        { icon: (a.kind === 'starter' || a.kind === 'signalin') ? 'starter' : 'activity', badge: a.kind || 'sync', level: 1 }));
       for (const sub of ['properties', 'input', 'output', 'fault']) {
         const list = a[sub] || [];
         if (!list.length && sub !== 'input') continue;
@@ -114,6 +117,7 @@ export function renderTree(model, sel, collapsed) {
   };
   activityGroup('Activities', 'activities-group', activities, '');
   activityGroup('Starters', 'starters-group', starters, 'starter');
+  activityGroup('Signal-In', 'signalins-group', signalins, 'signalin');
 
   return html.join('');
 }

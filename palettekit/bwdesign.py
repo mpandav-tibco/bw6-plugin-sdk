@@ -96,7 +96,7 @@ class DemoActivity:
 
     name: str
     type_id: str
-    kind: str = "sync"  # starter | sync | async
+    kind: str = "sync"  # starter | signalin | sync | async
     properties: tuple[tuple[str, str], ...] = ()
     inputs: tuple[tuple[str, str], ...] = ()
     outputs: tuple[str, ...] = ()
@@ -109,7 +109,9 @@ class DemoActivity:
 
     @property
     def is_starter(self) -> bool:
-        return self.kind == "starter"
+        # A Signal-In is a process starter too: it starts the process, so the
+        # demo process needs no Timer in front of it.
+        return self.kind in ("starter", "signalin")
 
 
 @dataclass(frozen=True)

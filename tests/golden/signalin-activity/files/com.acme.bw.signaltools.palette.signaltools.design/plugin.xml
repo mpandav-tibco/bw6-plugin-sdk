@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+
+   <extension
+         point="com.tibco.bw.design.Palette">
+      <paletteDrawer
+            expanded="false"
+            largeIcon="icons/obj32/signaltools_32x32.png"
+            name="%signaltools.palette.name"
+            paletteID="bw.signaltools"
+            priority="500"
+            productID="bw.signaltools.product"
+            smallIcon="icons/obj16/signaltools_16x16.png"
+            tooltip="%signaltools.palette.tooltip">
+      </paletteDrawer>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.signaltools.signalreceived"
+            name="%signaltools.activity.signalreceived.name"
+            
+            type="Signalin"
+            priority="100"
+            tooltip="%signaltools.activity.signalreceived.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.signaltools">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.signaltools.signalreceived"
+            signatureClass="com.acme.bw.signaltools.palette.signaltools.design.signalreceived.SignalReceivedSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.signaltools.signalreceived"
+            eClassName="SignalReceived"
+            ePackageNSURI="http://ns.acme.com/bw/palette/signaltools"
+            instanceName="%signaltools.activity.default.signalreceived.name"
+            modelHelperClass="com.acme.bw.signaltools.palette.signaltools.design.signalreceived.SignalReceivedModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.acme.bw.signaltools.palette.signaltools.design.signalreceived.SignalReceivedGeneralSection"
+               filter="com.acme.bw.signaltools.palette.signaltools.design.signalreceived.SignalReceivedGeneralSection"
+               id="bw.signaltools.signalreceived.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.signaltools.palette.signaltools.design.signalreceived.SignalReceivedAdvancedSection"
+               filter="com.acme.bw.signaltools.palette.signaltools.design.signalreceived.SignalReceivedAdvancedSection"
+               id="bw.signaltools.signalreceived.advanced"
+               tab="tibco.bw.activity.property.tab.advanced">
+         </propertySection>
+
+      </propertySections>
+   </extension>
+   
+</plugin>

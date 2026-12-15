@@ -70,9 +70,10 @@ async function addNode(kind, dataset) {
     S.sel = ['sharedResources', m.sharedResources.length - 1];
   } else if (kind === 'activity') {
     const starter = dataset.kind === 'starter';
+    const signalin = dataset.kind === 'signalin';
     (m.activities ||= []).push({
-      name: starter ? 'NewStarter' : 'NewActivity',
-      kind: starter ? 'starter' : 'sync',
+      name: starter ? 'NewStarter' : signalin ? 'NewSignalIn' : 'NewActivity',
+      kind: starter ? 'starter' : signalin ? 'signalin' : 'sync',
       schema: 'inline', input: [], output: [], fault: [],
     });
     S.sel = ['activities', m.activities.length - 1];
