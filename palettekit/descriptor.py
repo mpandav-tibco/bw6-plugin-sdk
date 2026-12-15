@@ -275,75 +275,123 @@ def _parse_visible_when(item: dict, owner: str) -> VisibilityRule | None:
     return _parse_rule(raw, owner)
 
 
+def _register_field_name(name: str, seen: set[str], *, xsd_only: bool) -> None:
+    if name in seen:
+        raise ValueError(f"duplicate field name '{name}'")
+    if xsd_only:
+        # Typed activity logic exposes each field as getX()/setX().
+        clash = next((o for o in seen if o[:1].upper() + o[1:] == name[:1].upper() + name[1:]), None)
+        if clash:
+            raise ValueError(f"fields '{clash}' and '{name}' would both become the Java accessor "
+                             f"get{name[:1].upper() + name[1:]}(); rename one so they differ by "
+                             "more than the case of the first letter")
+    seen.add(name)
+
+
+def _validate_field_type(item: dict, name: str) -> str:
+    ftype = item.get("type", "string")
+    if ftype not in FIELD_TYPES:
+        raise ValueError(f"field {name}: unsupported type '{ftype}'")
+    if item.get("enum") and ftype != "string":
+        raise ValueError(f"field {name}: enum is only supported for string fields")
+    return ftype
+
+
+def _validate_field_item(item: dict, name: str, *, xsd_only: bool) -> tuple[str | None, str]:
+    item_name = item.get("itemName")
+    if item_name is not None:
+        item_name = _require_identifier(item_name, f"field {name} itemName",
+                                        allow_reserved=xsd_only)
+    item_type = item.get("itemType", "string")
+    if (item_type not in FIELD_TYPES or item_type in {"object", "array"}) \
+            and item.get("itemType") is not None:
+        raise ValueError(f"field {name}: unsupported itemType '{item_type}'")
+    return item_name, item_type
+
+
+def _validate_array_nested_fields(name: str, ftype: str, nested: list[Field], item: dict) -> None:
+    if ftype == "array" and nested and item.get("itemType"):
+        raise ValueError(f"field {name}: array with nested fields cannot also set itemType")
+
+
+def _field_resource_reference(item: dict, label: str) -> tuple[str | None, str]:
+    raw_type = item.get("resourceType") or item.get("resource_type") or item.get("qname")
+    resource_type = str(raw_type) if raw_type else None
+    extension = str(item.get("resourceFileExtension") or "").strip()
+    _validate_resource_reference(label, resource_type, extension)
+    return resource_type, extension
+
+
+def _field_columns(item: dict) -> list[dict]:
+    return [dict(c) for c in (item.get("columns") or []) if isinstance(c, dict)]
+
+
+def _field_group(item: dict) -> dict | None:
+    group = item.get("group")
+    if not group:
+        return None
+    if isinstance(group, dict):
+        return dict(group)
+    return {"name": str(group)}
+
+
+def _mapping_or_none(value: object) -> dict | None:
+    return dict(value) if isinstance(value, dict) else None
+
+
+def _build_field(item: dict, *, name: str, ftype: str, item_name: str | None,
+                 item_type: str, nested: list[Field], resource_type: str | None,
+                 resource_extension: str, label: str) -> Field:
+    return Field(
+        name=name,
+        type=ftype,
+        optional=bool(item.get("optional", False)),
+        fields=nested,
+        item_name=item_name,
+        item_type=item_type,
+        enum=list(item.get("enum") or []),
+        module_property=bool(item.get("moduleProperty", item.get("module_property", True))),
+        default=str(item.get("default", "")),
+        label=str(item.get("label", name)),
+        tooltip=str(item.get("tooltip", "")),
+        section=str(item.get("section", "General")),
+        control=(str(item.get("control")).lower().strip() if item.get("control") else None),
+        resource_type=resource_type,
+        resource_file_extension=resource_extension,
+        resource_viewer=str(item.get("resourceViewer", "resource")),
+        value_map=_mapping_or_none(item.get("valueMap")),
+        hidden=bool(item.get("hidden", False)),
+        placeholder=str(item.get("placeholder", "")),
+        visible_when=_parse_visible_when(item, label),
+        enabled_when=_parse_rule(
+            item.get("enabledWhen") or item.get("enabled_when"), f"{label} enabledWhen"),
+        required_when=_parse_rule(
+            item.get("requiredWhen") or item.get("required_when"), f"{label} requiredWhen"),
+        validation=_mapping_or_none(item.get("validation")),
+        read_only=bool(item.get("readOnly", False)),
+        priority=(int(item.get("priority", 0) or 0)),
+        columns=_field_columns(item),
+        group=_field_group(item),
+    )
+
+
 def _parse_fields(raw: list | None, *, xsd_only: bool = False, owner: str = "") -> list[Field]:
     out: list[Field] = []
     seen: set[str] = set()
     for item in raw or []:
         name = _require_identifier(item.get("name"), "field name", allow_reserved=xsd_only)
         label = f"{owner}: field {name}" if owner else f"field {name}"
-        if name in seen:
-            raise ValueError(f"duplicate field name '{name}'")
-        if xsd_only:
-            # Typed activity logic exposes each field as getX()/setX().
-            clash = next((o for o in seen if o[:1].upper() + o[1:] == name[:1].upper() + name[1:]), None)
-            if clash:
-                raise ValueError(f"fields '{clash}' and '{name}' would both become the Java accessor "
-                                 f"get{name[:1].upper() + name[1:]}(); rename one so they differ by "
-                                 "more than the case of the first letter")
-        seen.add(name)
-        ftype = item.get("type", "string")
-        if ftype not in FIELD_TYPES:
-            raise ValueError(f"field {name}: unsupported type '{ftype}'")
-        if item.get("enum") and ftype != "string":
-            raise ValueError(f"field {name}: enum is only supported for string fields")
-        item_name = item.get("itemName")
-        if item_name is not None:
-            item_name = _require_identifier(item_name, f"field {name} itemName",
-                                            allow_reserved=xsd_only)
-        item_type = item.get("itemType", "string")
-        if (item_type not in FIELD_TYPES or item_type in {"object", "array"}) \
-                and item.get("itemType") is not None:
-            raise ValueError(f"field {name}: unsupported itemType '{item_type}'")
+        _register_field_name(name, seen, xsd_only=xsd_only)
+        ftype = _validate_field_type(item, name)
+        item_name, item_type = _validate_field_item(item, name, xsd_only=xsd_only)
         nested = _parse_fields(item.get("fields"), xsd_only=xsd_only, owner=owner)
-        if ftype == "object" and not nested:
-            pass  # allow empty object; generator/schema will emit empty sequence
-        if ftype == "array" and nested and item.get("itemType"):
-            raise ValueError(f"field {name}: array with nested fields cannot also set itemType")
-        resource_type = (str(item.get("resourceType") or item.get("resource_type") or item.get("qname"))
-                         if (item.get("resourceType") or item.get("resource_type") or item.get("qname")) else None)
-        resource_extension = str(item.get("resourceFileExtension") or "").strip()
-        _validate_resource_reference(label, resource_type, resource_extension)
-        out.append(
-            Field(
-                name=name,
-                type=ftype,
-                optional=bool(item.get("optional", False)),
-                fields=nested,
-                item_name=item_name,
-                item_type=item_type,
-                enum=list(item.get("enum") or []),
-                module_property=bool(item.get("moduleProperty", item.get("module_property", True))),
-                default=str(item.get("default", "")),
-                label=str(item.get("label", name)),
-                tooltip=str(item.get("tooltip", "")),
-                section=str(item.get("section", "General")),
-                control=(str(item.get("control")).lower().strip() if item.get("control") else None),
-                resource_type=resource_type,
-                resource_file_extension=resource_extension,
-                resource_viewer=str(item.get("resourceViewer", "resource")),
-                value_map=(dict(item.get("valueMap")) if isinstance(item.get("valueMap"), dict) else None),
-                hidden=bool(item.get("hidden", False)),
-                placeholder=str(item.get("placeholder", "")),
-                visible_when=_parse_visible_when(item, label),
-                enabled_when=_parse_rule(item.get("enabledWhen") or item.get("enabled_when"), f"{label} enabledWhen"),
-                required_when=_parse_rule(item.get("requiredWhen") or item.get("required_when"), f"{label} requiredWhen"),
-                validation=(dict(item.get("validation")) if isinstance(item.get("validation"), dict) else None),
-                read_only=bool(item.get("readOnly", False)),
-                priority=(int(item.get("priority", 0) or 0)),
-                columns=[dict(c) for c in (item.get("columns") or []) if isinstance(c, dict)],
-                group=((dict(item["group"]) if isinstance(item.get("group"), dict) else {"name": str(item["group"])}) if item.get("group") else None),
-            )
-        )
+        # An empty object is allowed; generator/schema will emit empty sequence.
+        _validate_array_nested_fields(name, ftype, nested, item)
+        resource_type, resource_extension = _field_resource_reference(item, label)
+        out.append(_build_field(
+            item, name=name, ftype=ftype, item_name=item_name, item_type=item_type,
+            nested=nested, resource_type=resource_type,
+            resource_extension=resource_extension, label=label))
     return out
 
 
@@ -372,6 +420,103 @@ def _parse_value_source(raw, owner: str) -> ValueSource | None:
     raise ValueError(f"{owner}: valuesFrom needs 'property' or 'resource' + 'field'")
 
 
+def _validate_property_tab(item: dict, name: str) -> str:
+    tab = item.get("tab", "general")
+    if tab not in PROPERTY_TABS:
+        raise ValueError(f"property {name}: tab must be one of {sorted(PROPERTY_TABS)}")
+    return tab
+
+
+def _validate_property_validation(name: str, validation: object) -> None:
+    if validation is not None and not isinstance(validation, dict):
+        raise ValueError(f"property {name}: validation must be a mapping")
+
+
+def _normalize_property_type(name: str, ptype: str, enum: list) -> str:
+    if ptype in ("resourceref", "resource", "sharedresource"):
+        ptype = "string"
+    if ptype not in PROPERTY_TYPES:
+        raise ValueError(f"property {name}: unsupported type {ptype!r}")
+    if enum and ptype not in ("string",):
+        raise ValueError(f"property {name}: enum/options are supported only for string type")
+    return ptype
+
+
+def _validate_property_control(name: str, *, ptype: str, control: str | None,
+                               enum: list) -> None:
+    if control and control not in PROPERTY_CONTROLS:
+        raise ValueError(f"property {name}: unsupported control {control!r}")
+    if control == "spinner" and ptype not in SPINNER_PROPERTY_TYPES:
+        raise ValueError(f"property {name}: control 'spinner' needs an integer type "
+                         f"({', '.join(sorted(SPINNER_PROPERTY_TYPES))})")
+    if control == "spinner" and enum:
+        raise ValueError(f"property {name}: control 'spinner' cannot use enum")
+
+
+def _validate_property_values_from(name: str, *, control: str | None, enum: list,
+                                   values_from: ValueSource | None) -> None:
+    if enum and values_from:
+        raise ValueError(f"property {name}: use enum or valuesFrom, not both")
+    if values_from and control not in (None, "combo"):
+        raise ValueError(f"property {name}: valuesFrom is only supported for combo controls")
+
+
+def _validate_property_resource_reference(name: str, resource_type: object) -> None:
+    _validate_resource_reference(f"property {name}",
+                                 str(resource_type) if resource_type else None,
+                                 "", extension_supported=False)
+
+
+def _build_property(item: dict, *, name: str, ptype: str, control: str | None,
+                    module_property: bool, resource_ref: object, resource_type: object,
+                    enum: list, values_from: ValueSource | None, validation: object,
+                    tab: str) -> Property:
+    return Property(
+        name=name,
+        label=str(item.get("label", name)),
+        type=ptype,
+        default=str(item.get("default", "")),
+        tooltip=str(item.get("tooltip", "")),
+        tab=tab,
+        module_property=module_property,
+        resource=str(resource_ref) if resource_ref else None,
+        resource_type=str(resource_type) if resource_type else None,
+        control=control,
+        enum=[str(x) for x in enum],
+        values_from=values_from,
+        validation=dict(validation) if isinstance(validation, dict) else None,
+        visible_when=_parse_visible_when(item, f"property {name}"),
+        enabled_when=_parse_rule(
+            item.get("enabledWhen") or item.get("enabled_when"), f"property {name} enabledWhen"),
+        required_when=_parse_rule(
+            item.get("requiredWhen") or item.get("required_when"), f"property {name} requiredWhen"),
+    )
+
+
+@dataclass
+class _PropertyItemInputs:
+    ptype: str
+    control: str | None
+    module_property: bool
+    resource_ref: object
+    resource_type: object
+    enum: list
+
+
+def _property_item_inputs(item: dict) -> _PropertyItemInputs:
+    ptype = str(item.get("type", "string")).lower()
+    control = str(item.get("control", "")).lower().strip() or None
+    # A plain radio has no module-property primitive; only opt in explicitly.
+    module_default = control != "radio"
+    module_property = bool(item.get("moduleProperty", item.get("module_property", module_default)))
+    resource_ref = item.get("resource") or item.get("resourceRef")
+    resource_type = item.get("resourceType") or item.get("resource_type") or item.get("qname")
+    enum = list(item.get("enum") or item.get("options") or [])
+    return _PropertyItemInputs(
+        ptype=ptype, control=control, module_property=module_property,
+        resource_ref=resource_ref, resource_type=resource_type, enum=enum)
+
+
 def _parse_properties(raw: dict | list | None) -> list[Property]:
     if not raw:
         return []
@@ -383,60 +528,21 @@ def _parse_properties(raw: dict | list | None) -> list[Property]:
         if name in seen:
             raise ValueError(f"duplicate property name '{name}'")
         seen.add(name)
-        tab = item.get("tab", "general")
-        if tab not in PROPERTY_TABS:
-            raise ValueError(f"property {name}: tab must be one of {sorted(PROPERTY_TABS)}")
-        ptype = str(item.get("type", "string")).lower()
-        control = str(item.get("control", "")).lower().strip() or None
-        # A plain radio has no module-property primitive; only opt in explicitly.
-        module_default = control != "radio"
-        module_property = bool(item.get("moduleProperty", item.get("module_property", module_default)))
-        resource_ref = item.get("resource") or item.get("resourceRef")
-        resource_type = item.get("resourceType") or item.get("resource_type") or item.get("qname")
-        enum = list(item.get("enum") or item.get("options") or [])
+        tab = _validate_property_tab(item, name)
+        inputs = _property_item_inputs(item)
         values_from = _parse_value_source(item.get("valuesFrom"), f"property {name}")
         validation = item.get("validation")
-        if validation is not None and not isinstance(validation, dict):
-            raise ValueError(f"property {name}: validation must be a mapping")
-        if ptype in ("resourceref", "resource", "sharedresource"):
-            ptype = "string"
-        if ptype not in PROPERTY_TYPES:
-            raise ValueError(f"property {name}: unsupported type {ptype!r}")
-        if enum and ptype not in ("string",):
-            raise ValueError(f"property {name}: enum/options are supported only for string type")
-        if control and control not in PROPERTY_CONTROLS:
-            raise ValueError(f"property {name}: unsupported control {control!r}")
-        if control == "spinner" and ptype not in SPINNER_PROPERTY_TYPES:
-            raise ValueError(f"property {name}: control 'spinner' needs an integer type "
-                             f"({', '.join(sorted(SPINNER_PROPERTY_TYPES))})")
-        if control == "spinner" and enum:
-            raise ValueError(f"property {name}: control 'spinner' cannot use enum")
-        if enum and values_from:
-            raise ValueError(f"property {name}: use enum or valuesFrom, not both")
-        if values_from and control not in (None, "combo"):
-            raise ValueError(f"property {name}: valuesFrom is only supported for combo controls")
-        _validate_resource_reference(f"property {name}", str(resource_type) if resource_type else None,
-                                     "", extension_supported=False)
-        out.append(
-            Property(
-                name=name,
-                label=str(item.get("label", name)),
-                type=ptype,
-                default=str(item.get("default", "")),
-                tooltip=str(item.get("tooltip", "")),
-                tab=tab,
-                module_property=module_property,
-                resource=str(resource_ref) if resource_ref else None,
-                resource_type=str(resource_type) if resource_type else None,
-                control=control,
-                enum=[str(x) for x in enum],
-                values_from=values_from,
-                validation=dict(validation) if isinstance(validation, dict) else None,
-                visible_when=_parse_visible_when(item, f"property {name}"),
-                enabled_when=_parse_rule(item.get("enabledWhen") or item.get("enabled_when"), f"property {name} enabledWhen"),
-                required_when=_parse_rule(item.get("requiredWhen") or item.get("required_when"), f"property {name} requiredWhen"),
-            )
-        )
+        _validate_property_validation(name, validation)
+        ptype = _normalize_property_type(name, inputs.ptype, inputs.enum)
+        _validate_property_control(name, ptype=ptype, control=inputs.control, enum=inputs.enum)
+        _validate_property_values_from(
+            name, control=inputs.control, enum=inputs.enum, values_from=values_from)
+        _validate_property_resource_reference(name, inputs.resource_type)
+        out.append(_build_property(
+            item, name=name, ptype=ptype, control=inputs.control,
+            module_property=inputs.module_property, resource_ref=inputs.resource_ref,
+            resource_type=inputs.resource_type, enum=inputs.enum,
+            values_from=values_from, validation=validation, tab=tab))
     return out
 
 
@@ -467,6 +573,80 @@ def _is_resource_ref_property(activity: Activity, prop: Property) -> bool:
     return first is not None and first.name == prop.name
 
 
+_PROPERTY_RULE_ATTRS = (("visibleWhen", "visible_when"),
+                       ("enabledWhen", "enabled_when"),
+                       ("requiredWhen", "required_when"))
+
+
+def _resolve_property_rule_target(prop: Property, prefix: str,
+                                  rule: VisibilityRule, by_name: dict[str, Property],
+                                  by_tab: dict[str, dict[str, Property]]) -> Property:
+    if rule.field == prop.name:
+        raise ValueError(
+            f"{prefix} references itself ('{rule.field}'); a conditional rule "
+            "must reference another property in the same tab")
+    target = by_tab[prop.tab].get(rule.field)
+    if target is None:
+        other = by_name.get(rule.field)
+        if other is not None:
+            raise ValueError(
+                f"{prefix} references property '{rule.field}' in tab '{other.tab}', "
+                f"but '{prop.name}' is in tab '{prop.tab}'; conditional rules can "
+                "only reference a property in the same tab")
+        raise ValueError(
+            f"{prefix} references unknown property '{rule.field}'; the rule must "
+            f"name another property in tab '{prop.tab}' of this activity")
+    return target
+
+
+def _is_supported_rule_controller(kind: str, target: Property) -> bool:
+    return (
+        kind == "checkbox"
+        or (kind == "combo" and target.type == "string")
+        or (kind == "text" and target.type == "string")
+    )
+
+
+def _validate_rule_controller(activity: Activity, target: Property, prefix: str,
+                              rule: VisibilityRule) -> str:
+    if _is_resource_ref_property(activity, target):
+        raise ValueError(
+            f"{prefix} references property '{rule.field}', which is a shared-resource "
+            "reference whose value cannot be read by the generated UI code; supported "
+            "controllers are boolean/checkbox, string with a text control and "
+            "combo/enum string properties")
+    kind = _property_rule_kind(target)
+    if not _is_supported_rule_controller(kind, target):
+        raise ValueError(
+            f"{prefix} references property '{rule.field}', whose control '{kind}' "
+            "cannot drive a conditional rule; supported controllers are "
+            "boolean/checkbox, string with a text control and combo/enum string "
+            "properties (password, spinner, radio and resource references are "
+            "not supported)")
+    return kind
+
+
+def _validate_checkbox_rule_values(kind: str, prefix: str, rule: VisibilityRule) -> None:
+    if kind != "checkbox":
+        return
+    checks = [(rule.equals, "equals"), (rule.not_equals, "notEquals")]
+    checks += [(value, "in") for value in rule.in_values]
+    for value, key in checks:
+        if value is not None and str(value).lower() not in ("true", "false"):
+            raise ValueError(
+                f"{prefix} references boolean property '{rule.field}' but "
+                f"{key} must be \"true\" or \"false\", got {value!r}")
+
+
+def _validate_property_rule(activity: Activity, prop: Property, label: str,
+                            rule: VisibilityRule, by_name: dict[str, Property],
+                            by_tab: dict[str, dict[str, Property]]) -> None:
+    prefix = f"activity {activity.name}: property '{prop.name}' {label}"
+    target = _resolve_property_rule_target(prop, prefix, rule, by_name, by_tab)
+    kind = _validate_rule_controller(activity, target, prefix, rule)
+    _validate_checkbox_rule_values(kind, prefix, rule)
+
+
 def _validate_property_rules(activity: Activity) -> None:
     """Reject activity-property rules the section generator would ignore.
 
@@ -481,55 +661,11 @@ def _validate_property_rules(activity: Activity) -> None:
         for tab in PROPERTY_TABS
     }
     for prop in activity.properties:
-        for label, attr in (("visibleWhen", "visible_when"),
-                            ("enabledWhen", "enabled_when"),
-                            ("requiredWhen", "required_when")):
+        for label, attr in _PROPERTY_RULE_ATTRS:
             rule = getattr(prop, attr, None)
             if not rule:
                 continue
-            prefix = f"activity {activity.name}: property '{prop.name}' {label}"
-            if rule.field == prop.name:
-                raise ValueError(
-                    f"{prefix} references itself ('{rule.field}'); a conditional rule "
-                    "must reference another property in the same tab")
-            target = by_tab[prop.tab].get(rule.field)
-            if target is None:
-                other = by_name.get(rule.field)
-                if other is not None:
-                    raise ValueError(
-                        f"{prefix} references property '{rule.field}' in tab '{other.tab}', "
-                        f"but '{prop.name}' is in tab '{prop.tab}'; conditional rules can "
-                        "only reference a property in the same tab")
-                raise ValueError(
-                    f"{prefix} references unknown property '{rule.field}'; the rule must "
-                    f"name another property in tab '{prop.tab}' of this activity")
-            if _is_resource_ref_property(activity, target):
-                raise ValueError(
-                    f"{prefix} references property '{rule.field}', which is a shared-resource "
-                    "reference whose value cannot be read by the generated UI code; supported "
-                    "controllers are boolean/checkbox, string with a text control and "
-                    "combo/enum string properties")
-            kind = _property_rule_kind(target)
-            supported = (
-                kind == "checkbox"
-                or (kind == "combo" and target.type == "string")
-                or (kind == "text" and target.type == "string")
-            )
-            if not supported:
-                raise ValueError(
-                    f"{prefix} references property '{rule.field}', whose control '{kind}' "
-                    "cannot drive a conditional rule; supported controllers are "
-                    "boolean/checkbox, string with a text control and combo/enum string "
-                    "properties (password, spinner, radio and resource references are "
-                    "not supported)")
-            if kind == "checkbox":
-                checks = [(rule.equals, "equals"), (rule.not_equals, "notEquals")]
-                checks += [(value, "in") for value in rule.in_values]
-                for value, key in checks:
-                    if value is not None and str(value).lower() not in ("true", "false"):
-                        raise ValueError(
-                            f"{prefix} references boolean property '{rule.field}' but "
-                            f"{key} must be \"true\" or \"false\", got {value!r}")
+            _validate_property_rule(activity, prop, label, rule, by_name, by_tab)
 
 
 # Built-in runtime variants. Anything else must be a template directory.
@@ -745,63 +881,89 @@ def _flattened_names(fields: list[Field], prefix: str = "") -> set[str]:
 SUPPORTED_SCHEMA_VERSIONS = {1, "1", "1.0"}
 
 
-def load(path: str | Path) -> Descriptor:
-    path = Path(path)
+def _read_descriptor_data(path: Path) -> dict:
     try:
         data = yaml.safe_load(path.read_text()) or {}
     except Exception as e:
         raise ValueError(f"{path}: failed to parse YAML: {e}") from e
     if not isinstance(data, dict):
         raise ValueError(f"{path}: descriptor root must be a mapping")
+    return data
+
+
+def _validate_schema_version(path: Path, data: dict) -> None:
     schema_version = data.get("schemaVersion", 1)
     if schema_version not in SUPPORTED_SCHEMA_VERSIONS:
         raise ValueError(f"{path}: unsupported schemaVersion '{schema_version}' (supported: 1)")
 
-    base_dir = path.parent
-    p = data.get("palette") or {}
-    activity_items = _resolve_items(data.get("activities") or [], base_dir, "activity")
+
+def _parse_activities(path: Path, data: dict) -> list[Activity]:
+    activity_items = _resolve_items(data.get("activities") or [], path.parent, "activity")
     activities = [_parse_activity(a) for a in activity_items]
     if not activities:
         raise ValueError(f"{path}: descriptor must declare at least one activity")
-
     names = [a.name for a in activities]
     if len(names) != len(set(names)):
         raise ValueError(f"activity names must be unique: {names}")
+    return activities
 
-    shared = _parse_shared_resources(data.get("sharedResources") or data.get("shared_resources"), base_dir=base_dir)
-    # Multiple shared resources are supported (e.g. client + server/listener).
-    # Each SR generates its own model/design/runtime feature set.
+
+def _validate_activity_resource(path: Path, activity: Activity, shared_names: set[str]) -> None:
+    if activity.resource and activity.resource not in shared_names:
+        raise ValueError(
+            f"{path}: activity {activity.name}: resource '{activity.resource}' "
+            "is not declared under sharedResources"
+        )
+
+
+def _resolve_values_from_resource(path: Path, activity: Activity, prop: Property,
+                                  source: ValueSource, shared_names: set[str],
+                                  shared_by_name: dict[str, SharedResource]) -> None:
+    if source.resource not in shared_names:
+        raise ValueError(
+            f"{path}: activity {activity.name}.property '{prop.name}': valuesFrom resource "
+            f"'{source.resource}' is not declared under sharedResources")
+    resource = shared_by_name[str(source.resource)]
+    feature = _flattened_feature_name(resource.fields, source.field or "")
+    if feature is None and source.field in _flattened_names(resource.fields):
+        feature = source.field
+    if feature is None:
+        raise ValueError(
+            f"{path}: activity {activity.name}.property '{prop.name}': valuesFrom field "
+            f"'{source.field}' is not declared on shared resource '{source.resource}' "
+            "(nested paths may only descend through object fields)")
+    # Store the EMF attribute the design section reads.
+    source.field = feature
+
+
+def _validate_property_shared_resource(path: Path, activity: Activity, prop: Property,
+                                       shared_names: set[str],
+                                       shared_by_name: dict[str, SharedResource]) -> None:
+    if prop.resource and prop.resource not in shared_names:
+        raise ValueError(
+            f"{path}: activity {activity.name}.property '{prop.name}': resource '{prop.resource}' "
+            "is not declared under sharedResources"
+        )
+    source = prop.values_from
+    if source and source.resource:
+        _resolve_values_from_resource(
+            path, activity, prop, source, shared_names, shared_by_name)
+
+
+def _validate_activities_against_shared_resources(
+        path: Path, activities: list[Activity], shared: list[SharedResource]) -> None:
     shared_names = {r.name for r in shared}
     shared_by_name = {r.name: r for r in shared}
-    for a in activities:
-        if a.resource and a.resource not in shared_names:
-            raise ValueError(
-                f"{path}: activity {a.name}: resource '{a.resource}' is not declared under sharedResources"
-            )
+    for activity in activities:
+        _validate_activity_resource(path, activity, shared_names)
         # validate per-property resource refs
-        for prop in a.properties:
-            if prop.resource and prop.resource not in shared_names:
-                raise ValueError(
-                    f"{path}: activity {a.name}.property '{prop.name}': resource '{prop.resource}' is not declared under sharedResources"
-                )
-            source = prop.values_from
-            if source and source.resource:
-                if source.resource not in shared_names:
-                    raise ValueError(
-                        f"{path}: activity {a.name}.property '{prop.name}': valuesFrom resource "
-                        f"'{source.resource}' is not declared under sharedResources")
-                resource = shared_by_name[source.resource]
-                feature = _flattened_feature_name(resource.fields, source.field or "")
-                if feature is None and source.field in _flattened_names(resource.fields):
-                    feature = source.field
-                if feature is None:
-                    raise ValueError(
-                        f"{path}: activity {a.name}.property '{prop.name}': valuesFrom field "
-                        f"'{source.field}' is not declared on shared resource '{source.resource}' "
-                        "(nested paths may only descend through object fields)")
-                # Store the EMF attribute the design section reads.
-                source.field = feature
+        for prop in activity.properties:
+            _validate_property_shared_resource(
+                path, activity, prop, shared_names, shared_by_name)
 
+
+def _parse_palette(data: dict) -> Palette:
+    p = data.get("palette") or {}
     name = _require_identifier(p.get("name"), "palette.name", lowercased=True)
     package = _require_segment(p.get("package"), "palette.package")
     namespace = str(p.get("namespace", f"http://ns.example.com/bw/palette/{name.lower()}"))
@@ -814,8 +976,7 @@ def load(path: str | Path) -> Descriptor:
         raise ValueError(
             f"palette.version {version!r} is not a valid version "
             "(expected major.minor.micro, e.g. 1.0.0)")
-
-    palette = Palette(
+    return Palette(
         name=name,
         display_name=str(p.get("displayName", name)),
         package=package,
@@ -824,15 +985,29 @@ def load(path: str | Path) -> Descriptor:
         provider=str(p.get("provider", "Example Corp")),
     )
 
-    demo_app_dir = None
+
+def _demo_app_dir(path: Path, data: dict) -> Path | None:
     demo = data.get("demo") or {}
     if demo.get("appDir"):
-        demo_app_dir = (path.parent / demo["appDir"]).resolve()
+        return (path.parent / demo["appDir"]).resolve()
+    return None
 
+
+def load(path: str | Path) -> Descriptor:
+    path = Path(path)
+    data = _read_descriptor_data(path)
+    _validate_schema_version(path, data)
+    activities = _parse_activities(path, data)
+    # Multiple shared resources are supported (e.g. client + server/listener).
+    # Each SR generates its own model/design/runtime feature set.
+    shared = _parse_shared_resources(
+        data.get("sharedResources") or data.get("shared_resources"), base_dir=path.parent)
+    _validate_activities_against_shared_resources(path, activities, shared)
+    palette = _parse_palette(data)
     return Descriptor(
         palette=palette,
         activities=activities,
         shared_resources=shared,
         source=path,
-        demo_app_dir=demo_app_dir,
+        demo_app_dir=_demo_app_dir(path, data),
     )
