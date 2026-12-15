@@ -476,7 +476,7 @@ class WiringTest(TempDescriptorTest):
                  "--bw-home", "/bw", "--no-install", "--no-emf-codegen", "--jobs", "7"])
         self.assertEqual(rc, 0)
         build.assert_called_once_with(descriptor, Path("/bw"), self.root / "b",
-                                      emf_codegen=False, jobs=7)
+                                      emf_codegen=False, jobs=7, include_docs=True)
         install.assert_not_called()
 
     def test_build_with_install_by_default(self):

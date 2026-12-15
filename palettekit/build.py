@@ -758,7 +758,16 @@ palettekit clean
 """
 
 
-def assemble(dist: Path, workspace: Path, version: str, descriptor: Descriptor) -> Path:
+def write_palette_docs(descriptor: Descriptor, palette_dir: Path) -> list[Path]:
+    """Write the HTML user guide into ``<palette_dir>/doc`` of the distribution."""
+    from .docgen import generate_docs
+    written = generate_docs(descriptor, palette_dir / "doc")
+    print(f"[palettekit] wrote {len(written)} documentation file(s) to {palette_dir / 'doc'}")
+    return written
+
+
+def assemble(dist: Path, workspace: Path, version: str, descriptor: Descriptor,
+             include_docs: bool = True) -> Path:
     palette = dist / "palette" / version
     if palette.exists():
         shutil.rmtree(palette)
@@ -782,6 +791,8 @@ def assemble(dist: Path, workspace: Path, version: str, descriptor: Descriptor) 
         descriptor.source.read_text() if descriptor.source else ""
     )
     (palette / "README.md").write_text(_demo_readme(descriptor))
+    if include_docs:
+        write_palette_docs(descriptor, palette)
 
     demo = dist / "demo"
     if demo.exists():
@@ -832,7 +843,7 @@ def _preflight_build(bw_home: Path) -> dict[str, Path]:
 
 
 def build(descriptor: Descriptor, bw_home: Path, out: Path, emf_codegen: bool = True,
-          jobs: int | None = None) -> Path:
+          jobs: int | None = None, include_docs: bool = True) -> Path:
     if jobs is None:
         jobs = min(4, os.cpu_count() or 2)
     version = descriptor.palette.version
@@ -869,7 +880,7 @@ def build(descriptor: Descriptor, bw_home: Path, out: Path, emf_codegen: bool = 
     jar_plugins(workspace, dist, version)
     copy_features(workspace, dist, version)
     publish_p2(dist, bw_home)
-    palette = assemble(dist, workspace, version, descriptor)
+    palette = assemble(dist, workspace, version, descriptor, include_docs=include_docs)
     verify_palette(palette)
     manifest = {
         "name": descriptor.palette.name,

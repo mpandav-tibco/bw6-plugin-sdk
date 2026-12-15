@@ -8,11 +8,11 @@ Descriptor-driven BusinessWorks 6 extension SDK
 
 ```
 palettekit [-h]
-                  {generate,plan,validate,ui,mcp,build,install,engine,test,dev,uninstall,repair,init,doctor,clean,reference,schema}
+                  {generate,plan,validate,ui,mcp,build,install,engine,test,dev,uninstall,repair,init,doctor,clean,reference,schema,docs}
                   ...
 ```
 
-Commands: `generate`, `plan`, `validate`, `ui`, `mcp`, `build`, `install`, `engine`, `test`, `dev`, `uninstall`, `repair`, `init`, `doctor`, `clean`, `reference`, `schema`
+Commands: `generate`, `plan`, `validate`, `ui`, `mcp`, `build`, `install`, `engine`, `test`, `dev`, `uninstall`, `repair`, `init`, `doctor`, `clean`, `reference`, `schema`, `docs`
 
 ### `palettekit generate`
 
@@ -78,7 +78,8 @@ palettekit mcp [-h] [-d DESCRIPTOR] [--root ROOT]
 
 ```
 palettekit build [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
-                        [--no-install] [--no-emf-codegen] [--jobs JOBS]
+                        [--no-install] [--no-docs] [--no-emf-codegen]
+                        [--jobs JOBS]
 ```
 
 | Argument | Description |
@@ -87,6 +88,7 @@ palettekit build [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
 | `-o, --out OUT` | output directory |
 | `--bw-home BW_HOME` |  |
 | `--no-install` |  |
+| `--no-docs` | skip writing the HTML user guide into the palette |
 | `--no-emf-codegen` | reuse the template model Java instead of running EMF codegen |
 | `--jobs JOBS` | parallel EMF codegen jobs |
 
@@ -260,3 +262,13 @@ palettekit schema [-h] [-o OUT]
 |---|---|
 | `-o, --out OUT` | write the schema to this file instead of stdout |
 
+### `palettekit docs`
+
+```
+palettekit docs [-h] [-d DESCRIPTOR] [-o OUT]
+```
+
+| Argument | Description |
+|---|---|
+| `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
+| `-o, --out OUT` | output directory for the guide |

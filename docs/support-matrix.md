@@ -26,7 +26,8 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 | Shared-resource features | default, label, tooltip, required/optional, moduleProperty, enum, section, control, hidden, placeholder, readOnly, priority, columns, group, valueMap, resource reference, `visibleWhen`/`enabledWhen`/`requiredWhen`, validation |
 | Activity properties | General and Advanced tabs; text, password, combo, checkbox, radio, spinner, file picker, directory picker, datetime (see Limitations) |
 | Descriptors | single-file and multi-file (`ref`) composition, `schemaVersion: 1` |
-| Commands | `init`, `validate`, `plan`, `generate`, `build`, `install`, `uninstall`, `repair`, `dev` (watch/rebuild only), `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference` |
+| Commands | `init`, `validate`, `plan`, `generate`, `docs`, `build`, `install`, `uninstall`, `repair`, `dev` (watch/rebuild only), `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference` |
+| Generated documentation | `palettekit docs -d palette.yaml [-o OUT]` renders a self-contained HTML user guide (no network, one shared stylesheet) from the descriptor; `build` also writes it to `dist/palette/<version>/doc/` unless `--no-docs` is given. Palette `documentation` (overview/links) and activity `documentation` feed the pages; all descriptor text is HTML-escaped |
 | Headless engine | sync/starter/async activities, shared resources, `.bwt` suites, OSGi console, clean exit, JUnit 5 extension |
 | Demo app generation | `palettekit test --generate-demo` drives `bwdesign` to create the BW module/application, process, `.bwp` and `.bwt`, validate the app and optionally export an EAR (the palette must be installed in Studio) |
 
@@ -156,6 +157,11 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   reimplemented; custom SR template packs follow the BW6 SR patterns instead.
 - **Designer preview is approximate** - it shows the structural Studio UI, not
   SWT rendering; see [UI.md](UI.md).
+- **Generated user guide is descriptor-only.** `palettekit docs` renders text
+  and tables from the descriptor (activities, properties, schemas, shared
+  resources, plus the generated message code and logger name); it contains
+  no screenshots and cannot document custom logic under `logic/`, whose
+  faults and log calls are palette-specific.
 
 ## Compatibility contract
 

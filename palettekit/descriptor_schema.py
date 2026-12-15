@@ -157,12 +157,30 @@ def descriptor_schema() -> dict:
             "required_when": {"$ref": "#/$defs/rule"},
         },
     }
+    documentation_link = {
+        "type": "object",
+        "required": ["label", "url"],
+        "additionalProperties": False,
+        "properties": {
+            "label": {"type": "string"},
+            "url": {"type": "string", "pattern": "^https?://\\S+$"},
+        },
+    }
+    documentation = {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {
+            "overview": {"type": "string"},
+            "links": {"type": "array", "items": {"$ref": "#/$defs/documentationLink"}},
+        },
+    }
     activity = {
         "type": "object",
         "required": ["name"],
         "properties": {
             "name": _IDENTIFIER,
             "description": {"type": "string"},
+            "documentation": {"type": "string"},
             "kind": {"enum": sorted(ACTIVITY_KINDS | set(ACTIVITY_KIND_ALIASES))},
             "schema": {"enum": sorted(SCHEMA_MODES)},
             "resource": _IDENTIFIER,
@@ -197,6 +215,7 @@ def descriptor_schema() -> dict:
             "namespace": {"type": "string"},
             "version": {"type": "string"},
             "provider": {"type": "string"},
+            "documentation": {"$ref": "#/$defs/documentation"},
         },
     }
     demo = {
@@ -221,6 +240,7 @@ def descriptor_schema() -> dict:
         "properties": {
             "schemaVersion": {"type": ["integer", "string"]},
             "palette": {"$ref": "#/$defs/palette"},
+            "documentation": {"$ref": "#/$defs/documentation"},
             "demo": {"$ref": "#/$defs/demo"},
             "sharedResources": {
                 "type": "array",
@@ -249,6 +269,8 @@ def descriptor_schema() -> dict:
             "sharedResource": shared_resource,
             "palette": palette,
             "demo": demo,
+            "documentation": documentation,
+            "documentationLink": documentation_link,
         },
     }
 

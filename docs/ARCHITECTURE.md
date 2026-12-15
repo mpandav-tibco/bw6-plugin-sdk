@@ -61,6 +61,7 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 | `palettekit/install.py` | p2 install/uninstall, target refresh, install report, repair |
 | `palettekit/verify.py` | fail-fast checks for known BW integration traps |
 | `palettekit/plan.py` | human-readable generation plan for a descriptor |
+| `palettekit/docgen.py` | render the static HTML user guide (`palettekit docs`; `build` writes it into the palette distribution's `doc/` folder) |
 | `palettekit/doctor.py` | BW/Studio installation preflight checks |
 | `palettekit/bwinstall.py` | locate BW/Studio directories inside a TIBCO home |
 | `palettekit/scaffold.py` | create a starter descriptor/project |
@@ -73,7 +74,7 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 | `palettekit/engine_suite.py` | turn `.bwt` files into the engine's `TestSuiteDTO` XML |
 | `palettekit/engine_test.py` | `palettekit test` command |
 | `palettekit/cliref.py` | render the CLI reference from argparse |
-| `palettekit/cli.py` | CLI entrypoint (`init`, `validate`, `plan`, `generate`, `build`, `install`, `uninstall`, `repair`, `dev`, `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference`) |
+| `palettekit/cli.py` | CLI entrypoint (`init`, `validate`, `plan`, `generate`, `docs`, `build`, `install`, `uninstall`, `repair`, `dev`, `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference`) |
 | `palettekit/ui/` | local designer server and frontend |
 
 ## Generated projects
