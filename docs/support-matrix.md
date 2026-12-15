@@ -48,7 +48,8 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   checkbox and radio controls. Shared-resource fields additionally generate
   spinner, key/value table and file controls plus
   `visibleWhen`/`enabledWhen`/`requiredWhen` rules. Property-level rules are
-  parsed but not generated, and rules cannot cross sections.
+  rejected at descriptor load time (they apply to shared-resource fields only),
+  and rules cannot cross sections.
 - **Demo app generation.** `bwdesign` creates the demo application only when
   BW/Studio is installed and the palette is already installed there (the
   command fails fast with an install hint otherwise). Complex or repeating

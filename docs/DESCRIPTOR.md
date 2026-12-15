@@ -279,7 +279,7 @@ activities:
   resolves to the flattened EMF attribute (`advancedOperations`).
   The referenced property must be declared in the same activity; the resource and its field path must be declared in `sharedResources`. A scalar field (or a collection) is read; string values are split on commas, semicolons and newlines. The combo keeps its current value selected, is repopulated when the section is refreshed, and watches the source property (or the shared-resource reference) in the activity model so picking a different resource updates the list immediately.
 - `resource`/`resourceRef` binds the property to a declared shared resource; `resourceType` references an external BW resource QName. An explicit control (`combo`, `spinner`, ...) always wins over the activity-level `resource` shorthand.
-- `visibleWhen` is accepted on properties, but conditional rules are currently generated for shared-resource fields only.
+- `visibleWhen`/`enabledWhen`/`requiredWhen` (and their `visible_when`/`showWhen`/`show_when`/`enabled_when`/`required_when` aliases) are rejected on activity properties: conditional rules are valid on shared-resource fields only, and a property carrying one fails to load instead of being silently ignored.
 
 ### Schema fields
 

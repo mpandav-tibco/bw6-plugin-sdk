@@ -319,8 +319,7 @@ class UnknownKeysTest(unittest.TestCase):
     def test_parser_aliases_are_not_flagged(self):
         data = {"palette": {"name": "X"},
                 "activities": [{"name": "A",
-                                "properties": [{"name": "p", "visible_when": {"field": "a", "equals": "1"},
-                                                 "showWhen": {"field": "a", "equals": "1"}}],
+                                "properties": [{"name": "p", "label": "P", "type": "string"}],
                                 "input": [{"name": "f", "showWhen": {"field": "g", "equals": "x"},
                                             "enabled_when": {"field": "g", "equals": "x"}}]}]}
         self.assertEqual(unknown_keys(data), [])
