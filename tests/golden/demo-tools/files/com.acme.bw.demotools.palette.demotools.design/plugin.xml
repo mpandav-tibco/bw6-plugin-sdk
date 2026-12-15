@@ -72,12 +72,6 @@
                id="bw.demotools.priceorder.general"
                tab="tibco.bw.activity.property.tab.general">
          </propertySection>
-         <propertySection
-               class="com.acme.bw.demotools.palette.demotools.design.priceorder.PriceOrderAdvancedSection"
-               filter="com.acme.bw.demotools.palette.demotools.design.priceorder.PriceOrderAdvancedSection"
-               id="bw.demotools.priceorder.advanced"
-               tab="tibco.bw.activity.property.tab.advanced">
-         </propertySection>
 
       </propertySections>
    </extension>

@@ -20,9 +20,9 @@ import com.acme.bw.connect.palette.acmeconnect.model.invokeasync.acmeconnect.Inv
 import com.acme.bw.connect.palette.acmeconnect.model.invokeasync.acmeconnect.AcmeConnectPackage;
 
 /**
- * Advanced tab properties for the InvokeAsync activity.
+ * General tab properties for the InvokeAsync activity.
  */
-public class InvokeAsyncAdvancedSection extends AbstractBWTransactionalSection {
+public class InvokeAsyncGeneralSection extends AbstractBWTransactionalSection {
 
 
     // no properties

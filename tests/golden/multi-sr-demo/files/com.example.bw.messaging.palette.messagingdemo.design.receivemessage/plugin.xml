@@ -59,12 +59,6 @@
                id="bw.messagingdemo.receivemessage.general"
                tab="tibco.bw.activity.property.tab.general">
          </propertySection>
-         <propertySection
-               class="com.example.bw.messaging.palette.messagingdemo.design.receivemessage.ReceiveMessageAdvancedSection"
-               filter="com.example.bw.messaging.palette.messagingdemo.design.receivemessage.ReceiveMessageAdvancedSection"
-               id="bw.messagingdemo.receivemessage.advanced"
-               tab="tibco.bw.activity.property.tab.advanced">
-         </propertySection>
 
       </propertySections>
    </extension>

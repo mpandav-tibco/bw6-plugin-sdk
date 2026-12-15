@@ -12,10 +12,9 @@ f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.ui
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.uishowcase.palette.uishowcase.design/icons/obj16/uishowcase_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.uishowcase.palette.uishowcase.design/icons/obj32/uishowcase_32x32.png
 1c483608066ac5104d2a4a56305622a5f4baab59d232cfb45ca910aac29d0eff  com.acme.bw.uishowcase.palette.uishowcase.design/plugin.properties
-925f9b80ebd8975e6f4a3e481fc87e5b3d3a29ec5e77eba3a656ea9ea526aeb0  com.acme.bw.uishowcase.palette.uishowcase.design/plugin.xml
+040533eb4e0a44710ac3cee0f3f097d91a5ef7900def7a2d7f469de38ac57cc7  com.acme.bw.uishowcase.palette.uishowcase.design/plugin.xml
 2a1f699d204d4e54ba83f418d6cc5dfdef13b24fde67ccf36386d87807269ec9  com.acme.bw.uishowcase.palette.uishowcase.design/schema/RunShowcaseSchema.xsd
 42fb9bf0f79e3263cca1d68b4c7b4e8b1c3621a701b36ff1ceff5c690c22f9e7  com.acme.bw.uishowcase.palette.uishowcase.design/src/com/acme/bw/uishowcase/palette/uishowcase/design/UIShowcaseActivator.java
-62214aaf55a884e6c94bf4a70cbe7bb89c3e841a47f1111ad327975a7ba989ee  com.acme.bw.uishowcase.palette.uishowcase.design/src/com/acme/bw/uishowcase/palette/uishowcase/design/runshowcase/RunShowcaseAdvancedSection.java
 f794614b52b06514c25d4b958d935a6d2f2d62f0d0ff547dccbdf54f22e27585  com.acme.bw.uishowcase.palette.uishowcase.design/src/com/acme/bw/uishowcase/palette/uishowcase/design/runshowcase/RunShowcaseGeneralSection.java
 711810981ddc6305731f4ae4ab02a197cf1e3f689c679b4fd79b3ab4519a2cc4  com.acme.bw.uishowcase.palette.uishowcase.design/src/com/acme/bw/uishowcase/palette/uishowcase/design/runshowcase/RunShowcaseModelHelper.java
 ad2c03fd8d442ce800f4f62e753d86c02441329b55c0464571fb13788d13d622  com.acme.bw.uishowcase.palette.uishowcase.design/src/com/acme/bw/uishowcase/palette/uishowcase/design/runshowcase/RunShowcaseSchema.java

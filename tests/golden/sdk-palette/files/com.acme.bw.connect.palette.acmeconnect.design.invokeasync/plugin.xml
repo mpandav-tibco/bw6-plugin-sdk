@@ -59,12 +59,6 @@
                tab="tibco.bw.activity.property.tab.general">
          </propertySection>
          <propertySection
-               class="com.acme.bw.connect.palette.acmeconnect.design.invokeasync.InvokeAsyncAdvancedSection"
-               filter="com.acme.bw.connect.palette.acmeconnect.design.invokeasync.InvokeAsyncAdvancedSection"
-               id="bw.acmeconnect.invokeasync.advanced"
-               tab="tibco.bw.activity.property.tab.advanced">
-         </propertySection>
-         <propertySection
                class="com.acme.bw.connect.palette.acmeconnect.design.invokeasync.InvokeAsyncInputEditorSection"
                filter="com.acme.bw.connect.palette.acmeconnect.design.invokeasync.InvokeAsyncInputEditorSection"
                id="bw.acmeconnect.invokeasync.inputEditor"

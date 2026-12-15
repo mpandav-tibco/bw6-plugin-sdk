@@ -35,6 +35,9 @@ BINARY_EXT = {".png", ".gif", ".jpg", ".jpeg", ".jar", ".zip", ".class", ".ico"}
 _DYNAMIC_ONLY_TEMPLATES = (
     "InputEditorSection", "OutputEditorSection", "SchemaEditorTree", "SchemaCreationStrategy",
 )
+# The Advanced tab only exists when the activity declares advanced properties;
+# registering it anyway shows an empty tab in BW Studio.
+_ADVANCED_ONLY_TEMPLATE = "AdvancedSection"
 
 
 def context_for(rm: RenderModel | Descriptor) -> dict[str, str]:
@@ -79,6 +82,7 @@ def context_for(rm: RenderModel | Descriptor) -> dict[str, str]:
         "HAS_INPUT": "false" if a.is_event_source else "true",
         "HAS_OUTPUT": "true",
         "ADVANCED_DEFAULTS": _advanced_defaults(a),
+        "ADVANCED_PROPERTY_SECTION": _advanced_property_section(a, p),
         "VALIDATOR_PROPERTY_BLOCK": _validator_property_block(a, p.name),
         "MODEL_HELPER_DEFAULTS": _model_helper_defaults(a),
         "RUNTIME_PROPERTY_GETTER": _runtime_property_getter(a),
@@ -147,6 +151,29 @@ def _properties_escape(value: str) -> str:
 def _advanced_defaults(a) -> str:
     lines = [f"{p.name}={p.default}" for p in a.advanced_properties]
     return Lit("\n".join(lines)).render() if lines else Lit(None).render()
+
+
+def _advanced_property_section(a, p) -> str:
+    """``plugin.xml`` Advanced ``propertySection``, or "" when there is none.
+
+    The trailing newline separates it from a following custom-tab or
+    Input/Output Editor section (the template line adds the final one).
+    """
+    if not a.advanced_properties:
+        return ""
+    cls = _xml_escape(
+        f"{p.package}.palette.{p.name.lower()}.design.{a.name.lower()}."
+        f"{a.name}AdvancedSection")
+    section_id = _xml_escape(f"bw.{p.name.lower()}.{a.name.lower()}.advanced")
+    lines = [
+        "         <propertySection",
+        f'               class="{cls}"',
+        f'               filter="{cls}"',
+        f'               id="{section_id}"',
+        '               tab="tibco.bw.activity.property.tab.advanced">',
+        "         </propertySection>",
+    ]
+    return "\n".join(lines) + "\n"
 
 
 def _is_table_property(prop) -> bool:
@@ -492,13 +519,20 @@ def _prepare_out_dir(out_dir: str | Path) -> Path:
     return out
 
 
+def _skip_template(rm: RenderModel, name: str) -> bool:
+    """Whether a conditional template (editor / Advanced) does not apply."""
+    if rm.activity.schema != "dynamic" and any(
+            marker in name for marker in _DYNAMIC_ONLY_TEMPLATES):
+        return True
+    return not rm.activity.advanced_properties and _ADVANCED_ONLY_TEMPLATE in name
+
+
 def _collect_template_files(rm: RenderModel, template_root: Path, out_dir: Path,
                             ctx: dict[str, str]) -> list[tuple[Path, Path]]:
     staged: list[tuple[Path, Path]] = []
     for dirpath, _dirnames, filenames in os.walk(template_root):
         for name in filenames:
-            if rm.activity.schema != "dynamic" and any(
-                    marker in name for marker in _DYNAMIC_ONLY_TEMPLATES):
+            if _skip_template(rm, name):
                 continue
             src = Path(dirpath) / name
             rel = src.relative_to(template_root)

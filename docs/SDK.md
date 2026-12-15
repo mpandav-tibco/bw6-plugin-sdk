@@ -49,7 +49,7 @@ Per activity:
 design/schema/<Activity>Schema.xsd          (inline mode)
 design/src/.../<activity>/<Activity>Signature.java
 design/src/.../<activity>/<Activity>GeneralSection.java
-design/src/.../<activity>/<Activity>AdvancedSection.java
+design/src/.../<activity>/<Activity>AdvancedSection.java   (only when the activity declares advanced properties)
 design/src/.../<activity>/<Activity>{Input,Output}EditorSection.java   (dynamic)
 design/src/.../<activity>/<Activity>SchemaEditorTree.java               (dynamic)
 runtime/src/.../<Activity>{Sync,Async,EventSource}.java

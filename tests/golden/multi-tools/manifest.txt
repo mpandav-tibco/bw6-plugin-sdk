@@ -7,9 +7,8 @@ c55dc666644dd672b6c5d7fe347c2b48f1069bc01253121d4074ea6b3a0d5866  com.acme.bw.mu
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.multitools.palette.multitools.design.alpha/icons/obj16/multitools_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.multitools.palette.multitools.design.alpha/icons/obj32/multitools_32x32.png
 9a26bd021bcfb010200a1a3189be4c97f1c677271cac6bc9261642f9fb03ffee  com.acme.bw.multitools.palette.multitools.design.alpha/plugin.properties
-39301da1a3cc99dfc39a8b5a0b695f19af633b5468ba1d98c19179cdb23a6faa  com.acme.bw.multitools.palette.multitools.design.alpha/plugin.xml
+52b0b487f3713dcf2280f80fd980cd118abd214d404b6320b0ceec42aeef8bfe  com.acme.bw.multitools.palette.multitools.design.alpha/plugin.xml
 eeec4352e2221528a143775a11b37cef16a3b5ce6552871e71bcb7c007f59453  com.acme.bw.multitools.palette.multitools.design.alpha/schema/AlphaSchema.xsd
-697042db9a1e7fd65e807120d2d10503f6f9f3eabf72d24ca89d5ffb456f30e2  com.acme.bw.multitools.palette.multitools.design.alpha/src/com/acme/bw/multitools/palette/multitools/design/alpha/AlphaAdvancedSection.java
 f883426a1a8b54e59df401842e8e844db4a9fca35f259c595142b5274bc1f773  com.acme.bw.multitools.palette.multitools.design.alpha/src/com/acme/bw/multitools/palette/multitools/design/alpha/AlphaGeneralSection.java
 3193d0263a9dad10adac7c09c0d29f4309a94ff46b8983030b43d6890f92c838  com.acme.bw.multitools.palette.multitools.design.alpha/src/com/acme/bw/multitools/palette/multitools/design/alpha/AlphaModelHelper.java
 690f0f3ad60b67eb81725de9ec1434648723e532f93bfb5ea6df66ca90146652  com.acme.bw.multitools.palette.multitools.design.alpha/src/com/acme/bw/multitools/palette/multitools/design/alpha/AlphaSchema.java
@@ -24,9 +23,8 @@ f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.mu
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.multitools.palette.multitools.design.beta/icons/obj16/multitools_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.multitools.palette.multitools.design.beta/icons/obj32/multitools_32x32.png
 982f064dcfa16bf3c14a028c7190d4a8f5f4e0656c6bbaca741ae41f62ae50f7  com.acme.bw.multitools.palette.multitools.design.beta/plugin.properties
-ca3cb294343393c5cc98f8af0080b808fc904a242f1f59a4db4cc7e23e98eeb2  com.acme.bw.multitools.palette.multitools.design.beta/plugin.xml
+f5df33dff4ee4fc89f15f0e3a204e8c03c89608fce41737ed7e568207ee4c06d  com.acme.bw.multitools.palette.multitools.design.beta/plugin.xml
 27b7e48d34530c7364fde5da494619f5c883871b597715ad24f444cd83367af6  com.acme.bw.multitools.palette.multitools.design.beta/schema/BetaSchema.xsd
-b445e76cf7fb5ed9dde22898b7ae6654f1f69fb947f09ca5142e562638d0b372  com.acme.bw.multitools.palette.multitools.design.beta/src/com/acme/bw/multitools/palette/multitools/design/beta/BetaAdvancedSection.java
 3e3151e288a780d29332342c38c60e470a26d578ad05b65a4ed2a19d38debfd4  com.acme.bw.multitools.palette.multitools.design.beta/src/com/acme/bw/multitools/palette/multitools/design/beta/BetaGeneralSection.java
 32971ffbf7d2542fd84d3ed33593f3c61e50c8e22142f720a75af4a3c11f6b92  com.acme.bw.multitools.palette.multitools.design.beta/src/com/acme/bw/multitools/palette/multitools/design/beta/BetaInputEditorSection.java
 5fdcb28c2ba8673c8ce2f329d3278fa1ccb053c0adf6c43d26e016b717dfb109  com.acme.bw.multitools.palette.multitools.design.beta/src/com/acme/bw/multitools/palette/multitools/design/beta/BetaModelHelper.java

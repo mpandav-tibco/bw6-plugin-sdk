@@ -72,12 +72,6 @@
                id="bw.uishowcase.runshowcase.general"
                tab="tibco.bw.activity.property.tab.general">
          </propertySection>
-         <propertySection
-               class="com.acme.bw.uishowcase.palette.uishowcase.design.runshowcase.RunShowcaseAdvancedSection"
-               filter="com.acme.bw.uishowcase.palette.uishowcase.design.runshowcase.RunShowcaseAdvancedSection"
-               id="bw.uishowcase.runshowcase.advanced"
-               tab="tibco.bw.activity.property.tab.advanced">
-         </propertySection>
 
       </propertySections>
    </extension>

@@ -213,12 +213,12 @@ class CustomTabGenerationTest(unittest.TestCase):
             _, workspace = self._render(tmp)
             general = _built_file(workspace, "ProbeGeneralSection.java").read_text(
                 encoding="utf-8")
-            advanced = _built_file(workspace, "ProbeAdvancedSection.java").read_text(
-                encoding="utf-8")
-            for text in (general, advanced):
-                self.assertNotIn("debugLevel", text)
-                self.assertNotIn("traceFile", text)
-                self.assertNotIn("auditTrail", text)
+            # Probe declares no advanced properties, so no Advanced section
+            # class is generated at all (see tests/test_advanced_tab.py).
+            self.assertEqual(list(workspace.rglob("ProbeAdvancedSection.java")), [])
+            self.assertNotIn("debugLevel", general)
+            self.assertNotIn("traceFile", general)
+            self.assertNotIn("auditTrail", general)
             ecore = _built_file(workspace, "diagtools.activity.ecore").read_text(
                 encoding="utf-8")
             self.assertIn('name="DebugLevel"', ecore)
@@ -268,13 +268,14 @@ class CustomTabGenerationTest(unittest.TestCase):
             root = ET.fromstring(plugin_xml)
             sections = [e for e in root.iter("propertySection")]
             ids = [e.get("id") for e in sections]
+            # Probe has no advanced properties, so no Advanced section is
+            # registered; the custom tabs follow General directly.
             self.assertEqual(ids, [
                 "bw.diagtools.probe.general",
-                "bw.diagtools.probe.advanced",
                 "bw.diagtools.probe.diagnostics",
                 "bw.diagtools.probe.audit",
             ])
-            diag = sections[2]
+            diag = sections[1]
             cls = ("com.example.diagtools.palette.diagtools.design.probe."
                    "ProbeDiagnosticsSection")
             self.assertEqual(diag.get("class"), cls)
@@ -298,7 +299,6 @@ class CustomTabGenerationTest(unittest.TestCase):
             plugin_xml = _design_file(workspace, "plugin.xml").read_text(encoding="utf-8")
             ET.fromstring(plugin_xml)
             order = [plugin_xml.index(needle) for needle in (
-                'id="bw.diagtools.probe.advanced"',
                 'id="bw.diagtools.probe.diagnostics"',
                 'id="bw.diagtools.probe.audit"',
                 'id="bw.diagtools.probe.inputEditor"',

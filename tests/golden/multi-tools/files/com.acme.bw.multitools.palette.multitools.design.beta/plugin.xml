@@ -59,12 +59,6 @@
                tab="tibco.bw.activity.property.tab.general">
          </propertySection>
          <propertySection
-               class="com.acme.bw.multitools.palette.multitools.design.beta.BetaAdvancedSection"
-               filter="com.acme.bw.multitools.palette.multitools.design.beta.BetaAdvancedSection"
-               id="bw.multitools.beta.advanced"
-               tab="tibco.bw.activity.property.tab.advanced">
-         </propertySection>
-         <propertySection
                class="com.acme.bw.multitools.palette.multitools.design.beta.BetaInputEditorSection"
                filter="com.acme.bw.multitools.palette.multitools.design.beta.BetaInputEditorSection"
                id="bw.multitools.beta.inputEditor"

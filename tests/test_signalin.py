@@ -8,6 +8,8 @@ ecore ``dkactivityconfig`` activitytype is ``Signal-In``.
 
 import contextlib
 import io
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -201,6 +203,24 @@ class SignalinBwdesignTest(unittest.TestCase):
                       "SignalReceived Log", commands)
 
 
+class SignalinDemoLogicTest(unittest.TestCase):
+    """The example's hand-written logic actually emits (demo, not a stub)."""
+
+    def test_example_logic_emits_demo_signal_from_daemon_thread(self):
+        logic = (EXAMPLE.parent / "logic" / "SignalReceivedEventSource.java").read_text(
+            encoding="utf-8")
+        self.assertNotIn("TODO: implement the trigger", logic)
+        self.assertIn("setDaemon(true)", logic)
+        self.assertIn("isStarted()", logic)
+        self.assertIn('output.setSignalId("demo-signal-1")', logic)
+        self.assertIn("activityConfig.getSignalName()", logic)
+        self.assertIn("signal emitted", logic)
+        self.assertIn("3000", logic)
+        self.assertIn("10000", logic)
+        self.assertIn("protected void onStop()", logic)
+        self.assertIn("interrupt()", logic)
+
+
 class SignalinCompileTest(unittest.TestCase):
     """The generated Signal-In sources (stub included) compile against BW."""
 
@@ -232,6 +252,70 @@ class SignalinCompileTest(unittest.TestCase):
             out = tmp / "out"
             out.mkdir()
             proc = javac_run(out, classpath, sorted(src.glob("*.java")))
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    @unittest.skipUnless(bw_home(), "needs a BW install (BW_HOME or ~/tibco_home/bw6)")
+    def test_example_logic_compiles_with_bw_javac(self):
+        # Render a temp copy of the example (its logic/ is user-owned and
+        # copied, never regenerated) and compile the runtime bundle sources
+        # - including the demo EventSource - with BW's own javac. BW 6.13
+        # class files need that JDK; a javac 11 on PATH cannot read them.
+        import os
+
+        from palettekit.build import _find_jre_bin
+
+        classpath = require_classes(self, (
+            "com.tibco.bw.runtime.ActivityLifecycleFault",
+            "com.tibco.bw.runtime.EventSource",
+            "com.tibco.bw.runtime.annotation.Property",
+            "org.genxdm.Model",
+            "org.genxdm.ProcessingContext",
+            "org.genxdm.io.FragmentBuilder",
+        ))
+        javac = _find_jre_bin(bw_home(), "javac")
+        self.assertTrue(javac.is_file(), javac)
+        model_pkg = "com.acme.bw.signaltools.palette.signaltools.model.signaltools"
+        runtime_pkg = "com.acme.bw.signaltools.palette.signaltools.runtime"
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            work = tmp / "signalin-activity"
+            shutil.copytree(EXAMPLE.parent, work)
+            out_dir = tmp / "out"
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = cli_main(["generate", "-d", str(work / "palette.yaml"),
+                                 "-o", str(out_dir)])
+            self.assertEqual(code, 0)
+            workspace = out_dir / "workspace"
+            src = tmp / "src"
+            src.mkdir()
+            for name in ("SignalReceivedXml.java", "SignalReceivedOutput.java",
+                         "SignalReceivedActivityBase.java",
+                         "SignalReceivedEventSource.java"):
+                hits = [p for p in workspace.rglob(name) if ".runtime" in p.as_posix()]
+                self.assertEqual(len(hits), 1, name)
+                (src / name).write_text(hits[0].read_text(encoding="utf-8"),
+                                        encoding="utf-8")
+            (src / "SignalReceived.java").write_text(
+                f"package {model_pkg};\n"
+                "public class SignalReceived {\n"
+                "    public String getSignalName() { return \"\"; }\n}\n",
+                encoding="utf-8")
+            (src / "SIGNALTOOLSConstants.java").write_text(
+                f"package {runtime_pkg};\npublic interface SIGNALTOOLSConstants {{ }}\n",
+                encoding="utf-8")
+            compiled = tmp / "compiled"
+            compiled.mkdir()
+
+            def quote(value) -> str:
+                return '"' + str(value).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+            lines = ["-d", quote(compiled), "-cp",
+                     quote(os.pathsep.join(classpath))]
+            lines += [quote(p) for p in sorted(src.glob("*.java"))]
+            argfile = tmp / "javac.args"
+            argfile.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            proc = subprocess.run([str(javac), f"@{argfile}"],
+                                  capture_output=True, text=True, check=False)
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
 
