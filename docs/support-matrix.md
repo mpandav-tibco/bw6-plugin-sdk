@@ -69,7 +69,11 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   `.bwt` is a valid smoke test without them.
 - **Dynamic schema selections are design-time only.** The Input/Output Editor
   stores the selected QName in the activity model; the generated runtime does
-  not consume it, so activity logic must honour a custom element itself.
+  not consume it automatically, so activity logic must honour a custom element
+  itself. The QName is available through
+  `activityConfig.getInputElementQName()` / `getOutputElementQName()` (listed
+  in the generated stub for `schema: dynamic` activities; see
+  [Dynamic schema activities](ACTIVITY-LOGIC.md#dynamic-schema-activities)).
 - **Platform validation.** Verified on macOS aarch64 with BW6 6.12 / Business
   Studio 4.0 and on Windows 11 (CLI pipeline with BW 6.12 hotfix 4, headless
   engine with BW 6.13). Linux runs unit tests in CI. Real BW Studio install E2E
