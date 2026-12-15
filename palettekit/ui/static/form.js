@@ -55,7 +55,7 @@ function pairsInput(obj, key, label, path, opts = {}) {
 // ---------- composite editors ----------
 
 function columnsEditor(obj, path, schema) {
-  if (obj?.type !== 'array' && !Array.isArray(obj?.columns)) return '';
+  if (obj?.type !== 'array' && obj?.control !== 'table' && !Array.isArray(obj?.columns)) return '';
   const cols = Array.isArray(obj.columns) ? obj.columns : [];
   const rows = cols.map((c, i) => {
     const p = [...path, 'columns', i];
@@ -66,7 +66,7 @@ function columnsEditor(obj, path, schema) {
   }).join('');
   return `<div class="subgroup"><div class="sg-title"><span>Table columns</span>
       <button data-add="column" data-path='${esc(JSON.stringify(path))}' class="mini">add column</button></div>
-    ${rows || '<div class="hint">No column definitions - columns come from the array item fields.</div>'}
+    ${rows || '<div class="hint">No column definitions yet.</div>'}
   </div>`;
 }
 
@@ -102,7 +102,8 @@ const FIELD_KEYS = ['name', 'type', 'label', 'tooltip', 'default', 'optional', '
   'control', 'enum', 'moduleProperty', 'hidden', 'placeholder', 'readOnly', 'priority',
   'resourceType', 'resourceFileExtension', 'resourceViewer', 'itemName', 'itemType'];
 const PROPERTY_KEYS = ['name', 'label', 'type', 'default', 'tooltip', 'tab',
-  'moduleProperty', 'enum', 'control', 'fileExtensions', 'fileDialogTitle', 'resourceType'];
+  'moduleProperty', 'enum', 'control', 'fileExtensions', 'fileDialogTitle',
+  'activityFilter', 'resourceType'];
 
 function prettyLabel(key) {
   return key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
@@ -166,6 +167,7 @@ function propertyForm(obj, path, schema) {
     ${PROPERTY_KEYS.map((key) => autoInput(obj, key, path, 'property', undefined, schema)).join('')}
     ${objectEditor(obj, 'valuesFrom', path, 'Values from', schema)}
     ${objectEditor(obj, 'validation', path, 'Validation', schema)}
+    ${columnsEditor(obj, path, schema)}
     <div class="actions"><button data-remove='${esc(JSON.stringify(path))}'>Remove property</button></div>`;
 }
 

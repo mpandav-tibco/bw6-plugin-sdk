@@ -125,6 +125,16 @@ activities:
         tooltip: JSON or XML configuration file.
       - { name: workDir, label: Working Directory, control: directory, fileDialogTitle: Choose working directory, tooltip: "Directory the run writes output to." }
       - { name: runAt, label: Run At, type: string, control: datetime, default: "2026-01-01T09:00:00", tooltip: "When the run starts (ISO-8601)." }
+      - name: headers
+        label: Headers
+        control: table
+        tooltip: "HTTP headers sent with the call (typed rows)."
+        columns:
+          - { name: name, label: Name, type: string, width: 200 }
+          - { name: value, label: Value, type: string }
+          - { name: retries, label: Retries, type: int }
+          - { name: enabled, label: Enabled, type: boolean, editor: checkbox }
+      - { name: targetActivity, label: Target Activity, control: activityReference, activityFilter: [Timer, Invoke], tooltip: "Activity this run signals (name stored)." }
     input:
       - { name: request, type: string }
     output:
