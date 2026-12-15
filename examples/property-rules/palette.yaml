@@ -1,0 +1,46 @@
+# Activity-property conditional rules: visibleWhen/enabledWhen/requiredWhen
+# on properties, driven by other properties in the same tab.
+palette:
+  name: PropertyRules
+  displayName: Property Rules
+  package: com.acme.bw.propertyrules
+  namespace: http://ns.acme.com/bw/palette/propertyrules
+  version: 1.0.0
+  provider: ACME Corp
+
+activities:
+  - name: FetchData
+    description: Fetches data using the configured authentication.
+    kind: sync
+    schema: inline
+    properties:
+      # General tab: credentials are shown (and required) only for BASIC auth,
+      # and the proxy host is editable only when a proxy is used.
+      - { name: authType, label: Auth Type, enum: [NONE, BASIC], default: "NONE" }
+      - name: username
+        label: Username
+        visibleWhen: { field: authType, equals: BASIC }
+        requiredWhen: { field: authType, equals: BASIC }
+      - name: password
+        label: Password
+        type: password
+        visibleWhen: { field: authType, equals: BASIC }
+        requiredWhen: { field: authType, equals: BASIC }
+      - { name: useProxy, label: Use Proxy, type: boolean, default: "false" }
+      - name: proxyHost
+        label: Proxy Host
+        enabledWhen: { field: useProxy, equals: true }
+      # Advanced tab: tracing properties ruled by an advanced boolean.
+      - { name: traceEnabled, label: Trace Enabled, type: boolean, default: "false", tab: advanced }
+      - name: tracePath
+        label: Trace Path
+        tab: advanced
+        enabledWhen: { field: traceEnabled, equals: true }
+      - name: diagnosticNote
+        label: Diagnostic Note
+        tab: advanced
+        visibleWhen: { field: traceEnabled, equals: true }
+    input:
+      - { name: requestId, type: string }
+    output:
+      - { name: status, type: string }

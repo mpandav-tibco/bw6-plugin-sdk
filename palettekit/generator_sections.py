@@ -4,21 +4,34 @@ from __future__ import annotations
 
 from .descriptor import Descriptor
 from .java_emitter import (
+    Access,
+    AnonClass,
     Assign,
     BinOp,
+    Block,
     Call,
     CallStmt,
+    Cast,
     Comment,
+    Decl,
+    If,
     Lit,
+    Method,
     New,
+    Not,
+    Param,
     Raw,
     Ref,
+    Return,
+    Ternary,
+    While,
     java_string,
     render_member,
     render_statements,
 )
 from .java_emitter import Field as JavaField
 from .render_model import RenderModel, as_render_model
+from .sharedresource.sections import _scalar_enable_helper, _scalar_rule_condition
 
 _SPINNER_TYPES = {"int", "integer", "short"}
 
@@ -275,6 +288,147 @@ def _values_refresh_code(rm: RenderModel, props: list) -> tuple[str, bool]:
     return "\n".join(lines), bool(features)
 
 
+def _activity_rule_declarations(prop) -> list:
+    """Declared (mode, rule) pairs for a property, in SR order."""
+    declared = []
+    for mode, attr in (("visible", "visible_when"),
+                       ("enabled", "enabled_when"),
+                       ("required", "required_when")):
+        rule = getattr(prop, attr, None)
+        if rule:
+            declared.append((mode, rule))
+    return declared
+
+
+def _activity_rule_controller(rm: RenderModel, props: list, rule):
+    """Resolve ``(widget, listen_kind, read_expr, cond_kind)`` for a controller.
+
+    ``listen_kind`` is the SWT listener to register (selection for a
+    checkbox/combo, modify for text); ``cond_kind`` is what
+    ``_scalar_rule_condition`` discriminates on -- only a checkbox reads as a
+    boolean, a combo reads as its selected text.
+    """
+    ctrl = next((p for p in props if p.name == rule.field), None)
+    if ctrl is None or _prop_is_resource_ref(rm, ctrl):
+        return None
+    kind = _property_kind(ctrl)
+    module_prop = bool(getattr(ctrl, "module_property", True))
+    if kind == "radio" and module_prop:
+        kind = "combo"
+    if kind == "checkbox":
+        return ctrl.name, "selection", Call(Ref(ctrl.name), "getSelection", []), "selection"
+    if kind == "combo":
+        return ctrl.name, "selection", Call(Ref(ctrl.name), "getText", []), "modify"
+    if kind == "text":
+        return ctrl.name, "modify", Call(Ref(ctrl.name), "getText", []), "modify"
+    return None
+
+
+def _activity_rule_updates(rm: RenderModel, props: list):
+    """Build ``updateVisibility`` blocks and the controller widgets to listen to."""
+    vis_updates: list = []
+    controller_widgets: set = set()
+    grid_data = "org.eclipse.swt.layout.GridData"
+    for prop in props:
+        declared = _activity_rule_declarations(prop)
+        for mode, rule in declared:
+            local = "_v" if len(declared) == 1 else {
+                "visible": "_vis", "enabled": "_en", "required": "_req"}[mode]
+            resolved = _activity_rule_controller(rm, props, rule)
+            if resolved is None:
+                continue
+            widget, listen_kind, read_expr, cond_kind = resolved
+            cond = _scalar_rule_condition(rule, read_expr, cond_kind)
+            if cond is None:
+                continue
+            controller_widgets.add((widget, listen_kind))
+            row = f"{prop.name}Row"
+            if mode == "required":
+                label = f"{prop.name}Label"
+                vis_updates.append(Block((
+                    Decl("boolean", local, cond),
+                    If(BinOp(Ref(label), "!=", Lit(None)),
+                       then=(CallStmt(Call(Ref(label), "setText", [
+                           Ternary(Ref(local), Lit(f"{prop.label} *"),
+                                   Lit(prop.label))])),)),
+                )))
+            elif mode == "enabled":
+                vis_updates.append(Block((
+                    Decl("boolean", local, cond),
+                    If(BinOp(Ref(row), "!=", Lit(None)),
+                       then=(CallStmt(Call(None, "setEnabledRecursive",
+                                           [Ref(row), Ref(local)])),)),
+                )))
+            else:
+                vis_updates.append(Block((
+                    Decl("boolean", local, cond),
+                    If(BinOp(Ref(row), "!=", Lit(None)),
+                       then=(
+                           CallStmt(Call(Ref(row), "setVisible", [Ref(local)])),
+                           If(BinOp(Call(Ref(row), "getLayoutData", []), "instanceof",
+                                    Ref(grid_data)),
+                              then=(Assign(Access(Cast(grid_data, Call(
+                                  Ref(row), "getLayoutData", [])), "exclude"),
+                                  Not(Ref(local))),)),
+                       )),
+                )))
+    return vis_updates, controller_widgets
+
+
+def _activity_visibility_methods(vis_updates: list) -> list:
+    """``updateVisibility()``/``refreshLayout()`` methods, as in shared resources."""
+    if not vis_updates:
+        return []
+    return [
+        Method("void", "updateVisibility",
+               body=(*vis_updates, CallStmt(Call(None, "refreshLayout", []))),
+               modifiers=("private",)),
+        Method(
+            "void", "refreshLayout",
+            body=(
+                If(BinOp(BinOp(Ref("parentComposite"), "==", Lit(None)), "||",
+                         Call(Ref("parentComposite"), "isDisposed", [])),
+                   then=(Return(),)),
+                Decl("org.eclipse.swt.widgets.Composite", "_c", Ref("parentComposite")),
+                While(BinOp(Call(Ref("_c"), "getParent", []), "instanceof",
+                            Ref("org.eclipse.swt.widgets.Composite")),
+                      body=(Assign(Ref("_c"), Cast("org.eclipse.swt.widgets.Composite",
+                                                   Call(Ref("_c"), "getParent", []))),)),
+                CallStmt(Call(Ref("_c"), "layout", [Lit(True), Lit(True)])),
+            ),
+            modifiers=("private",)),
+    ]
+
+
+def _activity_rule_listeners(controller_widgets: set) -> list:
+    """Controller listeners that re-run ``updateVisibility()`` on change."""
+    listeners = []
+    selection_listener = Method(
+        "void", "widgetSelected",
+        params=(Param("org.eclipse.swt.events.SelectionEvent", "e"),),
+        body=(CallStmt(Call(None, "updateVisibility", [])),),
+        modifiers=("public",), annotations=("Override",))
+    modify_listener = Method(
+        "void", "modifyText",
+        params=(Param("org.eclipse.swt.events.ModifyEvent", "e"),),
+        body=(CallStmt(Call(None, "updateVisibility", [])),),
+        modifiers=("public",), annotations=("Override",))
+    for widget, listen_kind in sorted(controller_widgets):
+        if listen_kind == "selection":
+            listeners.append(If(
+                BinOp(Ref(widget), "!=", Lit(None)),
+                then=(CallStmt(Call(Ref(widget), "addSelectionListener",
+                                    [AnonClass("org.eclipse.swt.events.SelectionAdapter",
+                                               members=(selection_listener,))])),)))
+        else:
+            listeners.append(If(
+                BinOp(Ref(widget), "!=", Lit(None)),
+                then=(CallStmt(Call(Ref(widget), "addModifyListener",
+                                    [AnonClass("org.eclipse.swt.events.ModifyListener",
+                                               members=(modify_listener,))])),)))
+    return listeners
+
+
 def section_code(rm: RenderModel, props: list) -> dict[str, str]:
     rm = as_render_model(rm)
     a = rm.activity
@@ -292,9 +446,12 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
     def stmt(*stmts):
         return render_statements(stmts, level=2)
 
-    def label_create(prop, module: bool):
-        return stmt(CallStmt(Call(Ref("BWFieldFactory.getInstance()"), "createLabel",
-                                 [Ref("parent"), Lit(prop.label), Lit(module)])))
+    def label_create(prop, module: bool, parent_name: str = "parent", hold_label: bool = False):
+        expr = Call(Ref("BWFieldFactory.getInstance()"), "createLabel",
+                    [Ref(parent_name), Lit(prop.label), Lit(module)])
+        if hold_label:
+            return stmt(Assign(Ref(f"{prop.name}Label"), expr))
+        return stmt(CallStmt(expr))
 
     def bind(prop, *args):
         return stmt(CallStmt(Call(Ref("getBindingManager()"), "bind", [Ref(prop.name), *args])))
@@ -304,6 +461,11 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
             return None
         return stmt(CallStmt(Call(Ref(control), "setToolTipText", [Lit(prop.tooltip)])))
 
+    vis_updates, controller_widgets = _activity_rule_updates(rm, props)
+    if vis_updates:
+        decls.append(field("Composite", "parentComposite"))
+        creates.append(stmt(Assign(Ref("parentComposite"), Ref("parent"))))
+
     for prop in props:
         camel = prop.name[:1].upper() + prop.name[1:]
         literal = f"{descriptor.palette.name}Package.eINSTANCE.get{a.name}_{camel}()"
@@ -311,6 +473,23 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
         module_prop = bool(getattr(prop, "module_property", True))
         values_from = getattr(prop, "values_from", None)
         validation = getattr(prop, "validation", None) or {}
+        # Only a property targeted by a rule changes shape: it moves into a
+        # row composite (label, control and binding wrapper alike) so the
+        # whole row can be shown, hidden or disabled by updateVisibility().
+        is_target = bool(_activity_rule_declarations(prop))
+        parent_name = f"{prop.name}Row" if is_target else "parent"
+        hold_label = bool(getattr(prop, "required_when", None))
+        if is_target:
+            decls.append(field("Composite", parent_name))
+            if hold_label:
+                decls.append(field("org.eclipse.swt.widgets.Label", f"{prop.name}Label"))
+            creates.append(stmt(Assign(Ref(parent_name), Call(
+                Ref("BWFieldFactory.getInstance()"), "createComposite",
+                [Ref("parent"), Lit(2)]))))
+            creates.append(stmt(CallStmt(Call(Ref(parent_name), "setLayoutData", [New(
+                "org.eclipse.swt.layout.GridData",
+                [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"),
+                 Lit(True), Lit(False), Lit(2), Lit(1)])]))))
 
         if _prop_is_resource_ref(rm, prop):
             rname = _prop_resource_name(rm, prop)
@@ -335,10 +514,10 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
                               Call(Ref("BWFieldFactory.getInstance()"),
                                    "getPropertyTargetToModelUpdateValueStrategy", []),
                               Lit(None)))
-            creates.append(label_create(prop, True))
+            creates.append(label_create(prop, True, parent_name, hold_label))
             creates.append(stmt(Assign(Ref(prop.name), Call(
                 Ref("BWFieldFactory.getInstance()"), "createPropertyField",
-                [Ref("parent"), Ref("BWDesignConstants.PROPERTY"), Ref(qn)]))))
+                [Ref(parent_name), Ref("BWDesignConstants.PROPERTY"), Ref(qn)]))))
             creates.append(stmt(CallStmt(Call(Ref(prop.name), "setDefaultPropertyPrefix", [Lit(camel)]))))
             tip = tooltip(f"{prop.name}.getViewer().getControl()", prop)
             if tip:
@@ -356,10 +535,10 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
             decls.append(field("org.eclipse.swt.widgets.Composite", group_name))
             for i, _ev in enumerate(enum_vals):
                 decls.append(field("org.eclipse.swt.widgets.Button", f"{prop.name}Radio{i}"))
-            creates.append(label_create(prop, False))
+            creates.append(label_create(prop, False, parent_name, hold_label))
             creates.append(stmt(Assign(Ref(group_name), New(
                 "org.eclipse.swt.widgets.Composite",
-                [Ref("parent"), Ref("org.eclipse.swt.SWT.NONE")]))))
+                [Ref(parent_name), Ref("org.eclipse.swt.SWT.NONE")]))))
             creates.append(stmt(CallStmt(Call(Ref(group_name), "setLayout", [New(
                 "org.eclipse.swt.layout.RowLayout",
                 [Ref("org.eclipse.swt.SWT.HORIZONTAL")])]))))
@@ -392,19 +571,19 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
                 )], level=2))
             continue
 
-        creates.append(label_create(prop, module_prop))
+        creates.append(label_create(prop, module_prop, parent_name, hold_label))
 
         if kind == "checkbox":
             decls.append(field("Button", prop.name))
             creates.append(stmt(Assign(Ref(prop.name), Call(
-                Ref("BWFieldFactory.getInstance()"), "createCheckBox", [Ref("parent")]))))
+                Ref("BWFieldFactory.getInstance()"), "createCheckBox", [Ref(parent_name)]))))
         elif kind == "spinner":
             decls.append(field("Spinner", prop.name))
             min_v = int(validation.get("min", 0) or 0)
             max_v = int(validation.get("max", 2147483647) or 2147483647)
             creates.append(stmt(Assign(Ref(prop.name), Call(
                 Ref("BWFieldFactory.getInstance()"), "createSpinner",
-                [Ref("parent"), Lit(0), Ref("org.eclipse.swt.SWT.BORDER")]))))
+                [Ref(parent_name), Lit(0), Ref("org.eclipse.swt.SWT.BORDER")]))))
             creates.append(stmt(CallStmt(Call(Ref(prop.name), "setMinimum", [Lit(min_v)]))))
             creates.append(stmt(CallStmt(Call(Ref(prop.name), "setMaximum", [Lit(max_v)]))))
             creates.append(stmt(CallStmt(Call(Ref(prop.name), "setTextLimit", [Lit(12)]))))
@@ -412,8 +591,8 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
             decls.append(field("CCombo", prop.name))
             creates.append(stmt(Assign(Ref(prop.name), New(
                 "org.eclipse.swt.custom.CCombo",
-                [Ref("parent"), BinOp(Ref("org.eclipse.swt.SWT.BORDER"), "|",
-                                      Ref("org.eclipse.swt.SWT.READ_ONLY"))]))))
+                [Ref(parent_name), BinOp(Ref("org.eclipse.swt.SWT.BORDER"), "|",
+                                         Ref("org.eclipse.swt.SWT.READ_ONLY"))]))))
             creates.append(stmt(CallStmt(Call(Ref(prop.name), "setLayoutData", [New(
                 "org.eclipse.swt.layout.GridData",
                 [Ref("org.eclipse.swt.SWT.FILL"), Ref("org.eclipse.swt.SWT.CENTER"),
@@ -428,16 +607,16 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
             if module_prop:
                 decls.append(field("PasswordField", prop.name))
                 creates.append(stmt(Assign(Ref(prop.name), Call(
-                    Ref("BWFieldFactory.getInstance()"), "createPasswordField", [Ref("parent")]))))
+                    Ref("BWFieldFactory.getInstance()"), "createPasswordField", [Ref(parent_name)]))))
             else:
                 decls.append(field("Text", prop.name))
                 creates.append(stmt(Assign(Ref(prop.name), Call(
-                    Ref("BWFieldFactory.getInstance()"), "createTextBox", [Ref("parent")]))))
+                    Ref("BWFieldFactory.getInstance()"), "createTextBox", [Ref(parent_name)]))))
                 creates.append(stmt(CallStmt(Call(Ref(prop.name), "setEchoChar", [Ref("'*'")]))))
         else:
             decls.append(field("Text", prop.name))
             creates.append(stmt(Assign(Ref(prop.name), Call(
-                Ref("BWFieldFactory.getInstance()"), "createTextBox", [Ref("parent")]))))
+                Ref("BWFieldFactory.getInstance()"), "createTextBox", [Ref(parent_name)]))))
 
         tip = tooltip(prop.name, prop)
         if tip:
@@ -448,7 +627,7 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
             decls.append(field("AttributeBindingField", wrapper))
             creates.append(stmt(Assign(Ref(wrapper), Call(
                 Ref("BWFieldFactory.getInstance()"), "createAttributeBindingField",
-                [Ref("parent"), Ref("AttributeBindingField.getAllModes()"), Ref(prop.name),
+                [Ref(parent_name), Ref("AttributeBindingField.getAllModes()"), Ref(prop.name),
                  Ref(f"PropertyTypeQnameConstants.{_primitive_qname(prop, kind)}"), Lit(False)]))))
             creates.append(stmt(CallStmt(Call(Ref(wrapper), "setDefaultPropertyPrefix", [Lit(camel)]))))
             binds.append(stmt(CallStmt(Call(Ref("getBindingManager()"), "bind",
@@ -462,6 +641,17 @@ def section_code(rm: RenderModel, props: list) -> dict[str, str]:
         helpers.append(refresh_code)
     if needs_watch:
         creates.append(stmt(CallStmt(Call(None, "watchValues"))))
+
+    if vis_updates:
+        for method in _activity_visibility_methods(vis_updates):
+            helpers.append(render_member(method, level=1))
+        extra_methods: list = []
+        _scalar_enable_helper(props, False, extra_methods)
+        for method in extra_methods:
+            helpers.append(render_member(method, level=1))
+        binds.append(stmt(CallStmt(Call(None, "updateVisibility"))))
+        for listener in _activity_rule_listeners(controller_widgets):
+            binds.append(stmt(listener))
 
     return {
         "qnames": "\n".join(qnames),

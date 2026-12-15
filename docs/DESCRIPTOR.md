@@ -138,6 +138,8 @@ fields:
 
 Rules re-evaluate when the controlling field changes. They can only reference another visible field in the same section: the generated section code only sees its own fields, so a rule pointing at a field in another section (or at a hidden or unknown field) is rejected when the descriptor loads instead of being silently ignored. `notEquals`/`not_equals`, `in`/`inValues`/`values` and `showWhen` are accepted aliases.
 
+The same three rules also apply to activity `properties` (see [Properties](#properties)): a rule there references another property in the same tab (`general` and `advanced` are separate generated sections, so a rule cannot cross tabs), and the controlling property must be a boolean/checkbox, a string with a text control, or a combo/enum string property. Password, spinner, radio and shared-resource-reference properties cannot drive a rule, and `equals` against a boolean controller must be `"true"` or `"false"`; violations are rejected when the descriptor loads.
+
 #### Validation, read-only and hidden
 
 ```yaml
@@ -279,7 +281,7 @@ activities:
   resolves to the flattened EMF attribute (`advancedOperations`).
   The referenced property must be declared in the same activity; the resource and its field path must be declared in `sharedResources`. A scalar field (or a collection) is read; string values are split on commas, semicolons and newlines. The combo keeps its current value selected, is repopulated when the section is refreshed, and watches the source property (or the shared-resource reference) in the activity model so picking a different resource updates the list immediately.
 - `resource`/`resourceRef` binds the property to a declared shared resource; `resourceType` references an external BW resource QName. An explicit control (`combo`, `spinner`, ...) always wins over the activity-level `resource` shorthand.
-- `visibleWhen`/`enabledWhen`/`requiredWhen` (and their `visible_when`/`showWhen`/`show_when`/`enabled_when`/`required_when` aliases) are rejected on activity properties: conditional rules are valid on shared-resource fields only, and a property carrying one fails to load instead of being silently ignored.
+- `visibleWhen`/`enabledWhen`/`requiredWhen` (and their `visible_when`/`showWhen`/`show_when`/`enabled_when`/`required_when` aliases) are generated on properties too, with the same `field`/`equals`/`notEquals`/`in` shape as shared-resource fields: for example, `username` and `password` can be shown only when `authType` equals `BASIC`. `visibleWhen` hides the property's whole row, `enabledWhen` enables or disables it recursively and `requiredWhen` appends ` *` to its label. A rule must reference another property in the same tab (`tab: general` vs `tab: advanced` never cross); the controlling property must be a boolean/checkbox, a string with a text control or a combo/enum string property (password, spinner, radio and resource-reference controllers are rejected at load time), and `equals` against a boolean controller must be `"true"` or `"false"`.
 
 ### Schema fields
 
@@ -332,8 +334,8 @@ For `sync` activities the same fields become the typed `Input`/`Output` Java cla
 
 - `schemaVersion: 1` is the only supported descriptor version.
 - Conditional rules (`visibleWhen`, `enabledWhen`, `requiredWhen`) are generated
-  for shared-resource fields only; a rule cannot reference a field in another
-  section.
+  for shared-resource fields and for activity properties; a rule cannot
+  reference a field in another section (or a property in another tab).
 - Activity property controls are text, password, combo, checkbox, radio and
   spinner. `radio` defaults to `moduleProperty: false`; if you explicitly set
   `moduleProperty: true` it is rendered as a combo because BW has no
