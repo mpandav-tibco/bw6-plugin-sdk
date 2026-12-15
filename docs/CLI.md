@@ -8,11 +8,11 @@ Descriptor-driven BusinessWorks 6 extension SDK
 
 ```
 palettekit [-h]
-                  {generate,plan,validate,ui,mcp,build,install,engine,test,dev,uninstall,repair,init,doctor,clean,reference,schema,docs}
+                  {generate,plan,validate,ui,mcp,build,install,package,engine,test,dev,uninstall,repair,init,doctor,clean,reference,schema,docs}
                   ...
 ```
 
-Commands: `generate`, `plan`, `validate`, `ui`, `mcp`, `build`, `install`, `engine`, `test`, `dev`, `uninstall`, `repair`, `init`, `doctor`, `clean`, `reference`, `schema`, `docs`
+Commands: `generate`, `plan`, `validate`, `ui`, `mcp`, `build`, `install`, `package`, `engine`, `test`, `dev`, `uninstall`, `repair`, `init`, `doctor`, `clean`, `reference`, `schema`, `docs`
 
 ### `palettekit generate`
 
@@ -96,7 +96,7 @@ palettekit build [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
 
 ```
 palettekit install [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
-                          [--no-studio]
+                          [--no-studio] [--package PACKAGE]
 ```
 
 | Argument | Description |
@@ -105,6 +105,19 @@ palettekit install [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
 | `-o, --out OUT` | output directory |
 | `--bw-home BW_HOME` |  |
 | `--no-studio` | skip p2 installation into Studio |
+| `--package PACKAGE` | install from a package zip created by 'palettekit package' |
+
+### `palettekit package`
+
+```
+palettekit package [-h] [-d DESCRIPTOR] [-o OUT] [--no-docs]
+```
+
+| Argument | Description |
+|---|---|
+| `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
+| `-o, --out OUT` | output directory |
+| `--no-docs` | exclude doc/ from the package |
 
 ### `palettekit engine`
 

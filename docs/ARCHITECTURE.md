@@ -58,7 +58,8 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 | `palettekit/sdk_generator.py` | merge per-activity renders into one multi-activity palette workspace |
 | `palettekit/sharedresource/` (package) | generate shared-resource model/design/runtime bundles and features |
 | `palettekit/build.py` | javac, jar, p2 publish, palette assembly, EMF codegen orchestration |
-| `palettekit/install.py` | p2 install/uninstall, target refresh, install report, repair |
+| `palettekit/install.py` | p2 install/uninstall, target refresh, install report, repair; `install --package` verifies a package zip and reuses this flow |
+| `palettekit/packaging.py` | deterministic single-file distribution zip (`palettekit package`) from a finished build: palette payload, generated `install/` installer templates, `MANIFEST.json`/`SHA256SUMS`; zip verification/extraction |
 | `palettekit/verify.py` | fail-fast checks for known BW integration traps |
 | `palettekit/plan.py` | human-readable generation plan for a descriptor |
 | `palettekit/docgen.py` | render the static HTML user guide (`palettekit docs`; `build` writes it into the palette distribution's `doc/` folder) |

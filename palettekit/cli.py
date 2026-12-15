@@ -141,6 +141,16 @@ def _add_install_parser(sub: argparse._SubParsersAction) -> None:
     _add_common_args(p_install)
     p_install.add_argument("--bw-home")
     p_install.add_argument("--no-studio", action="store_true", help="skip p2 installation into Studio")
+    p_install.add_argument("--package",
+                           help="install from a package zip created by 'palettekit package'")
+
+
+def _add_package_parser(sub: argparse._SubParsersAction) -> None:
+    p_package = sub.add_parser(
+        "package", help="create a single-file distribution package from a finished build")
+    _add_common_args(p_package)
+    p_package.add_argument("--no-docs", action="store_true",
+                           help="exclude doc/ from the package")
 
 
 def _add_engine_parser(sub: argparse._SubParsersAction) -> None:
@@ -271,6 +281,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_mcp_parser(sub)
     _add_build_parser(sub)
     _add_install_parser(sub)
+    _add_package_parser(sub)
     _add_engine_parser(sub)
     _add_test_parser(sub)
     _add_dev_parser(sub)
@@ -537,10 +548,28 @@ def _cmd_build(args: argparse.Namespace) -> int:
 
 
 def _cmd_install(args: argparse.Namespace) -> int:
+    if getattr(args, "package", None):
+        from .install import install_package
+
+        descriptor = None
+        if Path(args.descriptor).expanduser().is_file():
+            descriptor = _load_descriptor(args)
+        install_package(descriptor, _bw_home(args.bw_home),
+                        Path(args.package).expanduser(),
+                        studio=not args.no_studio)
+        return 0
     descriptor = _load_descriptor(args)
     out = _out_path(args)
     bw_home = _bw_home(args.bw_home)
     buildmod.install(descriptor, bw_home, out, studio=not args.no_studio)
+    return 0
+
+
+def _cmd_package(args: argparse.Namespace) -> int:
+    from .packaging import create_package
+
+    descriptor = _load_descriptor(args)
+    create_package(descriptor, _out_path(args), include_docs=not args.no_docs)
     return 0
 
 
@@ -582,6 +611,7 @@ _COMMAND_HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "mcp": _cmd_mcp,
     "build": _cmd_build,
     "install": _cmd_install,
+    "package": _cmd_package,
     "engine": _cmd_engine,
     "test": _cmd_test,
     "dev": _cmd_dev,

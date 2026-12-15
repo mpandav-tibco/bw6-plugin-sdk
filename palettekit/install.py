@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -550,11 +551,13 @@ def _attempt_p2_restore(
         print(f"[palettekit] repair hint: reinstall previous palette version or run p2 director with previous IUs: {previous_ius}")
 
 
-def install(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = True) -> None:
+def install(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = True,
+            *, palette_src: Path | None = None) -> None:
     from .build import _bw_paths
     paths = _bw_paths(bw_home)
     version = descriptor.palette.version
-    palette_src = out / "dist" / "palette" / version
+    if palette_src is None:
+        palette_src = out / "dist" / "palette" / version
     if not palette_src.exists():
         raise SystemExit("build output not found; run 'palettekit build' first")
 
@@ -602,6 +605,57 @@ def install(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = Tru
 
     _discard_backups(backup_palette, backup_link)
     print("[palettekit] restart Business Studio to see the palette")
+
+
+def _check_descriptor_matches_manifest(descriptor: Descriptor, manifest: dict) -> None:
+    checks = (
+        ("name", descriptor.palette.name.lower(),
+         str(manifest.get("name") or "").lower()),
+        ("version", descriptor.palette.version, str(manifest.get("version") or "")),
+        ("package", descriptor.palette.package, str(manifest.get("package") or "")),
+    )
+    mismatched = [label for label, expected, actual in checks if expected != actual]
+    if mismatched:
+        raise SystemExit(
+            "[palettekit] package does not match the descriptor for "
+            f"{descriptor.palette.name} {descriptor.palette.version} "
+            f"(mismatched field(s): {', '.join(mismatched)}); "
+            "pass the matching palette.yaml or none at all")
+
+
+def install_package(
+    descriptor: Descriptor | None, bw_home: Path, package_zip: Path,
+    studio: bool = True,
+) -> None:
+    """Install a ``palettekit package`` zip through the normal install flow.
+
+    The zip is verified (``MANIFEST.json``/``SHA256SUMS``, zip-slip safe)
+    and extracted to a temporary directory, then :func:`install` runs on
+    the extracted palette. A ``descriptor`` may be supplied (for example
+    from ``-d``); it must match the package manifest. Without one, the
+    palette identity is rebuilt from the manifest.
+    """
+    from .packaging import (
+        descriptor_from_manifest,
+        extract_package,
+        load_package_manifest,
+    )
+
+    with tempfile.TemporaryDirectory(prefix="palettekit-package-") as td:
+        top = extract_package(Path(package_zip), Path(td))
+        manifest = load_package_manifest(top)
+        if descriptor is None:
+            effective = descriptor_from_manifest(manifest)
+        else:
+            _check_descriptor_matches_manifest(descriptor, manifest)
+            effective = descriptor
+        # Package metadata is not palette payload: the normal install flow
+        # copies the whole source tree, so drop it from the temp extraction
+        # and the installed palette matches a plain build install exactly.
+        shutil.rmtree(top / "install", ignore_errors=True)
+        (top / "MANIFEST.json").unlink(missing_ok=True)
+        (top / "SHA256SUMS").unlink(missing_ok=True)
+        install(effective, bw_home, Path(td), studio=studio, palette_src=top)
 
 
 def _load_install_report(report_path: Path) -> dict[str, Any]:
