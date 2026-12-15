@@ -486,44 +486,83 @@ def _match_sequence(base: list, incoming: list) -> list:
     return matches
 
 
-def _capture_seq_comments(seq: list) -> tuple[dict, tuple[str, object] | None, dict]:
-    ca = getattr(seq, "ca", None)
-    if ca is None:
-        return {}, None, {}
+def _seq_leading_comment(ca: Any) -> dict:
+    """Detach the leading comment of a sequence (keyed at index 0)."""
     leading: dict = {}
-    trailing = None
     if ca.comment and len(ca.comment) > 1 and ca.comment[1]:
         tokens = ca.comment[1]
         column = getattr(getattr(tokens[0], "start_mark", None), "column", 0) or 0
         leading[0] = (" " * column + _leading_text(tokens, True), tokens[0])
         ca.comment[1] = None
+    return leading
+
+
+def _detach_entry_rest(entry: Any, slot: int) -> tuple[str, object] | None:
+    """Detach the following-lines comment held in ``entry[slot]``.
+
+    Keeps only the inline part in the entry and returns ``(text, token)`` for
+    the detached rest, or None when there is no rest.
+    """
+    token = entry[slot]
+    inline, rest = _split_comment(token.value)
+    entry[slot] = _token_like(token, inline) if inline else None
+    if not rest:
+        return None
+    text = rest if rest.startswith("\n") else "\n" + rest
+    return text, token
+
+
+def _record_detached(detached: tuple[str, object], index: int, seq_len: int,
+                     leading: dict) -> tuple[str, object] | None:
+    """File a detached comment as the next item's leading comment, or return
+    it as the trailing comment when it belongs past the last item."""
+    if index + 1 < seq_len:
+        leading[index + 1] = detached
+        return None
+    return detached
+
+
+def _capture_dict_item_comment(item: Any, index: int, seq_len: int,
+                               leading: dict) -> tuple[str, object] | None:
+    keys = list(item.keys())
+    item_ca = cast(Any, getattr(item, "ca", None))
+    entry = item_ca.items.get(keys[-1])
+    if not entry or len(entry) < 3 or entry[2] is None:
+        return None
+    detached = _detach_entry_rest(entry, 2)
+    if detached is None:
+        return None
+    return _record_detached(detached, index, seq_len, leading)
+
+
+def _capture_scalar_item_comment(ca: Any, index: int, seq_len: int,
+                                 leading: dict) -> tuple[str, object] | None:
+    entry = ca.items.get(index)
+    if not entry or entry[0] is None:
+        return None
+    detached = _detach_entry_rest(entry, 0)
+    if detached is None:
+        return None
+    return _record_detached(detached, index, seq_len, leading)
+
+
+def _capture_seq_item_comment(ca: Any, index: int, item: Any, seq_len: int,
+                              leading: dict) -> tuple[str, object] | None:
+    if isinstance(item, dict) and item and getattr(item, "ca", None) is not None:
+        return _capture_dict_item_comment(item, index, seq_len, leading)
+    return _capture_scalar_item_comment(ca, index, seq_len, leading)
+
+
+def _capture_seq_comments(seq: list) -> tuple[dict, tuple[str, object] | None, dict]:
+    ca = getattr(seq, "ca", None)
+    if ca is None:
+        return {}, None, {}
+    leading = _seq_leading_comment(ca)
+    trailing = None
     for index, item in enumerate(seq):
-        if isinstance(item, dict) and item and getattr(item, "ca", None) is not None:
-            keys = list(item.keys())
-            item_ca = cast(Any, getattr(item, "ca", None))
-            entry = item_ca.items.get(keys[-1])
-            if entry and len(entry) >= 3 and entry[2] is not None:
-                token = entry[2]
-                inline, rest = _split_comment(token.value)
-                entry[2] = _token_like(token, inline) if inline else None
-                if rest:
-                    text = rest if rest.startswith("\n") else "\n" + rest
-                    if index + 1 < len(seq):
-                        leading[index + 1] = (text, token)
-                    else:
-                        trailing = (text, token)
-        else:
-            entry = ca.items.get(index)
-            if entry and entry[0] is not None:
-                token = entry[0]
-                inline, rest = _split_comment(token.value)
-                entry[0] = _token_like(token, inline) if inline else None
-                if rest:
-                    text = rest if rest.startswith("\n") else "\n" + rest
-                    if index + 1 < len(seq):
-                        leading[index + 1] = (text, token)
-                    else:
-                        trailing = (text, token)
+        detached_trailing = _capture_seq_item_comment(ca, index, item, len(seq), leading)
+        if detached_trailing is not None:
+            trailing = detached_trailing
     entries = dict(ca.items)
     return leading, trailing, entries
 
@@ -676,6 +715,95 @@ def _control_for(field: dict) -> str:
     return "text"
 
 
+def _preview_shared_resource_field(f: dict) -> dict:
+    return {
+        "name": str(f.get("name") or ""),
+        "label": str(f.get("label") or f.get("name") or ""),
+        "type": str(f.get("type") or "string"),
+        "control": _control_for(f),
+        "default": str(f.get("default") if f.get("default") is not None else ""),
+        "enum": [str(v) for v in f.get("enum") or []],
+        "moduleProperty": bool(f.get("moduleProperty", True)),
+        "optional": bool(f.get("optional")),
+        "visibleWhen": f.get("visibleWhen"),
+        "enabledWhen": f.get("enabledWhen"),
+        "requiredWhen": f.get("requiredWhen"),
+        "readOnly": bool(f.get("readOnly")),
+        "placeholder": f.get("placeholder"),
+        "group": f.get("group"),
+    }
+
+
+def _preview_shared_resource_sections(fields: Any) -> list[dict]:
+    sections: list[dict] = []
+    by_name: dict[str, dict] = {}
+    for f in fields or []:
+        if not isinstance(f, dict) or f.get("hidden"):
+            continue
+        sec = str(f.get("section") or "General")
+        if sec not in by_name:
+            by_name[sec] = {"name": sec, "fields": []}
+            sections.append(by_name[sec])
+        by_name[sec]["fields"].append(_preview_shared_resource_field(f))
+    return sections
+
+
+def _preview_shared_resource(sr: dict) -> dict:
+    return {
+        "name": sr.get("name"),
+        "displayName": sr.get("displayName") or sr.get("name"),
+        "sections": _preview_shared_resource_sections(sr.get("fields")),
+    }
+
+
+def _preview_activity_fields(act: dict, key: str) -> list[dict]:
+    out = []
+    for x in act.get(key) or []:
+        if not isinstance(x, dict):
+            continue
+        out.append({
+            "name": str(x.get("name") or ""),
+            "type": str(x.get("type") or "string"),
+            "optional": bool(x.get("optional")),
+            "enum": [str(v) for v in x.get("enum") or []],
+            "moduleProperty": bool(x.get("moduleProperty", True)),
+        })
+    return out
+
+
+def _preview_activity_property(x: dict) -> dict:
+    return {
+        "name": str(x.get("name") or ""),
+        "label": str(x.get("label") or x.get("name") or ""),
+        "type": str(x.get("type") or "string"),
+        "tab": str(x.get("tab") or "general"),
+        "control": str(x.get("control") or ""),
+        "enum": [str(v) for v in x.get("enum") or []],
+        "valuesFrom": x.get("valuesFrom"),
+        "validation": x.get("validation"),
+        "moduleProperty": bool(x.get("moduleProperty", True)),
+    }
+
+
+def _preview_activity_properties(act: dict) -> list[dict]:
+    properties = []
+    for x in act.get("properties") or []:
+        if isinstance(x, dict):
+            properties.append(_preview_activity_property(x))
+    return properties
+
+
+def _preview_activity(act: dict) -> dict:
+    return {
+        "name": act.get("name"),
+        "kind": act.get("kind") or "sync",
+        "input": _preview_activity_fields(act, "input"),
+        "output": _preview_activity_fields(act, "output"),
+        "fault": _preview_activity_fields(act, "fault"),
+        "properties": _preview_activity_properties(act),
+    }
+
+
 def preview_structure(model: dict) -> dict:
     """Approximate the Studio UI the descriptor would generate."""
     raw_palette = model.get("palette")
@@ -686,78 +814,11 @@ def preview_structure(model: dict) -> dict:
         "activities": [],
     }
     for sr in model.get("sharedResources") or []:
-        if not isinstance(sr, dict):
-            continue
-        sections: list[dict] = []
-        by_name: dict[str, dict] = {}
-        for f in sr.get("fields") or []:
-            if not isinstance(f, dict) or f.get("hidden"):
-                continue
-            sec = str(f.get("section") or "General")
-            if sec not in by_name:
-                by_name[sec] = {"name": sec, "fields": []}
-                sections.append(by_name[sec])
-            by_name[sec]["fields"].append({
-                "name": str(f.get("name") or ""),
-                "label": str(f.get("label") or f.get("name") or ""),
-                "type": str(f.get("type") or "string"),
-                "control": _control_for(f),
-                "default": str(f.get("default") if f.get("default") is not None else ""),
-                "enum": [str(v) for v in f.get("enum") or []],
-                "moduleProperty": bool(f.get("moduleProperty", True)),
-                "optional": bool(f.get("optional")),
-                "visibleWhen": f.get("visibleWhen"),
-                "enabledWhen": f.get("enabledWhen"),
-                "requiredWhen": f.get("requiredWhen"),
-                "readOnly": bool(f.get("readOnly")),
-                "placeholder": f.get("placeholder"),
-                "group": f.get("group"),
-            })
-        preview["sharedResources"].append({
-            "name": sr.get("name"),
-            "displayName": sr.get("displayName") or sr.get("name"),
-            "sections": sections,
-        })
+        if isinstance(sr, dict):
+            preview["sharedResources"].append(_preview_shared_resource(sr))
     for act in model.get("activities") or []:
-        if not isinstance(act, dict):
-            continue
-        def _activity_fields(key, act=act):
-            out = []
-            for x in act.get(key) or []:
-                if not isinstance(x, dict):
-                    continue
-                out.append({
-                    "name": str(x.get("name") or ""),
-                    "type": str(x.get("type") or "string"),
-                    "optional": bool(x.get("optional")),
-                    "enum": [str(v) for v in x.get("enum") or []],
-                    "moduleProperty": bool(x.get("moduleProperty", True)),
-                })
-            return out
-
-        properties = []
-        for x in act.get("properties") or []:
-            if not isinstance(x, dict):
-                continue
-            properties.append({
-                "name": str(x.get("name") or ""),
-                "label": str(x.get("label") or x.get("name") or ""),
-                "type": str(x.get("type") or "string"),
-                "tab": str(x.get("tab") or "general"),
-                "control": str(x.get("control") or ""),
-                "enum": [str(v) for v in x.get("enum") or []],
-                "valuesFrom": x.get("valuesFrom"),
-                "validation": x.get("validation"),
-                "moduleProperty": bool(x.get("moduleProperty", True)),
-            })
-        preview["activities"].append({
-            "name": act.get("name"),
-            "kind": act.get("kind") or "sync",
-            "input": _activity_fields("input"),
-            "output": _activity_fields("output"),
-            "fault": _activity_fields("fault"),
-            "properties": properties,
-        })
+        if isinstance(act, dict):
+            preview["activities"].append(_preview_activity(act))
     return preview
 
 

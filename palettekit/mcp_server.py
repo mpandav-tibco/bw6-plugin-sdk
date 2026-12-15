@@ -18,10 +18,11 @@ import os
 import queue
 import sys
 import threading
+from collections.abc import Callable
 from contextlib import redirect_stdout
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any, TextIO, cast
 
 import yaml
 
@@ -48,6 +49,11 @@ MAX_OUTPUT = 200_000
 DEFAULT_TOOL_TIMEOUT = 3600
 # JSON-RPC error code MCP uses for requests received before initialize.
 NOT_INITIALIZED = -32002
+# Methods a client invokes with an id; a notification carrying one of these
+# names has its (missing) work skipped rather than executed.
+_REQUEST_METHODS = frozenset({"initialize", "ping", "tools/list", "tools/call"})
+# Methods that require a completed initialize handshake first.
+_GATED_METHODS = frozenset({"tools/list", "tools/call"})
 
 
 def _tool_timeout() -> int:
@@ -158,6 +164,23 @@ def _valid_id(value: Any) -> bool:
     """JSON-RPC ids are strings, numbers or null (booleans are not numbers)."""
     return value is None or isinstance(value, str) or (
         isinstance(value, (int, float)) and not isinstance(value, bool))
+
+
+def _envelope_error(message: dict) -> dict | None:
+    """Validate the JSON-RPC envelope of ``message``; return an error response
+    to send back, or None when the envelope is usable."""
+    request_id = message.get("id")
+    if "id" in message and not _valid_id(request_id):
+        return _error_response(None, -32600,
+                               "Invalid Request: id must be a string, number or null")
+    if message.get("jsonrpc") != "2.0":
+        return _error_response(request_id, -32600,
+                               "Invalid Request: jsonrpc must be '2.0'")
+    method = message.get("method")
+    if not isinstance(method, str) or not method:
+        return _error_response(request_id, -32600,
+                               "Invalid Request: method must be a string")
+    return None
 
 
 _PATH_ARG = {
@@ -318,6 +341,14 @@ class McpServer:
             "file_read": self._tool_file_read,
             "file_write": self._tool_file_write,
         }
+        self._methods: dict[str, Callable[[Any, threading.Event | None], dict | None]] = {
+            "initialize": self._handle_initialize,
+            "ping": self._handle_ping,
+            "tools/list": self._handle_tools_list,
+            "tools/call": self._handle_tools_call,
+            "notifications/initialized": self._handle_notification,
+            "notifications/cancelled": self._handle_notification,
+        }
 
     # -- paths -----------------------------------------------------------
 
@@ -446,6 +477,49 @@ class McpServer:
             self._cancel = previous
         return result.as_content()
 
+    # -- method handlers (the dispatch table entries) ---------------------
+
+    def _handle_initialize(self, params: Any, cancel: threading.Event | None) -> dict:
+        self._begin_initialize()
+        return self._initialize(params)
+
+    @staticmethod
+    def _handle_ping(params: Any, cancel: threading.Event | None) -> dict:
+        return {}
+
+    @staticmethod
+    def _handle_tools_list(params: Any, cancel: threading.Event | None) -> dict:
+        return {"tools": TOOLS}
+
+    def _handle_tools_call(self, params: Any, cancel: threading.Event | None) -> dict:
+        return self._tools_call(params, cancel)
+
+    @staticmethod
+    def _handle_notification(params: Any, cancel: threading.Event | None) -> None:
+        return None
+
+    def _require_initialized(self) -> None:
+        if not self._is_initialized():
+            raise RpcError(NOT_INITIALIZED,
+                           "Server not initialized: send 'initialize' first")
+
+    def _dispatch(self, method: str, params: Any, cancel: threading.Event | None,
+                  notification: bool, request_id: Any) -> dict | None:
+        """Route a validated method to its handler and build the response
+        (None for notifications and unknown notifications)."""
+        handler = self._methods.get(method)
+        if handler is None:
+            self._require_initialized()
+            if notification:
+                return None
+            return _error_response(request_id, -32601, f"Method not found: {method}")
+        if method in _GATED_METHODS:
+            self._require_initialized()
+        result = handler(params, cancel)
+        if result is None:
+            return None
+        return {"jsonrpc": "2.0", "id": request_id, "result": result}
+
     def handle(self, message: Any, cancel: threading.Event | None = None) -> dict | None:
         """Dispatch one JSON-RPC message. Returns None for notifications.
 
@@ -455,41 +529,18 @@ class McpServer:
         """
         if not isinstance(message, dict):
             return _error_response(None, -32600, "Invalid Request: expected a JSON object")
+        envelope_error = _envelope_error(message)
+        if envelope_error is not None:
+            return envelope_error
         request_id = message.get("id")
-        if "id" in message and not _valid_id(request_id):
-            return _error_response(None, -32600,
-                                   "Invalid Request: id must be a string, number or null")
-        if message.get("jsonrpc") != "2.0":
-            return _error_response(request_id, -32600,
-                                   "Invalid Request: jsonrpc must be '2.0'")
-        method = message.get("method")
-        if not isinstance(method, str) or not method:
-            return _error_response(request_id, -32600,
-                                   "Invalid Request: method must be a string")
+        method = cast(str, message.get("method"))
         notification = "id" not in message
-        if notification and method in ("initialize", "ping", "tools/list", "tools/call"):
+        if notification and method in _REQUEST_METHODS:
             # Requests must carry an id; never execute work for a notification.
             return None
         params = message.get("params", {})
         try:
-            if method == "initialize":
-                self._begin_initialize()
-                result = self._initialize(params)
-            elif method in ("notifications/initialized", "notifications/cancelled"):
-                return None
-            elif method == "ping":
-                result = {}
-            elif not self._is_initialized():
-                raise RpcError(NOT_INITIALIZED,
-                               "Server not initialized: send 'initialize' first")
-            elif method == "tools/list":
-                result = {"tools": TOOLS}
-            elif method == "tools/call":
-                result = self._tools_call(params, cancel)
-            else:
-                if notification:
-                    return None
-                return _error_response(request_id, -32601, f"Method not found: {method}")
+            response = self._dispatch(method, params, cancel, notification, request_id)
         except RpcError as e:
             if notification:
                 return None
@@ -502,7 +553,7 @@ class McpServer:
             return _error_response(request_id, -32603, f"Internal error: {type(e).__name__}: {e}")
         if notification:
             return None
-        return {"jsonrpc": "2.0", "id": request_id, "result": result}
+        return response
 
     def handle_line(self, line: str):
         """Parse and dispatch one newline-delimited JSON message (no batches)."""

@@ -839,6 +839,102 @@ def _scalar_rule_condition(rule, read_expr, listen_kind):
     return cond
 
 
+def _scalar_rule_target(f: Field) -> str:
+    """The control expression a rule toggles for a field of this kind."""
+    if getattr(f, 'resource_type', None):
+        return f.name + 'Field.getViewer().getControl()'
+    if getattr(f, 'enum', None) and f.type == 'string':
+        return f.name + 'Combo'
+    if getattr(f, 'control', None) == 'file':
+        return f.name + 'Cell'
+    return f.name + 'Row'
+
+
+def _scalar_is_helper_field(f: Field) -> bool:
+    """Whether the field is drawn with a BWFieldFactory helper row."""
+    return (f.type in ('string', 'password', 'int', 'integer', 'short', 'long', 'boolean', 'bool')
+            and not getattr(f, 'resource_type', None)
+            and not getattr(f, 'enum', None) and getattr(f, 'control', None) != 'file')
+
+
+def _scalar_is_modprop_cell(f: Field, is_helper: bool) -> bool:
+    """Whether a module-property field is wrapped in a cell composite."""
+    if is_helper:
+        return False
+    return (
+        (f.type in ('string', 'password', 'int', 'integer', 'short', 'long', 'boolean', 'bool', 'file')
+         and getattr(f, 'module_property', True) and not getattr(f, 'resource_type', None))
+        or (getattr(f, 'enum', None) and f.type == 'string' and getattr(f, 'module_property', True))
+        or (f.type == 'file')
+    )
+
+
+def _scalar_hide_target(f: Field, target: str) -> tuple[bool, str]:
+    """Return ``(is_helper, control expression to hide/toggle)`` for a field."""
+    # for module-prop fields wrapped in a cell, hide the whole cell composite
+    is_helper = _scalar_is_helper_field(f)
+    if is_helper:
+        return True, f.name + 'Row'
+    if _scalar_is_modprop_cell(f, is_helper):
+        return False, f.name + 'Cell'
+    if getattr(f, 'resource_type', None):
+        return False, f.name + 'Row'
+    return False, target
+
+
+def _scalar_required_block(f: Field, local: str, cond, is_helper: bool) -> Block:
+    _req_label = _label(f)
+    label_expr = (f.name + 'BindingField.getFieldLabel()' if is_helper
+                  else f.name + 'Link' if getattr(f, 'resource_type', None)
+                  else f.name + 'Label')
+    return Block((
+        Decl("boolean", local, cond),
+        If(BinOp(Ref(label_expr), "!=", Lit(None)),
+           then=(CallStmt(Call(Ref(label_expr), "setText",
+                               [Ternary(Ref(local), Lit(f"{_req_label} *"), Lit(_req_label))])),)),
+    ))
+
+
+def _scalar_enabled_block(local: str, cond, ctrl_to_hide: str) -> Block:
+    return Block((
+        Decl("boolean", local, cond),
+        If(BinOp(Ref(ctrl_to_hide), "!=", Lit(None)),
+           then=(CallStmt(Call(None, "setEnabledRecursive",
+                               [Ref(ctrl_to_hide), Ref(local)])),)),
+    ))
+
+
+def _scalar_visible_block(f: Field, local: str, cond, is_helper: bool,
+                          ctrl_to_hide: str) -> Block:
+    _label_ctrl = (f.name + 'BindingField.getFieldLabel()' if is_helper
+                   else f.name + 'Label')
+    _target_ctrl = Cast("org.eclipse.swt.widgets.Control", Ref(ctrl_to_hide))
+    return Block((
+        Decl("boolean", local, cond),
+        If(BinOp(Ref(_label_ctrl), "!=", Lit(None)),
+           then=(
+               CallStmt(Call(Ref(_label_ctrl), "setVisible", [Ref(local)])),
+               If(BinOp(Call(Ref(_label_ctrl), "getLayoutData", []), "instanceof",
+                        Ref("org.eclipse.swt.layout.GridData")),
+                  then=(Assign(Access(Cast("org.eclipse.swt.layout.GridData",
+                                           Call(Ref(_label_ctrl), "getLayoutData", [])),
+                                      "exclude"),
+                               Not(Ref(local))),)),
+           )),
+        If(BinOp(Ref(ctrl_to_hide), "!=", Lit(None)),
+           then=(
+               CallStmt(Call(_target_ctrl, "setVisible", [Ref(local)])),
+               CallStmt(Call(_target_ctrl, "setEnabled", [Ref(local)])),
+               If(BinOp(Call(_target_ctrl, "getLayoutData", []), "instanceof",
+                        Ref("org.eclipse.swt.layout.GridData")),
+                  then=(Assign(Access(Cast("org.eclipse.swt.layout.GridData",
+                                           Call(_target_ctrl, "getLayoutData", [])),
+                                      "exclude"),
+                               Not(Ref(local))),)),
+           )),
+    ))
+
+
 def _scalar_rule_update(
     f: Field,
     mode: str,
@@ -859,80 +955,17 @@ def _scalar_rule_update(
     controller_widgets.add((listen_text, listen_kind))
     if getattr(f, 'control', None) == 'keyvalue':
         return
-    if getattr(f,'resource_type',None):
-        target = f.name + 'Field.getViewer().getControl()'
-    elif getattr(f,'enum',None) and f.type=='string':
-        target = f.name + 'Combo'
-    elif getattr(f,'control',None) == 'file':
-        target = f.name + 'Cell'
-    else:
-        target = f.name + 'Row'
+    target = _scalar_rule_target(f)
     cond = _scalar_rule_condition(rule, read_expr, listen_kind)
     if cond is None:
         return
-    # for module-prop fields wrapped in a cell, hide the whole cell composite
-    is_helper = (f.type in ('string', 'password', 'int', 'integer', 'short', 'long', 'boolean', 'bool')
-                 and not getattr(f, 'resource_type', None)
-                 and not getattr(f, 'enum', None) and getattr(f, 'control', None) != 'file')
-    is_modprop_cell = (not is_helper) and (
-        (f.type in ('string','password','int','integer','short','long','boolean','bool','file') and getattr(f,'module_property',True) and not getattr(f,'resource_type',None))
-        or (getattr(f,'enum',None) and f.type == 'string' and getattr(f,'module_property',True))
-        or (f.type == 'file')
-    )
-    if is_helper:
-        ctrl_to_hide = f.name + 'Row'
-    elif is_modprop_cell:
-        ctrl_to_hide = f.name + 'Cell'
-    elif getattr(f,'resource_type',None):
-        ctrl_to_hide = f.name + 'Row'
-    else:
-        ctrl_to_hide = target
+    is_helper, ctrl_to_hide = _scalar_hide_target(f, target)
     if mode == 'required':
-        _req_label = _label(f)
-        label_expr = (f.name + 'BindingField.getFieldLabel()' if is_helper
-                      else f.name + 'Link' if getattr(f, 'resource_type', None)
-                      else f.name + 'Label')
-        vis_updates.append(Block((
-            Decl("boolean", local, cond),
-            If(BinOp(Ref(label_expr), "!=", Lit(None)),
-               then=(CallStmt(Call(Ref(label_expr), "setText",
-                                  [Ternary(Ref(local), Lit(f"{_req_label} *"), Lit(_req_label))])),)),
-        )))
+        vis_updates.append(_scalar_required_block(f, local, cond, is_helper))
     elif mode == 'enabled':
-        vis_updates.append(Block((
-            Decl("boolean", local, cond),
-            If(BinOp(Ref(ctrl_to_hide), "!=", Lit(None)),
-               then=(CallStmt(Call(None, "setEnabledRecursive",
-                                  [Ref(ctrl_to_hide), Ref(local)])),)),
-        )))
+        vis_updates.append(_scalar_enabled_block(local, cond, ctrl_to_hide))
     else:
-        _label_ctrl = (f.name + 'BindingField.getFieldLabel()' if is_helper
-                       else f.name + 'Label')
-        _target_ctrl = Cast("org.eclipse.swt.widgets.Control", Ref(ctrl_to_hide))
-        vis_updates.append(Block((
-            Decl("boolean", local, cond),
-            If(BinOp(Ref(_label_ctrl), "!=", Lit(None)),
-               then=(
-                   CallStmt(Call(Ref(_label_ctrl), "setVisible", [Ref(local)])),
-                   If(BinOp(Call(Ref(_label_ctrl), "getLayoutData", []), "instanceof",
-                            Ref("org.eclipse.swt.layout.GridData")),
-                      then=(Assign(Access(Cast("org.eclipse.swt.layout.GridData",
-                                               Call(Ref(_label_ctrl), "getLayoutData", [])),
-                                          "exclude"),
-                                   Not(Ref(local))),)),
-               )),
-            If(BinOp(Ref(ctrl_to_hide), "!=", Lit(None)),
-               then=(
-                   CallStmt(Call(_target_ctrl, "setVisible", [Ref(local)])),
-                   CallStmt(Call(_target_ctrl, "setEnabled", [Ref(local)])),
-                   If(BinOp(Call(_target_ctrl, "getLayoutData", []), "instanceof",
-                            Ref("org.eclipse.swt.layout.GridData")),
-                      then=(Assign(Access(Cast("org.eclipse.swt.layout.GridData",
-                                               Call(_target_ctrl, "getLayoutData", [])),
-                                          "exclude"),
-                                   Not(Ref(local))),)),
-               )),
-        )))
+        vis_updates.append(_scalar_visible_block(f, local, cond, is_helper, ctrl_to_hide))
 
 
 def _scalar_rules(fields_in_group: list[Field]) -> tuple:

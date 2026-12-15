@@ -42,32 +42,84 @@ def _write_wizard(
     wizard_dir: Path,
 ) -> None:
     """Write the `<Name>Wizard.java` design wizard."""
-    # wizard
+    setters = _wizard_setters(r)
+    _write(wizard_dir / f"{name}Wizard.java", _wizard_java_file(
+        r, pkg=pkg, name=name, lower=lower, ns=ns, file_ext=file_ext,
+        wizard_pkg=wizard_pkg, setters=setters).render())
+
+
+def _wizard_connection_call(setter: str, argument: Lit | Ref | New) -> CallStmt:
+    return CallStmt(Call(Ref("connection"), setter, [argument]))
+
+
+def _wizard_string_setter(fname: str, setter: str, dval: str) -> Stmt:
+    val = dval or ("http://localhost:8080" if fname.lower() in ("baseurl", "url", "host", "endpoint") else "")
+    return _wizard_connection_call(setter, Lit(val))
+
+
+def _wizard_int_setter(fname: str, f: Field, setter: str, dval: str) -> Stmt:
+    default = dval if dval else DEFAULT_LITERAL.get(f.type, "0")
+    if fname.lower() == "timeout" and not dval:
+        default = "30000"
+    return _wizard_connection_call(setter, Ref(default))
+
+
+def _wizard_bool_setter(setter: str, dval: str) -> Stmt:
+    dv = "true" if str(dval).lower() == "true" else "false"
+    return _wizard_connection_call(setter, Ref(dv))
+
+
+def _wizard_float_setter(setter: str, dval: str) -> Stmt:
+    return _wizard_connection_call(setter, Ref(dval or "0.0"))
+
+
+def _wizard_decimal_setter(setter: str, dval: str) -> Stmt:
+    return _wizard_connection_call(setter, New("java.math.BigDecimal", [Lit(dval or "0")]))
+
+
+def _wizard_setter(fname: str, f: Field) -> Stmt | None:
+    """Build the scalar-default setter call for one flattened field, if any."""
+    setter = "set" + _cap(fname)
+    dval = (f.default if getattr(f, "default", "") else "")
+    if f.type in ("string", "password"):
+        return _wizard_string_setter(fname, setter, dval)
+    if f.type in ("int", "integer", "short", "long"):
+        return _wizard_int_setter(fname, f, setter, dval)
+    if f.type in ("boolean", "bool"):
+        return _wizard_bool_setter(setter, dval)
+    if f.type in ("float", "double"):
+        return _wizard_float_setter(setter, dval)
+    if f.type == "decimal":
+        return _wizard_decimal_setter(setter, dval)
+    return None
+
+
+def _wizard_setters(r: SharedResource) -> list[Stmt]:
     setters: list[Stmt] = []
     array_object_names = {f.name for f in r.fields if f.type == "array" and f.fields}
     for fname, f in _flatten_fields(r.fields):
         if fname in array_object_names:
             continue  # containment lists have no scalar setter
-        setter = "set" + _cap(fname)
-        dval = (f.default if getattr(f, "default", "") else "")
-        if f.type in ("string", "password"):
-            val = dval or ("http://localhost:8080" if fname.lower() in ("baseurl", "url", "host", "endpoint") else "")
-            setters.append(CallStmt(Call(Ref("connection"), setter, [Lit(val)])))
-        elif f.type in ("int","integer","short","long"):
-            default = dval if dval else DEFAULT_LITERAL.get(f.type, "0")
-            if fname.lower() == "timeout" and not dval:
-                default = "30000"
-            setters.append(CallStmt(Call(Ref("connection"), setter, [Ref(default)])))
-        elif f.type in ("boolean","bool"):
-            dv = "true" if str(dval).lower() == "true" else "false"
-            setters.append(CallStmt(Call(Ref("connection"), setter, [Ref(dv)])))
-        elif f.type in ("float","double"):
-            setters.append(CallStmt(Call(Ref("connection"), setter, [Ref(dval or "0.0")])))
-        elif f.type == "decimal":
-            setters.append(CallStmt(Call(Ref("connection"), setter, [New("java.math.BigDecimal", [Lit(dval or "0")])])))
+        setter = _wizard_setter(fname, f)
+        if setter is not None:
+            setters.append(setter)
     if not setters:
         setters.append(Comment("no scalar defaults"))
-    _write(wizard_dir / f"{name}Wizard.java", JavaFile(
+    return setters
+
+
+def _wizard_java_file(
+    r: SharedResource,
+    *,
+    pkg: str,
+    name: str,
+    lower: str,
+    ns: str,
+    file_ext: str,
+    wizard_pkg: str,
+    setters: list[Stmt],
+) -> JavaFile:
+    return JavaFile(
         package=wizard_pkg,
         imports=("javax.xml.namespace.QName",
                  "org.eclipse.emf.ecore.EObject",
@@ -110,7 +162,7 @@ def _write_wizard(
                        modifiers=("protected",), annotations=("Override",)),
             ),
         ),),
-    ).render())
+    )
 
 
 def _write_page(

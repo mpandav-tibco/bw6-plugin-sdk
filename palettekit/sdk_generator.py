@@ -63,55 +63,90 @@ def _relocate_java(project: Path) -> None:
                 directory.rmdir()
 
 
+_SKIP_SUFFIXES = frozenset({".png", ".jar", ".class"})
+
+
+def _rename_projects(staging: Path, descriptor: Descriptor, activity: Activity) -> None:
+    """Rename project directories to their activity-suffixed identities."""
+    for project in sorted(p for p in staging.iterdir() if p.is_dir()):
+        new_name = _replace_ids(project.name, descriptor, activity)
+        if new_name != project.name:
+            fsutil.rename(project, staging / new_name)
+
+
+def _model_projects(staging: Path) -> list[Path]:
+    return [p for p in staging.iterdir() if p.is_dir() and ".model." in p.name]
+
+
+def _rewrite_namespace(path: Path, text: str, ns_old: str, ns_new: str,
+                       model_projects: list[Path]) -> str:
+    """Make the model namespace unique per activity."""
+    if any(path.is_relative_to(project) for project in model_projects):
+        return text.replace(ns_old, ns_new)
+    if path.name == "plugin.xml":
+        return re.sub(r'(ePackageNSURI=")' + re.escape(ns_old) + r'(")',
+                      lambda m: m.group(1) + ns_new + m.group(2), text)
+    return text
+
+
+def _rewrite_staging_file(path: Path, descriptor: Descriptor, activity: Activity,
+                          ns_old: str, ns_new: str, model_projects: list[Path]) -> None:
+    try:
+        text = path.read_text(errors="surrogateescape")
+    except OSError:
+        return
+    new = _replace_ids(text, descriptor, activity)
+    new = _rewrite_namespace(path, new, ns_old, ns_new, model_projects)
+    if new != text:
+        path.write_text(new, errors="surrogateescape")
+
+
+def _rewrite_staging_text(staging: Path, descriptor: Descriptor, activity: Activity,
+                          ns_old: str, ns_new: str, model_projects: list[Path]) -> None:
+    """Rewrite the text content of every rewritable staging file."""
+    for path in staging.rglob("*"):
+        if not path.is_file() or path.suffix.lower() in _SKIP_SUFFIXES:
+            continue
+        _rewrite_staging_file(path, descriptor, activity, ns_old, ns_new, model_projects)
+
+
+def _relocate_staging_java(staging: Path) -> None:
+    """Relocate Java sources to their (new) packages."""
+    for project in staging.iterdir():
+        if project.is_dir():
+            _relocate_java(project)
+
+
+def _strip_palette_drawer(staging: Path, act: str) -> None:
+    """Remove the palette drawer extension from a non-first design bundle."""
+    design = next((p for p in staging.iterdir() if p.name.endswith(f".design.{act}")), None)
+    if design:
+        plugin_xml = design / "plugin.xml"
+        if plugin_xml.exists():
+            text = plugin_xml.read_text()
+            text = re.sub(r"\s*<extension\s+point=\"com\.tibco\.bw\.design\.Palette\">.*?</extension>",
+                          "", text, flags=re.DOTALL)
+            plugin_xml.write_text(text)
+
+
 def _postprocess(staging: Path, descriptor: Descriptor, activity: Activity, first: bool) -> None:
     act = activity.name.lower()
     ns_old = descriptor.palette.namespace
     ns_new = f"{ns_old}/{activity.name}"
 
     # 1. rename project directories
-    for project in sorted(p for p in staging.iterdir() if p.is_dir()):
-        new_name = _replace_ids(project.name, descriptor, activity)
-        if new_name != project.name:
-            fsutil.rename(project, staging / new_name)
-
-    model_projects = [p for p in staging.iterdir() if p.is_dir() and ".model." in p.name]
+    _rename_projects(staging, descriptor, activity)
+    model_projects = _model_projects(staging)
 
     # 2. rewrite text content
-    for path in staging.rglob("*"):
-        if not path.is_file() or path.suffix.lower() in {".png", ".jar", ".class"}:
-            continue
-        try:
-            text = path.read_text(errors="surrogateescape")
-        except OSError:
-            continue
-        new = _replace_ids(text, descriptor, activity)
-
-        # model namespace is unique per activity
-        in_model = any(path.is_relative_to(project) for project in model_projects)
-        if in_model:
-            new = new.replace(ns_old, ns_new)
-        elif path.name == "plugin.xml":
-            new = re.sub(r'(ePackageNSURI=")' + re.escape(ns_old) + r'(")',
-                         lambda m: m.group(1) + ns_new + m.group(2), new)
-
-        if new != text:
-            path.write_text(new, errors="surrogateescape")
+    _rewrite_staging_text(staging, descriptor, activity, ns_old, ns_new, model_projects)
 
     # 3. relocate Java sources to their (new) packages
-    for project in staging.iterdir():
-        if project.is_dir():
-            _relocate_java(project)
+    _relocate_staging_java(staging)
 
     # 4. only the first design bundle owns the palette drawer
     if not first:
-        design = next((p for p in staging.iterdir() if p.name.endswith(f".design.{act}")), None)
-        if design:
-            plugin_xml = design / "plugin.xml"
-            if plugin_xml.exists():
-                text = plugin_xml.read_text()
-                text = re.sub(r"\s*<extension\s+point=\"com\.tibco\.bw\.design\.Palette\">.*?</extension>",
-                              "", text, flags=re.DOTALL)
-                plugin_xml.write_text(text)
+        _strip_palette_drawer(staging, act)
 
 
 def generate(descriptor: Descriptor, out_dir: Path, staging_root: Path) -> Path:
