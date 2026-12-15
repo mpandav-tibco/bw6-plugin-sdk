@@ -34,7 +34,7 @@ fe30a545ff3c093e69033f698eca8af3c13e159e1173af6756f30dbf64e88f85  com.acme.bw.de
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.demotools.palette.demotools.model/icons/obj16/demotools_priceorder_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.demotools.palette.demotools.model/icons/obj32/demotools_priceorder_32x32.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.demotools.palette.demotools.model/icons/obj48/demotools_priceorder_48x48.png
-1c6db5fa144d3885d460700445c377c50d24bc531410561d03bd55543a62eb94  com.acme.bw.demotools.palette.demotools.model/model/demotools.activity.ecore
+9514b697ed6688fa3cf92bde9eb1c2a2ab1b8c3a7591b17f64348e9ca336ece4  com.acme.bw.demotools.palette.demotools.model/model/demotools.activity.ecore
 5e55862dda717b334ea908c38e1d88ad2aae0cbc0b029c0a96e5cc822a79322f  com.acme.bw.demotools.palette.demotools.model/model/demotools.activity.genmodel
 3aa13c286ec7992254a70c6b2677ce8413feb6e753caa37e482414360f42ce61  com.acme.bw.demotools.palette.demotools.model/plugin.properties
 8ad824a9c7cc83693c3b27a70fd86e2c6cf6d4d7ea7acac8bcfccea15df1b4aa  com.acme.bw.demotools.palette.demotools.model/plugin.xml
