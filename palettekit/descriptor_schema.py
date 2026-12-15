@@ -145,6 +145,13 @@ def descriptor_schema() -> dict:
             "options": {"type": "array", "items": {"type": "string"}},
             "valuesFrom": {"$ref": "#/$defs/valueSource"},
             "validation": {"$ref": "#/$defs/validation"},
+            "visibleWhen": {"$ref": "#/$defs/rule"},
+            "visible_when": {"$ref": "#/$defs/rule"},
+            "showWhen": {"$ref": "#/$defs/rule"},
+            "enabledWhen": {"$ref": "#/$defs/rule"},
+            "enabled_when": {"$ref": "#/$defs/rule"},
+            "requiredWhen": {"$ref": "#/$defs/rule"},
+            "required_when": {"$ref": "#/$defs/rule"},
         },
     }
     activity = {

@@ -46,10 +46,10 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   still need the full Studio run matrix.
 - **Activity property UI.** General/Advanced tabs generate text, password, combo,
   checkbox and radio controls. Shared-resource fields additionally generate
-  spinner, key/value table and file controls plus
-  `visibleWhen`/`enabledWhen`/`requiredWhen` rules. Property-level rules are
-  rejected at descriptor load time (they apply to shared-resource fields only),
-  and rules cannot cross sections.
+  spinner, key/value table and file controls. `visibleWhen`/`enabledWhen`/
+  `requiredWhen` rules are generated for shared-resource fields and for
+  activity properties, but rules cannot cross sections (or tabs, for
+  activity properties).
 - **Demo app generation.** `bwdesign` creates the demo application only when
   BW/Studio is installed and the palette is already installed there (the
   command fails fast with an install hint otherwise). Complex or repeating

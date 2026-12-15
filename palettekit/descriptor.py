@@ -17,12 +17,6 @@ PROPERTY_TYPES = {
     "double", "float", "decimal",
 }
 PROPERTY_CONTROLS = {"text", "password", "combo", "checkbox", "radio", "spinner"}
-# Conditional-rule keys are valid on shared-resource fields only; carrying one
-# on an activity property is an error rather than a silently dropped rule.
-PROPERTY_RULE_KEYS = (
-    "visibleWhen", "visible_when", "showWhen", "show_when",
-    "enabledWhen", "enabled_when", "requiredWhen", "required_when",
-)
 SPINNER_PROPERTY_TYPES = {"int", "integer", "short"}
 FIELD_TYPES = {
     "string", "password", "int", "integer", "long", "short", "boolean", "bool",
@@ -88,6 +82,9 @@ class Property:
     enum: list[str] = dataclass_field(default_factory=list)  # options for combo/radio
     values_from: ValueSource | None = None  # dynamic combo values
     validation: dict | None = None          # min/max for integer controls
+    visible_when: VisibilityRule | None = None
+    enabled_when: VisibilityRule | None = None
+    required_when: VisibilityRule | None = None
 
 
 @dataclass
@@ -386,11 +383,6 @@ def _parse_properties(raw: dict | list | None) -> list[Property]:
         if name in seen:
             raise ValueError(f"duplicate property name '{name}'")
         seen.add(name)
-        for key in PROPERTY_RULE_KEYS:
-            if key in item:
-                raise ValueError(
-                    f"property {name}: {key} is not supported on activity properties "
-                    "(conditional rules apply to shared-resource fields only)")
         tab = item.get("tab", "general")
         if tab not in PROPERTY_TABS:
             raise ValueError(f"property {name}: tab must be one of {sorted(PROPERTY_TABS)}")
@@ -440,9 +432,104 @@ def _parse_properties(raw: dict | list | None) -> list[Property]:
                 enum=[str(x) for x in enum],
                 values_from=values_from,
                 validation=dict(validation) if isinstance(validation, dict) else None,
+                visible_when=_parse_visible_when(item, f"property {name}"),
+                enabled_when=_parse_rule(item.get("enabledWhen") or item.get("enabled_when"), f"property {name} enabledWhen"),
+                required_when=_parse_rule(item.get("requiredWhen") or item.get("required_when"), f"property {name} requiredWhen"),
             )
         )
     return out
+
+
+def _property_rule_kind(prop: Property) -> str:
+    """Native control a property renders with, mirroring the section generator."""
+    control = (prop.control or "").lower()
+    if prop.type in ("boolean", "bool") or control == "checkbox":
+        return "checkbox"
+    if control == "radio":
+        return "radio"
+    if control == "spinner" or (prop.type in SPINNER_PROPERTY_TYPES and not control):
+        return "spinner"
+    if control == "combo" or prop.enum or prop.values_from:
+        return "combo"
+    if control == "password" or prop.type == "password":
+        return "password"
+    return "text"
+
+
+def _is_resource_ref_property(activity: Activity, prop: Property) -> bool:
+    """Whether the generator renders *prop* as a shared-resource reference."""
+    if prop.resource or prop.resource_type:
+        return True
+    if not activity.resource or prop.control or prop.enum or prop.values_from:
+        return False
+    general = activity.general_properties
+    first = general[0] if general else (activity.properties[0] if activity.properties else None)
+    return first is not None and first.name == prop.name
+
+
+def _validate_property_rules(activity: Activity) -> None:
+    """Reject activity-property rules the section generator would ignore.
+
+    A rule may only drive (and be driven by) a property in the same tab --
+    general and advanced are separate generated section classes -- and the
+    controlling property must be readable by the generated UI code: a
+    boolean/checkbox, a string text control or a combo/enum string.
+    """
+    by_name = {p.name: p for p in activity.properties}
+    by_tab: dict[str, dict[str, Property]] = {
+        tab: {p.name: p for p in activity.properties if p.tab == tab}
+        for tab in PROPERTY_TABS
+    }
+    for prop in activity.properties:
+        for label, attr in (("visibleWhen", "visible_when"),
+                            ("enabledWhen", "enabled_when"),
+                            ("requiredWhen", "required_when")):
+            rule = getattr(prop, attr, None)
+            if not rule:
+                continue
+            prefix = f"activity {activity.name}: property '{prop.name}' {label}"
+            if rule.field == prop.name:
+                raise ValueError(
+                    f"{prefix} references itself ('{rule.field}'); a conditional rule "
+                    "must reference another property in the same tab")
+            target = by_tab[prop.tab].get(rule.field)
+            if target is None:
+                other = by_name.get(rule.field)
+                if other is not None:
+                    raise ValueError(
+                        f"{prefix} references property '{rule.field}' in tab '{other.tab}', "
+                        f"but '{prop.name}' is in tab '{prop.tab}'; conditional rules can "
+                        "only reference a property in the same tab")
+                raise ValueError(
+                    f"{prefix} references unknown property '{rule.field}'; the rule must "
+                    f"name another property in tab '{prop.tab}' of this activity")
+            if _is_resource_ref_property(activity, target):
+                raise ValueError(
+                    f"{prefix} references property '{rule.field}', which is a shared-resource "
+                    "reference whose value cannot be read by the generated UI code; supported "
+                    "controllers are boolean/checkbox, string with a text control and "
+                    "combo/enum string properties")
+            kind = _property_rule_kind(target)
+            supported = (
+                kind == "checkbox"
+                or (kind == "combo" and target.type == "string")
+                or (kind == "text" and target.type == "string")
+            )
+            if not supported:
+                raise ValueError(
+                    f"{prefix} references property '{rule.field}', whose control '{kind}' "
+                    "cannot drive a conditional rule; supported controllers are "
+                    "boolean/checkbox, string with a text control and combo/enum string "
+                    "properties (password, spinner, radio and resource references are "
+                    "not supported)")
+            if kind == "checkbox":
+                checks = [(rule.equals, "equals"), (rule.not_equals, "notEquals")]
+                checks += [(value, "in") for value in rule.in_values]
+                for value, key in checks:
+                    if value is not None and str(value).lower() not in ("true", "false"):
+                        raise ValueError(
+                            f"{prefix} references boolean property '{rule.field}' but "
+                            f"{key} must be \"true\" or \"false\", got {value!r}")
 
 
 # Built-in runtime variants. Anything else must be a template directory.
@@ -490,7 +577,7 @@ def _parse_activity(raw: dict) -> Activity:
                                  f"'{source.property}' is not declared in this activity")
             if source.property == prop.name:
                 raise ValueError(f"activity {name}: property {prop.name}: valuesFrom cannot reference itself")
-    return Activity(
+    activity_obj = Activity(
         name=name,
         description=str(raw.get("description", name)),
         kind=kind,
@@ -502,6 +589,8 @@ def _parse_activity(raw: dict) -> Activity:
         output=_parse_fields(raw.get("output"), xsd_only=True, owner=f"activity {name}"),
         fault=_parse_fields(raw.get("fault"), xsd_only=True, owner=f"activity {name}"),
     )
+    _validate_property_rules(activity_obj)
+    return activity_obj
 
 
 def _load_yaml_file(path: Path) -> dict:
