@@ -11,7 +11,7 @@ palette.yaml
 descriptor.py  ──►  generator.py  ──►  build/workspace/
                        │                  design / model / runtime
                        │                  plugins + features
-                       │                  (+ sharedresource_generator.py
+                       │                  (+ palettekit/sharedresource/
                        │                     for shared resources)
                        ▼
                   schema.py            XSD for input / output / fault
@@ -55,7 +55,7 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 | `palettekit/java_emitter.py` | small Java source emitter used by the generators |
 | `palettekit/runtime_templates.py` | runtime activity templates (generic sync/async/starter skeletons; no connector-specific code) |
 | `palettekit/sdk_generator.py` | merge per-activity renders into one multi-activity palette workspace |
-| `palettekit/sharedresource_generator.py` | generate shared-resource model/design/runtime bundles and features |
+| `palettekit/sharedresource/` (package) | generate shared-resource model/design/runtime bundles and features |
 | `palettekit/build.py` | javac, jar, p2 publish, palette assembly, EMF codegen orchestration |
 | `palettekit/install.py` | p2 install/uninstall, target refresh, install report, repair |
 | `palettekit/verify.py` | fail-fast checks for known BW integration traps |
@@ -111,7 +111,7 @@ The model bundle is installed both at design time and at runtime; the runtime bu
 - new integration checks -> `verify.py`
 - install/Studio behaviour -> `install.py` / `build.py`
 - engine behaviour -> `engine*.py` + `tests/test_engine*.py`
-- shared-resource shapes -> `sharedresource_generator.py`
+- shared-resource shapes -> `palettekit/sharedresource/`
 - project scaffolding -> `palettekit/templates/palette/`
 
 ## Golden tests
