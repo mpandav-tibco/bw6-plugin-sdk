@@ -394,15 +394,22 @@ class DevFingerprintTest(unittest.TestCase):
 
 
 class UserOwnedSkeletonTest(unittest.TestCase):
-    def test_async_and_starter_skeletons_are_user_owned(self):
+    def test_async_and_starter_have_exactly_one_user_owned_stub(self):
+        # like sync: generated beans/base are regenerated text, the stub is the
+        # single user-owned file (raw-API legacy classes still compile beside it)
         d = load(ROOT / "examples" / "sdk-palette" / "palette.yaml")
-        kinds = {}
         for activity in d.activities:
+            if activity.kind == "sync":
+                continue
             rm = build_render_model(d, activity=activity)
             sources = build_runtime_sources(rm)
-            kinds[activity.kind] = [s.user_owned for s in sources]
-        self.assertTrue(all(kinds["async"]))
-        self.assertTrue(all(kinds["starter"]))
+            owned = [s.filename for s in sources if s.user_owned]
+            self.assertEqual(len(owned), 1, activity.name)
+            self.assertTrue(owned[0].endswith(
+                ("AsynchronousActivity.java", "EventSource.java")), owned[0])
+            # the generated base names never collide with the user-owned class
+            self.assertIn(f"{activity.name}ActivityBase.java",
+                          [s.filename for s in sources], activity.name)
 
     def test_graphql_connector_logic_is_user_owned(self):
         d = load(ROOT / "examples" / "graphql-connector" / "palette.yaml")

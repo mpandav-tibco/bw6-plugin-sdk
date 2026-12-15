@@ -1,36 +1,17 @@
-"""Emitter-backed runtime activity sources.
+"""Runtime activity sources for the built-in variants.
 
 This replaces the ``@@PLACEHOLDER@@`` Java templates under
-``templates/variants``: each runtime class is assembled as a small emitter
-AST (``JavaFile``/``Class``/``Method``/``Field``/statements) instead of being
-text-substituted.  Static method bodies that are pure business logic stay as
-``Raw`` fragments, which is exactly what the emitter's escape hatch is for;
-everything structural (package, imports, type header, members, dynamic names)
-goes through the typed nodes.
+``templates/variants``: every built-in kind (``sync``, ``async``, ``starter``)
+renders typed generated text sources plus one user-owned activity class (see
+``logic_codegen`` / ``logic_codegen_async``).  ``RuntimeSource.java_file`` is
+kept for compatibility with emitter-built sources.
 """
 
 from __future__ import annotations
 
-import textwrap
 from dataclasses import dataclass
 
-from .java_emitter import (
-    Assign,
-    Call,
-    CallStmt,
-    Catch,
-    Class,
-    Comment,
-    Field,
-    JavaFile,
-    Lit,
-    Method,
-    Param,
-    Raw,
-    Ref,
-    Return,
-    Try,
-)
+from .java_emitter import JavaFile
 from .render_model import RenderModel, as_render_model
 
 
@@ -53,11 +34,6 @@ class RuntimeSource:
             return self.text
         assert self.java_file is not None
         return self.java_file.render()
-
-
-def _raw(code: str) -> Raw:
-    """A static Java fragment, dedented so the statement list re-indents it."""
-    return Raw(textwrap.dedent(code).strip("\n"))
 
 
 def _cap(name: str) -> str:
@@ -86,18 +62,6 @@ def _runtime_class_name(rm: RenderModel) -> str:
     }.get(rm.activity.kind, f"{name}SynchronousActivity")
 
 
-def _runtime_property_getter(rm: RenderModel) -> str:
-    props = rm.activity.general_properties
-    if not props:
-        return Lit(None).render()
-    return Call(Ref("activityConfig"), f"get{_cap(props[0].name)}", []).render()
-
-
-def _activity_config(rm: RenderModel) -> Field:
-    return Field(_model_type(rm), "activityConfig", modifiers=("public",),
-                 annotations=("Property",))
-
-
 def _shared_resource(rm: RenderModel) -> tuple[str, str, str] | None:
     """``(runtime class, model attribute, field name)`` of the shared resource the activity uses.
 
@@ -112,35 +76,14 @@ def _shared_resource(rm: RenderModel) -> tuple[str, str, str] | None:
             attribute[:1].lower() + attribute[1:])
 
 
-def _shared_resource_imports(rm: RenderModel) -> tuple[str, ...]:
-    bound = _shared_resource(rm)
-    return (bound[0],) if bound else ()
-
-
-def _shared_resource_field(rm: RenderModel) -> tuple[Field, ...]:
-    bound = _shared_resource(rm)
-    if bound is None:
-        return ()
-    return (Field(bound[0].rsplit(".", 1)[-1], bound[2], modifiers=("public",),
-                  annotations=(f'Property(name = "{bound[1]}")',)),)
-
-
-def _lifecycle_members(rm: RenderModel) -> tuple[Method, ...]:
-    return (
-        Method("void", "init", body=(Raw("super.init();"),), modifiers=("public",),
-               annotations=("Override",), throws=("ActivityLifecycleFault",)),
-        Method("void", "destroy", body=(Raw("super.destroy();"),), modifiers=("public",),
-               annotations=("Override",)),
-    )
-
-
 # ---------------------------------------------------------------------------
 # generic SDK activities
 # ---------------------------------------------------------------------------
 #
-# A default ``sync`` activity is a typed base class (generated) plus a
-# user-owned subclass (see logic_codegen).  ``async`` and ``starter`` stay
-# single-class skeletons, but they too are user-owned once created.
+# A default activity of any kind is a typed base class (generated) plus a
+# user-owned subclass: ``sync`` in logic_codegen, ``async``/``starter`` in
+# logic_codegen_async.  The base class is additive, so an existing user-owned
+# class written against the raw BW runtime API keeps compiling.
 
 
 def _property_getters(rm: RenderModel) -> list[str]:
@@ -172,108 +115,35 @@ def _sync_sources(rm: RenderModel, stub_body: str | None = None) -> tuple[Runtim
     return tuple(sources)
 
 
-def _async_activity(rm: RenderModel) -> JavaFile:
-    imports = (
-        "java.io.Serializable",
-        "com.tibco.bw.runtime.ActivityFault",
-        "com.tibco.bw.runtime.ActivityLifecycleFault",
-        "com.tibco.bw.runtime.ActivityRetryableFault",
-        "com.tibco.bw.runtime.AsyncActivity",
-        "com.tibco.bw.runtime.AsyncActivityController",
-        "com.tibco.bw.runtime.ProcessContext",
-        "com.tibco.bw.runtime.annotation.Property",
-        *_shared_resource_imports(rm),
-        _model_type(rm),
+def _async_sources(rm: RenderModel) -> tuple[RuntimeSource, ...]:
+    from .logic_codegen_async import render_async_logic
+
+    logic = render_async_logic(
+        package=_pkg(rm), activity=rm.activity.name, constants=_constants(rm),
+        model_type=_model_type(rm), runtime_class=_runtime_class_name(rm),
+        input_fields=rm.activity.input, output_fields=rm.activity.output,
+        property_getters=_property_getters(rm),
+        shared_resource=_shared_resource(rm),
+        fault_fields=list(rm.activity.fault or []),
     )
-    execute = Method(
-        "void", "execute",
-        params=(Param("N", "input", final=True),
-                Param("ProcessContext<N>", "processContext", final=True),
-                Param("AsyncActivityController", "controller", final=True)),
-        throws=("ActivityFault", "ActivityRetryableFault"),
-        modifiers=("public",), annotations=("Override",),
-        body=(Try(
-            body=(
-                Comment("TODO: start the asynchronous work. Call controller.setDone(state)"),
-                Comment("when it is finished; postExecute() receives that state."),
-                CallStmt(Call(Ref("controller"), "setDone", [Lit(None)])),
-            ),
-            catches=(Catch("Exception e", (_raw('''
-                throw new ActivityFault(activityContext,
-                        e.getMessage() == null ? e.getClass().getName() : e.getMessage(), e);
-            '''),)),),
-        ),),
-    )
-    post_execute = Method(
-        "N", "postExecute",
-        params=(Param("Serializable", "jobId", final=True),
-                Param("ProcessContext<N>", "processContext", final=True)),
-        throws=("ActivityFault",), modifiers=("public",), annotations=("Override",),
-        body=(Comment("TODO: return the result stored for jobId"), Return(Lit(None))),
-    )
-    cancel = Method(
-        "void", "cancel", params=(Param("ProcessContext<N>", "processContext", final=True),),
-        modifiers=("public",), annotations=("Override",),
-        body=(Comment("TODO: cancel outstanding work"),),
-    )
-    activity = Class(
-        f"{_runtime_class_name(rm)}<N>", modifiers=("public",),
-        extends="AsyncActivity<N>", implements=(_constants(rm),),
-        doc=(f"{rm.activity.name} asynchronous activity scaffold.\n\n"
-             "Implement the asynchronous work in execute(), store the result for the job\n"
-             "and return it from postExecute()."),
-        members=(_activity_config(rm), *_shared_resource_field(rm), *_lifecycle_members(rm),
-                 execute, post_execute, cancel),
-    )
-    return JavaFile(package=_pkg(rm), imports=imports, types=(activity,), auto_imports=False)
+    sources = [RuntimeSource(name, text=text) for name, text in sorted(logic.generated.items())]
+    sources.append(RuntimeSource(logic.stub_name, text=logic.stub, user_owned=True))
+    return tuple(sources)
 
 
-def _event_source(rm: RenderModel) -> JavaFile:
-    imports = (
-        "com.tibco.bw.runtime.ActivityLifecycleFault",
-        "com.tibco.bw.runtime.EventSource",
-        "com.tibco.bw.runtime.annotation.Property",
-        *_shared_resource_imports(rm),
-        _model_type(rm),
+def _starter_sources(rm: RenderModel) -> tuple[RuntimeSource, ...]:
+    from .logic_codegen_async import render_starter_logic
+
+    logic = render_starter_logic(
+        package=_pkg(rm), activity=rm.activity.name, constants=_constants(rm),
+        model_type=_model_type(rm), runtime_class=_runtime_class_name(rm),
+        output_fields=rm.activity.output,
+        property_getters=_property_getters(rm),
+        shared_resource=_shared_resource(rm),
     )
-    init = Method(
-        "void", "init", params=(Param("EventSource.EventSourceKind", "kind", final=True),),
-        throws=("ActivityLifecycleFault",), modifiers=("public",), annotations=("Override",),
-        body=(Comment("TODO: read configuration and prepare the trigger"),),
-    )
-    start = Method(
-        "void", "start", throws=("ActivityLifecycleFault",),
-        modifiers=("public",), annotations=("Override",),
-        body=(Assign(Ref("started"), Lit(True)),
-              Comment("TODO: emit an event, for example:"),
-              Comment("eventSourceContext.newEvent(output);")),
-    )
-    stop = Method(
-        "void", "stop", modifiers=("public",), annotations=("Override",),
-        body=(Assign(Ref("started"), Lit(False)),),
-    )
-    destroy = Method(
-        "void", "destroy", modifiers=("public",), annotations=("Override",),
-        body=(Comment("TODO: release resources"),),
-    )
-    is_started = Method(
-        "boolean", "isStarted", modifiers=("public",), annotations=("Override",),
-        body=(Return(Ref("started")),),
-    )
-    activity = Class(
-        f"{_runtime_class_name(rm)}<N>", modifiers=("public",),
-        extends="EventSource<N>", implements=(_constants(rm),),
-        doc=(f"{rm.activity.name} event source (process starter).\n\n"
-             "Implement the external trigger in start() and emit events with\n"
-             "eventSourceContext.newEvent(...)."),
-        members=(
-            _activity_config(rm),
-            *_shared_resource_field(rm),
-            Field("boolean", "started", modifiers=("private", "volatile")),
-            init, start, stop, destroy, is_started,
-        ),
-    )
-    return JavaFile(package=_pkg(rm), imports=imports, types=(activity,), auto_imports=False)
+    sources = [RuntimeSource(name, text=text) for name, text in sorted(logic.generated.items())]
+    sources.append(RuntimeSource(logic.stub_name, text=logic.stub, user_owned=True))
+    return tuple(sources)
 
 
 def _resource_ctx(rm: RenderModel) -> dict[str, str]:
@@ -286,16 +156,13 @@ def _resource_ctx(rm: RenderModel) -> dict[str, str]:
 # ---------------------------------------------------------------------------
 
 _BUILDERS = {
-    "async": _async_activity,
-    "starter": _event_source,
+    "async": _async_sources,
+    "starter": _starter_sources,
 }
-
-# Variants whose runtime class is a skeleton the author fills in.
-_USER_OWNED = {"async", "starter"}
 
 
 def build_runtime_sources(rm: RenderModel) -> tuple[RuntimeSource, ...] | None:
-    """Emitter sources for a built-in runtime variant, or ``None`` if unknown.
+    """Runtime sources for a built-in variant, or ``None`` if unknown.
 
     ``None`` keeps the legacy template path working for user-supplied
     ``runtimeTemplate`` directories.
@@ -307,5 +174,4 @@ def build_runtime_sources(rm: RenderModel) -> tuple[RuntimeSource, ...] | None:
     builder = _BUILDERS.get(variant)
     if builder is None:
         return None
-    return (RuntimeSource(f"{_runtime_class_name(rm)}.java", builder(rm),
-                          user_owned=variant in _USER_OWNED),)
+    return builder(rm)

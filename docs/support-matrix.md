@@ -34,9 +34,12 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 
 These are the current limits; open work is in the [SDK roadmap](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/SDK.md#roadmap).
 
-- **Activity logic.** `sync` activities have typed input/output and a user-owned
-  class under `logic/` ([guide](ACTIVITY-LOGIC.md)); `async` and `starter`
-  activities get a user-owned skeleton on the raw BW runtime API. The generated
+- **Activity logic.** `sync` and `async` activities have typed input/output and
+  a user-owned class under `logic/` ([guide](ACTIVITY-LOGIC.md)); `starter`
+  activities get the same typed output bean as the event payload (`emit(...)`),
+  with the BW lifecycle owned by the generated base. An existing user-owned
+  raw-API async/starter class keeps compiling beside the generated base (the
+  base is additive). The generated
   reader/writer is verified on Windows by compiling against BW 6.12 and by
   running it against the genxdm DOM bridge; the headless engine runs activities
   on Windows with BW 6.13 (see the headless-engine note below).

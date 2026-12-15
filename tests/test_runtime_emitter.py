@@ -36,8 +36,8 @@ class RuntimeEmitterTest(unittest.TestCase):
                     self.assertIsNotNone(sources)
                     self.assertTrue(sources)
                     for source in sources:
-                        # async/starter are emitter ASTs; the typed sync
-                        # logic files are rendered text (see logic_codegen).
+                        # the typed logic files of every kind are rendered
+                        # text (see logic_codegen / logic_codegen_async).
                         if source.java_file is not None:
                             self.assertIsInstance(source.java_file, JavaFile)
                         else:
@@ -61,18 +61,28 @@ class RuntimeEmitterTest(unittest.TestCase):
                     self.assertIn("@Property", text, str(path))
 
     def test_generic_activity_structure(self):
+        # fresh rendered sources: typed base + user-owned stub per kind.  (The
+        # example's own logic/ files are legacy raw-API classes and stay as
+        # they are; the generated base sits beside them in the workspace.)
         descriptor = load(ROOT / "examples" / "sdk-palette" / "palette.yaml")
-        with tempfile.TemporaryDirectory() as td:
-            workspace = Path(td) / "ws"
-            generate_sdk(descriptor, workspace, Path(td) / "staging")
-            async_source = next(workspace.rglob("SendRequestAsynchronousActivity.java")).read_text()
-            self.assertIn("class SendRequestAsynchronousActivity<N> extends AsyncActivity<N>"
-                          " implements ACMECONNECTConstants", async_source)
-            self.assertIn("public N postExecute(final Serializable jobId", async_source)
-            starter = next(workspace.rglob("ReceiveEventEventSource.java")).read_text()
-            self.assertIn("class ReceiveEventEventSource<N> extends EventSource<N>"
-                          " implements ACMECONNECTConstants", starter)
-            self.assertIn("public boolean isStarted()", starter)
+        by_name = {a.name: a for a in descriptor.activities}
+        async_files = {s.filename: s.render() for s in build_runtime_sources(
+            build_render_model(descriptor, activity=by_name["SendRequest"]))}
+        self.assertIn("class SendRequestAsynchronousActivity<N> extends SendRequestActivityBase<N>",
+                      async_files["SendRequestAsynchronousActivity.java"])
+        async_base = async_files["SendRequestActivityBase.java"]
+        self.assertIn("class SendRequestActivityBase<N> extends AsyncActivity<N>"
+                      " implements ACMECONNECTConstants", async_base)
+        self.assertIn("public N postExecute(final Serializable jobId", async_base)
+        starter_files = {s.filename: s.render() for s in build_runtime_sources(
+            build_render_model(descriptor, activity=by_name["ReceiveEvent"]))}
+        self.assertIn("class ReceiveEventEventSource<N> extends ReceiveEventActivityBase<N>",
+                      starter_files["ReceiveEventEventSource.java"])
+        starter_base = starter_files["ReceiveEventActivityBase.java"]
+        self.assertIn("class ReceiveEventActivityBase<N> extends EventSource<N>"
+                      " implements ACMECONNECTConstants", starter_base)
+        self.assertIn("public boolean isStarted()", starter_base)
+        self.assertIn("protected final void emit(final ReceiveEventOutput output)", starter_base)
 
     def test_graphql_activity_structure(self):
         descriptor = load(ROOT / "examples" / "graphql-connector" / "palette.yaml")

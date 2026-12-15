@@ -139,13 +139,91 @@ throw new XFaultException("HTTP_ERROR", "The endpoint answered HTTP 401", data);
 
 Any other exception still becomes a plain fault carrying its message.
 
-## `async` and `starter` activities
+## An `async` activity
 
-These are still a single class (there is no typed wrapper yet). PaletteKit
-creates the skeleton (`<Activity>AsynchronousActivity` /
-`<Activity>EventSource`) under `logic/` once and never overwrites it. You work
-with the BW runtime API directly (`controller.setDone`, `postExecute`,
-`eventSourceContext.newEvent`).
+Implement one method, `start`, and complete the job it is given:
+
+```java
+public class PriceOrderAsynchronousActivity<N> extends PriceOrderActivityBase<N> {
+
+    @Property
+    public PriceOrder activityConfig;
+
+    @Override
+    protected void start(final PriceOrderInput input, final PriceOrderJob job) throws Exception {
+        final PriceOrderOutput output = new PriceOrderOutput();
+        output.setOrderId(input.getOrderId());
+        job.complete(output);
+    }
+}
+```
+
+The generated base class decodes the input, creates a `<Activity>Job` handle,
+and calls `start`. Completing the job is the activity's one exit, exactly once:
+
+- `job.complete(output)` — store the typed output and signal the engine
+  (`controller.setDone(jobId)`; see below for the parked form).
+- `job.fail(exception)`, `job.fail(code, message)` — store a failure; the
+  engine is signalled the same way and `postExecute` raises it as an activity
+  fault. Throwing from `start` is the same as `job.fail(exception)`. A typed
+  `<Activity>FaultException` thrown or passed to `job.fail` keeps its fault
+  data, exactly as for `sync` (see "Faults with data").
+- If the work finishes after `start` returns, call
+  `job.setPending(timeoutMs)` before returning; afterwards `complete`/`fail`
+  signal through BW's `AsyncActivityCompletionNotifier.setReady(jobId)`
+  instead of the controller, so they are safe to call from the finishing
+  thread. If `start` returns having neither completed nor parked the job, the
+  job is failed with a message saying so, instead of leaving the process
+  suspended.
+
+`postExecute` removes the stored outcome and encodes it exactly like the sync
+base (or throws the stored failure). Override the no-op `onCancel()` when
+cancellation should stop calls or threads you started. `cancel` only marks
+the cancelled job (identified through the `ProcessContext` registered in
+`execute`): because one activity instance serves every running process
+instance, it never drops other jobs' stored outcomes, and a late completion
+for the cancelled job is ignored rather than stored. The
+`@Property activityConfig` field and the shared-resource field work exactly
+as for `sync`.
+
+## A `starter` activity (event source)
+
+A starter has no input; its typed `<Activity>Output` bean is the event
+payload. Implement `onStart` and call `emit(output)` for every event:
+
+```java
+public class PriceFeedEventSource<N> extends PriceFeedActivityBase<N> {
+
+    @Property
+    public PriceFeed activityConfig;
+
+    @Override
+    protected void onStart() throws ActivityLifecycleFault {
+        final PriceFeedOutput event = new PriceFeedOutput();
+        event.setSymbol("ACME");
+        emit(event);   // encodes the bean and raises it with newEvent(...)
+    }
+}
+```
+
+The generated base owns the BW lifecycle — `init`, `start`, `stop`, `destroy`
+and `isStarted` are final — and delegates to hooks: `onStart` is the one you
+implement, `onInit(kind)`, `onStop()` and `onDestroy()` are no-op hooks to
+override when the trigger needs setup or teardown. Poll `isStarted()` while
+producing events in a loop. `emit` throws `IllegalStateException` when a
+required output field is unset. Declared `fault:` fields generate no bean for
+a starter: an event source has no activity-fault channel (problems belong in
+the log, or thrown as `ActivityLifecycleFault` from a lifecycle hook).
+
+## Migrating a raw-API async/starter class
+
+The generated base class is additive and its name never collides with yours.
+A class written earlier against the BW runtime API (`extends AsyncActivity` /
+`extends EventSource`, calling `controller.setDone` / `newEvent` itself) keeps
+compiling untouched — it simply does not extend the base, and the generated
+beans/base sit unused beside it. To adopt the typed contract, delete the file
+under `logic/` and rebuild: PaletteKit creates the new stub, and you move your
+work into `start(input, job)` / `onStart()` + `emit(...)`.
 
 ## Helper classes
 
