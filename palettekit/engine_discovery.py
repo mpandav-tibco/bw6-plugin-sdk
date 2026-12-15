@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import os
 import platform
-import re
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from .errors import EngineConfigurationError
+
 
 def detect_os():
     s = platform.system().lower()

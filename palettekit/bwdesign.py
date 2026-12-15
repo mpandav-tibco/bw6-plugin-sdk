@@ -24,6 +24,7 @@ not installed, and callers fall back to the pre-built demo application.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
@@ -363,10 +364,8 @@ def find_bwdesign(bw_home: Path) -> Path | None:
     """
     root = Path(bw_home).expanduser()
     directories: list[Path] = [root / "bin"]
-    try:
+    with contextlib.suppress(SystemExit):
         directories.append(bw_dir(root) / "bin")
-    except SystemExit:
-        pass
     directories += sorted(p for p in root.glob("bw/*/bin") if p.is_dir())
     seen = set()
     for directory in directories:

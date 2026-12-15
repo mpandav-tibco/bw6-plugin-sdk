@@ -9,13 +9,13 @@ import time
 from pathlib import Path
 
 from . import build as buildmod
+from . import doctor as doctormod
+from . import engine as engine_module
+from .bwinstall import bw_dir
 from .descriptor import load
 from .errors import PaletteKitError
 from .generator import render, warn_orphan_logic
 from .plan import format_plan
-from . import engine as engine_module
-from .bwinstall import bw_dir
-from . import doctor as doctormod
 from .scaffold import init as scaffold_init
 
 
@@ -347,8 +347,9 @@ def _main(argv: list[str] | None = None) -> int:
             else:
                 print(f"[palettekit] INVALID: {e}")
             return 1
-        from .descriptor_schema import semantic_errors, unknown_keys
         import yaml as _yaml
+
+        from .descriptor_schema import semantic_errors, unknown_keys
         raw_descriptor = _yaml.safe_load(
             Path(args.descriptor).expanduser().read_text(encoding="utf-8")) or {}
         schema_errors = semantic_errors(raw_descriptor)

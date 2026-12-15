@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import queue
 import subprocess
 import sys
@@ -37,7 +38,7 @@ def classify_engine_line(line: str, app_names: list[str] | None = None) -> str |
     return None
 
 
-def _pump_output(proc: subprocess.Popen, lines: "queue.Queue[str | None]",
+def _pump_output(proc: subprocess.Popen, lines: queue.Queue[str | None],
                  log_path: Path | None) -> None:
     """Read engine stdout forever, tee it to the log and feed the queue.
 
@@ -45,20 +46,20 @@ def _pump_output(proc: subprocess.Popen, lines: "queue.Queue[str | None]",
     the JVM keeps the pipe open, and keeps draining after readiness so the
     engine never blocks on a full pipe.
     """
-    log_f = open(log_path, "w", encoding="utf-8") if log_path else None
-    try:
-        assert proc.stdout is not None
-        for line in proc.stdout:
+    with (open(log_path, "w", encoding="utf-8") if log_path else contextlib.nullcontext()) as log_f:
+        try:
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                if log_f:
+                    log_f.write(line)
+                    log_f.flush()
+                lines.put(line)
+        except Exception:
+            pass
+        finally:
             if log_f:
-                log_f.write(line)
-                log_f.flush()
-            lines.put(line)
-    except Exception:
-        pass
-    finally:
-        if log_f:
-            log_f.close()
-        lines.put(None)
+                log_f.close()
+            lines.put(None)
 
 
 def wait_for_ready_app(proc: subprocess.Popen, timeout_seconds: float,
@@ -69,7 +70,7 @@ def wait_for_ready_app(proc: subprocess.Popen, timeout_seconds: float,
     Returns ``(ready, impaired, ready_line, impaired_line)``. The timeout is in
     seconds and is enforced even when the JVM stays alive without printing.
     """
-    lines: "queue.Queue[str | None]" = queue.Queue()
+    lines: queue.Queue[str | None] = queue.Queue()
     threading.Thread(target=_pump_output, args=(proc, lines, log_path),
                      name="palettekit-engine-log", daemon=True).start()
     deadline = time.time() + timeout_seconds

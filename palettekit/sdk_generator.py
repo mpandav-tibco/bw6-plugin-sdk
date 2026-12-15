@@ -12,8 +12,8 @@ import shutil
 from dataclasses import replace
 from pathlib import Path
 
-from .descriptor import Activity, Descriptor
 from . import fsutil
+from .descriptor import Activity, Descriptor
 from .generator import render
 from .render_model import build_render_model
 
@@ -64,8 +64,6 @@ def _relocate_java(project: Path) -> None:
 
 
 def _postprocess(staging: Path, descriptor: Descriptor, activity: Activity, first: bool) -> None:
-    base = descriptor.palette.package
-    pal = descriptor.palette.name.lower()
     act = activity.name.lower()
     ns_old = descriptor.palette.namespace
     ns_new = f"{ns_old}/{activity.name}"

@@ -15,7 +15,7 @@ import tempfile
 import unittest
 import zipfile
 from contextlib import contextmanager
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 from unittest import mock
 
@@ -71,7 +71,7 @@ def clean_env(**values):
         yield
 
 
-@lru_cache(maxsize=None)
+@cache
 def compile_classpath(home: str) -> tuple[str, ...]:
     """The classpath the product's own build uses for this install.
 
@@ -82,7 +82,7 @@ def compile_classpath(home: str) -> tuple[str, ...]:
     return tuple(buildmod._classpath(Path(home)))
 
 
-@lru_cache(maxsize=None)
+@cache
 def _package_index(home: str) -> dict[str, list[int]]:
     classpath = compile_classpath(home)
     if not classpath:

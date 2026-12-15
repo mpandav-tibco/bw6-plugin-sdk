@@ -7,14 +7,15 @@ apart, and one place owns how a whole child process tree is terminated.
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import signal
 import subprocess
 import sys
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Sequence
 
 
 def package_root() -> Path:
@@ -67,10 +68,8 @@ def terminate_process_group(proc: subprocess.Popen) -> None:
     is what stops grandchildren from surviving a timeout.
     """
     if os.name == "posix":
-        try:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(proc.pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            pass
         return
     # Windows has no process-group signal; taskkill /T walks the tree instead.
     if proc.poll() is None:
@@ -132,12 +131,8 @@ def _drain(proc: subprocess.Popen) -> str:
             proc.kill()
     # A pipe held open by something we could not kill must not hang the server.
     if proc.stdout is not None:
-        try:
+        with contextlib.suppress(OSError):
             proc.stdout.close()
-        except OSError:
-            pass
-    try:
+    with contextlib.suppress(subprocess.TimeoutExpired):
         proc.wait(timeout=5)
-    except subprocess.TimeoutExpired:
-        pass
     return ""

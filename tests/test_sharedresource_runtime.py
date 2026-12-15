@@ -96,7 +96,7 @@ REFERENCE_DESCRIPTOR = DESCRIPTOR.replace("%s\n", """      - name: sslClient
         resourceType: "%s"
         resourceFileExtension: sipResource
         resourceViewer: identity
-""" % IDENTITY_QNAME)
+""".replace("%s", IDENTITY_QNAME))
 
 IDENTITY_EXTRA = """      - name: identity
         type: string
@@ -105,7 +105,7 @@ IDENTITY_EXTRA = """      - name: identity
         resourceType: "%s"
         resourceFileExtension: sipResource
         resourceViewer: identity
-""" % IDENTITY_QNAME
+""".replace("%s", IDENTITY_QNAME)
 
 
 def _bw_jars() -> list[str]:

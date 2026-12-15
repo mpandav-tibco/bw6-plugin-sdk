@@ -25,7 +25,7 @@ Conventions every contributor (human or agent) must follow in this repo.
   missing. Run the suite once with `BW_HOME` set and once unset: a test must
   never fail because of the environment (use `tests/bwenv.py` for isolation).
 - `npm test` passes when frontend files changed.
-- `ruff check palettekit tests --select E9,F63,F7,F82` is clean.
+- `ruff check palettekit tests` is clean.
 - If your change alters generated output, run
   `UPDATE_GOLDEN=1 python3 -m unittest tests.test_snapshots` and review the
   golden diff (see "Golden tests" in `docs/ARCHITECTURE.md`).

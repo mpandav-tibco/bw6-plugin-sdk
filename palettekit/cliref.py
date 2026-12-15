@@ -55,7 +55,7 @@ def _render(parser: argparse.ArgumentParser, lines: list[str], level: int) -> No
     if sub:
         lines.append("Commands: " + ", ".join(f"`{name}`" for name in sub.choices))
         lines.append("")
-        for name, child in sub.choices.items():
+        for _name, child in sub.choices.items():
             _render(child, lines, level + 1)
 
 

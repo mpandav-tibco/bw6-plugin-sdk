@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
-import re
 
 import yaml
 
@@ -31,7 +31,7 @@ do double else enum extends final finally float for goto if implements import
 instanceof int interface long native new package private protected public
 return short static strictfp super switch synchronized this throw throws
 transient try void volatile while true false null _
-""".split())
+""".split())  # noqa: SIM905  # readable multi-line word list
 
 # OSGi-style version: major[.minor[.micro[.qualifier]]]
 _VERSION = re.compile(r"^\d+(\.\d+(\.\d+(\.[A-Za-z0-9_\-]+)?)?)?$")
@@ -89,7 +89,7 @@ class Field:
     name: str
     type: str = "string"
     optional: bool = False
-    fields: list["Field"] = field(default_factory=list)
+    fields: list[Field] = field(default_factory=list)
     item_name: str | None = None
     item_type: str = "string"
     enum: list[str] = field(default_factory=list)
@@ -298,9 +298,9 @@ def _parse_fields(raw: list | None, *, xsd_only: bool = False, owner: str = "") 
             item_name = _require_identifier(item_name, f"field {name} itemName",
                                             allow_reserved=xsd_only)
         item_type = item.get("itemType", "string")
-        if item_type not in FIELD_TYPES or item_type in {"object", "array"}:
-            if item.get("itemType") is not None:
-                raise ValueError(f"field {name}: unsupported itemType '{item_type}'")
+        if (item_type not in FIELD_TYPES or item_type in {"object", "array"}) \
+                and item.get("itemType") is not None:
+            raise ValueError(f"field {name}: unsupported itemType '{item_type}'")
         nested = _parse_fields(item.get("fields"), xsd_only=xsd_only, owner=owner)
         if ftype == "object" and not nested:
             pass  # allow empty object; generator/schema will emit empty sequence

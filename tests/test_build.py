@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from palettekit.bwinstall import bw_dir, studio_dir
 from palettekit.build import _classpath, _codegen_cache_key, _installed_iu_ids
+from palettekit.bwinstall import bw_dir, studio_dir
 
 
 class BuildHelpersTest(unittest.TestCase):

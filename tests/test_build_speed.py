@@ -193,9 +193,8 @@ class CompileProjectsTest(unittest.TestCase):
     def test_real_compile_error_is_raised_with_the_javac_output(self):
         bad = subprocess.CompletedProcess([], 1, "", "X.java:1: error: ';' expected\n")
         with self._fake_javac(lambda p, cp: bad), \
-                mock.patch("sys.stderr") as err:
-            with self.assertRaises(BuildError):
-                buildmod.compile_projects(self.workspace, Path("bw"), self.work)
+                mock.patch("sys.stderr") as err, self.assertRaises(BuildError):
+            buildmod.compile_projects(self.workspace, Path("bw"), self.work)
         self.assertTrue(err.write.called)
 
     def test_environment_switch_uses_the_full_classpath(self):

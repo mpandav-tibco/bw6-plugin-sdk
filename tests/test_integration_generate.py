@@ -2,11 +2,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from palettekit.build import finalize_versions
 from palettekit.descriptor import load
 from palettekit.generator import render
 from palettekit.sharedresource_generator import generate_shared_resources
 from palettekit.verify import verify_workspace
-from palettekit.build import finalize_versions
 
 
 class IntegrationGenerateTest(unittest.TestCase):

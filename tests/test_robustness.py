@@ -5,7 +5,6 @@ import unittest
 from pathlib import Path
 
 from palettekit.build import _preflight_build
-from palettekit.descriptor import load
 from palettekit.verify import verify_workspace
 
 ROOT = Path(__file__).resolve().parent.parent

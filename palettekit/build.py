@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import gzip
 import hashlib
 import json
 import os
@@ -15,13 +14,13 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import fsutil
-from . import javac_classpath
+from . import fsutil, javac_classpath
+from .bwinstall import bw_dir, studio_dir
 from .descriptor import Descriptor
-from .bwinstall import bw_dir, studio_dir, studio_profile_name
-from .manifest import get as manifest_get, headers as manifest_headers
 from .errors import BuildError
 from .generator import render, warn_orphan_logic
+from .manifest import get as manifest_get
+from .manifest import headers as manifest_headers
 from .verify import verify_palette, verify_workspace
 
 SKIP_DIRS = {"src", "src-custom", ".settings"}
@@ -493,8 +492,10 @@ def compile_projects(workspace: Path, bw_home: Path, work: Path, jobs: int = 1,
             upstream = list(workspace_classpath)
             if jobs > 1 and len(work_items) > 1:
                 with ThreadPoolExecutor(max_workers=jobs) as pool:
-                    results = list(pool.map(lambda item: compile_one(item[0], item[1], kind, upstream),
-                                            work_items))
+                    results = list(pool.map(
+                        lambda item, kind=kind, upstream=upstream: compile_one(
+                            item[0], item[1], kind, upstream),
+                        work_items))
             else:
                 results = [compile_one(project, sources, kind, upstream)
                            for project, sources in work_items]

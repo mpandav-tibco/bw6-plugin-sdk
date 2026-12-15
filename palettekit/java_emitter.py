@@ -13,8 +13,8 @@ indented consistently by the surrounding statement list).
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import Iterable, Sequence
 
 __all__ = [
     # expressions
@@ -78,7 +78,7 @@ class _Ctx:
 _EMPTY_CTX = _Ctx()
 
 
-def _ctx(ctx: "_Ctx | None") -> _Ctx:
+def _ctx(ctx: _Ctx | None) -> _Ctx:
     return ctx if ctx is not None else _EMPTY_CTX
 
 
@@ -97,7 +97,7 @@ def _annotation(name: str, ctx: _Ctx) -> str:
 
 
 class Expr:
-    def render(self, ctx: "_Ctx | None" = None) -> str:  # pragma: no cover - abstract
+    def render(self, ctx: _Ctx | None = None) -> str:  # pragma: no cover - abstract
         raise NotImplementedError
 
     def used_types(self) -> set[str]:
@@ -110,7 +110,7 @@ class Lit(Expr):
 
     value: object
 
-    def render(self, ctx: "_Ctx | None" = None) -> str:
+    def render(self, ctx: _Ctx | None = None) -> str:
         value = self.value
         if value is None:
             return "null"
@@ -127,7 +127,7 @@ class Ref(Expr):
 
     name: str
 
-    def render(self, ctx: "_Ctx | None" = None) -> str:
+    def render(self, ctx: _Ctx | None = None) -> str:
         return self.name
 
 
@@ -143,7 +143,7 @@ class Access(Expr):
     base: Expr
     member: str
 
-    def render(self, ctx: "_Ctx | None" = None) -> str:
+    def render(self, ctx: _Ctx | None = None) -> str:
         c = _ctx(ctx)
         return f"{_group(self.base, c)}.{self.member}"
 
@@ -169,7 +169,7 @@ class Call(Expr):
     method: str
     args: tuple[Expr, ...] = ()
 
-    def render(self, ctx: "_Ctx | None" = None) -> str:
+    def render(self, ctx: _Ctx | None = None) -> str:
         c = _ctx(ctx)
         head = f"{_group(self.base, c)}." if self.base is not None else ""
         return f"{head}{self.method}({_args(self.args, c)})"
@@ -188,7 +188,7 @@ class New(Expr):
     type: str
     args: tuple[Expr, ...] = ()
 
-    def render(self, ctx: "_Ctx | None" = None) -> str:
+    def render(self, ctx: _Ctx | None = None) -> str:
         c = _ctx(ctx)
         return f"new {c.type(self.type)}({_args(self.args, c)})"
 
@@ -205,9 +205,9 @@ class AnonClass(Expr):
 
     type: str
     args: tuple[Expr, ...] = ()
-    members: tuple["Field | Method", ...] = ()
+    members: tuple[Field | Method, ...] = ()
 
-    def render(self, ctx: "_Ctx | None" = None) -> str:
+    def render(self, ctx: _Ctx | None = None) -> str:
         c = _ctx(ctx)
         lines = [f"new {c.type(self.type)}({_args(self.args, c)}) {{"]
         for member in self.members:
@@ -229,7 +229,7 @@ class Cast(Expr):
     type: str
     expr: Expr
 
-    def render(self, ctx: "_Ctx | None" = None) -> str:
+    def render(self, ctx: _Ctx | None = None) -> str:
         c = _ctx(ctx)
         inner = self.expr.render(c)
         if isinstance(self.expr, (BinOp, Ternary)):
@@ -246,7 +246,7 @@ class BinOp(Expr):
     op: str
     right: Expr
 
-    def render(self, ctx: "_Ctx | None" = None) -> str:
+    def render(self, ctx: _Ctx | None = None) -> str:
         c = _ctx(ctx)
         return f"{self.left.render(c)} {self.op} {self.right.render(c)}"
 
@@ -258,7 +258,7 @@ class BinOp(Expr):
 class Not(Expr):
     expr: Expr
 
-    def render(self, ctx: "_Ctx | None" = None) -> str:
+    def render(self, ctx: _Ctx | None = None) -> str:
         text = self.expr.render(_ctx(ctx))
         if isinstance(self.expr, (BinOp, Ternary)):
             return f"!({text})"
@@ -278,7 +278,7 @@ class Ternary(Expr):
         text = expr.render(ctx)
         return f"({text})" if isinstance(expr, Ternary) else text
 
-    def render(self, ctx: "_Ctx | None" = None) -> str:
+    def render(self, ctx: _Ctx | None = None) -> str:
         c = _ctx(ctx)
         return f"{self._part(self.cond, c)} ? {self._part(self.a, c)} : {self.b.render(c)}"
 
@@ -293,7 +293,7 @@ class ArrayInit(Expr):
     elements: tuple[Expr, ...] = ()
     type: str | None = None
 
-    def render(self, ctx: "_Ctx | None" = None) -> str:
+    def render(self, ctx: _Ctx | None = None) -> str:
         c = _ctx(ctx)
         body = "{" + _args(self.elements, c) + "}"
         if self.type is None:
@@ -442,8 +442,8 @@ class If(Stmt):
 
 @dataclass(frozen=True)
 class For(Stmt):
-    var: "Decl | str"
-    iterable: "Expr | str"
+    var: Decl | str
+    iterable: Expr | str
     body: tuple[Stmt, ...] = ()
 
     def render_lines(self, ctx: _Ctx, level: int) -> list[str]:
@@ -473,8 +473,8 @@ class For(Stmt):
 class ForC(Stmt):
     """A classic ``for (init; cond; update)`` loop."""
 
-    init: "Decl | str | None" = None
-    cond: "Expr | str | None" = None
+    init: Decl | str | None = None
+    cond: Expr | str | None = None
     update: str = ""
     body: tuple[Stmt, ...] = ()
 
@@ -604,7 +604,7 @@ def render_statements(stmts: Iterable[Stmt], level: int = 0) -> str:
     return "\n".join(_body(stmts, _EMPTY_CTX, level))
 
 
-def render_member(member: "Field | Method", level: int = 0) -> str:
+def render_member(member: Field | Method, level: int = 0) -> str:
     """Render a single field/method on its own (for snippets embedded in templates)."""
     return "\n".join(member.render_lines(_EMPTY_CTX, level))
 
@@ -628,7 +628,7 @@ class Param:
         return _type_names(self.type)
 
 
-def _param(param: "Param | tuple[str, str] | str", ctx: _Ctx) -> str:
+def _param(param: Param | tuple[str, str] | str, ctx: _Ctx) -> str:
     if isinstance(param, Param):
         return param.render(ctx)
     if isinstance(param, tuple):
@@ -636,7 +636,7 @@ def _param(param: "Param | tuple[str, str] | str", ctx: _Ctx) -> str:
     return str(param)
 
 
-def _param_types(param: "Param | tuple[str, str] | str") -> set[str]:
+def _param_types(param: Param | tuple[str, str] | str) -> set[str]:
     if isinstance(param, Param):
         return param.used_types()
     if isinstance(param, tuple):
@@ -673,7 +673,7 @@ class Field:
 class Method:
     ret: str | None
     name: str
-    params: tuple["Param | tuple[str, str] | str", ...] = ()
+    params: tuple[Param | tuple[str, str] | str, ...] = ()
     body: tuple[Stmt, ...] | None = None
     modifiers: tuple[str, ...] = ()
     annotations: tuple[str, ...] = ()
@@ -712,7 +712,7 @@ class Method:
 @dataclass(frozen=True)
 class TypeDecl:
     name: str
-    members: tuple["Field | Method | TypeDecl", ...] = ()
+    members: tuple[Field | Method | TypeDecl, ...] = ()
     kind: str = "class"  # "class" | "interface"
     modifiers: tuple[str, ...] = ("public",)
     extends: str | None = None
@@ -753,11 +753,11 @@ class TypeDecl:
         return out
 
 
-def Class(name: str, members: Iterable["Field | Method | TypeDecl"] = (), **kwargs) -> TypeDecl:
+def Class(name: str, members: Iterable[Field | Method | TypeDecl] = (), **kwargs) -> TypeDecl:
     return TypeDecl(name=name, members=tuple(members), kind="class", **kwargs)
 
 
-def Interface(name: str, members: Iterable["Field | Method | TypeDecl"] = (), **kwargs) -> TypeDecl:
+def Interface(name: str, members: Iterable[Field | Method | TypeDecl] = (), **kwargs) -> TypeDecl:
     kwargs.pop("implements", None)
     return TypeDecl(name=name, members=tuple(members), kind="interface", **kwargs)
 
