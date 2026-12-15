@@ -417,18 +417,17 @@ def _user_owned_text(source, rm: RenderModel, runtime_pkg: str) -> str:
     return text
 
 
-def render(d: Descriptor | RenderModel, out_dir: str | Path, template_root: str | Path = TEMPLATE_ROOT) -> Path:
-    rm = as_render_model(d)
-    ctx = context_for(rm)
-    ctx.update(_resource_runtime_ctx(rm))
-    out_dir = Path(out_dir)
-    if out_dir.exists():
-        fsutil.rmtree(out_dir)
-    out_dir.mkdir(parents=True)
+def _prepare_out_dir(out_dir: str | Path) -> Path:
+    out = Path(out_dir)
+    if out.exists():
+        fsutil.rmtree(out)
+    out.mkdir(parents=True)
+    return out
 
-    template_root = Path(template_root)
+
+def _collect_template_files(rm: RenderModel, template_root: Path, out_dir: Path,
+                            ctx: dict[str, str]) -> list[tuple[Path, Path]]:
     staged: list[tuple[Path, Path]] = []
-
     for dirpath, _dirnames, filenames in os.walk(template_root):
         for name in filenames:
             if rm.activity.schema != "dynamic" and any(
@@ -439,93 +438,128 @@ def render(d: Descriptor | RenderModel, out_dir: str | Path, template_root: str 
             rendered_rel = _subst_path(rel, ctx)
             project, inner = _project_and_rel(rendered_rel)
             staged.append((src, out_dir / project / inner))
+    return staged
 
+
+def _source_root_of(parts: tuple[str, ...]) -> str | None:
+    for candidate in ("src", "src-custom"):
+        if candidate in parts:
+            return candidate
+    return None
+
+
+def _write_java_template(src: Path, dest: Path, project_dir: Path, source_root: str,
+                         ctx: dict[str, str]) -> None:
+    text = _subst(src.read_text(errors="surrogateescape"), ctx, suffix=src.suffix)
+    m = re.search(r"^\s*package\s+([\w.]+)\s*;", text, re.MULTILINE)
+    pkg = m.group(1) if m else ""
+    target = project_dir / source_root
+    if pkg:
+        target = target.joinpath(*pkg.split("."))
+    target.mkdir(parents=True, exist_ok=True)
+    (target / dest.name).write_text(text, errors="surrogateescape")
+
+
+def _write_sibling_resource(src: Path, dest: Path, project_dir: Path, source_root: str,
+                            ctx: dict[str, str]) -> bool:
+    """Write a non-Java source-folder resource beside a Java sibling's package."""
+    pkg = None
+    for sibling in sorted(src.parent.glob("*.java")):
+        pkg = _package_of(sibling, ctx)
+        if pkg:
+            break
+    if not pkg:
+        return False
+    target = (project_dir / source_root).joinpath(*pkg.split("."))
+    target.mkdir(parents=True, exist_ok=True)
+    data = src.read_bytes()
+    if src.suffix.lower() not in BINARY_EXT:
+        data = _subst(data.decode("utf-8", errors="surrogateescape"), ctx,
+                      suffix=src.suffix).encode("utf-8", errors="surrogateescape")
+    (target / dest.name).write_bytes(data)
+    return True
+
+
+def _write_plain_template(src: Path, dest: Path, project_dir: Path,
+                          ctx: dict[str, str]) -> None:
+    project_dir.mkdir(parents=True, exist_ok=True)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if src.suffix.lower() in BINARY_EXT:
+        shutil.copyfile(src, dest)
+    else:
+        text = src.read_text(errors="surrogateescape")
+        dest.write_text(_subst(text, ctx, suffix=dest.suffix), errors="surrogateescape")
+
+
+def _write_template_file(src: Path, dest: Path, out_dir: Path,
+                         ctx: dict[str, str]) -> None:
+    if not src.exists():
+        return
+    # Find the project root (the ancestor that is a direct child of out_dir).
+    rel_parts = dest.relative_to(out_dir).parts
+    project = rel_parts[0]
+    inner = Path(*rel_parts[1:])
+    project_dir = out_dir / project
     # Figure out the destination package for resources that live in a source folder
     # by looking at a Java sibling in the same template directory.
+    source_root = _source_root_of(inner.parts)
+    if source_root and src.suffix.lower() not in BINARY_EXT:
+        if src.suffix == ".java":
+            _write_java_template(src, dest, project_dir, source_root, ctx)
+            return
+        if _write_sibling_resource(src, dest, project_dir, source_root, ctx):
+            return
+    _write_plain_template(src, dest, project_dir, ctx)
+
+
+def _write_templates(staged: list[tuple[Path, Path]], out_dir: Path,
+                     ctx: dict[str, str]) -> None:
     for src, dest in staged:
-        if not src.exists():
-            continue
-        # Find the project root (the ancestor that is a direct child of out_dir).
-        rel_parts = dest.relative_to(out_dir).parts
-        project = rel_parts[0]
-        inner = Path(*rel_parts[1:])
-        project_dir = out_dir / project
+        _write_template_file(src, dest, out_dir, ctx)
 
-        parts = inner.parts
-        source_root = None
-        for candidate in ("src", "src-custom"):
-            if candidate in parts:
-                source_root = candidate
-                break
 
-        if source_root and src.suffix.lower() not in BINARY_EXT:
-            if src.suffix == ".java":
-                text = _subst(src.read_text(errors="surrogateescape"), ctx, suffix=src.suffix)
-                m = re.search(r"^\s*package\s+([\w.]+)\s*;", text, re.MULTILINE)
-                pkg = m.group(1) if m else ""
-                target = project_dir / source_root
-                if pkg:
-                    target = target.joinpath(*pkg.split("."))
-                target.mkdir(parents=True, exist_ok=True)
-                (target / dest.name).write_text(text, errors="surrogateescape")
-                continue
+def _write_emitter_runtime(rm: RenderModel, runtime_pkg: str, runtime_project: Path,
+                           target_dir: Path) -> bool:
+    """Write emitter-backed runtime sources; False when the legacy path applies."""
+    from .runtime_templates import build_runtime_sources
 
-            # Non-Java resource inside a source folder: use a Java sibling's package.
-            pkg = None
-            for sibling in sorted(src.parent.glob("*.java")):
-                pkg = _package_of(sibling, ctx)
-                if pkg:
-                    break
-            if pkg:
-                target = project_dir / source_root
-                target = target.joinpath(*pkg.split("."))
-                target.mkdir(parents=True, exist_ok=True)
-                data = src.read_bytes()
-                if src.suffix.lower() not in BINARY_EXT:
-                    data = _subst(data.decode("utf-8", errors="surrogateescape"), ctx, suffix=src.suffix).encode(
-                        "utf-8", errors="surrogateescape"
-                    )
-                (target / dest.name).write_bytes(data)
-                continue
+    emitter_sources = build_runtime_sources(rm)
+    if emitter_sources is None:
+        return False
+    for source in emitter_sources:
+        text = _user_owned_text(source, rm, runtime_pkg) if source.user_owned else source.render()
+        (target_dir / source.filename).write_text(
+            text, encoding="utf-8", errors="surrogateescape", newline="\n")
+    if any(source.user_owned for source in emitter_sources):
+        _copy_logic_helpers(rm, runtime_pkg, runtime_project / "src")
+    return True
 
-        project_dir.mkdir(parents=True, exist_ok=True)
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        if src.suffix.lower() in BINARY_EXT:
-            shutil.copyfile(src, dest)
-        else:
-            text = src.read_text(errors="surrogateescape")
-            dest.write_text(_subst(text, ctx, suffix=dest.suffix), errors="surrogateescape")
 
-    _generate_icons(out_dir, ctx)
+def _write_variant_runtime(rm: RenderModel, ctx: dict[str, str], target_dir: Path) -> None:
+    variant_dir = TEMPLATE_ROOT.parent / "variants" / rm.activity.kind
+    if rm.activity.runtime_template:
+        variant_dir = Path(rm.activity.runtime_template)
+        if not variant_dir.is_absolute():
+            variant_dir = TEMPLATE_ROOT.parent / "variants" / variant_dir
+    for src in sorted(variant_dir.glob("*.java")):
+        target = target_dir / _subst(src.name, ctx)
+        target.write_text(_subst(src.read_text(errors="surrogateescape"), ctx, suffix=src.suffix),
+                          errors="surrogateescape")
 
+
+def _write_runtime_sources(rm: RenderModel, out_dir: Path, ctx: dict[str, str]) -> None:
     # Runtime activity classes: emitter-backed for built-in variants, with the
     # legacy template path kept for user-supplied runtimeTemplate directories.
-    from .runtime_templates import build_runtime_sources
     runtime_pkg = f"{rm.palette.package}.palette.{rm.palette.name.lower()}.runtime"
-    runtime_project = out_dir / f"{rm.palette.package}.palette.{rm.palette.name.lower()}.runtime"
-    target_dir = runtime_project / "src"
-    target_dir = target_dir.joinpath(*runtime_pkg.split("."))
+    runtime_project = out_dir / runtime_pkg
+    target_dir = (runtime_project / "src").joinpath(*runtime_pkg.split("."))
     target_dir.mkdir(parents=True, exist_ok=True)
-    emitter_sources = build_runtime_sources(rm)
-    if emitter_sources is not None:
-        for source in emitter_sources:
-            text = _user_owned_text(source, rm, runtime_pkg) if source.user_owned else source.render()
-            (target_dir / source.filename).write_text(text, encoding="utf-8",
-                                                      errors="surrogateescape", newline="\n")
-        if any(source.user_owned for source in emitter_sources):
-            _copy_logic_helpers(rm, runtime_pkg, runtime_project / "src")
-    else:
-        variant_dir = TEMPLATE_ROOT.parent / "variants" / rm.activity.kind
-        if rm.activity.runtime_template:
-            variant_dir = Path(rm.activity.runtime_template)
-            if not variant_dir.is_absolute():
-                variant_dir = TEMPLATE_ROOT.parent / "variants" / variant_dir
-        for src in sorted(variant_dir.glob("*.java")):
-            target = target_dir / _subst(src.name, ctx)
-            target.write_text(_subst(src.read_text(errors="surrogateescape"), ctx, suffix=src.suffix),
-                              errors="surrogateescape")
+    if not _write_emitter_runtime(rm, runtime_pkg, runtime_project, target_dir):
+        _write_variant_runtime(rm, ctx, target_dir)
 
-        # The activity schema is generated from the descriptor, not templated.
+
+def _write_activity_schema(rm: RenderModel, out_dir: Path) -> None:
+    # The activity schema is generated from the descriptor, not templated.
     if rm.activity.input or rm.activity.output or rm.activity.fault:
         design = out_dir / f"{rm.palette.package}.palette.{rm.palette.name.lower()}.design"
         schema_dir = design / "schema"
@@ -540,7 +574,18 @@ def render(d: Descriptor | RenderModel, out_dir: str | Path, template_root: str 
             )
         )
 
-    # Regenerate ecore/genmodel for all declared properties (supports multiple properties).
-    _write_model_files(rm, out_dir)
 
-    return out_dir
+def render(d: Descriptor | RenderModel, out_dir: str | Path,
+           template_root: str | Path = TEMPLATE_ROOT) -> Path:
+    rm = as_render_model(d)
+    ctx = context_for(rm)
+    ctx.update(_resource_runtime_ctx(rm))
+    out = _prepare_out_dir(out_dir)
+    staged = _collect_template_files(rm, Path(template_root), out, ctx)
+    _write_templates(staged, out, ctx)
+    _generate_icons(out, ctx)
+    _write_runtime_sources(rm, out, ctx)
+    _write_activity_schema(rm, out)
+    # Regenerate ecore/genmodel for all declared properties (supports multiple properties).
+    _write_model_files(rm, out)
+    return out
