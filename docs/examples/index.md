@@ -24,6 +24,7 @@ Start with the small ones and grow: **Starter Only** shows a starter,
 | [Property Rules](property-rules.md) | Conditional visibility and validation of activity properties | Intermediate |
 | [Custom Tab](custom-tab.md) | A user-owned custom tab section on an activity | Intermediate |
 | [Async Activity](async-activity.md) | An asynchronous activity that resumes through the BW async callback | Intermediate |
+| [Signal-In Activity](signalin-activity.md) | An activity that receives signals from a running process | Intermediate |
 | [SDK Palette](sdk-palette.md) | Every activity shape - starter, sync, async, inline and dynamic schemas - plus a shared resource | Advanced |
 | [UI Showcase](ui-showcase.md) | Every shared-resource field key in one descriptor | Advanced |
 | [GraphQL Connector](graphql-connector.md) | A full connector: one resource, four activities, logic in plain Java | Advanced |

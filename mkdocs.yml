@@ -89,6 +89,7 @@ nav:
           - Property Rules: examples/property-rules.md
           - Custom Tab: examples/custom-tab.md
           - Async Activity: examples/async-activity.md
+          - Signal-In Activity: examples/signalin-activity.md
           - SDK Palette: examples/sdk-palette.md
           - UI Showcase: examples/ui-showcase.md
           - GraphQL Connector: examples/graphql-connector.md
@@ -99,7 +100,9 @@ nav:
   - Guide:
       - Descriptor reference: DESCRIPTOR.md
       - Designer UI: UI.md
+      - Descriptor cookbook: COOKBOOK.md
       - Writing activity logic: ACTIVITY-LOGIC.md
+      - Studio help integration: HELP-INTEGRATION.md
   - Tools:
       - Running and testing: running-and-testing.md
       - CLI reference: CLI.md
