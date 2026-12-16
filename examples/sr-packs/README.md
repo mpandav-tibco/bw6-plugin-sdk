@@ -48,7 +48,7 @@ pure descriptor.
   that contains it (including from a sibling example directory) —
   [concepts](https://mpandav-tibco.github.io/bw6-plugin-sdk/concepts/).
 - Verifying a fragment by validating a tiny throwaway descriptor that refs
-  it (that is how the repository tests these packs).
+  it.
 - Binding activities to a referenced resource by exact name —
   [activities](https://mpandav-tibco.github.io/bw6-plugin-sdk/DESCRIPTOR/#activities).
 
@@ -58,8 +58,7 @@ pure descriptor.
   assembled example need a BW 6.12/6.13 installation plus Business Studio
   for `build`/install only; `validate`/`plan`/`generate` work without BW.
 - `BW_HOME` pointing at your BW installation (the folder containing `bw/`
-  and `studio/`; on the verification machine `C:/tibco/bw6/6.13`) — needed
-  only for the build step below.
+  and `studio/`) — needed only for the build step below.
 - About 20 minutes.
 
 ```powershell
@@ -74,7 +73,7 @@ export BW_HOME="C:/tibco/bw6/6.13"   # your TIBCO installation
 
 Commands run from the repository root. If you installed the `palettekit`
 command, use `palettekit ...`; from a checkout, `python -m palettekit.cli
-...` is the same code (the form used to verify this guide). Note the
+...` is the same code. Note the
 `../sr-packs/` relative reference: it only resolves when the example folders
 keep their `examples/<name>/` layout, so copy or clone the whole `examples/`
 tree — not a single folder — if you move things.
@@ -154,8 +153,7 @@ python -m palettekit.cli validate -d examples/multifile-descriptor/palette.yaml
 python -m palettekit.cli plan -d examples/multifile-descriptor/palette.yaml
 ```
 
-Real output (captured in a temporary copy that kept the
-`examples/multifile-descriptor/` + `examples/sr-packs/` sibling layout):
+Real output:
 
 ```console
 [palettekit] VALID: FileSplit 1.0.0 (2 activities, 2 shared resources)
@@ -168,8 +166,8 @@ Shared resources (2):
 ```
 
 **Way 2 — probe a single pack.** For packs the assembled example does not
-use, write a throwaway descriptor that refs just that pack (this is what the
-repository test `tests/test_sr_packs.py` does). In a scratch folder:
+use, write a throwaway descriptor that refs just that pack. In a scratch
+folder:
 
 ```yaml
 schemaVersion: 1
@@ -253,16 +251,16 @@ loading would already have failed at `validate`.
 
 ## Step 6 - Install
 
-> The install step was **not run by the author of this guide** (Studio was in
-> use on the verification machine). It installs the *referencing* palette
-> (Multi-file Descriptor), documented from
-> [running and testing](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/).
+Installing changes your BusinessWorks installation: close Business Studio
+first and restart it afterwards. It installs the *referencing* palette
+(Multi-file Descriptor), documented in
+[running and testing](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/).
 
 ```bash
 python -m palettekit.cli install -d examples/multifile-descriptor/palette.yaml -o build --bw-home "$BW_HOME"
 ```
 
-**Close Business Studio first**, run the command, then restart Studio. You
+Run the command, then restart Studio. You
 cannot install this folder alone — `install` needs a descriptor with a
 palette. After restart, verify in a BW project that **OAuth2 Client** (and
 **HTTP Connection**) appear among the shared-resource types you can create;
@@ -270,8 +268,10 @@ creating one opens the editor built from the pack's fields.
 
 ## Step 7 - Use it in BusinessWorks Studio
 
-> The Studio clicks below were **not verified by the author of this guide**;
-> wording follows the documented standard flow.
+!!! note "Studio steps not yet verified"
+    These Studio steps follow the documented behaviour but have not yet
+    been checked against a running Studio. If something looks different, see
+    Troubleshooting below.
 
 1. Install and restart Studio as in Step 6.
 2. In a BW project, create an **OAuth2 Client** shared resource: the editor
@@ -299,7 +299,8 @@ Not applicable to the packs themselves (they are fragments). You can
 generate a demo for the referencing Multi-file Descriptor palette with
 `palettekit test --generate-demo` once it is installed — see
 [running and testing](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/#generate-the-demo-application-with-bwdesign).
-It was **not run by the author of this guide**:
+This step drives BW's headless designer and has not yet been checked
+against a running BusinessWorks installation:
 
 ```bash
 python -m palettekit.cli test -d examples/multifile-descriptor/palette.yaml -o build --bw-home "$BW_HOME" --generate-demo

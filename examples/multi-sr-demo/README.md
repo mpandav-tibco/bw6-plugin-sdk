@@ -63,8 +63,7 @@ production — with TLS — without touching the process.
   the Studio steps. Validation, planning and generation also work without BW.
 - Python 3.10 or newer.
 - `BW_HOME` pointing at your BW installation (the folder that contains `bw/`
-  and `studio/`). On the machine used to verify this guide it was
-  `C:/tibco/bw6/6.13`.
+  and `studio/`), for example `C:/tibco/bw6/6.13`.
 - About 30–45 minutes, including the Studio walkthrough.
 
 Set `BW_HOME` once per terminal:
@@ -84,8 +83,8 @@ On macOS/Linux use your own path instead, for example
 
 The commands below are run from the repository root. If you installed the
 `palettekit` command, use `palettekit ...`; from a checkout,
-`python -m palettekit.cli ...` runs the same code (that is the form used to
-verify this guide). Substituting the command name does not change the output.
+`python -m palettekit.cli ...` runs the same code. Substituting the command
+name does not change the output.
 
 ## The files in this example
 
@@ -234,8 +233,7 @@ python -m palettekit.cli validate -d examples/multi-sr-demo/palette.yaml
 python -m palettekit.cli plan -d examples/multi-sr-demo/palette.yaml
 ```
 
-Real output (captured in a temporary copy of the example, so no `logic/`
-stubs were written into the repository):
+Real output:
 
 ```console
 [palettekit] VALID: MessagingDemo 1.0.0 (2 activities, 2 shared resources)
@@ -292,8 +290,8 @@ you own.
 
 Open
 [`logic/SendMessageSynchronousActivity.java`](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/examples/multi-sr-demo/logic/SendMessageSynchronousActivity.java).
-This file is already a working demo implementation (it was a TODO stub when
-the example was first written). Walk through the parts that matter:
+This file is already a working demo implementation. Walk through the parts
+that matter:
 
 ```java
 @Property
@@ -410,16 +408,15 @@ Studio later.
 
 ## Step 6 - Install
 
-> The install step was **not run by the author of this guide** (Studio was in
-> use on the verification machine). It is documented here from
-> [running and testing](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/);
-> run it when you are ready to see the palette in Studio.
+Installing changes your BusinessWorks installation: close Business Studio
+first and restart it afterwards. This step is documented in
+[running and testing](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/).
 
 ```bash
 python -m palettekit.cli install -d examples/multi-sr-demo/palette.yaml -o build --bw-home "$BW_HOME"
 ```
 
-**Close Business Studio first.** Install copies the palette into
+Install copies the palette into
 `$BW_HOME/bw/palettes/messagingdemo/1.0.0`, writes the `.link` file BW reads
 at startup, and p2-installs the design bundles into Studio. Restart Studio
 afterwards. Success is quiet apart from the assembled palette path; verify by
@@ -430,11 +427,10 @@ types you can create in a BW project.
 
 ## Step 7 - Use it in BusinessWorks Studio
 
-> The Studio clicks below were **not verified by the author of this guide**.
-> They describe the standard BW Studio flow as documented in
-> [the tutorial](https://mpandav-tibco.github.io/bw6-plugin-sdk/tutorial/)
-> and [running and testing](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/);
-> menu wording follows those pages.
+!!! note "Studio steps not yet verified"
+    These Studio steps follow the documented behaviour but have not yet
+    been checked against a running Studio. If something looks different, see
+    Troubleshooting below.
 
 1. Create (or open) a BW module and application in Studio.
 2. Create two shared resources in the project: one **Client Connection**
@@ -468,9 +464,9 @@ with BW's headless designer (a Timer starter plus `SendMessage`, since
 `ReceiveMessage` is itself a starter the generator would use as the process
 starter) — see
 [generating the demo application](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/#generate-the-demo-application-with-bwdesign).
-It needs the palette installed first, and it was **not run by the author of
-this guide**: it writes into your BW/Studio installation. The command, for
-reference:
+It needs the palette installed first, and it has not yet been checked
+against a running BusinessWorks installation: it writes into your BW/Studio
+installation. The command, for reference:
 
 ```bash
 python -m palettekit.cli test -d examples/multi-sr-demo/palette.yaml -o build --bw-home "$BW_HOME" --generate-demo
@@ -507,7 +503,7 @@ Expect it to create the module, `.application` project and main process under
 | Symptom | Cause | Fix |
 |---|---|---|
 | `No Client Connection shared resource is selected...` fault | The activity's Client Connection property was never picked, or logic runs outside the engine | Pick a configured Client Connection instance in the General tab; in unit tests, set the field yourself |
-| `Required output field 'status' is not set` | `execute` returned without setting `status` (the old TODO stub returned an empty output) | Always `output.setStatus(...)` before returning |
+| `Required output field 'status' is not set` | `execute` returned without setting `status` | Always `output.setStatus(...)` before returning |
 | SSL Client field "missing" in the editor | `visibleWhen` hides it while **Use SSL** is unticked | Tick **Use SSL**; the comparison is against the string `"true"` |
 | Palette drawer or shared-resource types do not appear after install | Studio was open during install, or not restarted | Close Studio, install, restart Studio |
 | Run reports `Missing Constraint: Require-Capability com.tibco.bw.palette` | Stale BWApplication run configuration from before the new palette install | **Run > Run Configurations**: delete the old BWApplication configuration, then run again |

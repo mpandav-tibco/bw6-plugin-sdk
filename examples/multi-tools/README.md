@@ -264,7 +264,7 @@ element in Beta's Input/Output Editor, the pick is available as
 (`null` means the default). The shipped logic handles the default shape;
 supporting a custom element means branching on those QNames in
 `execute()` yourself - the generated base does not reshape output for
-you. The file's header comment states this where a maintainer will look.
+you. The file's header comment states this.
 
 Neither activity needs `processContext()`: like PriceOrder, they neither
 read job identity nor process resources. It remains available on both
@@ -320,18 +320,20 @@ old configuration still lists the previous bundles.
 Verify: restart Studio, open the Palette view, expand **Multi Tools**.
 Both **Alpha** and **Beta** should be listed in the one drawer.
 
-> Not run by the author of this guide: install changes your BW
-> installation and Studio profile. The step is documented from
-> [Running and testing](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/)
-> and the install command's own output.
+Installing changes your BusinessWorks installation: close Business Studio
+first and restart it afterwards. This step is documented in
+[Running and testing](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/)
+and the install command's own output.
 
 ## Step 7 - Use it in BusinessWorks Studio
 
 There is no bundled demo application for this example, so you create a
-small one. (The author of this guide did not click through Studio; the
-steps use only wording documented in
-[Running and testing](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/)
-and the [FAQ](https://mpandav-tibco.github.io/bw6-plugin-sdk/faq/).)
+small one.
+
+!!! note "Studio steps not yet verified"
+    These Studio steps follow the documented behaviour but have not yet
+    been checked against a running Studio. If something looks different, see
+    Troubleshooting below.
 
 1. Restart Business Studio after Step 6.
 2. Create a BW module and a `.application` project (the standard
@@ -380,8 +382,8 @@ created. Import those projects into Studio and run as in Step 7. See
 [Running and testing, Generate the demo application with bwdesign](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/#generate-the-demo-application-with-bwdesign)
 for the details and options.
 
-> Not run by the author of this guide (`--generate-demo` touches the BW
-> installation).
+This step drives BW's headless designer and has not yet been checked
+against a running BusinessWorks installation.
 
 ## Try it yourself
 

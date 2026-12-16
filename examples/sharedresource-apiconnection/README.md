@@ -24,9 +24,9 @@ instances in Studio.
 Before PaletteKit, a team wrote a custom BW shared resource the long way: an
 EMF `.ecore` model with hand-checked-in generated Java, a Studio wizard, and
 a runtime factory registering the resource as an OSGi service. This example
-keeps one such plug-in intact so newcomers can see what the generated code in
-a descriptor-built palette corresponds to — and so maintainers can compare
-behaviour. The "API Connection" it configures is deliberately minimal:
+keeps one such plug-in intact so you can compare a hand-written plug-in with
+the descriptor-generated equivalent. The "API Connection" it configures is
+deliberately minimal:
 `baseUrl`, `apiKey`, `timeout`. A team adopting this folder today would
 instead write those three fields in a `palette.yaml` and let the generator
 write the model and editor (see "What the descriptor version looks like"
@@ -54,10 +54,10 @@ below).
 - TIBCO BusinessWorks 6 (6.12 or 6.13; verified assembly below used 6.13)
   and Business Studio, for compiling against the BW jars and for the
   optional install step.
-- Python 3.10 or newer (only to run `build.py`, which imports PaletteKit's
-  BW-path helpers — run it from a repository checkout).
+- Python 3.10 or newer (only to run `build.py`; run it from the repository
+  root).
 - `BW_HOME` pointing at your BW installation (the folder containing `bw/`
-  and `studio/`). On the verification machine: `C:/tibco/bw6/6.13`.
+  and `studio/`).
 - About 20 minutes of reading; the assembly step takes a couple of minutes.
 
 ```powershell
@@ -168,14 +168,11 @@ exists to show.
 Not applicable — there is no descriptor, and running
 `palettekit validate -d examples/sharedresource-apiconnection/palette.yaml`
 fails because the file does not exist. The pre-flight check for this
-example is that BW_HOME resolves and the script's imports work (it imports
-`_bw_paths`, `_classpath` and `_run_p2` from `palettekit.build`, so run it
-from the repository root, not from a copied-out folder). Two bugs that used
-to bite here were fixed in `build.py` while verifying this guide: the
-script now requires `--bw-home` or `$BW_HOME` instead of defaulting to one
-developer's home directory, and it finds the shared-resource runtime jar
-under `bw/<version>/system/shared/` as well as `system/hotfix/shared/`
-(6.13 uses the former).
+example is that BW_HOME resolves and the script's imports work (run
+`build.py` from the repository root, not from a copied-out folder). The
+script needs `--bw-home` or `$BW_HOME` set, and it finds the
+shared-resource runtime jar under `bw/<version>/system/shared/` (6.13) as
+well as `system/hotfix/shared/`.
 
 ## Step 3 - Generate
 
@@ -211,7 +208,7 @@ Assembly only (no BW installation changes):
 python examples/sharedresource-apiconnection/build.py --bw-home "$BW_HOME" --no-install
 ```
 
-Real output captured in a temporary copy of the folder (BW 6.13):
+Real output, captured with BW 6.13:
 
 ```console
 Generating metadata for ..
@@ -233,8 +230,9 @@ no `bw/palettes/apiconnection` directory was created).
 
 ## Step 6 - Install
 
-> The install step was **not run by the author of this guide** (Studio was
-> in use on the verification machine). Documented from the script itself:
+Installing changes your BusinessWorks installation: close Business Studio
+first and restart it afterwards. The script's behaviour is documented from
+the script itself:
 
 ```bash
 python examples/sharedresource-apiconnection/build.py --bw-home "$BW_HOME"
@@ -251,9 +249,10 @@ Connection** shared resource in a BW project (Step 7).
 
 ## Step 7 - Use it in BusinessWorks Studio
 
-> The Studio clicks below were **not verified by the author of this guide**.
-> Wording follows the documented standard flow and the original example
-> notes.
+!!! note "Studio steps not yet verified"
+    These Studio steps follow the documented behaviour but have not yet
+    been checked against a running Studio. If something looks different, see
+    Troubleshooting below.
 
 1. Restart Business Studio after Step 6.
 2. In a BW project, create a shared resource of type **API Connection**
@@ -292,9 +291,8 @@ that way.
    same field in the Step 1 descriptor snippet and compare.
 3. **Fail the build on purpose.** Temporarily rename
    `com.tibco.bw.sharedresource.runtime` jar lookup by pointing
-   `--bw-home` at a non-BW folder: the script now exits with
-   "com.tibco.bw.sharedresource.runtime jar not found under BW_HOME"
-   instead of a raw `StopIteration`.
+   `--bw-home` at a non-BW folder: the script exits with
+   "com.tibco.bw.sharedresource.runtime jar not found under BW_HOME".
 4. **Inspect the p2 output.** After Step 5, open
    `build/dist/p2repos/plugins/` and confirm the design and model jars are
    there while the runtime jar travels separately under
@@ -307,12 +305,10 @@ that way.
 |---|---|---|
 | `palettekit validate` says the descriptor does not exist | By design — this folder has no `palette.yaml` | Use `build.py` (Step 5); use a descriptor example for new work |
 | `--bw-home is required (or set BW_HOME)` | Neither flag nor environment set | Pass `--bw-home "$BW_HOME"` or set `BW_HOME` first (Step "Before you start") |
-| `FileNotFoundError: [WinError 206] The filename or extension is too long` (older script) | The full BW classpath (thousands of jars) was passed on the `javac` command line | Fixed: the script now passes javac an argument file. Update `build.py` if you see this |
-| `StopIteration` finding the shared-resource runtime jar (older script) | The script only looked under `system/hotfix/shared/`; BW 6.13 ships it under `system/shared/` | Fixed: both locations are searched |
 | API Connection type missing in Studio after install | Studio was open during install, or not restarted after | Close Studio, install, restart Studio |
 | Run reports `Missing Constraint: Require-Capability com.tibco.bw.palette` | Stale BWApplication run configuration | **Run > Run Configurations**: delete the old configuration, run again |
-| `git status` shows changes under `model/bin`, `design/bin`, `build/` after a build | `build.py` recreates compiled classes and `build/dist/` in place | Expected; do not hand-edit `bin/`, and review before committing any of it |
-| Import error for `palettekit.build` | Script run outside a repository checkout (it inserts the repo root relative to its own location) | Run from the repository root as documented |
+| `git status` shows changes under `model/bin`, `design/bin`, `build/` after a build | `build.py` recreates compiled classes and `build/dist/` in place | Expected; do not hand-edit `bin/` |
+| Import error running `build.py` | Script run outside a repository checkout | Run `build.py` from the repository root as documented |
 
 ## Next steps
 

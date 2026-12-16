@@ -340,8 +340,7 @@ generated base owns `execute`/`postExecute`/`cancel`:
   thread that later completes the job, so capture what you need first.
 
 A complete, minimal typed implementation for this example's use case
-(verified: this exact class body was compiled and built in a temp copy of
-the example):
+(this exact class body compiles and builds with the example):
 
 ```java
 public class SubmitJobAsynchronousActivity<N> extends SubmitJobActivityBase<N> {
@@ -433,14 +432,8 @@ from the compiler about generated code is an advisory, not an error.
 
 ## Step 6 - Install
 
-!!! warning "Not run by the author of this guide"
-    The commands in this step change your BW installation. They are
-    documented here from the
-    [running-and-testing guide](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/#pipeline-stages)
-    and were not run while writing this page. Run them when you are ready
-    to see the palette in Studio.
-
-**Close Business Studio first.** Installing while Studio is open can leave
+Installing changes your BusinessWorks installation: close Business Studio
+first and restart it afterwards. Installing while Studio is open can leave
 it with a half-read palette. Then run:
 
 ```bash
@@ -462,13 +455,10 @@ shows the wiring but no `jobId`/`result`.
 
 ## Step 7 - Use it in BusinessWorks Studio
 
-!!! note "Not verified by the author of this guide"
-    The Studio clicks below follow the
-    [tutorial](https://mpandav-tibco.github.io/bw6-plugin-sdk/tutorial/#7-install-it-and-see-it-in-studio)
-    and the
-    [running-and-testing guide](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/#run-the-demo-application-in-studio).
-    The author verified validate/plan/generate/build only; the Studio
-    steps were not clicked through for this guide.
+!!! note "Studio steps not yet verified"
+    These Studio steps follow the documented behaviour but have not yet
+    been checked against a running Studio. If something looks different, see
+    Troubleshooting below.
 
 1. Create (or open) a BW application and a process in Studio.
 2. In the palette view, expand the **Async Tools** drawer. `SubmitJob` is
@@ -505,9 +495,10 @@ is not a starter, so the generated process starts with a **Timer**, then
 `SubmitJob`. The palette must already be installed (Step 6) so the
 designer can resolve the activity type.
 
-!!! warning "Not run by the author of this guide"
-    `test --generate-demo` drives BW's headless designer and was not run
-    while writing this page. Mechanics below follow
+!!! note "Demo generation not yet verified"
+    This step drives BW's headless designer and has not yet been checked
+    against a running BusinessWorks installation. If something looks
+    different, see Troubleshooting below. The mechanics are described in
     [Running and testing](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/#generate-the-demo-application-with-bwdesign).
 
 ```bash

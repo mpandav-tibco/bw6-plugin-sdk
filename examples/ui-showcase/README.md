@@ -636,8 +636,8 @@ resource editor. PaletteKit creates the file once and never overwrites it.
   in a small helper that both sides can use, or duplicate the check.
 - Use it in Studio: open the resource, clear the Endpoint and click the
   button to see the failure message, then enter a valid endpoint and click
-  again. The author of this guide did not run Studio to see the button
-  render.
+  again. The button's rendering has not yet been checked in a running
+  Studio.
 
 ## Step 5 - Build
 
@@ -690,11 +690,10 @@ about generated code, not errors.
 
 ## Step 6 - Install
 
-> **Not run by the author of this guide.** The commands in this step and
-> Step 7 touch your BW/Studio installation and were documented from the
-> CLI reference and the
-> [tutorial](https://mpandav-tibco.github.io/bw6-plugin-sdk/tutorial/),
-> not executed while writing this page.
+Installing changes your BusinessWorks installation: close Business Studio
+first and restart it afterwards. The commands in this step and Step 7 are
+documented in the CLI reference and the
+[tutorial](https://mpandav-tibco.github.io/bw6-plugin-sdk/tutorial/).
 
 1. **Close BusinessWorks Studio first.** Installing design bundles into a
    running Studio can leave it working with half-installed plugins.
@@ -719,13 +718,13 @@ about generated code, not errors.
 
 ## Step 7 - Use it in BusinessWorks Studio
 
-> **Not verified by the author of this guide.** The clicks below follow
-> the wording in the
-> [tutorial](https://mpandav-tibco.github.io/bw6-plugin-sdk/tutorial/)
-> and the [FAQ](https://mpandav-tibco.github.io/bw6-plugin-sdk/faq/);
-> Studio rendering of the file/directory/datetime/table/activityReference
-> and button widgets is compile-verified but was not exercised in a
-> running Studio for this guide.
+!!! note "Studio steps not yet verified"
+    These Studio steps follow the documented behaviour but have not yet
+    been checked against a running Studio. If something looks different, see
+    Troubleshooting below.
+
+The file/directory/datetime/table/activityReference and button widgets are
+compile-verified; their Studio rendering has not been exercised.
 
 1. Create (or open) a BW application in Studio.
 2. Create the shared resource: *Shared Resources -> New*, pick
@@ -784,8 +783,9 @@ the next run.
 
 ## Step 8 - Generate and run a demo application (optional)
 
-> **Not run by the author of this guide.** This step needs the palette
-> already installed (Step 6), because it drives BW's headless designer.
+This step needs the palette already installed (Step 6), because it drives
+BW's headless designer; it has not yet been checked against a running
+BusinessWorks installation.
 
 This palette has no bundled demo application (`demo.appDir` is not set),
 so let PaletteKit create one:

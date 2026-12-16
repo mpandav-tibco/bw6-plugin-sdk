@@ -394,14 +394,8 @@ error.
 
 ## Step 6 - Install
 
-!!! warning "Not run by the author of this guide"
-    The commands in this step change your BW installation. They are
-    documented here from the
-    [running-and-testing guide](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/#pipeline-stages)
-    and were not run while writing this page. Run them when you are ready
-    to see the palette in Studio.
-
-**Close Business Studio first.** Installing while Studio is open can leave
+Installing changes your BusinessWorks installation: close Business Studio
+first and restart it afterwards. Installing while Studio is open can leave
 it with a half-read palette. Then run:
 
 ```bash
@@ -419,14 +413,13 @@ checklist when the drawer does not appear, see
 
 ## Step 7 - Use it in BusinessWorks Studio
 
-!!! note "Not verified by the author of this guide"
-    The Studio clicks below follow the
-    [tutorial](https://mpandav-tibco.github.io/bw6-plugin-sdk/tutorial/#7-install-it-and-see-it-in-studio)
-    and the
-    [running-and-testing guide](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/#run-the-demo-application-in-studio).
-    The generated demo's headless-engine run is documented as verified;
-    a Studio GUI rerun of the rebuilt palette was not part of that
-    verification.
+!!! note "Studio steps not yet verified"
+    These Studio steps follow the documented behaviour but have not yet
+    been checked against a running Studio. If something looks different, see
+    Troubleshooting below.
+
+The generated demo's process shape has been run on the BW 6.13 headless
+engine; the Studio GUI steps below have not been re-checked.
 
 The process shape is always: something starts the process, the process
 reaches the Signal-In, waits, and continues after it. The generated demo
@@ -495,13 +488,11 @@ also why the plain `emit(output)` in Step 4 is enough.
 The palette must already be installed (Step 6) so the headless designer
 can resolve the `SignalReceived` activity type.
 
-!!! warning "Not run by the author of this guide"
-    `test --generate-demo` drives BW's headless designer and was not run
-    while writing this page. The same demo shape is documented as verified
-    on the BW 6.13 headless engine (its process completes past the
-    Signal-In, and a temporary Log-after-Signal-In variant logged its
-    completion line); the Studio GUI run itself was not re-verified.
-    Mechanics below follow
+!!! note "Demo generation not yet verified"
+    This step drives BW's headless designer and has not yet been checked
+    against a running BusinessWorks installation. The generated process
+    shape is documented as working on the BW 6.13 headless engine; the
+    Studio GUI run has not been re-checked. The mechanics below follow
     [Running and testing](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/#generate-the-demo-application-with-bwdesign).
 
 ```bash
