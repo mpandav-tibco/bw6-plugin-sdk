@@ -2,12 +2,12 @@
 
 You have a descriptor and a built palette - now run it. This page covers the
 pipeline stages, `palettekit test`, the headless engine and the JUnit 5
-extension. For every command option see the [CLI reference](CLI.md); for engine
-internals see [docs/ENGINE.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/ENGINE.md)
-in the repository.
+extension. For every command option see the [CLI reference](CLI.md).
 
-The commands below use the `palettekit` CLI (`pip install palettekit`; from the
-repository until a release is published, or `./bin/palettekit` in a checkout).
+The commands below use the `palettekit` CLI - install it as shown in the
+[home page install block](index.md#install) (`pip install git+https://github.com/mpandav-tibco/bw6-plugin-sdk.git`,
+or `pip install -e .` from a checkout; `./bin/palettekit` runs without
+installing).
 
 ## Pipeline stages
 
@@ -76,6 +76,13 @@ palette first (`palettekit install`, then restart Studio), then:
 `demo.appDir` from the descriptor, finds the BW module and `.application`
 project, turns the module's `Tests/*.bwt` files into the suite XML the engine
 expects, and either runs it or prints Maven/Studio instructions.
+
+!!! warning "BW 6.13"
+    `.bwt` suites do not run on BW 6.13 today: the `/bwut` service needs test
+    mode (`--test-mode`, implied by `--suite-xml`), which also stops process
+    starters from firing, and with test mode on the BW 6.13 runner answers
+    `this.system is null` and no suite runs. Use `test --unit` for logic
+    tests, or run the demo application in Studio.
 
 ```bash
 palettekit test -d palette.yaml -o build --bw-home "$BW_HOME" \
@@ -299,17 +306,3 @@ java -cp "<junit jars>:out:out-test" \
 `build.sh` finds the JUnit 5 jars and `javac` in the BW installation, so no
 network access is needed. The extension source is in the repository at
 [`extensions/junit5`](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/extensions/junit5).
-
-## Testing PaletteKit itself
-
-When you are contributing to PaletteKit rather than a palette:
-
-```bash
-make test                                        # or: python3 -m unittest discover -s tests
-npm test                                         # designer frontend DOM smoke test
-ruff check palettekit tests --select E9,F63,F7,F82
-```
-
-The [support matrix](support-matrix.md) records what is validated where, and
-the [Troubleshooting](install-repair-runbook.md) runbook covers a partial
-Studio install.

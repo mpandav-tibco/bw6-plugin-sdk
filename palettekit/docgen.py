@@ -919,8 +919,7 @@ def _installation_body(descriptor: Any) -> str:
         "<h1>Installation</h1>",
         "<h2>Before you install</h2>",
         "<p>You need BusinessWorks 6 (BW6) with Business Studio installed, and "
-        "PaletteKit available on the <code>PATH</code> (or run it from the "
-        "PaletteKit checkout with <code>python bin/palettekit</code>).</p>",
+        "PaletteKit available on the <code>PATH</code>.</p>",
         "<h2>Install with PaletteKit</h2>",
         "<ol>",
         "<li>Build the palette. This also writes this guide into "

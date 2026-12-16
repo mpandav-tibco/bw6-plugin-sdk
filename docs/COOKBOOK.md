@@ -3,10 +3,12 @@
 One minimal, verified `palette.yaml` recipe per descriptor construct, for when you are designing a palette and asking "how do I declare X?". Copy a recipe into your `palette.yaml`, adjust the names, then check it without generating anything:
 
 ```bash
-python bin/palettekit validate -d palette.yaml
+palettekit validate -d palette.yaml
 ```
 
-Every recipe below is a complete `palette.yaml` (marked `<!-- cookbook:complete -->` in the source) unless it is explicitly labelled as a separate file you place next to `palette.yaml`, and every complete recipe is loaded by `tests/test_cookbook.py`. After the snippet, one line says what it produces in Studio. For the full prose reference see the [descriptor reference](https://mpandav-tibco.github.io/bw6-plugin-sdk/DESCRIPTOR/), for activity logic see [Writing activity logic](https://mpandav-tibco.github.io/bw6-plugin-sdk/ACTIVITY-LOGIC/), and for command options see the [CLI reference](https://mpandav-tibco.github.io/bw6-plugin-sdk/CLI/).
+(From a checkout without an install, use `python bin/palettekit validate -d palette.yaml`.)
+
+Every recipe below is a complete `palette.yaml` (marked `<!-- cookbook:complete -->` in the source) unless it is explicitly labelled as a separate file you place next to `palette.yaml`, and every complete recipe is a validated `palette.yaml`. After the snippet, one line says what it produces in Studio. For the full prose reference see the [descriptor reference](https://mpandav-tibco.github.io/bw6-plugin-sdk/DESCRIPTOR/), for activity logic see [Writing activity logic](https://mpandav-tibco.github.io/bw6-plugin-sdk/ACTIVITY-LOGIC/), and for command options see the [CLI reference](https://mpandav-tibco.github.io/bw6-plugin-sdk/CLI/).
 
 ## Palette identity
 
@@ -1496,7 +1498,7 @@ activity:
     - { name: eventId, type: string }
 ```
 
-Produces: a `File Split` palette in Studio with the `HTTPConnection` shared resource and the `CallApi` (sync) plus `PollEvents` (starter) activities, exactly as if everything were written inline in `palette.yaml` (create the three fragment files above next to it first — `tests/test_cookbook.py` supplies them from its fixture mapping).
+Produces: a `File Split` palette in Studio with the `HTTPConnection` shared resource and the `CallApi` (sync) plus `PollEvents` (starter) activities, exactly as if everything were written inline in `palette.yaml` (create the three fragment files above next to it first).
 
 ## Aliases
 

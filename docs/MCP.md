@@ -105,9 +105,9 @@ variable.
 | `descriptor_read` | `path?` | Raw YAML, JSON document view and the parsed model |
 | `descriptor_write` | `yaml`, `path?` | Validate with the real parser + JSON Schema, then write atomically (`.yaml`/`.yml` targets) |
 | `validate` | `path?` or `yaml` | Validate a file or inline YAML; returns the palette summary |
-| `plan` | `path?` | Generation plan (`format_plan`) |
+| `plan` | `path?` | Generation plan |
 | `preview` | `path?` | Studio UI structure: sections, controls, activity tabs |
-| `schema` | - | Descriptor JSON Schema (`palettekit/descriptor_schema.py`) |
+| `schema` | - | Descriptor JSON Schema |
 | `generate` | `path?`, `out`, `bwHome?` | Render the Eclipse projects |
 | `build` | `path?`, `out`, `bwHome?` | Generate, compile, jar and publish p2 (does not install) |
 | `install` | `path?`, `out`, `bwHome?` | Install into BW6 and Business Studio |
@@ -182,13 +182,3 @@ minutes.
 - Tool output can contain descriptor contents (including credentials or
   tokens stored in `palette.yaml`) and build logs. Treat it like the files
   themselves and only connect clients to projects you trust.
-
-## Tests
-
-`tests/test_mcp.py` unit-tests the dispatcher and spawns the server
-subprocess for a full initialize / tools/list / tools/call session. It never
-runs a BW build:
-
-```bash
-python3 -m unittest tests.test_mcp -v
-```

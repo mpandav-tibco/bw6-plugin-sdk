@@ -303,12 +303,8 @@ def render_descriptor_reference(schema: dict | None = None) -> str:
     lines = [
         "# Descriptor reference",
         "",
-        "Generated from `palettekit/descriptor_schema.py` - the canonical JSON Schema "
-        "vocabulary for `palette.yaml` - by `palettekit/docgen_reference.py`. Do not edit "
-        "this file by hand: change the schema descriptions instead, then regenerate with "
-        "`python tools/gen_descriptor_reference.py` (add `--check` to verify the committed "
-        "copy is up to date) and refresh the JSON Schema with "
-        "`python bin/palettekit schema -o docs/palette.schema.json`.",
+        "Generated from the descriptor JSON Schema - the vocabulary used to "
+        "validate `palette.yaml`.",
         "",
         "The prose guide is [DESCRIPTOR.md](DESCRIPTOR.md); this page is the generated "
         "per-object key table for the same vocabulary. `Type` resolves nested objects to "

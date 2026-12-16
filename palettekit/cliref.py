@@ -61,6 +61,7 @@ def _render(parser: argparse.ArgumentParser, lines: list[str], level: int) -> No
 
 def render(parser: argparse.ArgumentParser) -> str:
     lines = ["# PaletteKit CLI reference", "",
-             "Generated from the argparse definition. Do not edit by hand.", ""]
+             "Command-line reference for `palettekit`; run `palettekit <command> "
+             "--help` for the same text.", ""]
     _render(parser, lines, 2)
     return "\n".join(lines).rstrip() + "\n"

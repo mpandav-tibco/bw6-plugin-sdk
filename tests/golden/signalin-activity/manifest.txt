@@ -28,7 +28,7 @@ f5036487d87e85b87a3d27908f64c2b00939f79cca65c259b89afae3296d4b3c  com.acme.bw.si
 1f73c4cd2de738826ee63ae2267a33d1fd9f3f0670838afa7e58e22c945e6397  com.acme.bw.signaltools.palette.signaltools.help/error-codes.html
 2cb6d452c665eecae8547afed6aab4fcd63684a5c2de14ad898d96bf1a809128  com.acme.bw.signaltools.palette.signaltools.help/getting-started.html
 ab61289d3d85571d47d9cb69fedda1d17f10e27fffdf3cdb798d7a66ba16e523  com.acme.bw.signaltools.palette.signaltools.help/index.html
-9db2f88a118ee3423b39bc024897ea99fd3e4ad409ede1acc1229200bd1d8593  com.acme.bw.signaltools.palette.signaltools.help/installation.html
+d6f6a267cfb26ac7e0d0bf099164aa85a0372e7c3458f276c0d8faa1496b19ea  com.acme.bw.signaltools.palette.signaltools.help/installation.html
 3591ff7609cfd3a23263dceb92534f49c62541f08d8b10822e1cd02c965ab58e  com.acme.bw.signaltools.palette.signaltools.help/log-levels.html
 4ff2ec3879abe01432e0583ecfc3983d8cadb24e814985281d352810ce1f6967  com.acme.bw.signaltools.palette.signaltools.help/plugin.properties
 fe2a407552ecdd5082b027c13e392ac900718538bc2d23e54ce5b5da12a07aa0  com.acme.bw.signaltools.palette.signaltools.help/plugin.xml

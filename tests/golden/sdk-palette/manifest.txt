@@ -126,7 +126,7 @@ e3a28592f88ee9bcdbbc6163126ee1938bbcc350bfd6459759fc9ac9d922a585  com.acme.bw.co
 2d1ff3e75ec317863afe6b6dbf52d4181f5df5c1b1c99c0e73a1ab1cb107f4c3  com.acme.bw.connect.palette.acmeconnect.help/error-codes.html
 1294bff4060b5663b7ca078cd4a7de7e1a89a12402704d38a803d32332745127  com.acme.bw.connect.palette.acmeconnect.help/getting-started.html
 ef87563e7aef625f8b01afa3cc23cc1cc124ca4aef1d9542c4b277a0e9c595e6  com.acme.bw.connect.palette.acmeconnect.help/index.html
-787581ae215b7d056d443d5127c795271139ad593f0e124bd69c7d435d8a239c  com.acme.bw.connect.palette.acmeconnect.help/installation.html
+223ff36513040a940f52d10483fd982c3d37eee9b7b2dabaceacca58c3fc267c  com.acme.bw.connect.palette.acmeconnect.help/installation.html
 dc83e702a214238d6bcf6598ccc8aab10335f55b03eb079b081d9200f5a5c7f6  com.acme.bw.connect.palette.acmeconnect.help/log-levels.html
 ac121a8e65b643bd439f74ee90ed7be943fb32c60e25a35c801ddde1e884f6b9  com.acme.bw.connect.palette.acmeconnect.help/plugin.properties
 c279a5e558cdc440846f35b2a78e3e2a7ef479381a3df7ea2276116e9eea7e75  com.acme.bw.connect.palette.acmeconnect.help/plugin.xml

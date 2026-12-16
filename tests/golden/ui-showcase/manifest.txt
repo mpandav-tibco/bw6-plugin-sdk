@@ -29,7 +29,7 @@ c5f0c1e0d016d40566b732decc8c54af74b3471baa9c37f0b5e2729d9662ead1  com.acme.bw.ui
 7f997e62c86db5197a3aa8624a2a96e3bbe718d9d27e89f1a8abc9a043322878  com.acme.bw.uishowcase.palette.uishowcase.help/error-codes.html
 945bc431e847acd3109197a155c6bbc134b08fc10bc22a67fa2d0567f37bdcda  com.acme.bw.uishowcase.palette.uishowcase.help/getting-started.html
 9b612c3c6b7b03a85d262e0df9a743e24ada33ca1999fa2867a4c238242edcbc  com.acme.bw.uishowcase.palette.uishowcase.help/index.html
-48eec2064552b6517d49ffad30491affbbca97931d3ccc7bd987024ab496efba  com.acme.bw.uishowcase.palette.uishowcase.help/installation.html
+8d1e98e3ff5ba587d43ef3336ee059c59e64174ab767ed82e1b576168365b1c2  com.acme.bw.uishowcase.palette.uishowcase.help/installation.html
 60124a034648b3001f72f6c643e3dc54b278c45a1468d9ed99e7eb3709e22974  com.acme.bw.uishowcase.palette.uishowcase.help/log-levels.html
 bd5996187d83abc398d4ee86996b29391bb8cabaf4061fcf7fa583812b925fe7  com.acme.bw.uishowcase.palette.uishowcase.help/plugin.properties
 f220fb71aa8e7c7f9b42aaf161746230651c1e2bafba26ab28a7db40fc6ca5eb  com.acme.bw.uishowcase.palette.uishowcase.help/plugin.xml

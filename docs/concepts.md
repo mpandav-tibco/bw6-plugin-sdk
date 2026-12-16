@@ -136,8 +136,7 @@ neither is a second source of truth.
   Context Protocol (stdio), so AI clients such as Claude Desktop or VS Code can
   read/write the descriptor, validate, preview, plan, generate, build, install
   and run tests interactively. See the
-  [MCP server documentation](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/MCP.md)
-  in the repository.
+  [MCP server documentation](MCP.md).
 
 Both talk to the same parser, schema and planner, so a descriptor edited in the
 designer behaves identically in the CLI, Studio and an MCP client.

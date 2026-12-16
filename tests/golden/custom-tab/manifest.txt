@@ -30,7 +30,7 @@ db4e15120b404ed5d570376ee2f4d44ba0586dce440a1fcbfb78106c6f0d6d8a  com.acme.bw.ta
 9b64c26952905bd3fe82065b61a1c77d958a95c50f916706d736b509d4f4e08b  com.acme.bw.tabtools.palette.tabtools.help/error-codes.html
 11c04f350021da5c167dee60a96e3efef87b593415aac48dc86cdc510f993e32  com.acme.bw.tabtools.palette.tabtools.help/getting-started.html
 a01fb96e5f8251cf153b9b083f70092c16f6287da49a444605d4288cb46bcb80  com.acme.bw.tabtools.palette.tabtools.help/index.html
-f43d3f7ff774f46b04a8e0b978b46b00897fd548259a6ced339997878a411439  com.acme.bw.tabtools.palette.tabtools.help/installation.html
+a04439376108946bd82deff1242503dcfc3907d71b62205137f815a9528490aa  com.acme.bw.tabtools.palette.tabtools.help/installation.html
 535fe65326dc42ad2ffaa46b1fed2e4bd3649553806d82be67f165382d639a01  com.acme.bw.tabtools.palette.tabtools.help/log-levels.html
 dfae4bdb14c93ab0873b4cf1cd74e2ddcf8e3544ed416b64d4d1abdabfa9514e  com.acme.bw.tabtools.palette.tabtools.help/plugin.properties
 067e631c96df4f6a271760e6dd879ac86e16034cfadcf844a14a4e9de1f78b39  com.acme.bw.tabtools.palette.tabtools.help/plugin.xml
