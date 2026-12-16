@@ -14,7 +14,7 @@ from . import build as buildmod
 from . import doctor as doctormod
 from . import engine as engine_module
 from .bwinstall import bw_dir
-from .descriptor import Descriptor, load
+from .descriptor import Descriptor, load, resource_picker_warnings
 from .errors import PaletteKitError
 from .generator import render, warn_orphan_logic
 from .plan import format_plan
@@ -502,7 +502,7 @@ def _cmd_validate(args: argparse.Namespace) -> int:
     raw_descriptor = _yaml.safe_load(
         Path(args.descriptor).expanduser().read_text(encoding="utf-8")) or {}
     schema_errors = semantic_errors(raw_descriptor)
-    warnings = unknown_keys(raw_descriptor)
+    warnings = unknown_keys(raw_descriptor) + resource_picker_warnings(descriptor)
     if schema_errors:
         return _validate_schema_errors(args, schema_errors)
     return _validate_success(args, descriptor, warnings)

@@ -25,6 +25,7 @@ activities:
     description: Receives an event from the external system.
     resource: ApiConnection
     properties:
+      - { name: apiConnection, label: API Connection, moduleProperty: true, resource: ApiConnection }
       - { name: topic, label: Topic, default: "demo" }
       - { name: sequenceKey, label: Sequence Key, tab: advanced }
       - { name: customJobId, label: Custom Job Id, tab: advanced }
@@ -39,6 +40,7 @@ activities:
     schema: inline
     description: Transforms an order into the canonical shape.
     properties:
+      - { name: apiConnection, label: API Connection, moduleProperty: true, resource: ApiConnection }
       - { name: strictMode, label: Strict mode, type: boolean, default: "true" }
       - { name: retryCount, label: Retry Count, type: string, default: "3", tab: advanced }
     input:
@@ -58,12 +60,16 @@ activities:
     kind: sync
     schema: dynamic
     description: Looks up a customer using a user-selected schema.
+    properties:
+      - { name: apiConnection, label: API Connection, moduleProperty: true, resource: ApiConnection }
 
   - name: SendRequest
     kind: async
     schema: inline
     description: Sends a request and waits for the callback.
     resource: ApiConnection
+    properties:
+      - { name: apiConnection, label: API Connection, moduleProperty: true, resource: ApiConnection }
     input:
       - { name: requestId, type: string }
       - { name: body, type: string }
@@ -76,3 +82,5 @@ activities:
     schema: dynamic
     resource: ApiConnection
     description: Asynchronous invocation with a user-selected schema.
+    properties:
+      - { name: apiConnection, label: API Connection, moduleProperty: true, resource: ApiConnection }

@@ -5,7 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from .descriptor import Descriptor, Property, ValueSource
+from .descriptor import (
+    Descriptor,
+    Property,
+    ValueSource,
+    implicit_resource_picker,
+    is_resource_ref_property,
+)
 from .java_emitter import (
     Access,
     AnonClass,
@@ -57,32 +63,16 @@ def _resource_qname(rm: RenderModel, resource_name: str | None) -> tuple[str, st
     return "http://ns.tibco.com/bw/palette/javasharedresource", "JavaGlobalInstanceResource", "javasharedresource"
 
 
-def _looks_like_plain_property(prop) -> bool:
-    """True when a property declares its own control instead of a resource ref."""
-    return bool(getattr(prop, "control", None)
-                or getattr(prop, "enum", None)
-                or getattr(prop, "values_from", None))
-
-
 def _prop_is_resource_ref(rm: RenderModel, prop) -> bool:
-    a = rm.activity
-    # Explicit per-property resource/resourceType always wins.
-    if getattr(prop, 'resource', None) or getattr(prop, 'resource_type', None):
-        return True
-    # Activity-level resource applies to the first general property only when
-    # that property does not declare a control of its own (a combo, spinner,
-    # enum, ... must never silently become a resource chooser).
-    return bool(a.resource and not _looks_like_plain_property(prop)
-                and prop == (a.general_properties[0] if a.general_properties else a.property))
+    return is_resource_ref_property(rm.activity, prop)
 
 
 def _prop_resource_name(rm: RenderModel, prop) -> str | None:
-    a = rm.activity
     if getattr(prop, 'resource', None):
         return prop.resource
-    if a.resource and not _looks_like_plain_property(prop) \
-            and prop == (a.general_properties[0] if a.general_properties else a.property):
-        return a.resource
+    picker = implicit_resource_picker(rm.activity)
+    if picker is not None and picker.name == prop.name:
+        return rm.activity.resource
     return None
 
 
