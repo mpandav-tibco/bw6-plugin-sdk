@@ -42,6 +42,7 @@ activities:
     description: Base activity template shared by the concrete calls.
     resource: ApiConnection
     properties:
+      - { name: apiConnection, label: API Connection, moduleProperty: true, resource: ApiConnection }
       - { name: endpoint, label: Endpoint, default: "https://example.com" }
       - { name: timeout, label: Timeout (seconds), type: int, default: "30", tab: advanced }
     input:

@@ -23,9 +23,9 @@ import com.acme.bw.connect.palette.acmeconnect.model.invokeasync.acmeconnect.Acm
  * General tab properties for the InvokeAsync activity.
  */
 public class InvokeAsyncGeneralSection extends AbstractBWTransactionalSection {
+    protected static final QName APICONNECTION_QNAME = new QName("http://ns.acme.com/bw/palette/connect/sharedresource/apiconnection", "ApiConnection", "apiconnection");
 
-
-    // no properties
+    private PropertyField apiConnection;
 
 
     @Override
@@ -35,13 +35,15 @@ public class InvokeAsyncGeneralSection extends AbstractBWTransactionalSection {
 
     @Override
     protected void initBindings() {
-        // no properties
+        getBindingManager().bind(apiConnection, AcmeConnectPackage.eINSTANCE.getInvokeAsync_ApiConnection(), getInput(), BWFieldFactory.getInstance().getPropertyTargetToModelUpdateValueStrategy(), null);
     }
 
     @Override
     protected Composite doCreateControl(final Composite root) {
         Composite parent = BWFieldFactory.getInstance().createComposite(root, 2);
-        // no properties
+        BWFieldFactory.getInstance().createLabel(parent, "API Connection", true);
+        apiConnection = BWFieldFactory.getInstance().createPropertyField(parent, BWDesignConstants.PROPERTY, APICONNECTION_QNAME);
+        apiConnection.setDefaultPropertyPrefix("ApiConnection");
         return parent;
     }
 }

@@ -1098,15 +1098,69 @@ def _property_rule_kind(prop: Property) -> str:
     return "text"
 
 
-def _is_resource_ref_property(activity: Activity, prop: Property) -> bool:
-    """Whether the generator renders *prop* as a shared-resource reference."""
-    if prop.resource or prop.resource_type:
-        return True
-    if not activity.resource or prop.control or prop.enum or prop.values_from:
-        return False
+def implicit_resource_picker(activity: Activity) -> Property | None:
+    """The property the activity-level ``resource:`` shorthand turns into a picker.
+
+    The shorthand only applies to the first General-tab property (or the first
+    property when there is no General tab) when that property is a plain field:
+    no ``default``, no ``control``/``enum``/``valuesFrom`` and no declared type
+    other than ``string``. Anything else is an ordinary property and must never
+    silently become a shared-resource picker.
+    """
+    if not activity.resource:
+        return None
     general = activity.general_properties
     first = general[0] if general else (activity.properties[0] if activity.properties else None)
-    return first is not None and first.name == prop.name
+    if first is None:
+        return None
+    if first.default or first.control or first.enum or first.values_from:
+        return None
+    if first.type not in ("", "string"):
+        return None
+    return first
+
+
+def is_resource_ref_property(activity: Activity, prop: Property) -> bool:
+    """Whether the generator renders *prop* as a shared-resource reference.
+
+    An explicit property-level ``resource``/``resourceType`` always wins; the
+    activity-level ``resource:`` shorthand only applies through
+    :func:`implicit_resource_picker`.
+    """
+    if prop.resource or prop.resource_type:
+        return True
+    picker = implicit_resource_picker(activity)
+    return picker is not None and picker.name == prop.name
+
+
+def _picker_property_name(resource_name: str) -> str:
+    """Lower-camel name suggested for a picker (``ApiConnection`` -> ``apiConnection``)."""
+    match = re.match(r"^([A-Z]+)([A-Z][a-z].*)$", resource_name)
+    if match:
+        return match.group(1).lower() + match.group(2)
+    return resource_name[:1].lower() + resource_name[1:]
+
+
+def resource_picker_warnings(descriptor: Descriptor) -> list[str]:
+    """Warn about activities that bind a shared resource but expose no picker.
+
+    The binding is only selectable in Studio through a picker property (an
+    explicit property-level ``resource``/``resourceType`` or the implicit
+    shorthand); without one the declared ``resource:`` is dead weight. This is
+    a warning, not an error, so existing descriptors keep loading.
+    """
+    warnings: list[str] = []
+    for activity in descriptor.activities:
+        if not activity.resource:
+            continue
+        if any(is_resource_ref_property(activity, prop) for prop in activity.properties):
+            continue
+        suggestion = _picker_property_name(activity.resource)
+        warnings.append(
+            f"activity {activity.name} binds shared resource {activity.resource} "
+            f"but has no picker property; add {{ name: {suggestion}, "
+            f"resource: {activity.resource} }} so the resource can be chosen in Studio")
+    return warnings
 
 
 _PROPERTY_RULE_ATTRS = (("visibleWhen", "visible_when"),
@@ -1145,7 +1199,7 @@ def _is_supported_rule_controller(kind: str, target: Property) -> bool:
 
 def _validate_rule_controller(activity: Activity, target: Property, prefix: str,
                               rule: VisibilityRule) -> str:
-    if _is_resource_ref_property(activity, target):
+    if is_resource_ref_property(activity, target):
         raise ValueError(
             f"{prefix} references property '{rule.field}', which is a shared-resource "
             "reference whose value cannot be read by the generated UI code; supported "
