@@ -855,7 +855,7 @@ Produces: `username` hidden unless auth is `BASIC` (and marked required then), a
 
 ### Rule aliases
 
-The loader also accepts `showWhen`/`show_when` as spellings of `visibleWhen`, `visible_when` for `visibleWhen`, `enabled_when` for `enabledWhen`, `required_when` for `requiredWhen`, `inValues`/`values` for the `in` list, and `name:` instead of `field:` to name the controlling field.
+The loader also accepts `showWhen`/`show_when`/`shownWhen` as spellings of `visibleWhen`, `visible_when` for `visibleWhen`, `enabled_when` for `enabledWhen`, `required_when` for `requiredWhen`, `inValues`/`values` for the `in` list, and `name:` instead of `field:` to name the controlling field.
 
 <!-- cookbook:complete -->
 ```yaml
@@ -890,7 +890,7 @@ activities:
       - { name: status, type: string }
 ```
 
-Produces: the same live show/enable/require behaviour as the canonical spellings in the `ApiConnection` editor, driven entirely by the alias keys above; note the schema also lists `shownWhen` on fields, but the loader does not read it — use `showWhen` (see "Aliases and schema-only spellings").
+Produces: the same live show/enable/require behaviour as the canonical spellings in the `ApiConnection` editor, driven entirely by the alias keys above (`shownWhen` is another spelling of `visibleWhen`, see "Aliases").
 
 ### `valuesFrom` another property
 
@@ -1498,8 +1498,38 @@ activity:
 
 Produces: a `File Split` palette in Studio with the `HTTPConnection` shared resource and the `CallApi` (sync) plus `PollEvents` (starter) activities, exactly as if everything were written inline in `palette.yaml` (create the three fragment files above next to it first — `tests/test_cookbook.py` supplies them from its fixture mapping).
 
-## Aliases and schema-only spellings
+## Aliases
 
-The loader accepts these alias spellings in place of the canonical keys (demonstrated in the recipes above): `shared_resources` for `sharedResources`, `module_property` for `moduleProperty`, `resource_type` for `resourceType`, `visible_when`/`showWhen`/`show_when` for `visibleWhen`, `enabled_when` for `enabledWhen`, `required_when` for `requiredWhen`, `not_equals` for `notEquals`, `inValues`/`values` for `in`, `name` for `field` in a rule, `qname` for `resourceType`, and `options` for `enum` on a property.
+The loader accepts these alias spellings in place of the canonical keys (the canonical spelling wins when both are set): `shared_resources` for `sharedResources`, `module_property` for `moduleProperty`, `resource_type` and `qname` for `resourceType`, `visible_when`/`showWhen`/`show_when`/`shownWhen` for `visibleWhen`, `enabled_when` for `enabledWhen`, `required_when` for `requiredWhen`, `not_equals` for `notEquals`, `inValues`/`values` for `in`, `name` for `field` in a rule, `options` for `enum` on a property, `display_name` for `displayName` (on the palette or a shared resource) and `app_dir` for `demo.appDir`.
 
-Three spellings in the JSON schema are **not** read by the loader today (verified against `palettekit.descriptor.load`): `display_name` on `palette` and on a shared resource is ignored in favour of `displayName` (the name falls back to `name`), `demo.app_dir` is ignored in favour of `demo.appDir` (no demo directory resolves), and `shownWhen` on a field is ignored in favour of `showWhen` (no rule is generated). Use the canonical spellings shown in the recipes; the schema-only keys are listed here so that a schema-driven editor does not mislead you into using them.
+<!-- cookbook:complete -->
+```yaml
+palette:
+  name: Cookbook
+  display_name: Cookbook Aliases
+  package: com.acme.bw.cookbook
+demo:
+  app_dir: bwapp
+sharedResources:
+  - name: ApiConnection
+    display_name: API Connection
+    fields:
+      - { name: authMode, type: string, enum: [BASIC, OAUTH], default: BASIC }
+      - name: token
+        type: string
+        shownWhen: { field: authMode, equals: OAUTH }
+activities:
+  - name: FetchOrder
+    resource: ApiConnection
+    properties:
+      - { name: authMode, type: string, enum: [BASIC, OAUTH], default: BASIC }
+      - name: secret
+        type: password
+        shownWhen: { field: authMode, equals: OAUTH }
+    input:
+      - { name: orderId, type: string }
+    output:
+      - { name: status, type: string }
+```
+
+Produces: a drawer labelled `Cookbook Aliases`, a shared resource titled `API Connection`, a demo application read from `bwapp/`, and `token`/`secret` shown only when `authMode` is `OAUTH` - exactly as if the canonical `displayName`, `appDir` and `visibleWhen` spellings had been used.

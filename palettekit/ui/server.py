@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, urlparse
 import yaml
 
 from ..cli_process import spawn_cli
-from ..descriptor import load
+from ..descriptor import alias_value, load
 
 STATIC = Path(__file__).parent / "static"
 
@@ -754,7 +754,8 @@ def _preview_shared_resource_field(f: dict) -> dict:
         "enum": [str(v) for v in f.get("enum") or []],
         "moduleProperty": bool(f.get("moduleProperty", True)),
         "optional": bool(f.get("optional")),
-        "visibleWhen": f.get("visibleWhen"),
+        "visibleWhen": alias_value(
+            f, "visibleWhen", "visible_when", "showWhen", "show_when", "shownWhen"),
         "enabledWhen": f.get("enabledWhen"),
         "requiredWhen": f.get("requiredWhen"),
         "readOnly": bool(f.get("readOnly")),
@@ -788,7 +789,7 @@ def _add_inheritance_preview(preview: dict, entry: dict) -> dict:
 def _preview_shared_resource(sr: dict) -> dict:
     return _add_inheritance_preview({
         "name": sr.get("name"),
-        "displayName": sr.get("displayName") or sr.get("name"),
+        "displayName": alias_value(sr, "displayName", "display_name") or sr.get("name"),
         "sections": _preview_shared_resource_sections(sr.get("fields")),
     }, sr)
 
@@ -886,7 +887,8 @@ def preview_structure(model: dict) -> dict:
     raw_palette = model.get("palette")
     palette = raw_palette if isinstance(raw_palette, dict) else {}
     preview: dict = {
-        "palette": palette.get("displayName") or palette.get("name") or "Palette",
+        "palette": alias_value(palette, "displayName", "display_name")
+        or palette.get("name") or "Palette",
         "sharedResources": [],
         "activities": [],
     }
