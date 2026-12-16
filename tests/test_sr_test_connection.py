@@ -191,6 +191,12 @@ class SrTestConnectionGenerationTest(unittest.TestCase):
                 "private org.eclipse.swt.widgets.Button testConnectionButton;", section)
             self.assertIn(
                 "private org.eclipse.swt.widgets.Label testConnectionResult;", section)
+            # the result label is a plain SWT label (a BWFieldFactory caption
+            # label would append ":") adapted to the form's colours
+            self.assertIn(
+                "new org.eclipse.swt.widgets.Label(row, org.eclipse.swt.SWT.NONE)", section)
+            self.assertIn("toolkit.adapt(testConnectionResult, false, false);", section)
+            self.assertNotIn('createLabel(row, "", ', section)
             self.assertIn(
                 'BWFieldFactory.getInstance().createButton(', section)
             self.assertIn('"Test Connection"', section)
