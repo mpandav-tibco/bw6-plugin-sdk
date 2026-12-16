@@ -22,6 +22,8 @@ Start with the small ones and grow: **Starter Only** shows a starter,
 | [Multi-file Descriptor](multifile-descriptor.md) | Splitting a descriptor across files with `ref:` and shared-resource fragments | Intermediate |
 | [Dynamic Schema](dynamic-schema.md) | An activity whose input/output is chosen in the Input/Output Editor | Intermediate |
 | [Property Rules](property-rules.md) | Conditional visibility and validation of activity properties | Intermediate |
+| [Schema Import](schema-import.md) | Reuse an XSD/WSDL contract for input, output and fault | Intermediate |
+| [Inheritance](inheritance.md) | Share properties and faults between activities with abstract templates and extends | Intermediate |
 | [Custom Tab](custom-tab.md) | A user-owned custom tab section on an activity | Intermediate |
 | [Async Activity](async-activity.md) | An asynchronous activity that resumes through the BW async callback | Intermediate |
 | [Signal-In Activity](signalin-activity.md) | An activity that receives signals from a running process | Intermediate |

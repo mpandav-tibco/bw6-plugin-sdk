@@ -87,6 +87,8 @@ nav:
           - Multi-file Descriptor: examples/multifile-descriptor.md
           - Dynamic Schema: examples/dynamic-schema.md
           - Property Rules: examples/property-rules.md
+          - Schema Import: examples/schema-import.md
+          - Inheritance: examples/inheritance.md
           - Custom Tab: examples/custom-tab.md
           - Async Activity: examples/async-activity.md
           - Signal-In Activity: examples/signalin-activity.md
