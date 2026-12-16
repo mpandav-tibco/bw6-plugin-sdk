@@ -429,7 +429,10 @@ class SchemaTest(unittest.TestCase):
         schema = descriptor_schema()
         for section in ("activity", "sharedResource"):
             props = schema["$defs"][section]["properties"]
-            self.assertEqual(props["abstract"], {"type": "boolean"})
+            abstract = props["abstract"]
+            self.assertEqual(
+                {k: v for k, v in abstract.items() if k != "description"}, {"type": "boolean"})
+            self.assertTrue(abstract.get("description", "").strip())
             self.assertEqual(props["extends"]["type"], "string")
 
     @unittest.skipIf(not HAS_JSONSCHEMA, "jsonschema not installed")

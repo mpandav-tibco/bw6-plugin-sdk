@@ -143,7 +143,10 @@ class IconDescriptorParsingTest(unittest.TestCase):
     def test_schema_defines_icon_keys(self):
         schema = descriptor_schema()
         for defn in ("palette", "activity", "sharedResource"):
-            self.assertEqual(schema["$defs"][defn]["properties"]["icon"], {"type": "string"}, defn)
+            icon = schema["$defs"][defn]["properties"]["icon"]
+            self.assertEqual(
+                {k: v for k, v in icon.items() if k != "description"}, {"type": "string"}, defn)
+            self.assertTrue(icon.get("description", "").strip(), defn)
         data = {"palette": {"name": "X", "package": "a.b", "icon": "icons/p.png"},
                 "activities": [{"name": "A", "icon": "icons/a.png"}],
                 "sharedResources": [{"name": "R", "icon": "icons/r.png"}]}

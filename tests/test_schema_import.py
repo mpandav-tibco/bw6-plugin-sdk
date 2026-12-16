@@ -322,7 +322,11 @@ class SchemaImportSchemaTest(unittest.TestCase):
         schema = descriptor_schema()
         activity = schema["$defs"]["activity"]["properties"]
         for key in ("inputSchema", "outputSchema", "faultSchema"):
-            self.assertEqual(activity[key], {"$ref": "#/$defs/schemaRef"})
+            prop = activity[key]
+            self.assertEqual(
+                {k: v for k, v in prop.items() if k != "description"},
+                {"$ref": "#/$defs/schemaRef"}, key)
+            self.assertTrue(prop.get("description", "").strip(), key)
         ref = schema["$defs"]["schemaRef"]["properties"]
         self.assertEqual(sorted(ref), ["element", "file", "message"])
         data = {"palette": {"name": "X"},

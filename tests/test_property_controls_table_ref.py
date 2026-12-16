@@ -310,10 +310,13 @@ class TableRefParsingTest(unittest.TestCase):
         for control in ("table", "activityReference"):
             self.assertIn(control, control_enum)
         prop_keys = schema["$defs"]["property"]["properties"]
-        self.assertEqual(prop_keys["columns"],
-                         {"type": "array", "items": {"$ref": "#/$defs/column"}})
-        self.assertEqual(prop_keys["activityFilter"],
-                         {"type": "array", "items": {"type": "string"}})
+        for key, expected in (
+                ("columns", {"type": "array", "items": {"$ref": "#/$defs/column"}}),
+                ("activityFilter", {"type": "array", "items": {"type": "string"}})):
+            prop = prop_keys[key]
+            self.assertEqual(
+                {k: v for k, v in prop.items() if k != "description"}, expected, key)
+            self.assertTrue(prop.get("description", "").strip(), key)
         column_keys = schema["$defs"]["column"]["properties"]
         self.assertIn("type", column_keys)
 

@@ -242,9 +242,13 @@ class PickerPropertyParsingTest(unittest.TestCase):
         for control in ("file", "directory", "datetime"):
             self.assertIn(control, control_enum)
         prop_keys = schema["$defs"]["property"]["properties"]
-        self.assertEqual(prop_keys["fileExtensions"],
-                         {"type": "array", "items": {"type": "string"}})
-        self.assertEqual(prop_keys["fileDialogTitle"], {"type": "string"})
+        for key, expected in (
+                ("fileExtensions", {"type": "array", "items": {"type": "string"}}),
+                ("fileDialogTitle", {"type": "string"})):
+            prop = prop_keys[key]
+            self.assertEqual(
+                {k: v for k, v in prop.items() if k != "description"}, expected, key)
+            self.assertTrue(prop.get("description", "").strip(), key)
 
     def test_picker_keys_are_known_schema_keys(self):
         data = {"palette": {"name": "X"},

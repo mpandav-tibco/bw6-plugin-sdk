@@ -11,6 +11,8 @@ palettekit schema -o palette.schema.json
 
 Editors can use it for YAML autocomplete and validation (for example with the VS Code YAML extension), the designer UI serves it at `/api/schema`, and MCP clients can read the same schema to describe the available keys.
 
+For the complete per-key table (type, required, allowed values, default and description for every object in the vocabulary), see the generated [descriptor reference](https://mpandav-tibco.github.io/bw6-plugin-sdk/DESCRIPTOR-REFERENCE/). It is rendered from the same schema (`python tools/gen_descriptor_reference.py`), so the table and the schema cannot drift; this page remains the prose guide.
+
 Every descriptor has this shape:
 
 ```yaml
@@ -23,6 +25,41 @@ documentation: ...      # optional alternative location (see palette.documentati
 ```
 
 Entries in `activities` and `sharedResources` can be inlined or loaded from another file with `ref: ./path/to/entry.yaml`.
+
+## `schemaVersion`, `ref:` entries and alias spellings
+
+`schemaVersion` is optional and defaults to `1` when omitted. Only version `1` is supported (`1`, `"1"` and `"1.0"` load); any other value fails loading.
+
+A `ref:` entry loads one activity or shared resource from another YAML file. The entry may contain only the `ref` key; the path is relative to `palette.yaml` (an absolute path is kept as-is), and the file holds a single entry mapping (a wrapping `activity:` / `sharedResource:` key is unwrapped). The file content replaces the entry entirely - sibling keys next to `ref:` are not merged in.
+
+```yaml
+schemaVersion: 1
+palette: { name: RefTools, package: com.acme.bw.reftools }
+activities:
+  - ref: ./activities/fetch.yaml    # activities/fetch.yaml holds the Fetch activity entry
+```
+
+Several keys have alias spellings, which the loader accepts alongside the canonical camelCase name (the camelCase spelling wins when both are set): `shared_resources` for `sharedResources`, `module_property` for `moduleProperty`, `resource_type` and `qname` for `resourceType`, `resourceRef` for `resource`, `options` for `enum`, and `visible_when` / `showWhen` / `show_when` for `visibleWhen` (plus `enabled_when` and `required_when`, and the rule-internal `not_equals`, `inValues` and `values` - see [Conditional rules](#conditional-rules)):
+
+```yaml
+palette: { name: AliasTools, package: com.acme.bw.aliastools }
+shared_resources:
+  - name: ApiConnection
+    fields:
+      - { name: baseUrl, type: string }
+      - name: sslClient
+        type: string
+        qname: "{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models/sslclient}SSLClientConfiguration"
+        resourceFileExtension: sslClientResource
+activities:
+  - name: Fetch
+    properties:
+      - { name: connection, resourceRef: ApiConnection }
+      - { name: mode, options: [Fast, Safe] }
+      - { name: legacyMode, type: boolean, module_property: false }
+```
+
+Three spellings exist in the JSON Schema but are **not** read by the descriptor loader, so setting them has no effect: `shownWhen` on a field (use `visibleWhen` or `showWhen`), `display_name` on `palette` / a shared resource (use `displayName`), and `app_dir` on `demo` (use `appDir`). They pass schema validation because the schema defines them; the generated [descriptor reference](https://mpandav-tibco.github.io/bw6-plugin-sdk/DESCRIPTOR-REFERENCE/) marks each one accordingly.
 
 ## `palette`
 
