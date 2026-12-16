@@ -40,6 +40,7 @@ from .common import (
 )
 from .custom_sections import write_custom_sections
 from .sections import _write_scalar_section, _write_table_section
+from .test_connection import write_test_connection
 
 
 def _write_wizard(
@@ -187,13 +188,15 @@ def _write_page(
     scalar_section_classes: list[str],
     table_section_classes: list[str],
     custom_section_classes: list[str] | None = None,
+    test_connection_section_classes: list[str] | None = None,
 ) -> None:
     """Write the `<Name>Page.java` design form page."""
     # page
     section_adds = tuple(
         CallStmt(Call(None, "addSectionControl", [Ref("body"), New(sc)]))
         for sc in (*scalar_section_classes, *table_section_classes,
-                   *(custom_section_classes or []))
+                   *(custom_section_classes or []),
+                   *(test_connection_section_classes or []))
     )
     _write(section_dir / f"{name}Page.java", JavaFile(
         package=section_pkg,
@@ -506,6 +509,9 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
 
     custom_section_classes = write_custom_sections(rm, r, section_dir=section_dir)
 
+    # The test-connection section goes last, under the resource's fields.
+    test_connection_class = write_test_connection(rm, r, section_dir=section_dir)
+
     _write_page(
         r=r,
         name=name,
@@ -515,6 +521,8 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
         scalar_section_classes=scalar_section_classes,
         table_section_classes=table_section_classes,
         custom_section_classes=custom_section_classes,
+        test_connection_section_classes=(
+            [test_connection_class] if test_connection_class else []),
     )
 
     editor_class = _write_editor(

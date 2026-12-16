@@ -13,6 +13,7 @@ palette:
 sharedResources:
   - name: ShowcaseClient
     displayName: UI Showcase Client
+    testConnection: true
     customSections:
       - { name: Diagnostics, label: Diagnostics }
     fields:

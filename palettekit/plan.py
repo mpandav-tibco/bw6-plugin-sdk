@@ -26,6 +26,15 @@ def _button_artifacts(a: Activity) -> list[str]:
     return [f'button "{p.label}" handler (hand-written)' for p in button_properties(a)]
 
 
+def _test_connection_extra(r) -> str:
+    """Plan suffix for a shared resource's test-connection hook, if any."""
+    test_connection = getattr(r, "test_connection", None)
+    if test_connection is None:
+        return ""
+    return (f', test connection "{test_connection.label}" '
+            f"({r.name}ConnectionTester, hand-written)")
+
+
 def _activity_line(a: Activity) -> str:
     bits = [
         f"{a.name:<18}",
@@ -86,5 +95,6 @@ def format_plan(d: Descriptor) -> str:
         lines.append("")
         lines.append("Shared resources:")
         for r in d.shared_resources:
-            lines.append(f"  - {r.name}: {r.display_name} ({len(r.fields)} fields) [model/design/runtime + features]")
+            lines.append(f"  - {r.name}: {r.display_name} ({len(r.fields)} fields) "
+                         f"[model/design/runtime + features{_test_connection_extra(r)}]")
     return "\n".join(lines)

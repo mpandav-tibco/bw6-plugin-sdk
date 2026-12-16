@@ -13,6 +13,7 @@ generated Studio UI can be inspected field by field.
 | Behaviour | `valueMap`, `readOnly`, `placeholder` |
 | Arrays | `columns` with label, width and checkbox editor |
 | Custom sections | `customSections` with hand-written `logic/design/ShowcaseClientDiagnosticsSection.java`; its two fields (`section: Diagnostics`) are model-only |
+| Test connection | `testConnection: true` with hand-written `logic/design/ShowcaseClientConnectionTester.java` (validates Endpoint/Port, no network call) behind the generated button section |
 | Icons | `palette.icon` and activity `icon` (`icons/palette.png`, `icons/activity.png`, both 32x32) |
 
 Set `BW_HOME` to your BusinessWorks 6 installation and run everything from the
@@ -66,6 +67,10 @@ initials.
   (`logic/design/ShowcaseClientDiagnosticsSection.java`): its Debug Level
   and Trace File text controls bind the two model-only fields declared with
   `section: Diagnostics`.
+- Under the fields, the **Test Connection** button runs
+  `logic/design/ShowcaseClientConnectionTester.java` off the UI thread and
+  shows its result in the label next to it (with the shipped endpoint/port
+  it reports OK; clear Endpoint to see a failure message).
 
 ## 6. Look for in the generated workspace
 
