@@ -12,6 +12,9 @@ palette:
   provider: ACME Corp
 
 sharedResources:
+  # BaseConnection is abstract: a template only. It is validated but never
+  # generated (no bundle, no palette entry, no logic stub). ApiConnection
+  # extends it, overrides the port default in place, and adds its own field.
   - name: BaseConnection
     abstract: true
     displayName: Base Connection
@@ -28,6 +31,10 @@ sharedResources:
       - { name: apiKey, type: password, label: API Key, optional: true }
 
 activities:
+  # BaseCall is abstract too: endpoint/timeout properties, the correlationId
+  # input, the result output and the errorCode/errorMsg fault fields below are
+  # inherited by every activity that extends it. FetchOrder overrides the
+  # timeout default; SubmitOrder keeps it and adds a fault field.
   - name: BaseCall
     abstract: true
     kind: sync

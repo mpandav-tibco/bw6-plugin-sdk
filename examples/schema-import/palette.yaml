@@ -1,3 +1,10 @@
+# Schema-import example: the activities below declare no inline input/output/
+# fault fields. Instead, inputSchema/outputSchema/faultSchema point at existing
+# XSD/WSDL files and select one element (or WSDL message) each; the fields are
+# imported at load time and behave exactly like inline fields from then on.
+# Edit the files under schemas/ to change a schema - palette.yaml keeps only
+# the references.
+
 palette:
   name: SchemaImport
   displayName: Schema Import
@@ -10,6 +17,9 @@ activities:
   - name: GetOrder
     description: Reads an order; its input, output and fault schemas are imported from an XSD file.
     kind: sync
+    # XSD selection: 'element' names a global element of schemas/orders.xsd.
+    # orders.xsd xs:includes schemas/common.xsd, which supplies SegmentType
+    # (the customer segment enum) and AddressType - both are followed.
     inputSchema:
       file: schemas/orders.xsd
       element: OrderRequest
@@ -23,6 +33,9 @@ activities:
   - name: LookupOrder
     description: Looks an order up through a WSDL contract; schemas come from the WSDL inline types.
     kind: sync
+    # WSDL selection: 'message' names a wsdl:message whose single
+    # element-typed part selects the root element; 'element' selects a global
+    # element of the inline wsdl:types schema directly.
     inputSchema:
       file: schemas/service.wsdl
       message: GetOrder
