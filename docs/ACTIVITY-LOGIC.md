@@ -369,6 +369,6 @@ one). Rules:
 
 - The SDK ships no connector-specific runtime code. Protocol and product
   behaviour (GraphQL, REST, Kafka, ...) belongs in the connector's own `logic/`
-  folder, as `examples/graphql-connector` does (see [SDK validation](SDK-VALIDATION.md)).
+  folder, as `examples/graphql-connector` does.
 - Descriptors that are not loaded from a file (embedded use of the Python API)
   have no `logic/` folder; the stub is rendered into the build only.
