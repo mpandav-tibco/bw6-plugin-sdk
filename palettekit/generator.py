@@ -88,6 +88,23 @@ def context_for(rm: RenderModel | Descriptor) -> dict[str, str]:
         "ADVANCED_DEFAULTS": _advanced_defaults(a),
         "ADVANCED_PROPERTY_SECTION": _advanced_property_section(a, p),
         "VALIDATOR_PROPERTY_BLOCK": _validator_property_block(a, p.name),
+        # Event sources (starter, signal-in) are validated by BW's
+        # ReceiveEventValidator, which casts the model's validator to
+        # EventSourceConfigurationValidator; plain activities use
+        # ActivityConfigurationValidator (see BW's own file palette:
+        # FilePollerValidator vs ReadFileValidator).
+        "VALIDATOR_INTERFACE": (
+            "EventSourceConfigurationValidator" if a.is_event_source
+            else "ActivityConfigurationValidator"),
+        "VALIDATOR_METHOD": (
+            "validateBWEventSourceConfiguration" if a.is_event_source
+            else "validateBWActivityConfiguration"),
+        "VALIDATOR_CONTEXT": (
+            "EventSourceValidationContext" if a.is_event_source
+            else "ActivityValidationContext"),
+        "VALIDATOR_MODEL_GETTER": (
+            "getEventSourceConfigurationModel" if a.is_event_source
+            else "getActivityConfigurationModel"),
         "MODEL_HELPER_DEFAULTS": _model_helper_defaults(a),
         "RUNTIME_PROPERTY_GETTER": _runtime_property_getter(a),
         "ACTIVITY_LITERAL": _literal(a.name),
