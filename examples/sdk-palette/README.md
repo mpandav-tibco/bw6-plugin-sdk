@@ -564,11 +564,10 @@ lines are advisories about generated code, not errors.
 
 ## Step 6 - Install
 
-> **Not run by the author of this guide.** The commands in this step and
-> Step 7 touch your BW/Studio installation and were documented from the
-> CLI reference and the
-> [tutorial](https://mpandav-tibco.github.io/bw6-plugin-sdk/tutorial/),
-> not executed while writing this page.
+Installing changes your BusinessWorks installation: close Business Studio
+first and restart it afterwards. The commands in this step and Step 7 are
+documented in the CLI reference and the
+[tutorial](https://mpandav-tibco.github.io/bw6-plugin-sdk/tutorial/).
 
 1. **Close BusinessWorks Studio first.** Installing design bundles into a
    running Studio can leave it working with half-installed plugins.
@@ -590,14 +589,15 @@ lines are advisories about generated code, not errors.
 
 ## Step 7 - Use it in BusinessWorks Studio
 
-> **Not verified by the author of this guide.** The clicks below follow
-> the wording in the
-> [tutorial](https://mpandav-tibco.github.io/bw6-plugin-sdk/tutorial/)
-> and the [FAQ](https://mpandav-tibco.github.io/bw6-plugin-sdk/faq/).
-> Remember Step 4: `TransformOrder` is implemented; `ReceiveEvent`,
-> `SendRequest` and `InvokeAsync` are scaffolds, so the steps below tell
-> you what to *see*, including where nothing happens yet - by design of
-> the shipped example, not by a mistake in your project.
+!!! note "Studio steps not yet verified"
+    These Studio steps follow the documented behaviour but have not yet
+    been checked against a running Studio. If something looks different, see
+    Troubleshooting below.
+
+Remember Step 4: `TransformOrder` is implemented; `ReceiveEvent`,
+`SendRequest` and `InvokeAsync` are scaffolds, so the steps below tell
+you what to *see*, including where nothing happens yet - by design of
+the shipped example, not by a mistake in your project.
 
 1. Create (or open) a BW application in Studio.
 2. Create the shared resource: *Shared Resources -> New*, pick
@@ -644,9 +644,9 @@ the next run.
 
 ## Step 8 - Generate and run a demo application (optional)
 
-> **Not run by the author of this guide.** This step needs the palette
-> already installed (Step 6), because it drives BW's headless designer,
-> which must resolve the activity types.
+This step needs the palette already installed (Step 6), because it drives
+BW's headless designer, which must resolve the activity types; it has not
+yet been checked against a running BusinessWorks installation.
 
 This palette has no bundled demo application (`demo.appDir` is not set),
 so let PaletteKit create one:

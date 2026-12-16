@@ -400,12 +400,11 @@ class fails here at `javac` for the design bundle, with the file named.
 
 ## Step 6 - Install
 
-> Not run by the author of this guide. The steps below are documented in
-> the [tutorial](https://mpandav-tibco.github.io/bw6-plugin-sdk/tutorial/#7-install-it-and-see-it-in-studio);
-> run them only when you are ready to change your BW installation.
-
-Close Business Studio first — installing while Studio is open can leave it
-holding the old bundles. Then:
+Installing changes your BusinessWorks installation: close Business Studio
+first and restart it afterwards. Installing while Studio is open can leave it
+holding the old bundles. The steps below are documented in the
+[tutorial](https://mpandav-tibco.github.io/bw6-plugin-sdk/tutorial/#7-install-it-and-see-it-in-studio);
+run them only when you are ready to change your BW installation. Then:
 
 ```bash
 palettekit install -d examples/custom-tab/palette.yaml -o examples/custom-tab/build --bw-home "$BW_HOME"
@@ -421,10 +420,10 @@ open a process and expand the **Tab Tools** drawer in the palette view —
 
 ## Step 7 - Use it in BusinessWorks Studio
 
-Not run by the author of this guide (palettekit commands in Steps 2–5 were
-run, so compilation and registration are verified; rendering of the
-hand-written tab in Studio is not — the descriptor reference says the
-same). The wording below follows the docs in this repository.
+!!! note "Studio steps not yet verified"
+    These Studio steps follow the documented behaviour but have not yet
+    been checked against a running Studio. If something looks different, see
+    Troubleshooting below.
 
 1. Restart Business Studio after install.
 2. Create (or open) a BW module and `.application` project, and open a
@@ -460,8 +459,8 @@ palette.
 
 This palette has no `demo.appDir`, so there is no bundled sample
 application. Once the palette is installed in Studio, you can ask
-PaletteKit to create one with BW's headless designer (`bwdesign`) — not
-run by the author of this guide; see
+PaletteKit to create one with BW's headless designer (`bwdesign`) — this step
+has not yet been checked against a running BusinessWorks installation; see
 [Generate the demo application with bwdesign](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/#generate-the-demo-application-with-bwdesign):
 
 ```bash

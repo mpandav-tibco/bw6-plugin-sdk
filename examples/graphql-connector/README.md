@@ -57,8 +57,7 @@ GraphQLMutation, GraphQLSubscription.
   the Studio steps. Validation, planning and generation work without BW.
 - Python 3.10 or newer.
 - `BW_HOME` pointing at your BW installation (the folder containing `bw/`
-  and `studio/`). On the machine used to verify this guide it was
-  `C:/tibco/bw6/6.13`.
+  and `studio/`), for example `C:/tibco/bw6/6.13`.
 - About 60–90 minutes including reading the architecture. You do not need a
   running GraphQL server for the build steps; you need one for a meaningful
   Studio run (Step 7).
@@ -75,7 +74,7 @@ export BW_HOME="C:/tibco/bw6/6.13"   # your TIBCO installation
 
 Commands run from the repository root. If you installed the `palettekit`
 command, use `palettekit ...`; from a checkout, `python -m palettekit.cli
-...` is the same code (the form used to verify this guide).
+...` is the same code.
 
 ## The files in this example
 
@@ -213,7 +212,7 @@ python -m palettekit.cli validate -d examples/graphql-connector/palette.yaml
 python -m palettekit.cli plan -d examples/graphql-connector/palette.yaml
 ```
 
-Real output (captured in a temporary copy):
+Real output:
 
 ```console
 [palettekit] VALID: GraphQL 1.0.0 (4 activities, 1 shared resources)
@@ -374,15 +373,15 @@ assembles `build/dist/palette/1.0.0/` plus `GraphQL-1.0.0.zip`.
 
 ## Step 6 - Install
 
-> The install step was **not run by the author of this guide** (Studio was in
-> use on the verification machine). It is documented from
-> [running and testing](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/).
+Installing changes your BusinessWorks installation: close Business Studio
+first and restart it afterwards. This step is documented in
+[running and testing](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/).
 
 ```bash
 python -m palettekit.cli install -d examples/graphql-connector/palette.yaml -o build --bw-home "$BW_HOME"
 ```
 
-**Close Business Studio first**, run the command, then restart Studio.
+Run the command, then restart Studio.
 Install copies the palette into `$BW_HOME`, writes the `.link` file BW reads
 at startup and p2-installs the design bundles. Verify by expanding the
 **GraphQL Connector** drawer in the palette view (four activities) and by
@@ -391,10 +390,10 @@ can create in a BW project.
 
 ## Step 7 - Use it in BusinessWorks Studio
 
-> The Studio clicks below were **not verified by the author of this guide**.
-> Wording follows the documented standard flow in
-> [running and testing](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/)
-> and the [tutorial](https://mpandav-tibco.github.io/bw6-plugin-sdk/tutorial/).
+!!! note "Studio steps not yet verified"
+    These Studio steps follow the documented behaviour but have not yet
+    been checked against a running Studio. If something looks different, see
+    Troubleshooting below.
 
 1. Create (or open) a BW module and application. If you want the BASIC +
    Identity Provider path, first create the BW resources it references — an
@@ -427,8 +426,9 @@ again so Studio regenerates it.
 
 ## Step 8 - Generate and run a demo application (optional)
 
-Two different "run it without Studio clicking" paths exist; neither was run
-by the author of this guide (both need BW/Studio state or an install):
+Two different "run it without Studio clicking" paths exist; neither has
+yet been checked against a running BusinessWorks installation (both need
+BW/Studio state or an install):
 
 - **Generated demo application** —
   `palettekit test --generate-demo` creates a module, `.application` project

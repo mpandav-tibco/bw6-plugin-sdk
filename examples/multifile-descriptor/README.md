@@ -489,15 +489,18 @@ Verify: restart Studio, open the Palette view, expand **File Split** -
 the shared-resource category as **HTTP Connection** and **OAuth2
 Client**.
 
-> Not run by the author of this guide: install changes your BW
-> installation and Studio profile.
+Installing changes your BusinessWorks installation: close Business Studio
+first and restart it afterwards.
 
 ## Step 7 - Use it in BusinessWorks Studio
 
 This palette has no bundled demo application, so you create the pieces in
-Studio. (The author of this guide did not click through Studio; resource
-creation/binding wording follows the
-[FAQ](https://mpandav-tibco.github.io/bw6-plugin-sdk/faq/#shared-resource-configuration).)
+Studio.
+
+!!! note "Studio steps not yet verified"
+    These Studio steps follow the documented behaviour but have not yet
+    been checked against a running Studio. If something looks different, see
+    Troubleshooting below.
 
 1. Restart Business Studio after Step 6, and confirm the **File Split**
    drawer and the two shared-resource types exist.
@@ -555,8 +558,8 @@ an existing demo untouched). No `.bwt` test is created, and shared
 resources are not created for you - create and bind them as in Step 7.
 See [Running and testing, Generate the demo application with bwdesign](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/#generate-the-demo-application-with-bwdesign).
 
-> Not run by the author of this guide (`--generate-demo` touches the BW
-> installation).
+This step drives BW's headless designer and has not yet been checked
+against a running BusinessWorks installation.
 
 ## Try it yourself
 

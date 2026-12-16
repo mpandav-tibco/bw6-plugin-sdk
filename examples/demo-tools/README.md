@@ -477,21 +477,22 @@ it was created and would miss the new runtime bundles
 To verify: after restarting Studio, open the Palette view and expand the
 **Demo Tools** drawer. **PriceOrder** should be listed there.
 
-> Not run by the author of this guide: the install step changes a BW
-> installation and the Studio profile, so this guide documents it from
-> [Running and testing](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/)
-> and the install command's own output text, but was not executed while
-> writing it.
+Installing changes your BusinessWorks installation: close Business Studio
+first and restart it afterwards. This guide documents the step from
+[Running and testing](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/)
+and the install command's own output text.
 
 ## Step 7 - Use it in BusinessWorks Studio
 
 The fastest way to see PriceOrder work is the bundled demo application,
 which already contains a process wired for you: a Timer starter feeding
 PriceOrder with a fully mapped order. These steps follow
-[Running and testing, Run the demo application in Studio](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/#run-the-demo-application-in-studio)
-and the repository's presenter script; the author of this guide did not
-click through Studio, so treat exact dialog wording as BW's, not verified
-here.
+[Running and testing, Run the demo application in Studio](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/#run-the-demo-application-in-studio).
+
+!!! note "Studio steps not yet verified"
+    These Studio steps follow the documented behaviour but have not yet
+    been checked against a running Studio. If something looks different, see
+    Troubleshooting below.
 
 1. Restart Business Studio (Step 6) and confirm the **Demo Tools** drawer
    contains **PriceOrder**.
@@ -548,9 +549,10 @@ descriptor's `demo.appDir` is only read, never overwritten (pass
 Import `build/demo-bwapp/` projects into Studio and run as in Step 7, or
 see [Running and testing, Generate the demo application with bwdesign](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/#generate-the-demo-application-with-bwdesign).
 
-> Not run by the author of this guide (`--generate-demo` touches the BW
-> installation). The behaviour above is as documented in
-> [Running and testing](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/).
+This step drives BW's headless designer and has not yet been checked
+against a running BusinessWorks installation; the behaviour above is as
+documented in
+[Running and testing](https://mpandav-tibco.github.io/bw6-plugin-sdk/running-and-testing/).
 
 ## Try it yourself
 
