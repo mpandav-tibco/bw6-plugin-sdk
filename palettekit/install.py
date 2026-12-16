@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from . import fsutil
 from .bwinstall import studio_profile_name
 from .descriptor import Descriptor
 
@@ -177,7 +178,8 @@ def _remove_palette_folder_if_empty(folder: Path) -> None:
         return
     if any(child.name != "install-report.json" for child in folder.iterdir()):
         return
-    shutil.rmtree(folder, ignore_errors=True)
+    with contextlib.suppress(OSError):
+        fsutil.rmtree(folder)
 
 
 def uninstall(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = True, purge: bool = False) -> None:
@@ -196,7 +198,7 @@ def uninstall(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = T
         link.unlink()
         print(f"[palettekit] removed {link}")
     if purge and palette_dst.exists():
-        shutil.rmtree(palette_dst)
+        fsutil.rmtree(palette_dst)
         print(f"[palettekit] removed {palette_dst}")
         _remove_palette_folder_if_empty(palette_dst.parent)
 
@@ -230,7 +232,8 @@ def _refresh_studio_launch(bw_home: Path) -> None:
 def _discard_backups(backup_palette, backup_link) -> None:
     """Remove the ``.bak`` copies made before an install replaced the palette and link."""
     if backup_palette and backup_palette.exists():
-        shutil.rmtree(backup_palette, ignore_errors=True)
+        with contextlib.suppress(OSError):
+            fsutil.rmtree(backup_palette)
     if backup_link and backup_link.exists():
         backup_link.unlink(missing_ok=True)
 
@@ -310,8 +313,8 @@ def _make_palette_backup(palette_dst: Path) -> Path | None:
         return None
     backup_palette = palette_dst.with_name(palette_dst.name + ".bak")
     if backup_palette.exists():
-        shutil.rmtree(backup_palette)
-    palette_dst.replace(backup_palette)
+        fsutil.rmtree(backup_palette)
+    fsutil.replace_path(palette_dst, backup_palette)
     return backup_palette
 
 
@@ -319,21 +322,21 @@ def _replace_palette_dst(
     tmp_dst: Path, palette_dst: Path, backup_palette: Path | None,
 ) -> None:
     try:
-        tmp_dst.replace(palette_dst)
+        fsutil.replace_path(tmp_dst, palette_dst)
     except Exception:
         if backup_palette and backup_palette.exists() and not palette_dst.exists():
-            backup_palette.replace(palette_dst)
+            fsutil.replace_path(backup_palette, palette_dst)
         raise
     finally:
         if tmp_dst.exists():
-            shutil.rmtree(tmp_dst)
+            fsutil.rmtree(tmp_dst)
 
 
 def _copy_palette(palette_src: Path, palette_dst: Path) -> Path | None:
     palette_dst.parent.mkdir(parents=True, exist_ok=True)
     tmp_dst = palette_dst.with_name(palette_dst.name + ".tmp")
     if tmp_dst.exists():
-        shutil.rmtree(tmp_dst)
+        fsutil.rmtree(tmp_dst)
     shutil.copytree(palette_src, tmp_dst)
     backup_palette = _make_palette_backup(palette_dst)
     _replace_palette_dst(tmp_dst, palette_dst, backup_palette)
@@ -358,7 +361,7 @@ def _write_install_link(
     backup_link = _backup_existing_link(link)
     link_tmp = link.with_suffix(".link.tmp")
     link_tmp.write_text(_palette_link_content(descriptor, palette_dst))
-    link_tmp.replace(link)
+    fsutil.replace_path(link_tmp, link)
     print(f"[palettekit] link file {link}")
     return link, backup_link
 
@@ -366,7 +369,7 @@ def _write_install_link(
 def _restore_link_file(link: Path, backup_link: Path | None) -> None:
     try:
         if backup_link and backup_link.exists():
-            backup_link.replace(link)
+            fsutil.replace_path(backup_link, link)
         elif link.exists():
             link.unlink()
     except OSError:
@@ -377,9 +380,9 @@ def _restore_link_file(link: Path, backup_link: Path | None) -> None:
 def _restore_palette_file(palette_dst: Path, backup_palette: Path | None) -> None:
     try:
         if palette_dst.exists():
-            shutil.rmtree(palette_dst)
+            fsutil.rmtree(palette_dst)
         if backup_palette and backup_palette.exists():
-            backup_palette.replace(palette_dst)
+            fsutil.replace_path(backup_palette, palette_dst)
     except OSError:
         # Best-effort rollback: the primary install failure is already reported.
         pass
@@ -719,7 +722,7 @@ def _repair_p2_ok(
 
 def _copy_source_palette(palette_src: Path, palette_dst: Path) -> None:
     if palette_dst.exists():
-        shutil.rmtree(palette_dst)
+        fsutil.rmtree(palette_dst)
     shutil.copytree(palette_src, palette_dst)
 
 
