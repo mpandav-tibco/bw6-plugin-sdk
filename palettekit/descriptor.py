@@ -11,8 +11,8 @@ from urllib.parse import urlparse
 import yaml
 
 from .icons import validate_icon_path
-from .schema_import import import_schema_fields
 from .inheritance import entry_names, resolve_activities, resolve_shared_resources
+from .schema_import import import_schema_fields
 
 ACTIVITY_KINDS = {"starter", "sync", "async", "signalin"}
 ACTIVITY_KIND_ALIASES = {"signal-in": "signalin", "signal_in": "signalin"}
