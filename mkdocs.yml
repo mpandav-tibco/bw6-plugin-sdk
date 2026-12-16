@@ -86,6 +86,8 @@ nav:
           - Multi Tools: examples/multi-tools.md
           - Multi-file Descriptor: examples/multifile-descriptor.md
           - Dynamic Schema: examples/dynamic-schema.md
+          - Property Rules: examples/property-rules.md
+          - Custom Tab: examples/custom-tab.md
           - Async Activity: examples/async-activity.md
           - SDK Palette: examples/sdk-palette.md
           - UI Showcase: examples/ui-showcase.md
