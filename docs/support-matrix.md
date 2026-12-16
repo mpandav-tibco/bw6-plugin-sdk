@@ -8,16 +8,14 @@ What PaletteKit supports today, and where validation stops. The target is a desc
 |---|---|
 | macOS (aarch64) | BW 6.12 / Business Studio 4.0 end to end: build, install, Studio and the headless engine |
 | Windows 11 | The CLI pipeline against BW 6.12 hotfix 4: `validate`, `plan`, `generate`, `build`, `install`, `repair`, `uninstall`, `dev` (rebuild/reinstall only); the headless engine against BW 6.13 (see Limitations) |
-| Linux | Unit tests in CI |
-
-Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
+| Linux | Not validated with BW or Business Studio |
 
 ## Supported
 
 | Area | Support |
 |---|---|
 | BW6 | 6.x, version auto-detected from the TIBCO/BW home; validated on BW 6.12 (6.13 console differences are listed under Limitations) |
-| OS | macOS aarch64 (validated end to end), Windows 11 (CLI pipeline) and Linux (unit tests in CI) - see Platforms |
+| OS | macOS aarch64 (validated end to end), Windows 11 (CLI pipeline); Linux is not validated with BW or Studio - see Platforms |
 | Activity kinds | `sync`, `async`, `starter` (event source), `signalin` (Signal-In event source; aliases `signal-in`, `signal_in`) |
 | Schema modes | `inline` and `dynamic` (Input/Output Editor tabs) |
 | Imported schemas | `inputSchema`/`outputSchema`/`faultSchema` import the activity fields from a local XSD file (one global element) or from the inline `types` schemas of a WSDL file (by `message` or by `element`), converted into the inline field model at descriptor load time; see Limitations for the supported constructs |
@@ -39,7 +37,9 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 
 ## Limitations
 
-These are the current limits; open work is in the [SDK roadmap](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/SDK.md#roadmap).
+These are the current limits; anything not listed as supported above is not supported.
+
+### Activities and property UI
 
 - **Activity logic.** `sync` and `async` activities have typed input/output and
   a user-owned class under `logic/` ([guide](ACTIVITY-LOGIC.md)); their generated
@@ -57,18 +57,14 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   headless engine: the process-level Conversation correlation set, the `Key`
   property definition and the property alias that PaletteKit writes into the
   demo `.bwp` let the plain `emit(output)` event reach the waiting Signal-In
-  and the process complete without faulting (verified with a temporary
-  Log-after-Signal-In demo variant; the Studio GUI run itself was not
-  re-verified). An existing user-owned
+  and the process complete without faulting. The same flow in the Studio GUI
+  is not verified. An existing user-owned
   raw-API async/starter class keeps compiling beside the generated base (the
-  base is additive). The generated
-  reader/writer is verified on Windows by compiling against BW 6.12 and by
-  running it against the genxdm DOM bridge; the headless engine runs activities
-  on Windows with BW 6.13 (see the headless-engine note below).
+  base is additive).
 
 - **Studio run coverage.** Sync activities are validated in Studio;
-  multi-activity starter/async palettes are verified in the headless engine but
-  still need the full Studio run matrix.
+  multi-activity starter/async palettes have not been run in Studio yet (they
+  are covered by the headless engine).
 - **Unit tests without the engine are logic-only.** `palettekit test --unit`
   calls the typed logic entry point directly and builds `activityConfig`
   through the EMF Factory, but it cannot exercise XML decoding/encoding
@@ -87,9 +83,9 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   section class `logic/design/<Activity><Tab>Section.java` PaletteKit creates once
   as a compiling skeleton and never overwrites; properties declared with
   `tab: <custom tab>` are model attributes only (no generated control, no
-  conditional rules) and the hand-written section binds them. The skeleton compiles
-  against BW and the `plugin.xml` registration follows the PDK shape, but rendering
-  of a custom tab in Studio is not verified.
+  conditional rules) and the hand-written section binds them. The `plugin.xml`
+  registration follows the PDK shape, but rendering of a custom tab in Studio
+  is not verified.
 - **Custom shared-resource sections are hand-written.** `customSections`
   registers extra sections on the generated SR form page: the section class
   `logic/design/<Resource><Section>Section.java` PaletteKit creates once as a
@@ -101,8 +97,8 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   control, no conditional rules) and the hand-written section binds them. A
   resource declaring `customSections` no longer gets the non-compiled
   `templates/SRSectionTemplate.java.txt` starter (resources without custom
-  sections keep that template unchanged). The skeleton compiles against BW,
-  but rendering of a custom section in Studio is not verified.
+  sections keep that template unchanged). Rendering of a custom section in
+  Studio is not verified.
 - **Shared-resource test connection is hand-written logic in a generated
   section.** `testConnection: true` (or `{label: ...}`) on a shared resource
   with at least one field generates a `<Resource>TestConnectionSection` on
@@ -117,8 +113,8 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   thrown becomes a failure message. The tester compiles into the design
   bundle only and must not depend on the runtime bundle, so logic it needs
   has to live in the design bundle. The stub returns a failed
-  "not implemented" result until implemented. The generated code compiles
-  against BW, but rendering and clicking it in Studio is not verified.
+  "not implemented" result until implemented. Rendering and clicking it in
+  Studio is not verified.
 - **Activity property UI.** The General tab is always generated; the Advanced
   tab (section class and `plugin.xml` registration) is generated only when an
   activity declares at least one `tab: advanced` property, so activities
@@ -140,8 +136,8 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   never overwritten, as `onClick(Shell, <Activity> model)` from inside a
   recording command on the section's editing domain, so handler edits to
   the model are transactional. File,
-  directory, datetime, table, activity-reference and button widgets compile against
-  BW but their rendering in Studio is unverified, as is the runtime
+  directory, datetime, table, activity-reference and button widgets are
+  generated, but their rendering in Studio is unverified, as is the runtime
   persistence round-trip of table rows. Shared-resource fields additionally
   generate key/value table controls. `visibleWhen`/`enabledWhen`/
   `requiredWhen` rules are generated for shared-resource fields and for
@@ -149,6 +145,9 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   and buttons can be targets but not controllers; `requiredWhen` is rejected
   on a button), but rules cannot cross sections (or
   tabs, for activity properties).
+
+### Demo applications and schemas
+
 - **Demo app generation.** `bwdesign` creates the demo application only when
   BW/Studio is installed and the palette is already installed there (the
   command fails fast with an install hint otherwise). The headless console
@@ -193,9 +192,8 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   mixed content, recursive types, `complexContent`/`simpleContent`
   derivation, `xs:group` references, repeating particles, abstract
   elements, non-string enumerations, unknown types, and a non-complex root
-  element. Remote schema locations are not fetched. Imported fields are
-  compile-verified like inline fields; runtime XML decoding goes through
-  the same typed beans, but a dedicated headless-engine run of an
+  element. Remote schema locations are not fetched. Imported fields behave
+  like inline fields at runtime, but a dedicated headless-engine run of an
   imported-schema palette is not verified.
 - **Dynamic schema selections are design-time only.** The Input/Output Editor
   stores the selected QName in the activity model; the generated runtime does
@@ -204,77 +202,80 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   `activityConfig.getInputElementQName()` / `getOutputElementQName()` (listed
   in the generated stub for `schema: dynamic` activities; see
   [Dynamic schema activities](ACTIVITY-LOGIC.md#dynamic-schema-activities)).
+
+### Platforms and the engine
+
 - **Platform validation.** Verified on macOS aarch64 with BW6 6.12 / Business
   Studio 4.0 and on Windows 11 (CLI pipeline with BW 6.12 hotfix 4, headless
-  engine with BW 6.13). Linux runs unit tests in CI. Real BW Studio install E2E
-  validation is environment-dependent (on-prem/gated).
+  engine with BW 6.13). Linux is not validated with BW or Studio.
 - **BW 6.13.** Descriptor-driven palettes, including shared resources, build and
-  compile against BW 6.13 as well as 6.12 (checked on Windows 11). Generated
+  compile against BW 6.13 as well as 6.12 (Windows 11). Generated
   shared-resource code avoids `SharedResourceContext.getDependencyHandler()`,
   which 6.13 removed. A shared resource runs in the 6.13 engine: the GraphQL
   connector example was exercised end to end (HTTP and HTTPS, every auth mode,
-  retries, typed faults, polling and WebSocket subscriptions) in a headless
-  engine against mock servers, using applications created with `bwdesign`.
-- **Headless engine on Windows.** Verified on a fresh BW 6.13 / Windows 11
-  install: `palettekit engine` starts a stock application and applications that
-  use a PaletteKit palette, and timer-started processes run the palette's
-  activities. `palettekit engine` prints the application state when a start
-  times out.
+  retries, typed faults, polling and WebSocket subscriptions).
+- **Headless engine on Windows.** On BW 6.13 / Windows 11, `palettekit engine`
+  starts a stock application and applications that use a PaletteKit palette,
+  and timer-started processes run the palette's activities.
+  `palettekit engine` prints the application state when a start times out.
 - **`.bwt` suites on BW 6.13.** The `/bwut` service needs test mode, which also
   stops process starters from firing (`--test-mode`, implied by `--suite-xml`).
   With test mode on, the BW 6.13 runner answers `this.system is null` and no
-  suite runs. The cause is not found.
+  suite runs. Workaround: use `palettekit test --unit` for logic tests, or run
+  the demo application in Studio.
 - **Engine runs need BW.** End-to-end engine runs require a local BW
-  installation, so CI without BW only covers unit-level engine tests and the
-  BW6 E2E workflow is gated on a self-hosted runner. `palettekit test` prints
-  Maven/Studio instructions when no BW installation is available.
+  installation. Without one, `palettekit test` prints Maven/Studio instructions
+  instead of running.
+
+### Install, packaging and dependencies
+
 - **Install is not transactional.** p2 profile operations are external and
   stateful. Install has preflight, filesystem rollback and best-effort restore;
   use `palettekit repair` and the [runbook](install-repair-runbook.md).
 - **Optional dependency.** Only `ruamel.yaml` is optional: it provides
-  comment-preserving designer edits, is installed with
-  `palettekit[roundtrip]`, and without it the designer drops comments (the
-  fallback path is only covered by a mocked test). `jsonschema` (descriptor
-  schema enforcement) is a required dependency and ships with the install.
+  comment-preserving designer edits, is installed with the `roundtrip` extra,
+  and without it the designer falls back to PyYAML and drops comments.
+  `jsonschema` (descriptor schema enforcement) is a required dependency and
+  ships with the install.
 - **No release packaging.** PaletteKit is installed from the checkout; no
-  wheel/sdist is published. A locally built wheel now ships the `palettekit`
+  wheel/sdist is published. A locally built wheel ships the `palettekit`
   package including `palettekit.ui`, its static/vendor assets and the palette
   templates, but it does not ship the SDK examples or docs (resolved at runtime
   only from a checkout). (Palette distribution zips from `palettekit package`
   are a separate, per-palette artefact.)
 - **Universal Installer files are templates, not a verified installer build.**
   The `install/silent-*.properties`, `install/bom/` descriptors and
-  `install/release_build.xml` in a package zip mirror the structure of the
+  `install/release_build.xml` in a package zip follow the structure of the
   PDK packaging templates and are validated as structure only (XML parses,
-  required keys/tokens present, deterministic output). We cannot run TIBCO's
-  Universal Installer or packaging tools in this environment, so building
-  and running a real Universal Installer package from them is unverified;
-  the supported handover path is `palettekit install --package` or the
-  manual steps in the generated `INSTALL.md`.
+  required keys/tokens present, deterministic output). Building and running a
+  real Universal Installer package from them is not verified; the supported
+  handover path is `palettekit install --package` or the manual steps in the
+  generated `INSTALL.md`.
+
+### Shared resources, designer and documentation
+
 - **Referencing BW shared resources.** A shared-resource field with
   `resourceType` now reaches the runtime: the generated resource declares a BW
   dependency on the picked resource and exposes it as
   `get<Field>Reference()` (a `ResourceReference`; `getResource()` is BW's own
-  object). Verified end to end on 6.13 for **SSL Client** (through a Keystore
+  object). This works end to end on 6.13 for **SSL Client** (through a Keystore
   Provider): the GraphQL example takes its `SSLContext` from it. **Identity** is
-  wired the same way in the GraphQL example and its storage was verified on
-  BW 6.12: an identity reference lands in the configuration map as
-  `.identityReferences = [[SubjectConfiguration QName, resource name]]` (checked
-  with BW's own EMF model and `EMFToPropertyBagConverter`), and
+  wired the same way in the GraphQL example and its storage works on BW 6.12:
+  an identity reference lands in the configuration map as
+  `.identityReferences = [[SubjectConfiguration QName, resource name]]`, and
   `SubjectResource.getUserPassword()` decrypts Studio's `#!`-obfuscated values.
-  What is still unverified for Identity: BW binding the `SubjectResource` into a
-  running application (no headless engine run on 6.12 macOS for this change),
-  the Studio picker, and whether the field should offer `sipResource` (this
-  example) or `userIdResource` (what BW's own HTTP Proxy editor uses; both hold
-  a `SubjectConfiguration`). The other BW types (OAuth Configuration, HTTP
-  Proxy, HTTP Client, Thread Pool) use the same mechanism but have not been
-  exercised, and the connector must read each type's own object (BW-internal
-  API, not a stable contract). References are mandatory by default (`MANDATORY_SINGULAR`: BW keeps
-  the resource unresolved until one is picked); `optional: true` generates an
-  `OPTIONAL_SINGULAR` dependency instead. `resourceType` requires an explicit
-  `resourceFileExtension`, and malformed QNames/extensions or conditional rules
-  that cross sections fail descriptor validation (see
-  [SDK-VALIDATION.md](SDK-VALIDATION.md)).
+  Not verified for Identity: BW binding the `SubjectResource` into a running
+  application, the Studio picker, and whether the field should offer
+  `sipResource` (this example) or `userIdResource` (what BW's own HTTP Proxy
+  editor uses; both hold a `SubjectConfiguration`). The other BW types (OAuth
+  Configuration, HTTP Proxy, HTTP Client, Thread Pool) use the same mechanism
+  but have not been exercised, and the connector must read each type's own
+  object (BW-internal API, not a stable contract). References are mandatory by
+  default (`MANDATORY_SINGULAR`: BW keeps the resource unresolved until one is
+  picked); `optional: true` generates an `OPTIONAL_SINGULAR` dependency
+  instead. `resourceType` requires an explicit `resourceFileExtension`, and
+  malformed QNames/extensions or conditional rules that cross sections fail
+  descriptor validation.
 - **Property defaults are EMF defaults.** Activity property defaults are emitted
   as `defaultValueLiteral` on the generated Ecore attributes, so the typed
   getters (`activityConfig.getX()`) return the default for a never-set property.
@@ -290,8 +291,7 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   correctly sized PNG. Derived variants keep the aspect ratio on a
   transparent square and the referenced bundle slots are the existing
   palette/activity/shared-resource ones, but rendering of custom icons in
-  Studio is not verified beyond the generated slots and a `--no-install`
-  build.
+  Studio is not verified.
 - **Descriptor inheritance limits.** `extends` takes a single parent of the
   same kind (activity extending a shared resource, or vice versa, is
   rejected, as are cycles and unknown parents). A child's `kind` may not
@@ -309,11 +309,10 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   faults and log calls are palette-specific.
 - **Studio help rendering is unverified.** The generated help bundle and
   the BW `BWContextHelp` registration (product id + `#cshid=` redirect in
-  the build's `doc/index.html`) are structure- and build-verified only:
+  the build's `doc/index.html`) have not been checked in a running Studio:
   whether Business Studio's Eclipse Help shows the TOC, whether F1
   context help reaches the per-activity contexts, and whether the BW Help
-  view follows the redirect to the activity page all need a manual check
-  in a running Studio (see [HELP-INTEGRATION.md](HELP-INTEGRATION.md)).
+  view follows the redirect to the activity page all need a manual check.
   The registration also assumes the palette is installed at the standard
   `<BW_HOME>/bw/palettes/<name>/<version>/` location that `palettekit
   install` uses; a palette copied elsewhere keeps a stale help URL
@@ -323,4 +322,3 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
 
 - Descriptor `schemaVersion` is validated (`1`).
 - Generated artifacts follow the BW6/PDK plugin and shared-resource structure (ecore/genmodel/plugin.xml/MANIFEST.MF/features/p2).
-- Changes are guarded by unit/integration/golden tests and the gated BW6 E2E smoke workflow.

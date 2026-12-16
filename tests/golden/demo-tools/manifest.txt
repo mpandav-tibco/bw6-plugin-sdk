@@ -28,7 +28,7 @@ debc1cfe45254d02d47bf7db9f5c9adf772dc749de2759a779b345d5744ed915  com.acme.bw.de
 0e8621390e3dc1df4d68c7cff7f77b94d1becf16624b3be05042d34ece0c1f4c  com.acme.bw.demotools.palette.demotools.help/error-codes.html
 278f713e7cd4d8336b382ae1c2b3a8bf4ceb2fd3316772828c2baaa264fbee00  com.acme.bw.demotools.palette.demotools.help/getting-started.html
 78a5f683b3ac7c8f9764c05dda93f66f717f08571025184eaa62e12e1eb9fdea  com.acme.bw.demotools.palette.demotools.help/index.html
-400eec52bfb7cb8c8c8dbdb7d730426e4db19f055ecd925cac5135639d33b2fc  com.acme.bw.demotools.palette.demotools.help/installation.html
+549569999fea8b4fdb5712f6ccc788cdb8ff3023767ebfeec5b79478a17bde35  com.acme.bw.demotools.palette.demotools.help/installation.html
 bb9ddd188aa1b70f4ecf91846ebab29c9334c07e4d30783e83acfdb90d5a0009  com.acme.bw.demotools.palette.demotools.help/log-levels.html
 8c9eca0b1ce34e356f4deaa94296885483d7213f7b20e416e97549b51af1c103  com.acme.bw.demotools.palette.demotools.help/plugin.properties
 b2e5415db8e83b5b58e549a724c0e6aabad7f5620922f5d1f8793e3425593200  com.acme.bw.demotools.palette.demotools.help/plugin.xml

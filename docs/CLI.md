@@ -1,6 +1,6 @@
 # PaletteKit CLI reference
 
-Generated from the argparse definition. Do not edit by hand.
+Command-line reference for `palettekit`; run `palettekit <command> --help` for the same text.
 
 ## `palettekit`
 

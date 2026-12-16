@@ -11,7 +11,7 @@ palettekit schema -o palette.schema.json
 
 Editors can use it for YAML autocomplete and validation (for example with the VS Code YAML extension), the designer UI serves it at `/api/schema`, and MCP clients can read the same schema to describe the available keys.
 
-For the complete per-key table (type, required, allowed values, default and description for every object in the vocabulary), see the generated [descriptor reference](https://mpandav-tibco.github.io/bw6-plugin-sdk/DESCRIPTOR-REFERENCE/). It is rendered from the same schema (`python tools/gen_descriptor_reference.py`), so the table and the schema cannot drift; this page remains the prose guide.
+For the complete per-key table (type, required, allowed values, default and description for every object in the vocabulary), see the generated [descriptor reference](DESCRIPTOR-REFERENCE.md). It is rendered from the same schema as this page, so the table and the schema cannot drift; this page remains the prose guide.
 
 Every descriptor has this shape:
 
@@ -59,7 +59,7 @@ activities:
       - { name: legacyMode, type: boolean, module_property: false }
 ```
 
-Every alias is read exactly like its canonical key wherever that key is read: `shownWhen` on a field or property, `display_name` on `palette` or a shared resource, and `app_dir` under `demo` are equivalent to `visibleWhen`, `displayName` and `appDir` respectively, and the canonical spelling wins when both are set. The generated [descriptor reference](https://mpandav-tibco.github.io/bw6-plugin-sdk/DESCRIPTOR-REFERENCE/) lists each alias next to its canonical key.
+Every alias is read exactly like its canonical key wherever that key is read: `shownWhen` on a field or property, `display_name` on `palette` or a shared resource, and `app_dir` under `demo` are equivalent to `visibleWhen`, `displayName` and `appDir` respectively, and the canonical spelling wins when both are set. The generated [descriptor reference](DESCRIPTOR-REFERENCE.md) lists each alias next to its canonical key.
 
 ## `palette`
 
@@ -102,7 +102,7 @@ palette:
 - `overview` is a string shown on the guide's home page.
 - `links` is a list of `{label, url}` mappings; both parts are required strings and `url` must be an `http`/`https` URL with a host. Anything else (relative URLs, other schemes, missing host, unknown keys) fails descriptor loading.
 
-The same pages are also shipped inside Studio as a generated help bundle (`<package>.palette.<name>.help`, a member of the design feature): `generate`/`build` register an Eclipse help TOC plus context help (one context per activity and per shared resource) and the BW context-help plugin that opens the installed palette's `doc/index.html` at the activity's `#cshid=` topic in the BW Help view. No extra descriptor key is needed; see [HELP-INTEGRATION.md](HELP-INTEGRATION.md). The standalone `palettekit docs` output is unchanged.
+The same pages are also shipped inside Studio as a generated help bundle (`<package>.palette.<name>.help`, a member of the design feature): `generate`/`build` register an Eclipse help TOC plus context help (one context per activity and per shared resource) and the BW context-help plugin that opens the installed palette's `doc/index.html` at the activity's `#cshid=` topic in the BW Help view. No extra descriptor key is needed. The standalone `palettekit docs` output is unchanged.
 
 ### Icons
 
@@ -197,7 +197,7 @@ sharedResources:
 - A field with `section: <custom section name>` becomes a model attribute only: the EMF attribute (with its default) and the runtime getter exist, but no control is generated in any generated section. Conditional rules (`visibleWhen`/`enabledWhen`/`requiredWhen`) on such a field, or referencing one, are rejected at load time, because there is no generated section to implement them; implement them in your section class instead.
 - For each custom section, `palettekit generate` (and `build`) creates `logic/design/<Resource><Section>Section.java` once and never overwrites it. It is a compiling skeleton in package `<palette package>.sharedresource.<resource>.design.sections` extending BW's `AbstractBWSharedResourceSection`, with `getSectionHeaderLabel()` returning the section `label`, an empty `initBindings()` and a `createChildControl` containing a commented example binding the section's first scalar field. Edit it freely; the copy compiled into the design bundle has its `package` line and model-package import kept in sync, like the runtime stubs under `logic/`. The file is copied into the design bundle's `src/` during generation, in the same package as the generated sections, so `palettekit build` compiles it (and the design stubs under `logic/design/` are part of the `palettekit dev` fingerprint).
 - Registration follows the generated sections: the generated `<Resource>Page` instantiates each custom section with `addSectionControl(body, new <Resource><Section>Section())` after the generated scalar and table sections, in declaration order. Shared-resource sections are shown through that form page, so they are not registered through `plugin.xml` (the `propertySections` extension is the activity editor's mechanism). For a resource that declares `customSections`, the non-compiled `templates/SRSectionTemplate.java.txt` starter (and its plugin.xml snippet) is no longer written - the stub replaces it; resources without custom sections keep those templates unchanged.
-- Rendering of hand-written sections in Studio is not verified beyond compilation and registration.
+- Rendering of hand-written sections in Studio is not verified.
 
 #### Test connection
 
@@ -223,7 +223,7 @@ sharedResources:
 
   `config` is the resource's typed EMF model object (`getInput()` cast by the generated section), so read the fields through the generated getters (`config.getBaseUrl()`, `config.isEnabled()`, ...) instead of `eGet`. It runs off the UI thread: only read `config`, never modify it, and never touch SWT widgets from the tester. `TestResult` is a tiny generated value class in the same design package (`public final boolean ok`, `public final String message`, plus `isOk()`/`getMessage()`); it is regenerated on every generate/build, so do not edit it. The generated tester stub compiles as-is and returns a failed result (`"Test connection not implemented yet for <Resource>."`) until you implement it.
 - The tester is compiled into the **design** bundle only. It must not depend on the runtime bundle (no tester, section or `TestResult` class is generated into the runtime bundle): if the test needs runtime logic, put the code it needs - or an adaptation of it - in the tester itself, in the design bundle.
-- `palettekit plan` lists the tester as a hand-written artifact. The generated section, tester and `TestResult` compile against BW; rendering in Studio is not verified (see [support-matrix.md](support-matrix.md)).
+- `palettekit plan` lists the tester as a hand-written artifact. Rendering in Studio is not verified.
 
 #### Controls
 
@@ -508,7 +508,7 @@ activities:
 
     `shell` is the clicked button's shell (the parent for dialogs such as `MessageDialog`), and `model` is the activity EMF object - `getInput()` cast to the activity type by the generated section - so the handler can read or modify the activity's other properties. A new handler instance is created per click and `onClick` runs on the UI thread; do not retain the shell or the model beyond the call.
   - Transactional edits: the generated section invokes `onClick` inside an `org.eclipse.emf.transaction.RecordingCommand` on the section's transactional editing domain (`AbstractBWTransactionalSection.getEditingDomain()`, when one is available; it falls back to a direct call without a workbench editing domain). Plain setters on `model` inside `onClick` are therefore recorded as one undoable command and mark the process dirty - there is no need (and no safe way) to open a second transaction from the handler. The whole `onClick` call runs while that command executes, on the UI thread: keep it simple, do not touch the model from background threads, and note that even a dialog shown from `onClick` (as the ui-showcase example does) opens while the command is executing.
-  - `palettekit plan` lists each button's handler as a hand-written artifact. The generated button and handler compile against BW; rendering in Studio is not verified (see [support-matrix.md](support-matrix.md)).
+  - `palettekit plan` lists each button's handler as a hand-written artifact. Rendering in Studio is not verified.
 
 - `validation: { min, max }` sets the bounds of a spinner.
 - `enum`/`options` supply static combo or radio values.
@@ -542,7 +542,7 @@ activities:
 - A property with `tab: <custom tab name>` becomes a model attribute only: the EMF attribute (with its default) and the typed `activityConfig.getX()` getter exist, but no control is generated in the General/Advanced sections. Conditional rules (`visibleWhen`/`enabledWhen`/`requiredWhen`) on such a property are rejected at load time, because there is no generated section to implement them; implement them in your section class instead.
 - For each custom tab, `palettekit generate` (and `build`) creates `logic/design/<Activity><TabName>Section.java` once and never overwrites it. It is a compiling skeleton in package `<package>.palette.<name>.design.<activity>` extending `AbstractBWTransactionalSection`, with `getModelClass`, an empty `initBindings` and a `doCreateControl` that creates a two-column composite with a commented example binding the tab's first property. Edit it freely; the copy compiled into the design bundle has its `package` line kept in sync, like the runtime stubs under `logic/`. The file is copied into the design bundle's `src/` during generation, so `palettekit build` compiles it (and the design stubs under `logic/design/` are part of the `palettekit dev` fingerprint).
 - Each custom tab is registered in the design `plugin.xml` after General (and after Advanced, when that tab is generated), in declaration order, as a `propertySection` whose `tab` id is `bw.<palette>.<activity>.<tab name lower-cased>`; a matching `propertyTab` entry carries the tab `label` (resolved through `plugin.properties`). Activities without custom tabs generate an unchanged `plugin.xml`.
-- `palettekit plan` (text and `--json`) and the generated HTML documentation list the custom tabs. Rendering of hand-written tabs in Studio is not verified beyond compilation and registration.
+- `palettekit plan` (text and `--json`) and the generated HTML documentation list the custom tabs. Rendering of hand-written tabs in Studio is not verified.
 
 ### Schema fields
 
@@ -645,10 +645,10 @@ The root element must have a complex type. Constructs with no inline representat
   load time, and clicking it calls your user-owned
   `logic/design/<Activity><Property>ButtonHandler.java` (see
   [Button](#button)). File/directory picker, datetime,
-  table, activity-reference and button widgets are generated and compile-verified,
-  but their rendering in Studio (and, for tables, the runtime persistence
-  round-trip of the row list) is not verified. Shared-resource fields
-  additionally support the key/value table control.
+  table, activity-reference and button widgets are generated, but their
+  rendering in Studio (and, for tables, the runtime persistence round-trip of
+  the row list) is not verified. Shared-resource fields additionally support
+  the key/value table control.
 - `valuesFrom` reads a shared-resource field with
   `BWResourceUtil.getSharedResourceEObject`; a dotted path resolves through
   nested object fields to their flattened EMF attribute. It lists scalars (or a
@@ -663,5 +663,5 @@ The root element must have a complex type. Constructs with no inline representat
   are generated.
 
 Platform, packaging and validation limits are in
-[support-matrix.md](support-matrix.md); the roadmap is in
-[SDK.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/SDK.md#roadmap).
+[support-matrix.md](support-matrix.md); anything not listed as supported there
+is not supported.

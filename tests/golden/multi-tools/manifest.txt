@@ -54,7 +54,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.mu
 353fa7fdb187031f006e5d692e3976124d677c48d3111a394853ce235a209156  com.acme.bw.multitools.palette.multitools.help/error-codes.html
 f4dc2300810a00e2809aa3599e276d6a2cf7a2bb190435a7bcbfba2ac7210dd2  com.acme.bw.multitools.palette.multitools.help/getting-started.html
 db75f4e56f3194330246e04759f139fd58deffb216efeb8d5f77344f7e147de7  com.acme.bw.multitools.palette.multitools.help/index.html
-ef8e8580402c075f4ebd469f4eca66f8e01fc0e5108390f8c17f35fd02efc974  com.acme.bw.multitools.palette.multitools.help/installation.html
+b19de9314c09cac6963b7245012870ff02e4d7793c06e9b76042eb1eaec4e427  com.acme.bw.multitools.palette.multitools.help/installation.html
 2d4c8d93b928f85aa3f75d9c5372d24ef6a9452bf7415d8489a32f2190f41553  com.acme.bw.multitools.palette.multitools.help/log-levels.html
 c79ada4d4c3cf1cb5d280046fa33eaae435809bf61ca0898a637d33ba3f44779  com.acme.bw.multitools.palette.multitools.help/plugin.properties
 bd40e9d213462f37ccc6efc7cbdd1e4109c42a641f6f36831663501f9c114b39  com.acme.bw.multitools.palette.multitools.help/plugin.xml

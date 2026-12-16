@@ -99,15 +99,14 @@ with the approximate preview.*
   state from the exact text in the pane.
 - Editing the form merges the model onto the last round-trip document, so
   comments, anchors and quoting on untouched nodes survive. Install the
-  optional dependency (`pip install palettekit[roundtrip]`) to enable this;
-  without `ruamel.yaml` the designer falls back to PyYAML and comments are
-  dropped.
+  optional `roundtrip` extra (`pip install -e ".[roundtrip]"` from a checkout;
+  see the [install block](index.md#install)) to enable this; without
+  `ruamel.yaml` the designer falls back to PyYAML and comments are dropped.
 - Invalid descriptors are never written: save returns the parser error.
 
 ## HTTP API
 
-The server exposes the same operations a future MCP server or editor plugin
-could reuse:
+The server also exposes these endpoints for scripting:
 
 | Endpoint | Body | Result |
 |---|---|---|
@@ -133,9 +132,3 @@ could reuse:
   order, controls, groups and conditional rules. Real SWT rendering is verified
   by building and installing the palette into Studio.
 - The UI is read/write on the descriptor and shells out to the CLI for pipeline actions; it does not embed the build. Use `palettekit build` / `palettekit dev` alongside it.
-
-## Tests
-
-- `python3 -m unittest discover -s tests` - SDK, generator and UI server tests.
-- `npm test` - DOM smoke test of the designer frontend (jsdom): tree rendering,
-  form edits calling `/api/render`, and saving the YAML pane.

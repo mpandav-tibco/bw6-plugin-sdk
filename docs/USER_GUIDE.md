@@ -63,6 +63,7 @@ the palette name, version and node counts. Nothing is written to disk.
 ```console
 $ palettekit generate -d examples/ui-showcase/palette.yaml -o build --bw-home "$BW_HOME"
 [palettekit] generated 1 shared resource(s) (6 projects)
+[palettekit] generated Studio help bundle com.acme.bw.uishowcase.palette.uishowcase.help
 [palettekit] projects rendered at build/workspace
 ```
 
@@ -118,16 +119,19 @@ the assembled palette and demo archive land under `build/dist/`. The `javac`
 ### Install
 
 ```console
-$ palettekit install -d examples/ui-showcase/palette.yaml -o build --no-studio --bw-home "$BW_HOME"
+$ palettekit install -d examples/ui-showcase/palette.yaml -o build --bw-home "$BW_HOME"
 [palettekit] palette copied to <BW_HOME>/bw/palettes/uishowcase/1.0.0
 [palettekit] link file <BW_HOME>/bw/6.12/ext/palettes/com.acme.bw.uishowcase.uishowcase.link
-[palettekit] skipped Studio p2 installation (--no-studio)
+[palettekit] no previous palette version installed
+[palettekit] installing design features into Studio via p2
+[palettekit] refreshing Studio runtime target from palette inventory
+[palettekit] restart Business Studio to see the palette
 ```
 
-`install` copies the built palette into `$BW_HOME/bw/palettes/<name>/<version>`
-and writes the `.link` file BW reads at startup. `--no-studio` stops before the
-p2 install into Studio (useful to inspect the filesystem side); drop it to
-install the design features into Business Studio as well.
+`install` copies the built palette into `$BW_HOME/bw/palettes/<name>/<version>`,
+writes the `.link` file BW reads at startup and p2-installs the design features
+into Business Studio. `--no-studio` stops before the p2 step (useful to inspect
+the filesystem side).
 
 ## Commands
 
@@ -187,11 +191,10 @@ tests.
 
 ## Testing
 
-[Testing PaletteKit itself](running-and-testing.md#testing-palettekit-itself)
-covers the unit tests, the designer smoke test, lint and the gated BW6 E2E
-workflow; the [JUnit 5 extension](running-and-testing.md#junit-5-extension)
-covers engine-backed tests. `palettekit doctor` checks an installation and
-`palettekit test` runs the demo suite.
+`palettekit test` runs the demo suite and `palettekit test --unit` runs
+engine-free logic tests; the
+[JUnit 5 extension](running-and-testing.md#junit-5-extension) covers
+engine-backed tests. `palettekit doctor` checks an installation.
 
 ## Troubleshooting
 
@@ -201,18 +204,13 @@ partial p2/Studio state use `palettekit repair` and the
 
 ## Build time
 
-A cold build of the multi-activity example takes about 2 minutes (it took about 7
-before the classpath narrowing); a warm one about 50 seconds. A build with unchanged
-inputs is served from the cache.
+A cold build of the multi-activity example takes about 2 minutes; a warm one
+about 50 seconds, and a build with unchanged inputs is served from the cache.
 
-- javac gets a classpath narrowed to the bundles each project imports, instead of
-  the roughly 3,300 jars in the BW install. When javac reports a missing package,
-  the classpath is widened and retried; what was learned is remembered in
-  `~/.cache/palettekit/learned-classpath-*.json`. If narrowing does not converge, the
-  build falls back to the full classpath. Output is byte-identical either way.
-  Set `PALETTEKIT_FULL_CLASSPATH=1` to skip narrowing.
-- The package index of the install is cached in `~/.cache/palettekit/pkgindex-*.json`
-  and rebuilt when the install changes.
+- javac compiles against a classpath narrowed to the bundles each project
+  imports instead of the whole BW install; when a missing package is reported,
+  the build widens the classpath and retries, falling back to the full
+  classpath if narrowing does not converge.
 - EMF code generation runs on a private Eclipse configuration area, so it writes no
   log files into the Studio install. `--jobs N` runs projects in parallel.
 
@@ -231,6 +229,6 @@ Run `palettekit <command> --help`, or read:
 - [CLI reference](CLI.md) - every command and option
 - [DESCRIPTOR.md](DESCRIPTOR.md) - descriptor reference
 - [Support matrix](support-matrix.md) - what is validated where
-- [SDK.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/SDK.md) - architecture, activity matrix and roadmap
-- [ARCHITECTURE.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/ARCHITECTURE.md) - how the pipeline is put together
-- [LESSONS.md](https://github.com/mpandav-tibco/bw6-plugin-sdk/blob/main/docs/LESSONS.md) - every BW6 gotcha we hit and how it is handled
+- [Running and testing](running-and-testing.md) - pipeline stages, `palettekit test`, the engine
+- [FAQ](faq.md) - common authoring, build and runtime errors
+- [Troubleshooting runbook](install-repair-runbook.md) - repairing a partial install

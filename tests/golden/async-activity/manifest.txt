@@ -29,7 +29,7 @@ db3492966777c997c7c5c2ebec6d5e49861b506246e379fc20d4f64b5a1c7993  com.acme.bw.as
 1f5fa43a05c095219f0da54288385e97907c08c2781de971292303b863afe9f9  com.acme.bw.asynctools.palette.asynctools.help/error-codes.html
 264b5e4e532caae6291424f2ed956db9d6aba137371d4939591f49a664d40ce4  com.acme.bw.asynctools.palette.asynctools.help/getting-started.html
 3d5086b41e4e92c33a53491de74193d1260fd3f399927117dbf4eb7f47052b8a  com.acme.bw.asynctools.palette.asynctools.help/index.html
-dede1e80146f6d833731091cf45ae9c545a9211140f5c8fce44c62b6fbb92dab  com.acme.bw.asynctools.palette.asynctools.help/installation.html
+108a6e030f0c57958e1898e11685ada20b59368a59b86ea3060826cacf486253  com.acme.bw.asynctools.palette.asynctools.help/installation.html
 4057d14c4a11e472a4c7e6d643886e33f221a12cd7110c5cc443c339b16d6228  com.acme.bw.asynctools.palette.asynctools.help/log-levels.html
 1c9a6723bb00aca3d7b7a498d8477190b788698d78a1b60dbb97784e39c97756  com.acme.bw.asynctools.palette.asynctools.help/plugin.properties
 5afb0529f3783cb5b5c1328e5a6ea884f0bbe6d86f38a105f1c09f8fef5a4e28  com.acme.bw.asynctools.palette.asynctools.help/plugin.xml

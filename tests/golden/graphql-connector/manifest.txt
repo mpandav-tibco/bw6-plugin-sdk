@@ -98,7 +98,7 @@ d462d0b0c85d5511dd24915001b617e3e32d61326b8c5d100044c2c516f9fb31  com.tibco.bw.p
 3afa86372a1e9e65c619ae474d055bf8ef3daeeceed5f742c0e99b33dbbfb7a3  com.tibco.bw.palette.graphql.palette.graphql.help/error-codes.html
 d2cf048b1773fd100e116559a70bfd9d4c8cd0623125e4892eb89d9f1a213f8e  com.tibco.bw.palette.graphql.palette.graphql.help/getting-started.html
 889ba9e01b5061047bef38ea65d6c07ec8be77f5e371e2985b6c04a56f0ac66c  com.tibco.bw.palette.graphql.palette.graphql.help/index.html
-c60630c9d0829a71a33918d11fb9e6f075699a5202542958c7ae2f9f3f491680  com.tibco.bw.palette.graphql.palette.graphql.help/installation.html
+7511a4d56173c0f5d00219590415c5bd81c1c4c0c75f02486adf5987160ea49b  com.tibco.bw.palette.graphql.palette.graphql.help/installation.html
 24eb58d9c29fd606cfa40ada70e858be13fd75881fd5c0471aa33ab2b7297e0b  com.tibco.bw.palette.graphql.palette.graphql.help/log-levels.html
 1959748b0a413ac0d39b3450879a4f957d937091d50d63c1393cccb81911254a  com.tibco.bw.palette.graphql.palette.graphql.help/plugin.properties
 19ddf171a5c91d9aa96c049d098462f0a02e98ac8d4759a5145ec6a3c1d43c06  com.tibco.bw.palette.graphql.palette.graphql.help/plugin.xml
