@@ -57,6 +57,18 @@ def move(src: Path, dst: Path) -> None:
     _retry(lambda: shutil.move(str(src), str(dst)))
 
 
+def replace_path(src: Path, dst: Path) -> None:
+    """Atomically replace ``dst`` with ``src``, retrying transient locks.
+
+    Like ``Path.replace``/``os.replace`` (unlike :func:`rename`): an existing
+    file ``dst`` is overwritten. Used for palette/link swaps where the
+    destination may already exist; a persistent ``PermissionError`` is
+    re-raised unchanged (no copy fallback) so callers can roll back.
+    """
+    src, dst = Path(src), Path(dst)
+    _retry(lambda: src.replace(dst))
+
+
 def _clear_readonly(func, path, _exc_info) -> None:
     """``rmtree`` error handler: drop the read-only bit and retry once."""
     try:
