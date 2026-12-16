@@ -84,7 +84,7 @@ a02e3552f20df337a94edb843cbbdae0df5ef7aca9a6aff16bc6ab591b04e497  com.acme.bw.ui
 a60742eb534d58ebc40cb46c9eac15986c4e7671e4ef4116f9b17b7c8cb3f3b2  com.acme.bw.uishowcase.palette.uishowcase.runtime/src/com/acme/bw/uishowcase/palette/uishowcase/runtime/RunShowcaseActivityBase.java
 feb98881fa3abd76c16b5003532fc27e32d10b0d8fc89a15610b4f1b7777c491  com.acme.bw.uishowcase.palette.uishowcase.runtime/src/com/acme/bw/uishowcase/palette/uishowcase/runtime/RunShowcaseInput.java
 3eb0186d96255025ce23e9814b55d94f98488a9c0f4ce88d0dba00f8d6938248  com.acme.bw.uishowcase.palette.uishowcase.runtime/src/com/acme/bw/uishowcase/palette/uishowcase/runtime/RunShowcaseOutput.java
-618becf2afbc76f694aa5e2036aaaeaa6e4315bf5b38e532fcec1fd0ca58cc25  com.acme.bw.uishowcase.palette.uishowcase.runtime/src/com/acme/bw/uishowcase/palette/uishowcase/runtime/RunShowcaseSynchronousActivity.java
+484c2f6dead83750bd787c97b4f14016a30efb89f19e376e075b84775705d482  com.acme.bw.uishowcase.palette.uishowcase.runtime/src/com/acme/bw/uishowcase/palette/uishowcase/runtime/RunShowcaseSynchronousActivity.java
 20608751aafecd3be0e660f1b465886ef7bd204b209fc47743fcaa30f31e6036  com.acme.bw.uishowcase.palette.uishowcase.runtime/src/com/acme/bw/uishowcase/palette/uishowcase/runtime/RunShowcaseXml.java
 71103f4074911d889f4dd6378078c67db681e5397505c38be1bf1cd555936d97  com.acme.bw.uishowcase.palette.uishowcase.runtime/src/com/acme/bw/uishowcase/palette/uishowcase/runtime/RuntimeMessageBundle.java
 e8b48be9580897a30087b220ca0b062417014227b476872ceaa5ccca19fc08e6  com.acme.bw.uishowcase.palette.uishowcase.runtime/src/com/acme/bw/uishowcase/palette/uishowcase/runtime/UISHOWCASEConstants.java
