@@ -387,7 +387,7 @@ Each activity in the list is generated as its own bundle set and merged into the
 | `input` | no | input schema fields (or imported with `inputSchema`, see below) |
 | `output` | no | output schema fields (or imported with `outputSchema`) |
 | `fault` | no | fault schema fields (or imported with `faultSchema`) |
-| `inputSchema` / `outputSchema` / `faultSchema` | no | import the fields from an XSD/WSDL file: `{file, element}` or `{file, message}` (see [Importing XSD / WSDL](#importing-xsd--wsdl)); mutually exclusive with the matching inline list |
+| `inputSchema` / `outputSchema` / `faultSchema` | no | import the fields from an XSD/WSDL file: `{file, element}` or `{file, message}` (see [Importing XSD / WSDL](#importing-xsd-wsdl)); mutually exclusive with the matching inline list |
 
 ```yaml
 activities:
@@ -486,7 +486,7 @@ activities:
 - `activityReference` picks another activity in the same process; the model value is the referenced activity's name (a plain string attribute, so `activityConfig.get<Property>()` returns it at runtime). `activityFilter: [Timer, Invoke]` optionally restricts the picker to activities of those type names (generated `IFilter` compares the candidate activity's EMF type name); omit it or leave it empty to accept every activity. `activityFilter` on any other control, and `enum`/`valuesFrom`/`resource` references on an `activityReference` property, are rejected when the descriptor loads.
 - `button` renders a push button that runs your own design-time code when clicked - for example a connection test or a "fetch defaults" helper next to the fields it acts on. It is not a model property:
 
-  #### Button
+#### Button
 
   ```yaml
   - name: testConnection

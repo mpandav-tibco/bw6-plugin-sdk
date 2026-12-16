@@ -62,6 +62,12 @@ markdown_extensions:
       base_path: ["."]
       check_paths: false
 
+validation:
+  omitted_files: warn
+  absolute_links: info
+  unrecognized_links: warn
+  anchors: warn
+
 exclude_docs: |
   README.md
   SDK.md
@@ -73,6 +79,7 @@ exclude_docs: |
   ENGINE.md
   bw6-native-integration.md
   BW-SR-REFERENCES-PLAN.md
+  HELP-INTEGRATION.md
 
 nav:
   - Home: index.md
@@ -105,7 +112,6 @@ nav:
       - Designer UI: UI.md
       - Descriptor cookbook: COOKBOOK.md
       - Writing activity logic: ACTIVITY-LOGIC.md
-      - Studio help integration: HELP-INTEGRATION.md
   - Tools:
       - Running and testing: running-and-testing.md
       - CLI reference: CLI.md

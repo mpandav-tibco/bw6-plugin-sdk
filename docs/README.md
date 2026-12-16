@@ -24,6 +24,7 @@ repository.
 | [BW6 native integration](bw6-native-integration.md) | connector design notes for BW-native resources and SSL |
 | [BW shared-resource references plan](BW-SR-REFERENCES-PLAN.md) | hand-off plan for reusing BW resources (SSL Client done; Identity, OAuth, Proxy next) |
 | [Install validation](INSTALL-VALIDATION.md) | maintainer failure-injection QA for install/repair |
+| [Studio help integration](HELP-INTEGRATION.md) | how Studio's help bundle is generated, and its unverified rendering |
 | [Demo script](DEMO.md) | presenting PaletteKit |
 
 Related code-level docs: the
