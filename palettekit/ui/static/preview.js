@@ -125,12 +125,16 @@ function propertyTable(props) {
       ${p.moduleProperty ? '<span class="pv-mp" title="module property">MP</span>' : ''}</td></tr>`).join('')}</table>`;
 }
 
+function schemaImportNote(ref) {
+  return ref ? `<div class="hint">Imported from ${esc(ref.file || '')} (${esc(ref.element || ref.message || '')})</div>` : '';
+}
+
 export function activityBody(a, tab) {
-  if (tab === 'input') return schemaTable(a.input || []);
+  if (tab === 'input') return schemaImportNote(a.inputSchema) + schemaTable(a.input || []);
   if (tab === 'output') {
-    return schemaTable(a.output || [])
-      + ((a.fault || []).length
-        ? '<div class="hint" style="margin-top:8px">Fault</div>' + schemaTable(a.fault)
+    return schemaImportNote(a.outputSchema) + schemaTable(a.output || [])
+      + (((a.fault || []).length || a.faultSchema)
+        ? '<div class="hint" style="margin-top:8px">Fault</div>' + schemaImportNote(a.faultSchema) + schemaTable(a.fault || [])
         : '');
   }
   return propertyTable((a.properties || []).filter((p) => (p.tab || 'general') === tab));

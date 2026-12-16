@@ -189,6 +189,20 @@ def descriptor_schema() -> dict:
             "label": {"type": "string"},
         },
     }
+    schema_ref = {
+        "type": "object",
+        "required": ["file"],
+        "additionalProperties": False,
+        "properties": {
+            "file": {"type": "string", "minLength": 1},
+            "element": {"type": "string", "minLength": 1},
+            "message": {"type": "string", "minLength": 1},
+        },
+        "oneOf": [
+            {"required": ["element"]},
+            {"required": ["message"]},
+        ],
+    }
     custom_section = {
         "type": "object",
         "required": ["name"],
@@ -225,6 +239,9 @@ def descriptor_schema() -> dict:
             "input": {"type": "array", "items": {"$ref": "#/$defs/field"}},
             "output": {"type": "array", "items": {"$ref": "#/$defs/field"}},
             "fault": {"type": "array", "items": {"$ref": "#/$defs/field"}},
+            "inputSchema": {"$ref": "#/$defs/schemaRef"},
+            "outputSchema": {"$ref": "#/$defs/schemaRef"},
+            "faultSchema": {"$ref": "#/$defs/schemaRef"},
         },
     }
     shared_resource = {
@@ -306,6 +323,7 @@ def descriptor_schema() -> dict:
             "customTab": custom_tab,
             "customSection": custom_section,
             "testConnection": test_connection,
+            "schemaRef": schema_ref,
             "activity": activity,
             "sharedResource": shared_resource,
             "palette": palette,

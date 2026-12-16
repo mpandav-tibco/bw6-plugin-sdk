@@ -162,6 +162,10 @@ function activityForm(obj, path) {
     ${textInput(obj, 'icon', 'Icon', path, { hint: 'PNG relative to palette.yaml (32x32 recommended)' })}
     <div class="hint">${(obj.properties || []).length} properties, ${(obj.customTabs || []).length} custom tabs, ${(obj.input || []).length} inputs,
       ${(obj.output || []).length} outputs, ${(obj.fault || []).length} faults</div>
+    ${['input', 'output', 'fault'].map((sub) => {
+      const ref = obj[`${sub}Schema`];
+      return ref ? `<div class="hint">${esc(sub)} imported from ${esc(ref.file || '')} (${esc(ref.element || ref.message || '')}) - edit the schema file; the fields are read-only here.</div>` : '';
+    }).join('')}
     <div class="actions"><button data-remove='${esc(JSON.stringify(path))}'>Remove activity</button></div>`;
 }
 

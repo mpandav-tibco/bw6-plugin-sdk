@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Overridable true -->
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.1.0" factory="com.tibco.bw.palette.schemaimport.GetOrder" name="bw.schemaimport.getorder">
+   <implementation class="com.example.schemaimport.palette.schemaimport.runtime.getorder.GetOrderSynchronousActivity"/>
+   <property name="activityTypeID" type="String" value="bw.schemaimport.getorder"/>
+   <property name="modelPackageClass" type="String" value="com.example.schemaimport.palette.schemaimport.model.getorder.schemaimport.SchemaImportPackage"/>
+   <property name="runtimeClass" type="String" value="com.example.schemaimport.palette.schemaimport.runtime.getorder.GetOrderSynchronousActivity"/>
+</scr:component>

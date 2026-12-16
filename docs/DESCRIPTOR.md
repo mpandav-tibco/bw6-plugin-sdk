@@ -303,9 +303,10 @@ Each activity in the list is generated as its own bundle set and merged into the
 | `runtimeTemplate` | no | override the generated runtime class (your own code goes in `logic/`, see [Writing activity logic](ACTIVITY-LOGIC.md)); a template directory, or one of the generic variants `sync`, `async`, `starter`, `signalin`; any other value must be an existing template directory, otherwise loading the descriptor fails |
 | `property` / `properties` | no | activity properties shown in the General and Advanced tabs (properties with `tab: <custom tab>` are model-only, see [Custom tabs](#custom-tabs)) |
 | `customTabs` | no | extra hand-written property tabs: a list of `{name, label}` where `name` is a Java identifier and `label` defaults to `name` |
-| `input` | no | input schema fields |
-| `output` | no | output schema fields |
-| `fault` | no | fault schema fields |
+| `input` | no | input schema fields (or imported with `inputSchema`, see below) |
+| `output` | no | output schema fields (or imported with `outputSchema`) |
+| `fault` | no | fault schema fields (or imported with `faultSchema`) |
+| `inputSchema` / `outputSchema` / `faultSchema` | no | import the fields from an XSD/WSDL file: `{file, element}` or `{file, message}` (see [Importing XSD / WSDL](#importing-xsd--wsdl)); mutually exclusive with the matching inline list |
 
 ```yaml
 activities:
@@ -508,6 +509,38 @@ The generator turns each non-empty list into a `PriceOrderInput`, `PriceOrderOut
 - scalar types map to `xsd:string`, `xsd:int`, `xsd:long`, `xsd:boolean`, `xsd:decimal`, `xsd:date`, `xsd:dateTime`, ... (`password` and `file` render as `xsd:string`)
 
 For `sync` activities the same fields become the typed `Input`/`Output` Java classes used by your `execute()` method; an exception you throw becomes a fault carrying its message.
+
+### Importing XSD / WSDL
+
+Instead of declaring a field list inline, an activity can import one from an existing schema file next to `palette.yaml`:
+
+```yaml
+activities:
+  - name: GetOrder
+    kind: sync
+    inputSchema: { file: schemas/orders.xsd, element: OrderRequest }
+    outputSchema: { file: schemas/orders.xsd, element: OrderResponse }
+    faultSchema: { file: schemas/orders.xsd, element: OrderFault }
+  - name: LookupOrder
+    kind: sync
+    inputSchema: { file: schemas/service.wsdl, message: GetOrder }
+    outputSchema: { file: schemas/service.wsdl, element: GetOrderResponse }
+```
+
+- `file` is required; paths are relative to the `palette.yaml` file (an absolute path is kept as-is). Exactly one of `element` (a global element name) or `message` (a WSDL message name) is required; unknown keys, empty or non-string values and a missing file all fail descriptor loading.
+- For an XSD file, `element` selects the global element whose complex type becomes the field list. For a WSDL file, `element` selects a global element of the inline `types` schemas, and `message` selects the message whose single element-typed part names the root element. A type-typed or multi-part message cannot be selected (use `element:` instead), and `message` on an XSD file is rejected.
+- `input` and `inputSchema` (and their `output`/`fault` siblings) are mutually exclusive: declaring both fails loading with a clear error.
+- The schema is converted into the inline field model at load time, so `validate`, `plan`, generation and the typed beans behave exactly as if the fields had been written inline (same name/reserved-word validation, same ordering). The designer UI keeps the `*Schema` key untouched when saving - the imported fields are shown read-only and are never inlined into the YAML; edit the schema file to change them.
+
+Supported constructs:
+
+- `xs:sequence` and `xs:all` particles (including nested sequences), named and anonymous complex types, and elements referencing a global element with `ref`.
+- `minOccurs="0"` becomes `optional: true`; `maxOccurs` above 1 or `unbounded` becomes an `array`. Note the inline model wraps a repeating element in a container: an imported repeating `<item>` element becomes a container field whose items carry the same name, so the generated XSD/beans nest it once (`<item><item maxOccurs="unbounded">...`). A wrapper element in the source (a container holding a repeating child) maps to an `object` holding an `array`, exactly like the inline spelling.
+- Built-in scalar types map to the descriptor scalars: `string` and its family (`normalizedString`, `token`, `QName`, `ID`, ...) to `string`; `int`/`integer` (and the other sized integer types, approximately) to `int`/`long`/`short`; `decimal`, `float`, `double`, `boolean`; `date` to `date`, `dateTime` to `datetime`, `time` to `time`, `anyURI` to `anyuri`; `base64Binary`/`hexBinary` to `string`.
+- `xs:simpleType` restrictions resolve to their base scalar type; `xs:enumeration` facets become the field `enum` list (string-based types only - enumerations on a numeric base are rejected). Other restriction facets (`pattern`, lengths, ranges) have no inline representation and are ignored.
+- `xs:include` and `xs:import` of **local** files (relative to the including file) are followed. Remote `schemaLocation`s (http/https) are not fetched; a type that only exists in a remote import fails with an unresolved-type error naming the file and element.
+
+The root element must have a complex type. Constructs with no inline representation raise a `ValueError` at load time naming the schema file, the element and the construct: attributes on complex types (`xs:attribute`, `xs:attributeGroup`, `xs:anyAttribute`), `xs:choice`, `xs:any`, substitution groups, mixed content, recursive types, derived content (`xs:complexContent`/`xs:simpleContent`), `xs:group` references, repeating particles, abstract elements, and unknown built-in or named types. Element names are validated like inline field names (for example a hyphenated name fails, with the schema file in the message).
 
 ## Current limits
 

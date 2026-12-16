@@ -101,9 +101,20 @@ export function renderTree(model, sel, collapsed) {
       html.push(treeItem(a.name || `Activity ${i + 1}`, ['activities', i], sel,
         { icon: (a.kind === 'starter' || a.kind === 'signalin') ? 'starter' : 'activity', badge: a.kind || 'sync', level: 1 }));
       for (const sub of ['properties', 'customTabs', 'input', 'output', 'fault']) {
+        const skey = `act:${i}:${sub}`;
+        const schemaRef = a[`${sub}Schema`];
+        if (schemaRef && typeof schemaRef === 'object') {
+          // Imported from an XSD/WSDL file: shown read-only, no inline fields
+          // are added to the YAML (the *Schema key round-trips untouched).
+          html.push(groupHeader(sub, skey, collapsed, { level: 2 }));
+          if (!collapsed.has(skey)) {
+            html.push(`<div class="tree-empty lv3">imported from ${esc(schemaRef.file || '')}`
+              + ` (${esc(schemaRef.element || schemaRef.message || '')}) - read-only</div>`);
+          }
+          continue;
+        }
         const list = a[sub] || [];
         if (!list.length && sub !== 'input') continue;
-        const skey = `act:${i}:${sub}`;
         html.push(groupHeader(sub, skey, collapsed, { add: sub, addAttrs: `data-act="${i}"`, level: 2 }));
         if (collapsed.has(skey)) continue;
         list.forEach((f, j) => html.push(treeItem(f.label || f.name || `${sub} ${j + 1}`,

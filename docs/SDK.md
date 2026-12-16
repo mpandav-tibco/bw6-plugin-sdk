@@ -128,5 +128,9 @@ Open work, not yet scheduled:
   `release_build.xml`) with TIBCO's packaging tools.
 - Signing, marketplace and a contribution registry.
 - Legacy PDK project import.
+- Fuller schema-import parity: attributes as fields, `xs:choice`, remote
+  (http) schema imports, and a headless-engine run over a palette whose
+  schemas are imported (basic XSD/WSDL import via
+  `inputSchema`/`outputSchema`/`faultSchema` is done; see DESCRIPTOR.md).
 - Wire the existing AppNode/Maven engine discovery hooks into the CLI; a
   smaller AppNode-derived bundle set remains a design goal.

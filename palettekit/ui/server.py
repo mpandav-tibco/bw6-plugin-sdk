@@ -6,6 +6,7 @@ before it is written.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import sys
@@ -80,15 +81,37 @@ def write_project_file(root: Path, rel: str, content: str) -> dict:
     return {"ok": True, "path": str(path.relative_to(base))}
 
 
-def plan_text(model: dict) -> str:
+def _load_from_text(text: str, base_dir: Path | None = None):
+    """Load a descriptor from in-memory YAML.
+
+    Relative references in the descriptor (schema files imported with
+    ``inputSchema``/``outputSchema``/``faultSchema``, icons, ``ref:``
+    entries) resolve against the descriptor file's directory, so when
+    ``base_dir`` names an existing directory the temporary copy is written
+    there instead of in a bare temp directory.
+    """
     import tempfile
 
-    from ..plan import format_plan
-
+    if base_dir is not None and Path(base_dir).is_dir():
+        fd, name = tempfile.mkstemp(dir=str(base_dir), suffix=".yaml",
+                                    prefix=".palettekit-check-")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(text)
+            return load(name)
+        finally:
+            with contextlib.suppress(OSError):
+                Path(name).unlink()
     with tempfile.TemporaryDirectory() as td:
         desc = Path(td) / "palette.yaml"
-        desc.write_text(dump_model(model), encoding="utf-8")
-        return format_plan(load(desc))
+        desc.write_text(text, encoding="utf-8")
+        return load(desc)
+
+
+def plan_text(model: dict, base_dir: Path | None = None) -> str:
+    from ..plan import format_plan
+
+    return format_plan(_load_from_text(dump_model(model), base_dir))
 
 
 def sdk_root() -> Path | None:
@@ -150,7 +173,9 @@ def reference_markdown() -> str:
         "resourceType, resourceFileExtension, resourceViewer, valueMap, moduleProperty.\n"
         "Activities: name, description, kind (sync|async|starter|signalin), schema (inline|dynamic), "
         "resource, customTabs[] (name, label), properties[] (tab: general|advanced|<custom tab name>), "
-        "input[], output[], fault[].\n"
+        "input[], output[], fault[], or inputSchema/outputSchema/faultSchema "
+        "({file: path.xsd|wsdl, element: RootElement} or {file, message}) "
+        "to import fields from an XSD/WSDL file next to palette.yaml.\n"
     )
 
 
@@ -675,22 +700,23 @@ def _render_model(root: Path, model: dict) -> str:
         return text
 
 
-def validate_text(text: str) -> tuple[bool, str]:
-    """Parse YAML and run the real descriptor validation."""
-    import tempfile
+def validate_text(text: str, base_dir: Path | None = None) -> tuple[bool, str]:
+    """Parse YAML and run the real descriptor validation.
+
+    ``base_dir`` is the directory of the descriptor being edited; relative
+    references it contains (imported schema files, icons, ``ref:`` entries)
+    resolve against it.
+    """
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError as e:
         return False, f"YAML error: {e}"
     if not isinstance(data, dict):
         return False, "descriptor must be a YAML mapping"
-    with tempfile.TemporaryDirectory() as td:
-        path = Path(td) / "palette.yaml"
-        path.write_text(text, encoding="utf-8")
-        try:
-            load(path)
-        except Exception as e:  # noqa: BLE001 - validation boundary: descriptor load failures are returned to the UI
-            return False, f"{type(e).__name__}: {e}"
+    try:
+        _load_from_text(text, base_dir)
+    except Exception as e:  # noqa: BLE001 - validation boundary: descriptor load failures are returned to the UI
+        return False, f"{type(e).__name__}: {e}"
     return True, ""
 
 
@@ -804,6 +830,28 @@ def _preview_activity_properties(act: dict) -> list[dict]:
     return properties
 
 
+def _preview_schema_ref(act: dict, sub: str) -> dict | None:
+    """The imported-schema reference of one section, for display only.
+
+    The YAML model keeps the ``*Schema`` key untouched (the designer never
+    inlines the imported fields), so the preview carries the reference
+    alongside the (then empty) inline field list.
+    """
+    ref = act.get(f"{sub}Schema")
+    if not isinstance(ref, dict):
+        return None
+    out = {key: str(ref[key]) for key in ("file", "element", "message")
+           if ref.get(key) is not None}
+    return out or None
+
+
+def _add_schema_refs(preview: dict, act: dict) -> None:
+    for sub in ("input", "output", "fault"):
+        ref = _preview_schema_ref(act, sub)
+        if ref is not None:
+            preview[f"{sub}Schema"] = ref
+
+
 def _preview_activity(act: dict) -> dict:
     preview = {
         "name": act.get("name"),
@@ -813,6 +861,7 @@ def _preview_activity(act: dict) -> dict:
         "fault": _preview_activity_fields(act, "fault"),
         "properties": _preview_activity_properties(act),
     }
+    _add_schema_refs(preview, act)
     custom_tabs = [
         {"name": str(t.get("name") or ""), "label": str(t.get("label") or t.get("name") or "")}
         for t in act.get("customTabs") or [] if isinstance(t, dict)
@@ -865,7 +914,7 @@ def descriptor_state(root: Path, remember: bool = True) -> dict:
         text = dump_model(model)
         if remember:
             _remember_document(root, text)
-    ok, error = validate_text(text)
+    ok, error = validate_text(text, root.parent)
     return {"path": str(root), "yaml": text, "model": model, "ok": ok, "error": error}
 
 
@@ -952,15 +1001,15 @@ def make_handler(root: Path):
                 if not isinstance(model, dict):
                     return self._json({"ok": False, "error": "model must be an object"}, 400)
                 text = _render_model(self.descriptor, model)
-                ok, error = validate_text(text)
+                ok, error = validate_text(text, self.descriptor.parent)
                 return self._json({"ok": ok, "error": error, "yaml": text,
                                    "preview": preview_structure(model)})
             if path == "/api/validate":
-                ok, error = validate_text(str(payload.get("yaml") or ""))
+                ok, error = validate_text(str(payload.get("yaml") or ""), self.descriptor.parent)
                 return self._json({"ok": ok, "error": error})
             if path == "/api/parse":
                 text = str(payload.get("yaml") or "")
-                ok, error = validate_text(text)
+                ok, error = validate_text(text, self.descriptor.parent)
                 if not ok:
                     return self._json({"ok": False, "error": error})
                 _remember_document(self.descriptor, text)
@@ -970,7 +1019,7 @@ def make_handler(root: Path):
                 if not isinstance(model, dict):
                     return self._json({"ok": False, "error": "model must be an object"}, 400)
                 try:
-                    return self._json({"ok": True, "plan": plan_text(model)})
+                    return self._json({"ok": True, "plan": plan_text(model, self.descriptor.parent)})
                 except Exception as e:  # noqa: BLE001 - HTTP request boundary: plan failures are returned to the UI
                     return self._json({"ok": False, "error": f"{type(e).__name__}: {e}"})
             if path == "/api/file":
@@ -985,7 +1034,7 @@ def make_handler(root: Path):
                                             payload.get("bwHome") or None))
             if path == "/api/save":
                 text = str(payload.get("yaml") or "")
-                ok, error = validate_text(text)
+                ok, error = validate_text(text, self.descriptor.parent)
                 if not ok:
                     return self._json({"ok": False, "error": error}, 422)
                 self.descriptor.parent.mkdir(parents=True, exist_ok=True)

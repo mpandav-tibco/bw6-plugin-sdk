@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+                  xmlns:xs="http://www.w3.org/2001/XMLSchema"
+                  xmlns:tns="http://example.com/order-service"
+                  targetNamespace="http://example.com/order-service">
+  <wsdl:types>
+    <xs:schema targetNamespace="http://example.com/order-service" elementFormDefault="qualified">
+      <xs:element name="GetOrderRequest">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="orderId" type="xs:string"/>
+            <xs:element name="includeDetails" type="xs:boolean" minOccurs="0"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="GetOrderResponse">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="orderId" type="xs:string"/>
+            <xs:element name="total" type="xs:decimal"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="OrderFault">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="errorCode" type="xs:string" minOccurs="0"/>
+            <xs:element name="errorMsg" type="xs:string"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:schema>
+  </wsdl:types>
+  <wsdl:message name="GetOrder">
+    <wsdl:part name="request" element="tns:GetOrderRequest"/>
+  </wsdl:message>
+  <wsdl:message name="GetOrderResponseMessage">
+    <wsdl:part name="response" element="tns:GetOrderResponse"/>
+  </wsdl:message>
+  <wsdl:message name="GetOrderFaultMessage">
+    <wsdl:part name="fault" element="tns:OrderFault"/>
+  </wsdl:message>
+  <wsdl:message name="RawOrder">
+    <wsdl:part name="value" type="xs:string"/>
+  </wsdl:message>
+  <wsdl:message name="MultiPart">
+    <wsdl:part name="first" element="tns:GetOrderRequest"/>
+    <wsdl:part name="second" element="tns:GetOrderResponse"/>
+  </wsdl:message>
+  <wsdl:portType name="OrderService">
+    <wsdl:operation name="GetOrder">
+      <wsdl:input message="tns:GetOrder"/>
+      <wsdl:output message="tns:GetOrderResponseMessage"/>
+      <wsdl:fault name="orderFault" message="tns:GetOrderFaultMessage"/>
+    </wsdl:operation>
+  </wsdl:portType>
+</wsdl:definitions>
