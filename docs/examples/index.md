@@ -21,6 +21,8 @@ Start with the small ones and grow: **Starter Only** shows a starter,
 | [Multi Tools](multi-tools.md) | Two activities in one palette - one inline schema, one dynamic | Intermediate |
 | [Multi-file Descriptor](multifile-descriptor.md) | Splitting a descriptor across files with `ref:` and shared-resource fragments | Intermediate |
 | [Dynamic Schema](dynamic-schema.md) | An activity whose input/output is chosen in the Input/Output Editor | Intermediate |
+| [Property Rules](property-rules.md) | Conditional visibility and validation of activity properties | Intermediate |
+| [Custom Tab](custom-tab.md) | A user-owned custom tab section on an activity | Intermediate |
 | [Async Activity](async-activity.md) | An asynchronous activity that resumes through the BW async callback | Intermediate |
 | [SDK Palette](sdk-palette.md) | Every activity shape - starter, sync, async, inline and dynamic schemas - plus a shared resource | Advanced |
 | [UI Showcase](ui-showcase.md) | Every shared-resource field key in one descriptor | Advanced |

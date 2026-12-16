@@ -1,3 +1,7 @@
+# Custom-tab palette: FetchReport declares one hand-written property tab,
+# Diagnostics. Properties with tab: Diagnostics are model attributes only -
+# PaletteKit generates no control for them. The section under
+# logic/design/FetchReportDiagnosticsSection.java creates and binds them.
 palette:
   name: TabTools
   displayName: Tab Tools
@@ -10,11 +14,15 @@ activities:
   - name: FetchReport
     description: Fetches a report with an optional hand-written Diagnostics tab.
     kind: sync
+    # Extra tab whose UI you hand-write in logic/design/ (see README).
     customTabs:
       - { name: Diagnostics, label: Diagnostics }
     properties:
+      # General tab (generated control):
       - { name: endpoint, label: Endpoint, default: "https://example.com/reports" }
+      # Advanced tab (generated control):
       - { name: timeout, label: Timeout (seconds), type: int, default: "30", tab: advanced }
+      # Diagnostics tab (model only - no generated control; your section binds these):
       - { name: debugLevel, label: Debug Level, default: INFO, tab: Diagnostics }
       - { name: traceFile, label: Trace File, tab: Diagnostics }
     input:

@@ -11,6 +11,24 @@ import org.genxdm.io.FragmentBuilder;
  * user-owned activity class under logic/ next to palette.yaml.
  */
 public final class RouteMessageOutput {
+    private String f_routedMessage;
+    private String f_routeName;
+
+    public String getRoutedMessage() { return f_routedMessage; }
+    public void setRoutedMessage(final String value) { this.f_routedMessage = value; }
+
+    public String getRouteName() { return f_routeName; }
+    public void setRouteName(final String value) { this.f_routeName = value; }
+
     void writeFields(final FragmentBuilder<?> b) {
+        if (f_routedMessage != null) {
+            RouteMessageXml.element(b, "routedMessage", f_routedMessage);
+        }
+        else {
+            throw new IllegalStateException("Required output field 'routedMessage' is not set");
+        }
+        if (f_routeName != null) {
+            RouteMessageXml.element(b, "routeName", f_routeName);
+        }
     }
 }

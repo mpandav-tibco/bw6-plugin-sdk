@@ -1,6 +1,8 @@
 # Dynamic-schema palette: input/output are not fixed in the descriptor. The
 # generated Input/Output Editors let the designer pick the schema per activity
-# instance, and the activity signature follows the selection.
+# instance, and the activity signature follows the selection. The input/output
+# lists below are only the DEFAULT shape, used when the designer picks nothing
+# in the editors (the selected element is then null at runtime).
 palette:
   name: DynamicTools
   displayName: Dynamic Tools
@@ -17,6 +19,12 @@ activities:
     properties:
       - { name: routingKey, label: Routing Key, default: "default" }
       - { name: failOnUnknown, label: Fail On Unknown, type: boolean, default: "false", tab: advanced }
+    # Default typed shape (used when no element is picked in the editors).
+    input:
+      - { name: message, type: string }
+    output:
+      - { name: routedMessage, type: string }
+      - { name: routeName, type: string, optional: true }
     fault:
       - { name: errorCode, type: string, optional: true }
       - { name: errorMessage, type: string, optional: true }

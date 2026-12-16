@@ -11,10 +11,19 @@ import org.genxdm.Model;
  * user-owned activity class under logic/ next to palette.yaml.
  */
 public final class RouteMessageInput {
+    private String f_message;
+
+    public String getMessage() { return f_message; }
+    public void setMessage(final String value) { this.f_message = value; }
+
     static <N> RouteMessageInput read(final Model<N> model, final N element) {
         final RouteMessageInput result = new RouteMessageInput();
         if (element == null) {
             return result;
+        }
+        {
+            final String t = RouteMessageXml.text(model, element, "message");
+            result.f_message = t == null ? null : t;
         }
         return result;
     }
