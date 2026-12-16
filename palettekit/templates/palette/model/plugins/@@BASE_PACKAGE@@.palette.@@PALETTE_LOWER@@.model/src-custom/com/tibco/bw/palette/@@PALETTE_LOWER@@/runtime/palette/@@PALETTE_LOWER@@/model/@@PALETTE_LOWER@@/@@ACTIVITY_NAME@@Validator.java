@@ -1,8 +1,8 @@
 package @@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.model.@@PALETTE_LOWER@@;
 
 import @@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.model.@@PALETTE_LOWER@@.@@ACTIVITY_NAME@@;
-import com.tibco.bw.validation.process.ActivityConfigurationValidator;
-import com.tibco.bw.validation.process.ActivityValidationContext;
+import com.tibco.bw.validation.process.@@VALIDATOR_INTERFACE@@;
+import com.tibco.bw.validation.process.@@VALIDATOR_CONTEXT@@;
 import @@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.model.@@PALETTE_LOWER@@.@@PALETTE_NAME@@Package;
 import @@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.model.utils.Messages;
 import @@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.model.utils.MessageCode;
@@ -12,7 +12,7 @@ import org.eclipse.osgi.util.NLS;
 // add your own business code here
 // end-custom-code
 
-public class @@ACTIVITY_NAME@@Validator implements ActivityConfigurationValidator {	
+public class @@ACTIVITY_NAME@@Validator implements @@VALIDATOR_INTERFACE@@ {	
 
 	// begin-custom-code
 	// add your own business code here
@@ -33,8 +33,8 @@ public class @@ACTIVITY_NAME@@Validator implements ActivityConfigurationValidato
      *          <li> Name of the process</li><br>
 	 */	
 	@Override
-	public void validateBWActivityConfiguration(ActivityValidationContext context) {
-	    @@ACTIVITY_NAME@@ model = (@@ACTIVITY_NAME@@) context.getActivityConfigurationModel();    	
+	public void @@VALIDATOR_METHOD@@(@@VALIDATOR_CONTEXT@@ context) {
+	    @@ACTIVITY_NAME@@ model = (@@ACTIVITY_NAME@@) context.@@VALIDATOR_MODEL_GETTER@@();    	
 		
 @@VALIDATOR_PROPERTY_BLOCK@@
 		// begin-custom-code

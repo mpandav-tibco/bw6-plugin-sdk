@@ -54,7 +54,7 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.ev
 67db626f3a9de98fa913532a02b2092aeb1bce4810273a16cb18b0c16c0f4e5d  com.acme.bw.eventwatcher.palette.eventwatcher.model/model/eventwatcher.activity.genmodel
 3fefd0d9a172a93ad1fdfb8ad0bf9a562c6f3ff2c738c4acaf651006cb851436  com.acme.bw.eventwatcher.palette.eventwatcher.model/plugin.properties
 bd9766fce4ca8b22923e2b85d25508a5eb80212b26f3484981ab44fe4eee2549  com.acme.bw.eventwatcher.palette.eventwatcher.model/plugin.xml
-b42f65fcfee297d5d87e06772ad92bb1d13eceab9235376c791c5caed85b9a32  com.acme.bw.eventwatcher.palette.eventwatcher.model/src-custom/com/acme/bw/eventwatcher/palette/eventwatcher/model/eventwatcher/WatchEventsValidator.java
+7d8c2132b8bb8cee301a5241a1a516b91465d95d56050be7978c92cc8c19f35f  com.acme.bw.eventwatcher.palette.eventwatcher.model/src-custom/com/acme/bw/eventwatcher/palette/eventwatcher/model/eventwatcher/WatchEventsValidator.java
 fe04065cf1307e97ee60d377348ad08376ebd67a164607e651826bbb2d24f7f0  com.acme.bw.eventwatcher.palette.eventwatcher.model/src-custom/com/acme/bw/eventwatcher/palette/eventwatcher/model/utils/MessageCode.java
 ef412426e98a06664596563fffc90417aeba3eacc866d40f8ffe034097cbf514  com.acme.bw.eventwatcher.palette.eventwatcher.model/src-custom/com/acme/bw/eventwatcher/palette/eventwatcher/model/utils/Messages.java
 3e228d526756f5a6febec411a1115b305a82bc6bd5abeb190b3360e662f5af05  com.acme.bw.eventwatcher.palette.eventwatcher.model/src-custom/com/acme/bw/eventwatcher/palette/eventwatcher/model/utils/messages.properties
