@@ -108,8 +108,9 @@ a69034bc6ac616c2714d6be6de9e14e65e504e1cd50f923a56827542e11875ed  com.acme.bw.co
 245c61fdebe90c147c20e2a094d303b2db0e61599fe743c5cdf277381ccdadf8  com.acme.bw.connect.palette.acmeconnect.design.transformorder/plugin.xml
 91fd1dfbd52493b8fd22c04d0067c22740a4646c2ad54820fb8ebc5a6a16f6c8  com.acme.bw.connect.palette.acmeconnect.design.transformorder/schema/TransformOrderSchema.xsd
 6c11e8f6172d219ef8ea40e576dec3050409f3594ece29a95c7b615d19779013  com.acme.bw.connect.palette.acmeconnect.design.transformorder/src/com/acme/bw/connect/palette/acmeconnect/design/transformorder/AcmeConnectActivator.java
+97fa848ffad375d9e1fb1cc1f3774a95dd9f516e08991fcb31c363f48f90eb99  com.acme.bw.connect.palette.acmeconnect.design.transformorder/src/com/acme/bw/connect/palette/acmeconnect/design/transformorder/ControlConverters.java
 e3a28592f88ee9bcdbbc6163126ee1938bbcc350bfd6459759fc9ac9d922a585  com.acme.bw.connect.palette.acmeconnect.design.transformorder/src/com/acme/bw/connect/palette/acmeconnect/design/transformorder/TransformOrderAdvancedSection.java
-834611634bcb37d5302d866535e37bebb6985845e1e7a1bd8d07705e6f6ee368  com.acme.bw.connect.palette.acmeconnect.design.transformorder/src/com/acme/bw/connect/palette/acmeconnect/design/transformorder/TransformOrderGeneralSection.java
+61139b6aa0168d9b2b8950c895f5b65a095eedce629ac388f34b3a1d376f8524  com.acme.bw.connect.palette.acmeconnect.design.transformorder/src/com/acme/bw/connect/palette/acmeconnect/design/transformorder/TransformOrderGeneralSection.java
 20908ae42b8833d32eb7fd19dd5e7a48a08cdbe96d7bdfad87c69eaa29c31689  com.acme.bw.connect.palette.acmeconnect.design.transformorder/src/com/acme/bw/connect/palette/acmeconnect/design/transformorder/TransformOrderModelHelper.java
 58f145bb81777929c50cd291c8ba8447369f231efc66ea111a701d07e8c762b1  com.acme.bw.connect.palette.acmeconnect.design.transformorder/src/com/acme/bw/connect/palette/acmeconnect/design/transformorder/TransformOrderSchema.java
 6ea7eae761d64d8cba1ce220049c694c7654b2ba4451ed28c2ee93f7da377a49  com.acme.bw.connect.palette.acmeconnect.design.transformorder/src/com/acme/bw/connect/palette/acmeconnect/design/transformorder/TransformOrderSignature.java

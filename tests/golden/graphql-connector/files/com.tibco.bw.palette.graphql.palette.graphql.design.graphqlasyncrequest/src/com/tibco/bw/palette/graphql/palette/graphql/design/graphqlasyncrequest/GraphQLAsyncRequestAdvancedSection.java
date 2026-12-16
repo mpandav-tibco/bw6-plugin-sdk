@@ -38,8 +38,8 @@ public class GraphQLAsyncRequestAdvancedSection extends AbstractBWTransactionalS
 
     @Override
     protected void initBindings() {
-        getBindingManager().bind(failOnGraphQLErrorsField, getInput(), GraphQLPackage.eINSTANCE.getGraphQLAsyncRequest_FailOnGraphQLErrors());
-        getBindingManager().bind(logPayloadField, getInput(), GraphQLPackage.eINSTANCE.getGraphQLAsyncRequest_LogPayload());
+        getBindingManager().bind(failOnGraphQLErrorsField, GraphQLPackage.eINSTANCE.getGraphQLAsyncRequest_FailOnGraphQLErrors(), getInput(), ControlConverters.checkBoxTargetToModel(), ControlConverters.checkBoxModelToTarget());
+        getBindingManager().bind(logPayloadField, GraphQLPackage.eINSTANCE.getGraphQLAsyncRequest_LogPayload(), getInput(), ControlConverters.checkBoxTargetToModel(), ControlConverters.checkBoxModelToTarget());
     }
 
     @Override

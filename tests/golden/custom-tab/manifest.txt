@@ -15,7 +15,8 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.ta
 1b9ad691d42caaad1c1837ebad06e689f1fe5d9e05b1c044200c0c10bc4db4e8  com.acme.bw.tabtools.palette.tabtools.design/plugin.xml
 dd5230b055929a7422bd3a5f4151587bcdd635cc72f5404e59d5541d888a789f  com.acme.bw.tabtools.palette.tabtools.design/schema/FetchReportSchema.xsd
 b15d0c45d7686e9d88c0f78f80d32d11272fb34f1899e900c535dc4636e4fd72  com.acme.bw.tabtools.palette.tabtools.design/src/com/acme/bw/tabtools/palette/tabtools/design/TabToolsActivator.java
-7d816239063940aaba344d20751ea55c45335c094d63cd29919384ee795a4a9f  com.acme.bw.tabtools.palette.tabtools.design/src/com/acme/bw/tabtools/palette/tabtools/design/fetchreport/FetchReportAdvancedSection.java
+fdc422463f19bb1235afcab31ac4c7829b68fadb872c0b67768233c6b2d545b0  com.acme.bw.tabtools.palette.tabtools.design/src/com/acme/bw/tabtools/palette/tabtools/design/fetchreport/ControlConverters.java
+a1e927b37336eb82b7d601d3c73d44322ce900207047c59c8ee688ab10dc2efe  com.acme.bw.tabtools.palette.tabtools.design/src/com/acme/bw/tabtools/palette/tabtools/design/fetchreport/FetchReportAdvancedSection.java
 5e65d5ba0440634e9b2b24aa9bf404ede99a3c29fee1f4fcd36b5d6526eb5693  com.acme.bw.tabtools.palette.tabtools.design/src/com/acme/bw/tabtools/palette/tabtools/design/fetchreport/FetchReportDiagnosticsSection.java
 1c9fe7bc21dd7e40d23c4d0873b74fcd53dea75ed175996b3304d3631c93d97a  com.acme.bw.tabtools.palette.tabtools.design/src/com/acme/bw/tabtools/palette/tabtools/design/fetchreport/FetchReportGeneralSection.java
 e392be599520e478ac0e91ee71450878bca566448ec71c902b9cfb12e9464b70  com.acme.bw.tabtools.palette.tabtools.design/src/com/acme/bw/tabtools/palette/tabtools/design/fetchreport/FetchReportModelHelper.java
