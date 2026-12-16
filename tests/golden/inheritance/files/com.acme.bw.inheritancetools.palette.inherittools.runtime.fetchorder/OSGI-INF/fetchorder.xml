@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Overridable true -->
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.1.0" factory="com.tibco.bw.palette.inherittools.FetchOrder" name="bw.inherittools.fetchorder">
+   <implementation class="com.acme.bw.inheritancetools.palette.inherittools.runtime.fetchorder.FetchOrderSynchronousActivity"/>
+   <property name="activityTypeID" type="String" value="bw.inherittools.fetchorder"/>
+   <property name="modelPackageClass" type="String" value="com.acme.bw.inheritancetools.palette.inherittools.model.fetchorder.inherittools.InheritToolsPackage"/>
+   <property name="runtimeClass" type="String" value="com.acme.bw.inheritancetools.palette.inherittools.runtime.fetchorder.FetchOrderSynchronousActivity"/>
+</scr:component>

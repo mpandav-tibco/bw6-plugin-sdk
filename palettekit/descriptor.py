@@ -12,6 +12,7 @@ import yaml
 
 from .icons import validate_icon_path
 from .schema_import import import_schema_fields
+from .inheritance import entry_names, resolve_activities, resolve_shared_resources
 
 ACTIVITY_KINDS = {"starter", "sync", "async", "signalin"}
 ACTIVITY_KIND_ALIASES = {"signal-in": "signalin", "signal_in": "signalin"}
@@ -234,6 +235,8 @@ class Activity:
     output: list[Field] = dataclass_field(default_factory=list)
     fault: list[Field] = dataclass_field(default_factory=list)
     icon: Path | None = None          # optional PNG, resolved against the descriptor file
+    abstract: bool = False            # template only; never generated (filtered at load)
+    extends: str | None = None        # direct inheritance parent, when resolved from one
 
     @property
     def is_event_source(self) -> bool:
@@ -269,6 +272,8 @@ class SharedResource:
     custom_sections: list[CustomSection] = dataclass_field(default_factory=list)
     test_connection: TestConnection | None = None  # design-time test hook
     icon: Path | None = None          # optional PNG, resolved against the descriptor file
+    abstract: bool = False            # template only; never generated (filtered at load)
+    extends: str | None = None        # direct inheritance parent, when resolved from one
 
     def custom_fields(self, section_name: str) -> list[Field]:
         """Model-only top-level fields declared in the custom section."""
@@ -306,6 +311,8 @@ class Descriptor:
     shared_resources: list[SharedResource] = dataclass_field(default_factory=list)
     source: Path | None = None
     demo_app_dir: Path | None = None
+    activities_from_inheritance: int = 0
+    shared_resources_from_inheritance: int = 0
 
     @property
     def activity(self) -> Activity:
@@ -1345,6 +1352,8 @@ def _parse_activity(raw: dict, base_dir: Path | None = None) -> Activity:
         output=_activity_schema_fields(raw, base_dir, name, "output"),
         fault=_activity_schema_fields(raw, base_dir, name, "fault"),
         icon=_icon_or_none(raw, base_dir, f"activity {name}.icon"),
+        abstract=bool(raw.get("abstract", False)),
+        extends=(str(raw.get("extends")) if raw.get("extends") else None),
     )
     _validate_property_rules(activity_obj)
     return activity_obj
@@ -1525,27 +1534,36 @@ def _validate_shared_resource_rules(resource: SharedResource) -> None:
         check(f, f.name)
 
 
-def _parse_shared_resources(raw: list | None, base_dir: Path | None = None) -> list[SharedResource]:
-    out = []
+def _parse_one_shared_resource(item: dict, base_dir: Path | None,
+                                seen: set[str]) -> SharedResource:
+    name = _require_identifier(item.get("name"), "shared resource name", lowercased=True)
+    if name in seen:
+        raise ValueError(f"duplicate shared resource name '{name}'")
+    seen.add(name)
+    resource = SharedResource(
+        name=name,
+        display_name=str(item.get("displayName", name)),
+        fields=_parse_fields(item.get("fields"), owner=f"shared resource {name}"),
+        custom_sections=_parse_custom_sections(item.get("customSections"), name),
+        test_connection=_parse_test_connection(item.get("testConnection"), name),
+        icon=_icon_or_none(item, base_dir, f"shared resource {name}.icon"),
+        abstract=bool(item.get("abstract", False)),
+        extends=(str(item.get("extends")) if item.get("extends") else None),
+    )
+    _validate_test_connection_fields(resource)
+    _validate_custom_section_clashes(resource)
+    _validate_shared_resource_rules(resource)
+    return resource
+
+
+def _parse_resolved_shared_resources(
+        entries: list[dict], base_dir: Path | None = None) -> tuple[list[SharedResource], set[str]]:
+    """Parse inheritance-resolved resources; abstract ones are validated, not kept."""
     seen: set[str] = set()
-    for item in _resolve_items(raw, base_dir or Path('.'), "sharedResource"):
-        name = _require_identifier(item.get("name"), "shared resource name", lowercased=True)
-        if name in seen:
-            raise ValueError(f"duplicate shared resource name '{name}'")
-        seen.add(name)
-        resource = SharedResource(
-            name=name,
-            display_name=str(item.get("displayName", name)),
-            fields=_parse_fields(item.get("fields"), owner=f"shared resource {name}"),
-            custom_sections=_parse_custom_sections(item.get("customSections"), name),
-            test_connection=_parse_test_connection(item.get("testConnection"), name),
-            icon=_icon_or_none(item, base_dir, f"shared resource {name}.icon"),
-        )
-        _validate_test_connection_fields(resource)
-        _validate_custom_section_clashes(resource)
-        _validate_shared_resource_rules(resource)
-        out.append(resource)
-    return out
+    parsed = [_parse_one_shared_resource(item, base_dir, seen) for item in entries]
+    concrete = [resource for resource in parsed if not resource.abstract]
+    abstract_names = {resource.name for resource in parsed if resource.abstract}
+    return concrete, abstract_names
 
 
 def _flattened_feature_name(fields: list[Field], path: str) -> str | None:
@@ -1600,18 +1618,29 @@ def _validate_schema_version(path: Path, data: dict) -> None:
         raise ValueError(f"{path}: unsupported schemaVersion '{schema_version}' (supported: 1)")
 
 
-def _parse_activities(path: Path, data: dict) -> list[Activity]:
-    activity_items = _resolve_items(data.get("activities") or [], path.parent, "activity")
-    activities = [_parse_activity(a, path.parent) for a in activity_items]
+def _parse_resolved_activities(path: Path, entries: list[dict]) -> list[Activity]:
+    """Parse inheritance-resolved activities; abstract ones are validated, not kept."""
+    activities = [_parse_activity(a, path.parent) for a in entries]
     if not activities:
         raise ValueError(f"{path}: descriptor must declare at least one activity")
     names = [a.name for a in activities]
     if len(names) != len(set(names)):
         raise ValueError(f"activity names must be unique: {names}")
-    return activities
+    concrete = [activity for activity in activities if not activity.abstract]
+    if not concrete:
+        raise ValueError(
+            f"{path}: descriptor must declare at least one non-abstract activity "
+            f"(all {len(activities)} activities are abstract)")
+    return concrete
 
 
-def _validate_activity_resource(path: Path, activity: Activity, shared_names: set[str]) -> None:
+def _validate_activity_resource(path: Path, activity: Activity, shared_names: set[str],
+                                abstract_shared_names: set[str] | None = None) -> None:
+    if activity.resource and activity.resource in (abstract_shared_names or set()):
+        raise ValueError(
+            f"{path}: activity {activity.name}: resource '{activity.resource}' "
+            "is abstract and is not generated; extend it with a concrete shared resource"
+        )
     if activity.resource and activity.resource not in shared_names:
         raise ValueError(
             f"{path}: activity {activity.name}: resource '{activity.resource}' "
@@ -1621,7 +1650,13 @@ def _validate_activity_resource(path: Path, activity: Activity, shared_names: se
 
 def _resolve_values_from_resource(path: Path, activity: Activity, prop: Property,
                                   source: ValueSource, shared_names: set[str],
-                                  shared_by_name: dict[str, SharedResource]) -> None:
+                                  shared_by_name: dict[str, SharedResource],
+                                  abstract_shared_names: set[str] | None = None) -> None:
+    if source.resource in (abstract_shared_names or set()):
+        raise ValueError(
+            f"{path}: activity {activity.name}.property '{prop.name}': valuesFrom resource "
+            f"'{source.resource}' is abstract and is not generated; "
+            "extend it with a concrete shared resource")
     if source.resource not in shared_names:
         raise ValueError(
             f"{path}: activity {activity.name}.property '{prop.name}': valuesFrom resource "
@@ -1641,7 +1676,13 @@ def _resolve_values_from_resource(path: Path, activity: Activity, prop: Property
 
 def _validate_property_shared_resource(path: Path, activity: Activity, prop: Property,
                                        shared_names: set[str],
-                                       shared_by_name: dict[str, SharedResource]) -> None:
+                                       shared_by_name: dict[str, SharedResource],
+                                       abstract_shared_names: set[str] | None = None) -> None:
+    if prop.resource and prop.resource in (abstract_shared_names or set()):
+        raise ValueError(
+            f"{path}: activity {activity.name}.property '{prop.name}': resource "
+            f"'{prop.resource}' is abstract and is not generated; "
+            "extend it with a concrete shared resource")
     if prop.resource and prop.resource not in shared_names:
         raise ValueError(
             f"{path}: activity {activity.name}.property '{prop.name}': resource '{prop.resource}' "
@@ -1650,19 +1691,21 @@ def _validate_property_shared_resource(path: Path, activity: Activity, prop: Pro
     source = prop.values_from
     if source and source.resource:
         _resolve_values_from_resource(
-            path, activity, prop, source, shared_names, shared_by_name)
+            path, activity, prop, source, shared_names, shared_by_name,
+            abstract_shared_names)
 
 
 def _validate_activities_against_shared_resources(
-        path: Path, activities: list[Activity], shared: list[SharedResource]) -> None:
+        path: Path, activities: list[Activity], shared: list[SharedResource],
+        abstract_shared_names: set[str] | None = None) -> None:
     shared_names = {r.name for r in shared}
     shared_by_name = {r.name: r for r in shared}
     for activity in activities:
-        _validate_activity_resource(path, activity, shared_names)
+        _validate_activity_resource(path, activity, shared_names, abstract_shared_names)
         # validate per-property resource refs
         for prop in activity.properties:
             _validate_property_shared_resource(
-                path, activity, prop, shared_names, shared_by_name)
+                path, activity, prop, shared_names, shared_by_name, abstract_shared_names)
 
 
 def _parse_palette(data: dict, documentation: PaletteDocumentation | None = None,
@@ -1703,12 +1746,24 @@ def load(path: str | Path) -> Descriptor:
     path = Path(path)
     data = _read_descriptor_data(path)
     _validate_schema_version(path, data)
-    activities = _parse_activities(path, data)
+    activity_items = _resolve_items(data.get("activities") or [], path.parent, "activity")
+    if not activity_items:
+        raise ValueError(f"{path}: descriptor must declare at least one activity")
+    shared_items = _resolve_items(
+        data.get("sharedResources") or data.get("shared_resources"),
+        path.parent, "sharedResource")
+    # Inheritance is resolved on the raw mappings before any other
+    # validation; abstract entries are parsed (validated) below but kept
+    # out of the Descriptor, so generators only ever see concrete entries.
+    resolved_activities = resolve_activities(activity_items, entry_names(shared_items))
+    activities = _parse_resolved_activities(path, resolved_activities.entries)
     # Multiple shared resources are supported (e.g. client + server/listener).
     # Each SR generates its own model/design/runtime feature set.
-    shared = _parse_shared_resources(
-        data.get("sharedResources") or data.get("shared_resources"), base_dir=path.parent)
-    _validate_activities_against_shared_resources(path, activities, shared)
+    resolved_shared = resolve_shared_resources(shared_items, entry_names(activity_items))
+    shared, abstract_shared_names = _parse_resolved_shared_resources(
+        resolved_shared.entries, base_dir=path.parent)
+    _validate_activities_against_shared_resources(
+        path, activities, shared, abstract_shared_names)
     palette_raw = data.get("palette") or {}
     nested_doc = _parse_documentation(
         palette_raw.get("documentation") if isinstance(palette_raw, dict) else None,
@@ -1722,4 +1777,6 @@ def load(path: str | Path) -> Descriptor:
         shared_resources=shared,
         source=path,
         demo_app_dir=_demo_app_dir(path, data),
+        activities_from_inheritance=sum(1 for a in activities if a.extends),
+        shared_resources_from_inheritance=sum(1 for s in shared if s.extends),
     )

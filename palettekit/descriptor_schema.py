@@ -224,6 +224,8 @@ def descriptor_schema() -> dict:
         "required": ["name"],
         "properties": {
             "name": _IDENTIFIER,
+            "abstract": {"type": "boolean"},
+            "extends": _IDENTIFIER,
             "description": {"type": "string"},
             "documentation": {"type": "string"},
             "kind": {"enum": sorted(ACTIVITY_KINDS | set(ACTIVITY_KIND_ALIASES))},
@@ -249,6 +251,8 @@ def descriptor_schema() -> dict:
         "required": ["name"],
         "properties": {
             "name": _IDENTIFIER,
+            "abstract": {"type": "boolean"},
+            "extends": _IDENTIFIER,
             "displayName": {"type": "string"},
             "display_name": {"type": "string"},
             "icon": {"type": "string"},

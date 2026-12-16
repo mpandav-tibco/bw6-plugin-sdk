@@ -117,7 +117,7 @@ sharedResources:
       - { name: timeout, type: int, default: 30000, optional: true }
 ```
 
-`name` is the type name activities reference with `resource: ApiConnection`; `displayName` is the editor title; `fields` drive both the EMF model and the generated design UI. `build` generates a model, design and runtime bundle plus feature projects for every shared resource. The optional `icon` PNG (see [Icons](#icons)) replaces the shared resource's 16/48 design icons.
+`name` is the type name activities reference with `resource: ApiConnection`; `displayName` is the editor title; `fields` drive both the EMF model and the generated design UI. `build` generates a model, design and runtime bundle plus feature projects for every shared resource. The optional `icon` PNG (see [Icons](#icons)) replaces the shared resource's 16/48 design icons. A shared resource may also declare `abstract: true` and/or `extends: <Name>`; see [Inheritance](#inheritance).
 
 ### Shared-resource field keys
 
@@ -287,6 +287,48 @@ fields:
 - `resourceViewer` is `resource` (default, named-resource viewer) or `identity` (identity-reference viewer).
 - At runtime the generated resource gets the picked resource from BW: `get<Field>Reference()` returns a `com.tibco.bw.sharedresource.runtime.ResourceReference` (or `null` while it is unbound), and `getResource()` on it is BW's own object (for an SSL Client, `getIdentityTrust().getSSLContext()`). `optional: true` generates an `OPTIONAL_SINGULAR` BW dependency, so the resource works without a pick; the default (`optional: false`) generates `MANDATORY_SINGULAR`, so BW holds the resource back until the pick is available.
 
+## Inheritance
+
+An activity or a shared resource may declare `abstract: true` and/or `extends: <Name>` to share common definitions across a palette:
+
+```yaml
+sharedResources:
+  - name: BaseConnection
+    abstract: true
+    displayName: Base Connection
+    fields:
+      - { name: host, type: string, default: localhost }
+      - { name: timeout, type: int, default: "30000", optional: true }
+  - name: ApiConnection
+    extends: BaseConnection
+    fields:
+      - { name: apiKey, type: password, optional: true }
+
+activities:
+  - name: BaseCall
+    abstract: true
+    kind: sync
+    resource: ApiConnection
+    properties:
+      - { name: endpoint, label: Endpoint, default: "https://example.com" }
+    fault:
+      - { name: errorCode, type: string, optional: true }
+  - name: FetchOrder
+    extends: BaseCall
+    description: Fetches an order.
+    input:
+      - { name: orderId, type: string }
+```
+
+- `abstract: true` marks a template only: the entry is validated at load time (including properties or fields only a descendant uses) but is **not generated** - no bundles, palette/registration entries, logic stubs, plan or docs pages, and it is not part of the palette. An abstract entry that is never extended is allowed and simply unused; a descriptor whose activities are *all* abstract is an error (at least one non-abstract activity is required, as before). Every other key on an abstract entry is an inheritable template default for its descendants, so there is no separate generated-only key to avoid.
+- `extends: <Name>` inherits from another activity or shared resource **of the same kind** in the same palette (inline or loaded with `ref:`; the parent may itself be abstract or concrete, and chains such as A <- B <- C work). Multiple inheritance is not supported: `extends` is a single name (a list is rejected). Inheritance across kinds (an activity extends a shared resource, or vice versa) is rejected, as are unknown parents and inheritance cycles (including an entry extending itself).
+- Resolution happens at load time, on the raw entries after `ref:` files are loaded and **before** the rest of descriptor validation, producing ordinary entries: `plan`, `docs`, `generate`, `build` and `test` all operate on the resolved descriptor and abstract entries never reach them. Cross-references are therefore checked after merging - a child property may carry a rule or `valuesFrom` referencing a property only its parent declares, and may use a custom tab only its parent declares.
+- Merge rules: `name` is always the child's own. Scalar keys the child does not set are inherited, and a child value overrides the parent's - this covers `description`, `documentation`, `kind`, `schema`, `resource`, `icon`, `runtimeTemplate` and `displayName`. `properties` (including the singular `property` alias), `input`, `output` and `fault` (activities) and `fields` (shared resources) are merged by entry `name`: a child entry overrides the base entry of the same name **in the base entry's position**, then child additions follow in declaration order. `customTabs` and `customSections` are merged by `name` the same way.
+- `kind` is the one scalar a child may not contradict: a resolved child's effective kind must equal its parent's effective kind (aliases `signal-in`/`signal_in` count as `signalin`; an omitted kind counts as the `sync` default, so a parent that omits `kind` can only be extended by sync activities - declare the kind on the base explicitly for non-sync templates). Omitting `kind` in the child inherits the parent's kind.
+- A concrete activity may not bind directly to an abstract shared resource (`resource: <abstract SR>`, a property `resource:` reference, or a `valuesFrom` resource): the abstract resource is never generated, so extend it with a concrete shared resource and bind that instead. Binding to the concrete child works, including when the binding itself is inherited from an abstract activity.
+- Generated names stay unique after expansion through the usual validation: activity and shared-resource names (abstract ones included) must be unique, so two concrete entries that would expand to the same generated class names fail loading.
+- `palettekit validate` reports how many concrete activities and shared resources came from inheritance (entries with `extends`); `palettekit plan` shows `extends=<parent>` for them, and the designer UI preserves `abstract`/`extends` in the YAML on save without flattening inherited entries into children.
+
 ## `activities[]`
 
 Each activity in the list is generated as its own bundle set and merged into the palette.
@@ -294,6 +336,8 @@ Each activity in the list is generated as its own bundle set and merged into the
 | Key | Required | Used for |
 |---|---|---|
 | `name` | yes | activity type name (`PriceOrder`), classes and schema element names |
+| `abstract` | no | `true` makes the activity a template only: validated at load, never generated (see [Inheritance](#inheritance)) |
+| `extends` | no | name of a single parent activity to inherit from (see [Inheritance](#inheritance)) |
 | `description` | no | palette tooltip |
 | `documentation` | no | longer description shown on the activity's generated-docs page (string) |
 | `icon` | no | activity PNG shown on the process canvas and in the palette (see [Icons](#icons)) |

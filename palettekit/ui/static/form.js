@@ -92,6 +92,8 @@ function srForm(obj, path) {
   return `<h2>Shared Resource</h2>
     ${textInput(obj, 'name', 'Name', path)}
     ${textInput(obj, 'displayName', 'Display name', path)}
+    ${textInput(obj, 'extends', 'Extends', path, { hint: 'Single parent shared resource (template) to inherit fields from' })}
+    ${checkInput(obj, 'abstract', 'Abstract (template only, not generated)', path)}
     ${textInput(obj, 'icon', 'Icon', path, { hint: 'PNG relative to palette.yaml (32x32 recommended)' })}
     <div class="actions">
       <button data-add="field" data-sr="${idx}">Add field</button>
@@ -158,6 +160,8 @@ function activityForm(obj, path) {
     ${selectInput(obj, 'kind', 'Kind', ['sync', 'async', 'starter', 'signalin'], path)}
     ${selectInput(obj, 'schema', 'Schema', ['inline', 'dynamic'], path)}
     ${textInput(obj, 'resource', 'Shared resource', path)}
+    ${textInput(obj, 'extends', 'Extends', path, { hint: 'Single parent activity (template) to inherit properties and schema from' })}
+    ${checkInput(obj, 'abstract', 'Abstract (template only, not generated)', path)}
     ${textInput(obj, 'runtimeTemplate', 'Runtime template', path)}
     ${textInput(obj, 'icon', 'Icon', path, { hint: 'PNG relative to palette.yaml (32x32 recommended)' })}
     <div class="hint">${(obj.properties || []).length} properties, ${(obj.customTabs || []).length} custom tabs, ${(obj.input || []).length} inputs,

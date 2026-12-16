@@ -1,0 +1,69 @@
+# Inheritance example: an abstract base activity and an abstract base
+# shared resource are templates only (validated, never generated); the
+# concrete activities and shared resource below extend them and inherit
+# their properties, schema fields and fault definitions.
+
+palette:
+  name: InheritTools
+  displayName: Inherit Tools
+  package: com.acme.bw.inheritancetools
+  namespace: http://ns.acme.com/bw/palette/inheritancetools
+  version: 1.0.0
+  provider: ACME Corp
+
+sharedResources:
+  - name: BaseConnection
+    abstract: true
+    displayName: Base Connection
+    fields:
+      - { name: host, type: string, label: Host, default: localhost }
+      - { name: port, type: int, label: Port, default: "8080" }
+      - { name: timeout, type: int, label: Timeout (ms), default: "30000", optional: true }
+
+  - name: ApiConnection
+    extends: BaseConnection
+    displayName: API Connection
+    fields:
+      - { name: port, type: int, label: Port, default: "8443" }
+      - { name: apiKey, type: password, label: API Key, optional: true }
+
+activities:
+  - name: BaseCall
+    abstract: true
+    kind: sync
+    schema: inline
+    description: Base activity template shared by the concrete calls.
+    resource: ApiConnection
+    properties:
+      - { name: endpoint, label: Endpoint, default: "https://example.com" }
+      - { name: timeout, label: Timeout (seconds), type: int, default: "30", tab: advanced }
+    input:
+      - { name: correlationId, type: string }
+    output:
+      - { name: result, type: string }
+    fault:
+      - { name: errorCode, type: string, optional: true }
+      - { name: errorMsg, type: string, optional: true }
+
+  - name: FetchOrder
+    extends: BaseCall
+    description: Fetches an order by id.
+    properties:
+      - { name: timeout, label: Timeout (seconds), type: int, default: "60", tab: advanced }
+      - { name: retries, label: Retries, type: int, default: "3" }
+    input:
+      - { name: orderId, type: string }
+    output:
+      - { name: confirmation, type: string, optional: true }
+
+  - name: SubmitOrder
+    extends: BaseCall
+    description: Submits an order payload.
+    properties:
+      - { name: retries, label: Retries, type: int, default: "5" }
+    input:
+      - { name: payload, type: string }
+    output:
+      - { name: confirmation, type: string, optional: true }
+    fault:
+      - { name: detail, type: string, optional: true }

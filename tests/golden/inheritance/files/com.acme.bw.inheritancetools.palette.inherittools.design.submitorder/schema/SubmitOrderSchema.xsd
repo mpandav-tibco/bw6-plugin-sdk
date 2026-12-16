@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<xsd:schema xmlns:tns="http://ns.acme.com/bw/palette/inheritancetools/SubmitOrder" xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+            targetNamespace="http://ns.acme.com/bw/palette/inheritancetools/SubmitOrder">
+
+  <xsd:element name="SubmitOrderInput">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="correlationId" type="xsd:string"/>
+        <xsd:element name="payload" type="xsd:string"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+
+  <xsd:element name="SubmitOrderOutput">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="result" type="xsd:string"/>
+        <xsd:element name="confirmation" minOccurs="0" type="xsd:string"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+
+  <xsd:element name="SubmitOrderFault">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="errorCode" minOccurs="0" type="xsd:string"/>
+        <xsd:element name="errorMsg" minOccurs="0" type="xsd:string"/>
+        <xsd:element name="detail" minOccurs="0" type="xsd:string"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+</xsd:schema>

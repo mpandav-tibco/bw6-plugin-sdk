@@ -64,7 +64,10 @@ export function renderTree(model, sel, collapsed) {
     (m.sharedResources || []).forEach((sr, i) => {
       if (!sr || typeof sr !== 'object') return;
       html.push(treeItem(sr.displayName || sr.name || `Resource ${i + 1}`,
-        ['sharedResources', i], sel, { icon: 'sr', badge: 'SR', level: 1 }));
+        ['sharedResources', i], sel, {
+          icon: 'sr', level: 1,
+          badge: sr.abstract ? 'SR abstract' : (sr.extends ? `SR extends ${sr.extends}` : 'SR'),
+        }));
       const sections = new Map();
       (sr.fields || []).forEach((f, j) => {
         if (!f || typeof f !== 'object') return;
@@ -99,7 +102,11 @@ export function renderTree(model, sel, collapsed) {
     if (collapsed.has(key)) return;
     items.forEach(([a, i]) => {
       html.push(treeItem(a.name || `Activity ${i + 1}`, ['activities', i], sel,
-        { icon: (a.kind === 'starter' || a.kind === 'signalin') ? 'starter' : 'activity', badge: a.kind || 'sync', level: 1 }));
+        {
+          icon: (a.kind === 'starter' || a.kind === 'signalin') ? 'starter' : 'activity',
+          badge: (a.kind || 'sync') + (a.abstract ? ' abstract' : (a.extends ? ` extends ${a.extends}` : '')),
+          level: 1,
+        }));
       for (const sub of ['properties', 'customTabs', 'input', 'output', 'fault']) {
         const skey = `act:${i}:${sub}`;
         const schemaRef = a[`${sub}Schema`];
