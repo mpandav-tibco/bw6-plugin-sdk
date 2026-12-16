@@ -484,31 +484,8 @@ activities:
 
   The model stores the rows as a typed containment list (the same pattern shared resources use for array-of-objects fields): the generator adds a `<Activity><Property>Entry` row class to the activity ecore with one typed attribute per column, and activity logic reads the rows through the typed EMF accessors - `activityConfig.getHeaders()` returns the row list and each row exposes `getName()`/`getRetries()`/`isEnabled()` etc., so logic never parses a string. The property `type` must be `string` (or omitted); `enum`, `valuesFrom`, `resource`/`resourceType` and a `default` are rejected, as is `columns` on any other control. Rows start empty.
 - `activityReference` picks another activity in the same process; the model value is the referenced activity's name (a plain string attribute, so `activityConfig.get<Property>()` returns it at runtime). `activityFilter: [Timer, Invoke]` optionally restricts the picker to activities of those type names (generated `IFilter` compares the candidate activity's EMF type name); omit it or leave it empty to accept every activity. `activityFilter` on any other control, and `enum`/`valuesFrom`/`resource` references on an `activityReference` property, are rejected when the descriptor loads.
-- `button` renders a push button that runs your own design-time code when clicked - for example a connection test or a "fetch defaults" helper next to the fields it acts on. It is not a model property:
+- `button` renders a push button that runs your own design-time code when clicked - for example a connection test or a "fetch defaults" helper next to the fields it acts on. It is not a model property: see [Button](#button) below.
 
-#### Button
-
-  ```yaml
-  - name: testConnection
-    label: Test Connection
-    control: button
-    tooltip: Checks the endpoint now.
-    visibleWhen: { field: useExtras, equals: true }
-  ```
-
-  - Only `name`, `label`, `tooltip`, `tab`, `visibleWhen` and `enabledWhen` may be declared with `control: button`. Every other key - `type`, `default`, `moduleProperty`, `enum`/`options`, `valuesFrom`, `resource`/`resourceType`, `validation`, `requiredWhen`, `columns`, `activityFilter`, `fileExtensions`, `fileDialogTitle` or any unknown key - is rejected when the descriptor loads. `tab` must be `general` (default) or `advanced`; a button on a custom tab is rejected because custom-tab properties are model attributes only.
-  - `label` is the button text (it defaults to the property `name` when omitted) and `tooltip` is the hover text; there is no separate label control next to the button. Because there is no label to mark, `requiredWhen` is rejected, but `visibleWhen`/`enabledWhen` work as on every other property: they show or hide (and enable or disable) the button's whole row. A button cannot drive a rule and cannot feed a `valuesFrom` combo - it has no value to read.
-  - There is no EMF feature, getter, setter, default or validator entry for a button: it never appears in the activity model, the runtime property getters, the model helper defaults or a generated demo application.
-  - Clicking the button calls a handler class you own. `palettekit generate` (and `build`) creates `logic/design/<Activity><PropertyCap>ButtonHandler.java` once - for the example above, `logic/design/RunShowcaseTestConnectionButtonHandler.java` on the `RunShowcase` activity - and never overwrites it; the copy compiled into the design bundle has its `package` line (and model import) kept in sync, exactly like the custom-tab section stubs. The generated stub compiles as-is, shows a commented example setting another property, and is copied into the design bundle's `src/` during generation, so `palettekit build` compiles it (the `logic/design/` handlers are part of the `palettekit dev` fingerprint).
-  - The handler contract is one method:
-
-    ```java
-    public void onClick(org.eclipse.swt.widgets.Shell shell, RunShowcase model) { ... }
-    ```
-
-    `shell` is the clicked button's shell (the parent for dialogs such as `MessageDialog`), and `model` is the activity EMF object - `getInput()` cast to the activity type by the generated section - so the handler can read or modify the activity's other properties. A new handler instance is created per click and `onClick` runs on the UI thread; do not retain the shell or the model beyond the call.
-  - Transactional edits: the generated section invokes `onClick` inside an `org.eclipse.emf.transaction.RecordingCommand` on the section's transactional editing domain (`AbstractBWTransactionalSection.getEditingDomain()`, when one is available; it falls back to a direct call without a workbench editing domain). Plain setters on `model` inside `onClick` are therefore recorded as one undoable command and mark the process dirty - there is no need (and no safe way) to open a second transaction from the handler. The whole `onClick` call runs while that command executes, on the UI thread: keep it simple, do not touch the model from background threads, and note that even a dialog shown from `onClick` (as the ui-showcase example does) opens while the command is executing.
-  - `palettekit plan` lists each button's handler as a hand-written artifact. Rendering in Studio is not verified.
 
 - `validation: { min, max }` sets the bounds of a spinner.
 - `enum`/`options` supply static combo or radio values.
@@ -521,6 +498,30 @@ activities:
   The referenced property must be declared in the same activity; the resource and its field path must be declared in `sharedResources`. A scalar field (or a collection) is read; string values are split on commas, semicolons and newlines. The combo keeps its current value selected, is repopulated when the section is refreshed, and watches the source property (or the shared-resource reference) in the activity model so picking a different resource updates the list immediately.
 - `resource`/`resourceRef` binds the property to a declared shared resource; `resourceType` references an external BW resource QName. An explicit control (`combo`, `spinner`, ...) always wins over the activity-level `resource` shorthand.
 - `visibleWhen`/`enabledWhen`/`requiredWhen` (and their `visible_when`/`showWhen`/`show_when`/`enabled_when`/`required_when` aliases) are generated on properties too, with the same `field`/`equals`/`notEquals`/`in` shape as shared-resource fields: for example, `username` and `password` can be shown only when `authType` equals `BASIC`. `visibleWhen` hides the property's whole row, `enabledWhen` enables or disables it recursively and `requiredWhen` appends ` *` to its label. A rule must reference another property in the same tab (`tab: general` vs `tab: advanced` never cross); the controlling property must be a boolean/checkbox, a string with a text control or a combo/enum string property (password, spinner, radio, file, directory, datetime, table, activityReference, button and resource-reference controllers are rejected at load time, though picker/datetime/table/activityReference properties and buttons can be rule targets - `visibleWhen`/`enabledWhen` only, never `requiredWhen`, on a button), and `equals` against a boolean controller must be `"true"` or `"false"`.
+
+#### Button
+
+```yaml
+- name: testConnection
+  label: Test Connection
+  control: button
+  tooltip: Checks the endpoint now.
+  visibleWhen: { field: useExtras, equals: true }
+```
+
+- Only `name`, `label`, `tooltip`, `tab`, `visibleWhen` and `enabledWhen` may be declared with `control: button`. Every other key - `type`, `default`, `moduleProperty`, `enum`/`options`, `valuesFrom`, `resource`/`resourceType`, `validation`, `requiredWhen`, `columns`, `activityFilter`, `fileExtensions`, `fileDialogTitle` or any unknown key - is rejected when the descriptor loads. `tab` must be `general` (default) or `advanced`; a button on a custom tab is rejected because custom-tab properties are model attributes only.
+- `label` is the button text (it defaults to the property `name` when omitted) and `tooltip` is the hover text; there is no separate label control next to the button. Because there is no label to mark, `requiredWhen` is rejected, but `visibleWhen`/`enabledWhen` work as on every other property: they show or hide (and enable or disable) the button's whole row. A button cannot drive a rule and cannot feed a `valuesFrom` combo - it has no value to read.
+- There is no EMF feature, getter, setter, default or validator entry for a button: it never appears in the activity model, the runtime property getters, the model helper defaults or a generated demo application.
+- Clicking the button calls a handler class you own. `palettekit generate` (and `build`) creates `logic/design/<Activity><PropertyCap>ButtonHandler.java` once - for the example above, `logic/design/RunShowcaseTestConnectionButtonHandler.java` on the `RunShowcase` activity - and never overwrites it; the copy compiled into the design bundle has its `package` line (and model import) kept in sync, exactly like the custom-tab section stubs. The generated stub compiles as-is, shows a commented example setting another property, and is copied into the design bundle's `src/` during generation, so `palettekit build` compiles it (the `logic/design/` handlers are part of the `palettekit dev` fingerprint).
+- The handler contract is one method:
+
+  ```java
+  public void onClick(org.eclipse.swt.widgets.Shell shell, RunShowcase model) { ... }
+  ```
+
+  `shell` is the clicked button's shell (the parent for dialogs such as `MessageDialog`), and `model` is the activity EMF object - `getInput()` cast to the activity type by the generated section - so the handler can read or modify the activity's other properties. A new handler instance is created per click and `onClick` runs on the UI thread; do not retain the shell or the model beyond the call.
+- Transactional edits: the generated section invokes `onClick` inside an `org.eclipse.emf.transaction.RecordingCommand` on the section's transactional editing domain (`AbstractBWTransactionalSection.getEditingDomain()`, when one is available; it falls back to a direct call without a workbench editing domain). Plain setters on `model` inside `onClick` are therefore recorded as one undoable command and mark the process dirty - there is no need (and no safe way) to open a second transaction from the handler. The whole `onClick` call runs while that command executes, on the UI thread: keep it simple, do not touch the model from background threads, and note that even a dialog shown from `onClick` (as the ui-showcase example does) opens while the command is executing.
+- `palettekit plan` lists each button's handler as a hand-written artifact. Rendering in Studio is not verified.
 
 ### Custom tabs
 
