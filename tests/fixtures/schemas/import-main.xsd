@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:shared="http://example.com/shared"
+           targetNamespace="http://example.com/orders-import" elementFormDefault="qualified">
+  <xs:import namespace="http://example.com/shared" schemaLocation="imported.xsd"/>
+  <xs:element name="ImportRequest">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="price" type="shared:MoneyType"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

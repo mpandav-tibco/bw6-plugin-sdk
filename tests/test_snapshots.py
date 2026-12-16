@@ -19,6 +19,7 @@ EXAMPLES = (
     "graphql-connector",
     "multi-sr-demo",
     "multi-tools",
+    "schema-import",
     "sdk-palette",
     "signalin-activity",
     "starter-only",

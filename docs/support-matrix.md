@@ -20,6 +20,7 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 | OS | macOS aarch64 (validated end to end), Windows 11 (CLI pipeline) and Linux (unit tests in CI) - see Platforms |
 | Activity kinds | `sync`, `async`, `starter` (event source), `signalin` (Signal-In event source; aliases `signal-in`, `signal_in`) |
 | Schema modes | `inline` and `dynamic` (Input/Output Editor tabs) |
+| Imported schemas | `inputSchema`/`outputSchema`/`faultSchema` import the activity fields from a local XSD file (one global element) or from the inline `types` schemas of a WSDL file (by `message` or by `element`), converted into the inline field model at descriptor load time; see Limitations for the supported constructs |
 | Activities per palette | multiple; each generated as its own bundle set and merged |
 | Shared resources | multiple per palette; model/design/runtime/features generated; activities can bind them by name, and fields can reference native BW resources |
 | Shared-resource field types | string, password, int, long, short, boolean, float, double, decimal, object, array, file |
@@ -171,6 +172,30 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   never matches the waiting instance. Activities declared without fault fields get an empty inline
   `<Activity>Fault` element in the demo `.bwp`, because the runtime cannot
   resolve the fault reference bwdesign emits otherwise.
+- **Imported XSD/WSDL schemas.** `inputSchema`/`outputSchema`/`faultSchema`
+  (`{file, element}` for an XSD or a WSDL's inline types, `{file, message}`
+  for a WSDL message with a single element-typed part) convert the selected
+  root element's complex type into the inline field model at load time, so
+  the generated XSD and typed beans are the same as for inline fields.
+  Supported: `sequence`/`all` (nested sequences flatten), named and
+  anonymous complex types, global element `ref`s, `minOccurs="0"` ->
+  `optional`, `maxOccurs` > 1/`unbounded` -> `array`, the built-in scalar
+  types (the wider integer/string families collapse onto the closest
+  descriptor scalar; `base64Binary` becomes `string`), `simpleType`
+  restrictions -> base type with enumerations -> `enum` (string bases
+  only; other facets are ignored), and local `xs:include`/`xs:import`.
+  A directly repeating element becomes a container field whose items carry
+  the same name (the generated XSD nests it once); a source wrapper element
+  maps to an `object` holding an `array`. Everything else fails loading with
+  an error naming the file, element and construct: attributes on complex
+  types, `xs:choice`, `xs:any`/`xs:anyAttribute`, substitution groups,
+  mixed content, recursive types, `complexContent`/`simpleContent`
+  derivation, `xs:group` references, repeating particles, abstract
+  elements, non-string enumerations, unknown types, and a non-complex root
+  element. Remote schema locations are not fetched. Imported fields are
+  compile-verified like inline fields; runtime XML decoding goes through
+  the same typed beans, but a dedicated headless-engine run of an
+  imported-schema palette is not verified.
 - **Dynamic schema selections are design-time only.** The Input/Output Editor
   stores the selected QName in the activity model; the generated runtime does
   not consume it automatically, so activity logic must honour a custom element

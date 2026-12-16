@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 import yaml
 
 from .icons import validate_icon_path
+from .schema_import import import_schema_fields
 
 ACTIVITY_KINDS = {"starter", "sync", "async", "signalin"}
 ACTIVITY_KIND_ALIASES = {"signal-in": "signalin", "signal_in": "signalin"}
@@ -1271,6 +1272,32 @@ def _merge_documentation(top: PaletteDocumentation, nested: PaletteDocumentation
     return PaletteDocumentation(overview=nested.overview or top.overview, links=links)
 
 
+def _activity_schema_fields(raw: dict, base_dir: Path | None, activity_name: str,
+                            section: str) -> list[Field]:
+    """Inline ``section`` fields, or fields imported via ``<section>Schema``.
+
+    The ``*Schema`` reference (``{file, element|message}``) is converted to
+    inline field mappings relative to the descriptor file and then parsed
+    with the usual field validation, so imported fields behave exactly like
+    inline ones. The two spellings are mutually exclusive.
+    """
+    owner = f"activity {activity_name}"
+    schema_key = f"{section}Schema"
+    spec = raw.get(schema_key)
+    if spec is None:
+        return _parse_fields(raw.get(section), xsd_only=True, owner=owner)
+    if section in raw:
+        raise ValueError(
+            f"{owner}: '{section}' and '{schema_key}' are mutually exclusive; "
+            f"use one or the other, not both ({schema_key}: {spec!r})")
+    imported = import_schema_fields(
+        spec, base_dir or Path("."), owner=f"{owner} {schema_key}")
+    try:
+        return _parse_fields(imported, xsd_only=True, owner=owner)
+    except ValueError as exc:
+        raise ValueError(f"{owner} {schema_key} {spec!r}: {exc}") from exc
+
+
 def _parse_activity(raw: dict, base_dir: Path | None = None) -> Activity:
     name = _require_identifier(raw.get("name"), "activity name", lowercased=True)
     kind = _normalize_activity_kind(raw.get("kind", "sync"))
@@ -1314,9 +1341,9 @@ def _parse_activity(raw: dict, base_dir: Path | None = None) -> Activity:
         runtime_template=_validate_runtime_template(name, raw.get("runtimeTemplate")),
         custom_tabs=custom_tabs,
         properties=properties,
-        input=_parse_fields(raw.get("input"), xsd_only=True, owner=f"activity {name}"),
-        output=_parse_fields(raw.get("output"), xsd_only=True, owner=f"activity {name}"),
-        fault=_parse_fields(raw.get("fault"), xsd_only=True, owner=f"activity {name}"),
+        input=_activity_schema_fields(raw, base_dir, name, "input"),
+        output=_activity_schema_fields(raw, base_dir, name, "output"),
+        fault=_activity_schema_fields(raw, base_dir, name, "fault"),
         icon=_icon_or_none(raw, base_dir, f"activity {name}.icon"),
     )
     _validate_property_rules(activity_obj)

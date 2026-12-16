@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Overridable true -->
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.1.0" factory="com.tibco.bw.palette.schemaimport.LookupOrder" name="bw.schemaimport.lookuporder">
+   <implementation class="com.example.schemaimport.palette.schemaimport.runtime.lookuporder.LookupOrderSynchronousActivity"/>
+   <property name="activityTypeID" type="String" value="bw.schemaimport.lookuporder"/>
+   <property name="modelPackageClass" type="String" value="com.example.schemaimport.palette.schemaimport.model.lookuporder.schemaimport.SchemaImportPackage"/>
+   <property name="runtimeClass" type="String" value="com.example.schemaimport.palette.schemaimport.runtime.lookuporder.LookupOrderSynchronousActivity"/>
+</scr:component>

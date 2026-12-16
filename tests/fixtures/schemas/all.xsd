@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="http://example.com/orders" elementFormDefault="qualified">
+  <xs:element name="AllRequest">
+    <xs:complexType>
+      <xs:all>
+        <xs:element name="alpha" type="xs:string"/>
+        <xs:element name="beta" type="xs:int" minOccurs="0"/>
+      </xs:all>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>
