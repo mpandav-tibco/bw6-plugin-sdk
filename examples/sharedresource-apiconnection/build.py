@@ -60,11 +60,29 @@ def feature(directory: Path, fid: str, label: str, plugins: list[tuple[str, str]
     )
 
 
+def compile_sources(javac: Path, classpath: str, dest: Path, sources: list[Path], dist: Path) -> None:
+    """Run javac through an argument file.
+
+    The full BW classpath is thousands of jars; on Windows it does not fit in a
+    process command line (WinError 206), so pass the options in a file instead.
+    """
+    dist.mkdir(parents=True, exist_ok=True)
+    argfile = dist / "javac.args"
+    # Forward slashes: javac's argfile parser treats backslashes as escapes.
+    tokens = ["-nowarn", "-cp", classpath.replace("\\", "/"), "-d", str(dest).replace("\\", "/"),
+              *[str(s).replace("\\", "/") for s in sources]]
+    argfile.write_text("\n".join(f'"{t}"' for t in tokens), encoding="utf-8")
+    subprocess.run([str(javac), f"@{argfile}"], check=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--bw-home", default=os.environ.get("BW_HOME", "/Users/milindpandav/tibco_home/bw6/6.12"))
+    parser.add_argument("--bw-home", default=os.environ.get("BW_HOME"),
+                        help="BW6 installation (default: the BW_HOME environment variable)")
     parser.add_argument("--no-install", action="store_true")
     args = parser.parse_args()
+    if not args.bw_home:
+        parser.error("--bw-home is required (or set the BW_HOME environment variable)")
     bw_home = Path(args.bw_home)
     paths = _bw_paths(bw_home)
     javac = paths["javac"]
@@ -78,15 +96,20 @@ def main() -> int:
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir(parents=True)
 
-    subprocess.run([str(javac), "-nowarn", "-cp", classpath, "-d", str(model_bin),
-                    *map(str, (ROOT / "model" / "src").rglob("*.java"))], check=True)
-    subprocess.run([str(javac), "-nowarn", "-cp", f"{classpath}{os.pathsep}{model_bin}", "-d", str(design_bin),
-                    *map(str, (ROOT / "design" / "src").rglob("*.java"))], check=True)
-    sr_runtime = next((paths["bw"] / "system" / "hotfix" / "shared").glob(
-        "com.tibco.bw.sharedresource.runtime_*.jar"))
+    compile_sources(javac, classpath, model_bin,
+                    sorted((ROOT / "model" / "src").rglob("*.java")), dist)
+    compile_sources(javac, f"{classpath}{os.pathsep}{model_bin}", design_bin,
+                    sorted((ROOT / "design" / "src").rglob("*.java")), dist)
+    # The shared-resource runtime jar lives under system/shared on 6.13 and
+    # under system/hotfix/shared on some earlier installs; try both.
+    sr_candidates = [next((paths["bw"] / sub).glob("com.tibco.bw.sharedresource.runtime_*.jar"), None)
+                     for sub in ("system/hotfix/shared", "system/shared")]
+    sr_runtime = next((c for c in sr_candidates if c is not None), None)
+    if sr_runtime is None:
+        raise SystemExit("com.tibco.bw.sharedresource.runtime jar not found under BW_HOME")
     runtime_cp = f"{sr_runtime}{os.pathsep}{classpath}{os.pathsep}{model_bin}"
-    subprocess.run([str(javac), "-nowarn", "-cp", runtime_cp, "-d", str(runtime_bin),
-                    *map(str, (ROOT / "runtime" / "src").rglob("*.java"))], check=True)
+    compile_sources(javac, runtime_cp, runtime_bin,
+                    sorted((ROOT / "runtime" / "src").rglob("*.java")), dist)
 
     design_plugins = dist / "design" / "plugins"
     runtime_plugins = dist / "runtime" / "plugins"
@@ -112,27 +135,28 @@ def main() -> int:
              "-metadataRepository", f"file:{repo}", "-artifactRepository", f"file:{repo}",
              "-publishArtifacts", "-append"], "publish")
 
+    # --no-install means assemble only: do not copy into BW_HOME, write the
+    # .link file, or p2-install into Studio.
     palette = bw_home / "bw" / "palettes" / "apiconnection" / VERSION
-    if palette.exists():
-        shutil.rmtree(palette)
-    (palette / "runtime" / "plugins").mkdir(parents=True)
-    (palette / "runtime" / "features").mkdir(parents=True)
-    (palette / "lib").mkdir(parents=True)
-    for src in runtime_plugins.glob("*.jar"):
-        shutil.copy2(src, palette / "runtime" / "plugins" / src.name)
-    for src in (dist / "runtime" / "features").iterdir():
-        shutil.copytree(src, palette / "runtime" / "features" / src.name)
-    (palette / "lib" / "bwextension.ini").write_text(
-        "product.name=API Connection\nproduct.version=1.0.0\nproduct.build=V1\n"
-        "product.vendor=ACME Corp\nproduct.layout=bw\n"
-    )
-    ext = paths["bw"] / "ext" / "palettes"
-    ext.mkdir(parents=True, exist_ok=True)
-    (ext / f"{BASE}.link").write_text(
-        f"name=API Connection\ntype=bw6\nlayout=bw6ext\nlocation=file:{palette}/\n"
-    )
-
     if not args.no_install:
+        if palette.exists():
+            shutil.rmtree(palette)
+        (palette / "runtime" / "plugins").mkdir(parents=True)
+        (palette / "runtime" / "features").mkdir(parents=True)
+        (palette / "lib").mkdir(parents=True)
+        for src in runtime_plugins.glob("*.jar"):
+            shutil.copy2(src, palette / "runtime" / "plugins" / src.name)
+        for src in (dist / "runtime" / "features").iterdir():
+            shutil.copytree(src, palette / "runtime" / "features" / src.name)
+        (palette / "lib" / "bwextension.ini").write_text(
+            "product.name=API Connection\nproduct.version=1.0.0\nproduct.build=V1\n"
+            "product.vendor=ACME Corp\nproduct.layout=bw\n"
+        )
+        ext = paths["bw"] / "ext" / "palettes"
+        ext.mkdir(parents=True, exist_ok=True)
+        (ext / f"{BASE}.link").write_text(
+            f"name=API Connection\ntype=bw6\nlayout=bw6ext\nlocation=file:{palette}/\n"
+        )
         dest = paths["studio"]
         cmd = [str(paths["java"]), "-jar", str(launcher),
                "-application", "org.eclipse.equinox.p2.director",
@@ -147,7 +171,10 @@ def main() -> int:
                "-tag", "API Connection Features Installation"]
         _run_p2(cmd, "install")
 
-    print(f"[api-connection] palette at {palette}")
+    if args.no_install:
+        print(f"[api-connection] assembled only (--no-install): bundles and p2 repo under {dist}")
+    else:
+        print(f"[api-connection] palette at {palette}")
     return 0
 
 
