@@ -2,6 +2,23 @@
 <xsd:schema xmlns:tns="http://ns.acme.com/bw/palette/dynamictools/RouteMessage" xmlns:xsd="http://www.w3.org/2001/XMLSchema"
             targetNamespace="http://ns.acme.com/bw/palette/dynamictools/RouteMessage">
 
+  <xsd:element name="RouteMessageInput">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="message" type="xsd:string"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+
+  <xsd:element name="RouteMessageOutput">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="routedMessage" type="xsd:string"/>
+        <xsd:element name="routeName" minOccurs="0" type="xsd:string"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+
   <xsd:element name="RouteMessageFault">
     <xsd:complexType>
       <xsd:sequence>
