@@ -209,6 +209,16 @@ class CustomSection:
 
 
 @dataclass
+class TestConnection:
+    """Design-time "Test Connection" hook for a shared resource.
+
+    ``label`` is the button text (and section header) in the generated
+    test-connection section; it defaults to ``"Test Connection"``.
+    """
+    label: str = "Test Connection"
+
+
+@dataclass
 class Activity:
     name: str
     description: str = ""
@@ -256,6 +266,7 @@ class SharedResource:
     display_name: str
     fields: list[Field] = dataclass_field(default_factory=list)
     custom_sections: list[CustomSection] = dataclass_field(default_factory=list)
+    test_connection: TestConnection | None = None  # design-time test hook
     icon: Path | None = None          # optional PNG, resolved against the descriptor file
 
     def custom_fields(self, section_name: str) -> list[Field]:
@@ -626,6 +637,35 @@ def _parse_custom_sections(raw, resource_name: str) -> list[CustomSection]:
             f"shared resource {resource_name}: customSections must be a list of mappings")
     seen: dict[str, str] = {}
     return [_parse_custom_section(item, resource_name, seen) for item in raw]
+
+
+def _test_connection_label(raw: dict, resource_name: str) -> str:
+    unknown = sorted(set(raw) - {"label"})
+    if unknown:
+        raise ValueError(
+            f"shared resource {resource_name}: testConnection unknown key(s) "
+            f"{unknown}; allowed keys are 'label'")
+    label = raw.get("label")
+    if label is None:
+        return TestConnection().label
+    if not isinstance(label, str) or not label.strip():
+        raise ValueError(
+            f"shared resource {resource_name}: testConnection label must be a "
+            "non-empty string (it is the button text)")
+    return label
+
+
+def _parse_test_connection(raw, resource_name: str) -> TestConnection | None:
+    """Parse ``testConnection``: absent/``false``, ``true``, or ``{label}``."""
+    if raw is None or raw is False:
+        return None
+    if raw is True:
+        return TestConnection()
+    if not isinstance(raw, dict):
+        raise ValueError(
+            f"shared resource {resource_name}: testConnection must be true, "
+            f"false, or a mapping with an optional 'label': {raw!r}")
+    return TestConnection(label=_test_connection_label(raw, resource_name))
 
 
 def _validate_property_validation(name: str, validation: object) -> None:
@@ -1358,6 +1398,29 @@ def _validate_custom_section_clashes(resource: SharedResource) -> None:
                 f"shared resource {resource.name}: custom section '{section.name}' "
                 f"clashes with generated section class '{cls}'; choose another name "
                 "(a field section with that name is already generated)")
+    _validate_test_connection_clash(resource, generated)
+
+
+def _validate_test_connection_clash(resource: SharedResource, generated: set[str]) -> None:
+    """The generated test-connection section class must not collide."""
+    if not getattr(resource, "test_connection", None):
+        return
+    cls = f"{resource.name}TestConnectionSection"
+    custom = {f"{resource.name}{s.name}Section".lower()
+              for s in resource.custom_sections}
+    if cls.lower() in generated or cls.lower() in custom:
+        raise ValueError(
+            f"shared resource {resource.name}: testConnection section class "
+            f"'{cls}' clashes with a generated or custom section class; "
+            "rename the conflicting section")
+
+
+def _validate_test_connection_fields(resource: SharedResource) -> None:
+    """A test button is pointless without fields to test against."""
+    if getattr(resource, "test_connection", None) and not resource.fields:
+        raise ValueError(
+            f"shared resource {resource.name}: testConnection requires at "
+            "least one field (there is nothing to test without fields)")
 
 
 def _validate_shared_resource_rules(resource: SharedResource) -> None:
@@ -1448,8 +1511,10 @@ def _parse_shared_resources(raw: list | None, base_dir: Path | None = None) -> l
             display_name=str(item.get("displayName", name)),
             fields=_parse_fields(item.get("fields"), owner=f"shared resource {name}"),
             custom_sections=_parse_custom_sections(item.get("customSections"), name),
+            test_connection=_parse_test_connection(item.get("testConnection"), name),
             icon=_icon_or_none(item, base_dir, f"shared resource {name}.icon"),
         )
+        _validate_test_connection_fields(resource)
         _validate_custom_section_clashes(resource)
         _validate_shared_resource_rules(resource)
         out.append(resource)

@@ -162,6 +162,32 @@ sharedResources:
 - Registration follows the generated sections: the generated `<Resource>Page` instantiates each custom section with `addSectionControl(body, new <Resource><Section>Section())` after the generated scalar and table sections, in declaration order. Shared-resource sections are shown through that form page, so they are not registered through `plugin.xml` (the `propertySections` extension is the activity editor's mechanism). For a resource that declares `customSections`, the non-compiled `templates/SRSectionTemplate.java.txt` starter (and its plugin.xml snippet) is no longer written - the stub replaces it; resources without custom sections keep those templates unchanged.
 - Rendering of hand-written sections in Studio is not verified beyond compilation and registration.
 
+#### Test connection
+
+`testConnection` adds a design-time "Test Connection" button to the shared-resource editor, for resources (a connection, endpoint, credentials) that can be probed without running a process:
+
+```yaml
+sharedResources:
+  - name: ApiConnection
+    testConnection: true                    # button label defaults to "Test Connection"
+    # testConnection: { label: "Ping the API" }
+    fields:
+      - { name: baseUrl, type: string, default: http://localhost:8080 }
+```
+
+- `testConnection` is `true`, `false` (the default when absent), or a mapping with a single optional `label` key (the button text, and the section header). An empty/non-string `label`, unknown keys, or any other shape (a string, a number, a list) is rejected when the descriptor loads. A resource that declares it must also declare at least one field - there is nothing to test without fields.
+- Generation adds a `<Resource>TestConnectionSection` to the SR editor, registered last on the generated form page (after the generated scalar/table sections and any `customSections`), so the button sits under the resource's fields. The section holds the push button and a read-only result label next to it. Its class name is reserved: a custom section or a field `section` that would generate `<Resource>TestConnectionSection` is rejected as a clash at load time.
+- Clicking the button creates a new instance of your tester (below) and runs it on a background thread - never on the UI thread - with the button disabled while it runs. The section then updates the result label on the UI thread (`Display.asyncExec`): `OK` (plus your message) or `Failed` (plus the message). Anything the tester throws, and a `null` result, become a failure message; nothing propagates into the UI.
+- The tester is a user-owned class. `palettekit generate` (and `build`) creates `logic/design/<Resource>ConnectionTester.java` once and never overwrites it; edit it freely. The copy compiled into the SR design bundle (in the generated sections' package, `<palette package>.sharedresource.<resource>.design.sections`) has its `package` line and model import kept in sync, exactly like the custom-section stubs, and the file is part of the `palettekit dev` fingerprint. The contract is one method:
+
+  ```java
+  public TestResult test(ApiConnection config) throws Exception { ... }
+  ```
+
+  `config` is the resource's typed EMF model object (`getInput()` cast by the generated section), so read the fields through the generated getters (`config.getBaseUrl()`, `config.isEnabled()`, ...) instead of `eGet`. It runs off the UI thread: only read `config`, never modify it, and never touch SWT widgets from the tester. `TestResult` is a tiny generated value class in the same design package (`public final boolean ok`, `public final String message`, plus `isOk()`/`getMessage()`); it is regenerated on every generate/build, so do not edit it. The generated tester stub compiles as-is and returns a failed result (`"Test connection not implemented yet for <Resource>."`) until you implement it.
+- The tester is compiled into the **design** bundle only. It must not depend on the runtime bundle (no tester, section or `TestResult` class is generated into the runtime bundle): if the test needs runtime logic, put the code it needs - or an adaptation of it - in the tester itself, in the design bundle.
+- `palettekit plan` lists the tester as a hand-written artifact. The generated section, tester and `TestResult` compile against BW; rendering in Studio is not verified (see [support-matrix.md](support-matrix.md)).
+
 #### Controls
 
 ```yaml

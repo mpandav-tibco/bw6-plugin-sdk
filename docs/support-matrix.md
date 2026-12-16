@@ -23,7 +23,7 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 | Activities per palette | multiple; each generated as its own bundle set and merged |
 | Shared resources | multiple per palette; model/design/runtime/features generated; activities can bind them by name, and fields can reference native BW resources |
 | Shared-resource field types | string, password, int, long, short, boolean, float, double, decimal, object, array, file |
-| Shared-resource features | default, label, tooltip, required/optional, moduleProperty, enum, section, control, hidden, placeholder, readOnly, priority, columns, group, valueMap, resource reference, `visibleWhen`/`enabledWhen`/`requiredWhen`, validation, user-owned custom sections (`customSections`, see Limitations) |
+| Shared-resource features | default, label, tooltip, required/optional, moduleProperty, enum, section, control, hidden, placeholder, readOnly, priority, columns, group, valueMap, resource reference, `visibleWhen`/`enabledWhen`/`requiredWhen`, validation, user-owned custom sections (`customSections`, see Limitations), design-time test connection (`testConnection`, see Limitations) |
 | Activity properties | General tab (always) and Advanced tab (generated only when the activity declares `tab: advanced` properties); text, password, combo, checkbox, radio, spinner, file picker, directory picker, datetime, table (typed rows), activity reference, button (click calls a user-owned handler under `logic/design/`); extra custom tabs (`customTabs`) with a hand-written, user-owned section class under `logic/design/` (see Limitations) |
 | Descriptors | single-file and multi-file (`ref`) composition, `schemaVersion: 1` |
 | Icons | optional PNG `icon` on the palette, on activities and on shared resources (path relative to `palette.yaml`, at most 1 MiB); the 16/32 palette, 16/32/48 activity and 16/48 shared-resource variants are derived from the one file - see Limitations for SVG and scaling |
@@ -101,6 +101,22 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   `templates/SRSectionTemplate.java.txt` starter (resources without custom
   sections keep that template unchanged). The skeleton compiles against BW,
   but rendering of a custom section in Studio is not verified.
+- **Shared-resource test connection is hand-written logic in a generated
+  section.** `testConnection: true` (or `{label: ...}`) on a shared resource
+  with at least one field generates a `<Resource>TestConnectionSection` on
+  the SR form page (registered last, after the generated and custom
+  sections): a button plus a read-only result label. Clicking it runs your
+  user-owned `logic/design/<Resource>ConnectionTester.java` - created once
+  and never overwritten, its `package`/model import kept in sync on copy -
+  as `test(<Resource> config)` (the typed EMF model object, read through its
+  generated getters) on a background thread, with the button disabled while
+  it runs; the outcome (`TestResult`: `ok` + `message`, a generated class in
+  the design bundle) is shown as OK/Failed on the UI thread and anything
+  thrown becomes a failure message. The tester compiles into the design
+  bundle only and must not depend on the runtime bundle, so logic it needs
+  has to live in the design bundle. The stub returns a failed
+  "not implemented" result until implemented. The generated code compiles
+  against BW, but rendering and clicking it in Studio is not verified.
 - **Activity property UI.** The General tab is always generated; the Advanced
   tab (section class and `plugin.xml` registration) is generated only when an
   activity declares at least one `tab: advanced` property, so activities

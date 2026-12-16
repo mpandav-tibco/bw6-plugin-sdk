@@ -198,6 +198,13 @@ def descriptor_schema() -> dict:
             "label": {"type": "string"},
         },
     }
+    test_connection = {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {
+            "label": {"type": "string"},
+        },
+    }
     activity = {
         "type": "object",
         "required": ["name"],
@@ -229,6 +236,8 @@ def descriptor_schema() -> dict:
             "display_name": {"type": "string"},
             "icon": {"type": "string"},
             "customSections": {"type": "array", "items": {"$ref": "#/$defs/customSection"}},
+            "testConnection": {"anyOf": [{"type": "boolean"},
+                                         {"$ref": "#/$defs/testConnection"}]},
             "fields": {"type": "array", "items": {"$ref": "#/$defs/field"}},
         },
     }
@@ -296,6 +305,7 @@ def descriptor_schema() -> dict:
             "property": prop,
             "customTab": custom_tab,
             "customSection": custom_section,
+            "testConnection": test_connection,
             "activity": activity,
             "sharedResource": shared_resource,
             "palette": palette,
