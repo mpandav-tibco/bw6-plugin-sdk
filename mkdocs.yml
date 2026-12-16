@@ -100,7 +100,8 @@ nav:
           - SR Template Packs: examples/sr-packs.md
       - User guide: USER_GUIDE.md
   - Guide:
-      - Descriptor reference: DESCRIPTOR.md
+      - Descriptor guide: DESCRIPTOR.md
+      - Descriptor reference (keys): DESCRIPTOR-REFERENCE.md
       - Designer UI: UI.md
       - Descriptor cookbook: COOKBOOK.md
       - Writing activity logic: ACTIVITY-LOGIC.md
