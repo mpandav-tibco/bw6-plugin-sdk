@@ -15,8 +15,9 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.as
 ded8813a6c590000998c150e3c94a77996febf711c4c12e48f400e730b31e550  com.acme.bw.asynctools.palette.asynctools.design/plugin.xml
 79ee74a6d14ca6dbde9cac584ecd87cf51a64979131077fe283285163c6e2ef6  com.acme.bw.asynctools.palette.asynctools.design/schema/SubmitJobSchema.xsd
 53da32d2ff88485232d943e818f375fdd23ba3afd5bbace5a82be048866d422c  com.acme.bw.asynctools.palette.asynctools.design/src/com/acme/bw/asynctools/palette/asynctools/design/AsyncToolsActivator.java
-6202bb75488518d38672d507f857e7ec0307a04805ee739f7432826027491053  com.acme.bw.asynctools.palette.asynctools.design/src/com/acme/bw/asynctools/palette/asynctools/design/submitjob/SubmitJobAdvancedSection.java
-c1d8fdc378288eb2817f69a16ca4a59d6aac60839d21ad214ccbfb244e60acfc  com.acme.bw.asynctools.palette.asynctools.design/src/com/acme/bw/asynctools/palette/asynctools/design/submitjob/SubmitJobGeneralSection.java
+716dfdba8d31c277d36ee4f773248900d1ad8761d182797aa6c5b4df9034c3f0  com.acme.bw.asynctools.palette.asynctools.design/src/com/acme/bw/asynctools/palette/asynctools/design/submitjob/ControlConverters.java
+f0d8d39c5915efdd0c8c4494a67cb8bacf2f53ea70ebb139f811f29462724828  com.acme.bw.asynctools.palette.asynctools.design/src/com/acme/bw/asynctools/palette/asynctools/design/submitjob/SubmitJobAdvancedSection.java
+5b542da5f6c20d94feb59e5b809d907dab392b7705fe1e92358ae321313eb9c1  com.acme.bw.asynctools.palette.asynctools.design/src/com/acme/bw/asynctools/palette/asynctools/design/submitjob/SubmitJobGeneralSection.java
 2ecf67c2f94e3d105582632439f0d1f40d4850c7ad5d524de3beb1925c2c2992  com.acme.bw.asynctools.palette.asynctools.design/src/com/acme/bw/asynctools/palette/asynctools/design/submitjob/SubmitJobModelHelper.java
 4dafeb6c71fd68ae0a5adeacc1195a309dbcfaed157f4f6023432ce6c740ce43  com.acme.bw.asynctools.palette.asynctools.design/src/com/acme/bw/asynctools/palette/asynctools/design/submitjob/SubmitJobSchema.java
 eae5170e0ea9eb6e7942c5d0a3dd7c64064d580227413c50ff64a6811754146d  com.acme.bw.asynctools.palette.asynctools.design/src/com/acme/bw/asynctools/palette/asynctools/design/submitjob/SubmitJobSignature.java

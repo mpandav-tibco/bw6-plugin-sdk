@@ -38,6 +38,7 @@ activities:
       - { name: timeoutMs, label: Timeout, type: int, control: spinner,
           default: "0", validation: { min: 0, max: 60000 } }
       - { name: plainCount, label: Plain Count, type: int, moduleProperty: false }
+      - { name: verbose, label: Verbose, type: boolean, default: "false" }
       - { name: mode, label: Mode, enum: [Fast, Safe] }
       - { name: endpoint, label: Endpoint }
     input:
@@ -154,13 +155,74 @@ class PropertyControlGenerationTest(unittest.TestCase):
         self.assertIn("timeoutMsField = BWFieldFactory.getInstance().createAttributeBindingField("
                       "parent, AttributeBindingField.getAllModes(), timeoutMs, "
                       "PropertyTypeQnameConstants.INTEGER_PRIMITIVE, false);", text)
-        self.assertIn("getBindingManager().bind(timeoutMsField, getInput(),", text)
+        self.assertIn("getBindingManager().bind(timeoutMsField, "
+                      "ControlTestPackage.eINSTANCE.getRun_TimeoutMs(), getInput(), "
+                      "ControlConverters.spinnerTargetToModel(), "
+                      "ControlConverters.spinnerModelToTarget());", text)
 
     def test_plain_integer_is_a_directly_bound_spinner(self):
         text = self.section()
         self.assertIn("private Spinner plainCount;", text)
         self.assertNotIn("plainCountField", text)
-        self.assertIn("getBindingManager().bind(plainCount, getInput(),", text)
+        self.assertIn("getBindingManager().bind(plainCount, "
+                      "ControlTestPackage.eINSTANCE.getRun_PlainCount(), getInput(), "
+                      "ControlConverters.spinnerTargetToModel(), "
+                      "ControlConverters.spinnerModelToTarget());", text)
+
+    def test_checkbox_uses_five_arg_bind_with_boolean_converters(self):
+        text = self.section()
+        self.assertIn("private Button verbose;", text)
+        self.assertIn("verboseField = BWFieldFactory.getInstance().createAttributeBindingField("
+                      "parent, AttributeBindingField.getAllModes(), verbose, "
+                      "PropertyTypeQnameConstants.BOOLEAN_PRIMITIVE, false);", text)
+        self.assertIn("getBindingManager().bind(verboseField, "
+                      "ControlTestPackage.eINSTANCE.getRun_Verbose(), getInput(), "
+                      "ControlConverters.checkBoxTargetToModel(), "
+                      "ControlConverters.checkBoxModelToTarget());", text)
+
+    def test_spinner_and_checkbox_keep_the_string_ecore_type(self):
+        ecore = next(self.out.glob("**/*.activity.ecore")).read_text()
+        for feature in ("TimeoutMs", "PlainCount", "Verbose"):
+            match = re.search(rf'name="{feature}"[^>]*eType="([^"]+)"', ecore)
+            self.assertIsNotNone(match, feature)
+            self.assertTrue(match.group(1).endswith("#//EString"), (feature, match.group(1)))
+
+    def test_control_converters_helper_is_generated(self):
+        path = next(self.out.glob("**/ControlConverters.java"))
+        text = path.read_text()
+        # One helper per design bundle, with both directions for each kind.
+        self.assertIn("org.eclipse.core.databinding.conversion.Converter<Integer, String>", text)
+        self.assertIn("org.eclipse.core.databinding.conversion.Converter<String, Integer>", text)
+        self.assertIn("org.eclipse.core.databinding.conversion.Converter<Boolean, String>", text)
+        self.assertIn("org.eclipse.core.databinding.conversion.Converter<String, Boolean>", text)
+        self.assertIn("String.valueOf(fromObject)", text)
+        self.assertIn("NumberFormatException", text)
+        self.assertIn("Boolean.parseBoolean(fromObject)", text)
+
+    def test_no_control_converters_helper_without_spinner_or_checkbox(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        desc = root / "palette.yaml"
+        desc.write_text("""
+palette:
+  name: Plain
+  package: com.acme.bw.plain
+  namespace: http://ns.acme.com/bw/palette/plain
+  version: 1.0.0
+  provider: ACME
+
+activities:
+  - name: Noop
+    kind: sync
+    properties:
+      - { name: endpoint, label: Endpoint }
+    input:
+      - { name: request, type: string }
+""")
+        out = root / "ws"
+        render(load(desc), out)
+        self.assertEqual([], list(out.glob("**/ControlConverters.java")))
 
     def test_text_property_is_a_text_with_attribute_binding(self):
         text = self.section()

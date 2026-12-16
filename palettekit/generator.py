@@ -787,6 +787,22 @@ def _write_activity_schema(rm: RenderModel, out_dir: Path) -> None:
         )
 
 
+def _write_control_converters(rm: RenderModel, out_dir: Path) -> None:
+    """Write the ControlConverters helper when a section binds a spinner or check box."""
+    from .custom_tabs import design_package
+    from .generator_sections import control_converters_code, control_converters_needed
+
+    if not control_converters_needed(rm):
+        return
+    project = out_dir / f"{rm.palette.package}.palette.{rm.palette.name.lower()}.design"
+    target = project / "src"
+    for part in design_package(rm).split("."):
+        target = target / part
+    target.mkdir(parents=True, exist_ok=True)
+    (target / "ControlConverters.java").write_text(
+        control_converters_code(rm), encoding="utf-8", newline="\n")
+
+
 def render(d: Descriptor | RenderModel, out_dir: str | Path,
            template_root: str | Path = TEMPLATE_ROOT) -> Path:
     rm = as_render_model(d)
@@ -795,6 +811,8 @@ def render(d: Descriptor | RenderModel, out_dir: str | Path,
     out = _prepare_out_dir(out_dir)
     staged = _collect_template_files(rm, Path(template_root), out, ctx)
     _write_templates(staged, out, ctx)
+    _write_control_converters(rm, out)
+
     _generate_icons(out, ctx)
     _apply_descriptor_icons(rm, out)
     _write_runtime_sources(rm, out, ctx)

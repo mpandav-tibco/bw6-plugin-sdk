@@ -33,6 +33,7 @@ from ..java_emitter import (
     Stmt,
     Ternary,
     Try,
+    TypeDecl,
     While,
     render_statements,
 )
@@ -1188,7 +1189,7 @@ def _write_scalar_section(
         binds_s += "\n" + render_statements((listener,), level=2)
     section_label = sec_name if sec_name else "General"
 
-    members = [
+    members: list[JavaField | Method | TypeDecl | Raw] = [
         Raw(decls_s, indent=False),
         JavaField("org.eclipse.swt.widgets.Composite", "parentComposite", modifiers=("private",)),
         Method("String", "getSectionHeaderLabel", body=(Return(Lit(section_label)),),
