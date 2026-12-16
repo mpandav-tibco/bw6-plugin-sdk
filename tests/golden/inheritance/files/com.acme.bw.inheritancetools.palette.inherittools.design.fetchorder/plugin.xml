@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+
+   <extension
+         point="com.tibco.bw.design.Palette">
+      <paletteDrawer
+            expanded="false"
+            largeIcon="icons/obj32/inherittools_32x32.png"
+            name="%inherittools.palette.name"
+            paletteID="bw.inherittools"
+            priority="500"
+            productID="bw.inherittools.product"
+            smallIcon="icons/obj16/inherittools_16x16.png"
+            tooltip="%inherittools.palette.tooltip">
+      </paletteDrawer>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.inherittools.fetchorder"
+            name="%inherittools.activity.fetchorder.name"
+            
+            type="Standard"
+            priority="100"
+            tooltip="%inherittools.activity.fetchorder.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.inherittools">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.inherittools.fetchorder"
+            signatureClass="com.acme.bw.inheritancetools.palette.inherittools.design.fetchorder.FetchOrderSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.inherittools.fetchorder"
+            eClassName="FetchOrder"
+            ePackageNSURI="http://ns.acme.com/bw/palette/inheritancetools/FetchOrder"
+            instanceName="%inherittools.activity.default.fetchorder.name"
+            modelHelperClass="com.acme.bw.inheritancetools.palette.inherittools.design.fetchorder.FetchOrderModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.acme.bw.inheritancetools.palette.inherittools.design.fetchorder.FetchOrderGeneralSection"
+               filter="com.acme.bw.inheritancetools.palette.inherittools.design.fetchorder.FetchOrderGeneralSection"
+               id="bw.inherittools.fetchorder.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.inheritancetools.palette.inherittools.design.fetchorder.FetchOrderAdvancedSection"
+               filter="com.acme.bw.inheritancetools.palette.inherittools.design.fetchorder.FetchOrderAdvancedSection"
+               id="bw.inherittools.fetchorder.advanced"
+               tab="tibco.bw.activity.property.tab.advanced">
+         </propertySection>
+
+      </propertySections>
+   </extension>
+   
+</plugin>

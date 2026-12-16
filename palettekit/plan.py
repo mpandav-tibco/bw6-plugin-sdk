@@ -44,6 +44,8 @@ def _activity_line(a: Activity) -> str:
     if a.resource:
         bits.append(f"resource={a.resource:<16}")
     bits.append(f"in={len(a.input):<2} out={len(a.output):<2} fault={len(a.fault)}")
+    if getattr(a, "extends", None):
+        bits.append(f"extends={a.extends}")
     if a.advanced_properties:
         bits.append(f"advanced={len(a.advanced_properties)}")
     custom_tabs = _custom_tabs(a)
@@ -67,7 +69,8 @@ def format_plan(d: Descriptor) -> str:
     lines.append("")
     lines.append(f"Shared resources ({len(d.shared_resources)}):")
     for r in d.shared_resources:
-        lines.append(f"  {r.name:<18} {r.display_name} ({len(r.fields)} fields)")
+        suffix = f" extends {r.extends}" if getattr(r, "extends", None) else ""
+        lines.append(f"  {r.name:<18} {r.display_name} ({len(r.fields)} fields){suffix}")
     if not d.shared_resources:
         lines.append("  -")
     lines.append("")

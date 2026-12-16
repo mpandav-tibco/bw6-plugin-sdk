@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.1.0"
+      name="bw.sharedresource.apiconnection" configuration-policy="optional">
+   <implementation class="com.acme.bw.inheritancetools.sharedresource.apiconnection.runtime.ApiConnectionResourceFactory"/>
+   <service>
+      <provide interface="com.tibco.bw.sharedresource.runtime.configuration.SharedResourceFactory"/>
+   </service>
+   <property name="resource.type" type="String" value="{http://ns.acme.com/bw/palette/inheritancetools/sharedresource/apiconnection}ApiConnection"/>
+</scr:component>

@@ -27,6 +27,7 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 | Shared-resource features | default, label, tooltip, required/optional, moduleProperty, enum, section, control, hidden, placeholder, readOnly, priority, columns, group, valueMap, resource reference, `visibleWhen`/`enabledWhen`/`requiredWhen`, validation, user-owned custom sections (`customSections`, see Limitations), design-time test connection (`testConnection`, see Limitations) |
 | Activity properties | General tab (always) and Advanced tab (generated only when the activity declares `tab: advanced` properties); text, password, combo, checkbox, radio, spinner, file picker, directory picker, datetime, table (typed rows), activity reference, button (click calls a user-owned handler under `logic/design/`); extra custom tabs (`customTabs`) with a hand-written, user-owned section class under `logic/design/` (see Limitations) |
 | Descriptors | single-file and multi-file (`ref`) composition, `schemaVersion: 1` |
+| Descriptor inheritance | `abstract: true` templates and single-parent `extends` for activities and shared resources (same-file or via `ref:`); resolved at load time before validation, abstract entries validated but never generated; `validate` reports inherited counts - see Limitations |
 | Icons | optional PNG `icon` on the palette, on activities and on shared resources (path relative to `palette.yaml`, at most 1 MiB); the 16/32 palette, 16/32/48 activity and 16/48 shared-resource variants are derived from the one file - see Limitations for SVG and scaling |
 | Commands | `init`, `validate`, `plan`, `generate`, `docs`, `build`, `install` (including `install --package <zip>`), `package`, `uninstall`, `repair`, `dev` (watch/rebuild only), `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference` |
 | Generated documentation | `palettekit docs -d palette.yaml [-o OUT]` renders a self-contained HTML user guide (no network, one shared stylesheet) from the descriptor; `build` also writes it to `dist/palette/<version>/doc/` unless `--no-docs` is given. Palette `documentation` (overview/links) and activity `documentation` feed the pages; all descriptor text is HTML-escaped |
@@ -291,6 +292,16 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   palette/activity/shared-resource ones, but rendering of custom icons in
   Studio is not verified beyond the generated slots and a `--no-install`
   build.
+- **Descriptor inheritance limits.** `extends` takes a single parent of the
+  same kind (activity extending a shared resource, or vice versa, is
+  rejected, as are cycles and unknown parents). A child's `kind` may not
+  contradict its parent's effective kind (an omitted kind inherits; an
+  omitted parent kind counts as the `sync` default). Abstract entries are
+  validated but generate nothing: an unused abstract entry is allowed, a
+  descriptor with only abstract activities is an error, and a concrete
+  activity cannot bind directly to an abstract shared resource (extend it
+  with a concrete resource instead). The designer UI preserves
+  `abstract`/`extends` on save without flattening inherited entries.
 - **Generated user guide is descriptor-only.** `palettekit docs` renders text
   and tables from the descriptor (activities, properties, schemas, shared
   resources, plus the generated message code and logger name); it contains

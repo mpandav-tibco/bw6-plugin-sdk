@@ -17,6 +17,7 @@ EXAMPLES = (
     "demo-tools",
     "dynamic-schema",
     "graphql-connector",
+    "inheritance",
     "multi-sr-demo",
     "multi-tools",
     "schema-import",

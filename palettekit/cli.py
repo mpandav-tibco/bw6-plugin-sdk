@@ -452,8 +452,19 @@ def _validate_schema_errors(args: argparse.Namespace, schema_errors: list[str]) 
     return 1
 
 
+def _inheritance_counts(descriptor: Descriptor) -> tuple[int, int]:
+    activities = getattr(descriptor, "activities_from_inheritance", None)
+    if activities is None:
+        activities = sum(1 for a in descriptor.activities if getattr(a, "extends", None))
+    shared = getattr(descriptor, "shared_resources_from_inheritance", None)
+    if shared is None:
+        shared = sum(1 for s in descriptor.shared_resources if getattr(s, "extends", None))
+    return int(activities), int(shared)
+
+
 def _validate_success(args: argparse.Namespace, descriptor: Descriptor,
                       warnings: list[str]) -> int:
+    activities_from, shared_from = _inheritance_counts(descriptor)
     result = {
         "ok": True,
         "descriptor": str(Path(args.descriptor).expanduser()),
@@ -461,12 +472,20 @@ def _validate_success(args: argparse.Namespace, descriptor: Descriptor,
         "version": descriptor.palette.version,
         "activities": [a.name for a in descriptor.activities],
         "sharedResources": [s.name for s in descriptor.shared_resources],
+        "activitiesFromInheritance": activities_from,
+        "sharedResourcesFromInheritance": shared_from,
         "warnings": warnings,
     }
     if getattr(args, "json", False):
         print(json.dumps(result, indent=2))
     else:
-        print(f"[palettekit] VALID: {descriptor.palette.name} {descriptor.palette.version} ({len(descriptor.activities)} activities, {len(descriptor.shared_resources)} shared resources)")
+        line = (f"[palettekit] VALID: {descriptor.palette.name} {descriptor.palette.version} "
+                f"({len(descriptor.activities)} activities, "
+                f"{len(descriptor.shared_resources)} shared resources)")
+        if activities_from or shared_from:
+            line += (f" ({activities_from} activities, {shared_from} shared resources "
+                     "from inheritance)")
+        print(line)
         for warning in warnings:
             print(f"  warning: {warning}")
     return 0
@@ -522,13 +541,31 @@ def _cmd_generate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _plan_activity_json(activity) -> dict:
+    entry = {"name": activity.name, "kind": activity.kind, "resource": activity.resource,
+             "properties": [p.name for p in activity.properties],
+             "customTabs": [{"name": t.name, "label": t.label}
+                            for t in getattr(activity, "custom_tabs", []) or []]}
+    if getattr(activity, "extends", None):
+        entry["extends"] = activity.extends
+    return entry
+
+
+def _plan_shared_resource_json(resource) -> dict:
+    entry = {"name": resource.name, "displayName": resource.display_name,
+             "fields": [f.name for f in resource.fields]}
+    if getattr(resource, "extends", None):
+        entry["extends"] = resource.extends
+    return entry
+
+
 def _cmd_plan(args: argparse.Namespace) -> int:
     descriptor = _load_descriptor(args)
     if getattr(args, "json", False):
         print(json.dumps({
             "palette": {"name": descriptor.palette.name, "displayName": descriptor.palette.display_name, "package": descriptor.palette.package, "namespace": descriptor.palette.namespace, "version": descriptor.palette.version, "provider": descriptor.palette.provider},
-            "activities": [{"name": a.name, "kind": a.kind, "resource": a.resource, "properties": [p.name for p in a.properties], "customTabs": [{"name": t.name, "label": t.label} for t in getattr(a, "custom_tabs", []) or []]} for a in descriptor.activities],
-            "sharedResources": [{"name": s.name, "displayName": s.display_name, "fields": [f.name for f in s.fields]} for s in descriptor.shared_resources],
+            "activities": [_plan_activity_json(a) for a in descriptor.activities],
+            "sharedResources": [_plan_shared_resource_json(s) for s in descriptor.shared_resources],
         }, indent=2))
     else:
         print(format_plan(descriptor))

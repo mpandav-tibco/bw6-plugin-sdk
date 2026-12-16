@@ -109,6 +109,7 @@ The core is in **Python** because it is a build-time code generator: YAML/XML/zi
 | 10 | browser designer UI (`palettekit ui`) | done |
 | 11 | typed async/starter logic, activity-property conditional rules | done |
 | 12 | PDK parity: Signal-In kind, file/directory/datetime/table/activity-reference controls, custom property tabs, generated docs, distribution packaging, per-activity unit tests | done (Studio rendering of the new design-time widgets not verified) |
+| 13 | descriptor inheritance: `abstract` templates + single-parent `extends` for activities and shared resources, resolved at load time | done |
 
 The authoritative capability and platform limits are in
 [support-matrix.md](support-matrix.md); engine-specific risks are in

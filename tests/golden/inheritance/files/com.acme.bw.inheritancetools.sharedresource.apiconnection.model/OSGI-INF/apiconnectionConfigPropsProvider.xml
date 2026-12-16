@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.1.0" immediate="false" name="bw.sharedresource.apiconnection.ConfigPropsProviderFactory">
+   <implementation class="com.acme.bw.inheritancetools.sharedresource.apiconnection.config.ApiConnectionConfigPropsProviderFactory"/>
+   <service>
+      <provide interface="com.tibco.bw.config.provider.SharedResourceConfigPropsProviderFactory"/>
+   </service>
+   <property name="sharedResourceType" type="String" value="{http://ns.acme.com/bw/palette/inheritancetools/sharedresource/apiconnection}ApiConnection"/>
+   <property name="interfaceType" type="String" value="com.acme.bw.inheritancetools.sharedresource.apiconnection.runtime.ApiConnectionResource"/>
+   <property name="factoryPID" type="String" value="{http://ns.acme.com/bw/palette/inheritancetools/sharedresource/apiconnection}ApiConnection"/>
+   <property name="sharedResourceTypeQName" type="String" value="{http://ns.acme.com/bw/palette/inheritancetools/sharedresource/apiconnection}ApiConnection"/>
+</scr:component>

@@ -551,6 +551,14 @@ def _property_tabs_sections(activity: Any, props: list,
     return sections
 
 
+def _extends_note(entry: Any, noun: str) -> str:
+    parent = str(_attr(entry, "extends", "") or "")
+    if not parent:
+        return ""
+    return (f"<p>Inheritance: this {noun} extends <code>{_esc(parent)}</code>; "
+            "properties and fields inherited from it are shown below as its own.</p>")
+
+
 def _custom_tabs_note(activity: Any) -> str:
     custom_tabs = _custom_tabs(activity)
     if not custom_tabs:
@@ -574,6 +582,7 @@ def _activity_body(descriptor: Any, activity: Any, resource_pages: dict[str, str
                  "activity editor. A property whose label carries a requiredWhen "
                  "rule shows an asterisk in Studio while the rule matches.</p>")
     parts.append(_custom_tabs_note(activity))
+    parts.append(_extends_note(activity, "activity"))
     parts += _property_tabs_sections(activity, props, resource_pages)
     parts.append(_schema_section("Input", list(_attr(activity, "input", []) or []),
                                  _input_empty_text(activity)))
@@ -782,6 +791,9 @@ def _resource_body(descriptor: Any, resource: Any) -> str:
         "the BW application, set its fields, then bind it from an activity "
         "(see the activity pages).</p>",
     ]
+    extends_note = _extends_note(resource, "shared resource")
+    if extends_note:
+        parts.append(extends_note)
     if not fields:
         parts.append("<p>No fields are declared for this shared resource.</p>")
     for section in _sections_in_order(fields):

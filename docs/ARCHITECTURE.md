@@ -47,6 +47,7 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 |---|---|
 | `palettekit/descriptor.py` | parse and validate `palette.yaml` into dataclasses |
 | `palettekit/descriptor_schema.py` | JSON Schema and semantic validation for descriptors |
+| `palettekit/inheritance.py` | resolve `abstract`/`extends` activity and shared-resource templates on the raw descriptor mappings, before validation |
 | `palettekit/schema.py` | generate the activity XSD from field definitions |
 | `palettekit/generator.py` | render the Eclipse project tree from templates, relocate Java sources by package, generate icons and the XSD |
 | `palettekit/generator_sections.py` | generate General/Advanced/editor property sections (the Advanced section and its `plugin.xml` registration only when the activity declares `tab: advanced` properties) |

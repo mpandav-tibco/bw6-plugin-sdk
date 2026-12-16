@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+<plugin>
+   <extension point="com.tibco.amf.design.sr.core.sharedResourceExtension">
+      <srExtension fileExtension="apiconnectionResource" name="ApiConnection"
+            typeQName="{http://ns.acme.com/bw/palette/inheritancetools/sharedresource/apiconnection}ApiConnection">
+      </srExtension>
+   </extension>
+   <extension point="com.tibco.amf.design.sr.core.sharedResourceCreator">
+      <sharedResourceCreator sharedResourceType="apiconnectionResource"
+            wizard="com.acme.bw.inheritancetools.sharedresource.apiconnection.design.wizard.ApiConnectionWizard">
+      </sharedResourceCreator>
+   </extension>
+   <extension point="com.tibco.bw.design.propertyType">
+      <propertyTypeToITBinding implementationTypeID="implementation.bw"
+            supportedPropertyType="{http://ns.acme.com/bw/palette/inheritancetools/sharedresource/apiconnection}ApiConnection">
+      </propertyTypeToITBinding>
+      <propertyType QName="{http://ns.acme.com/bw/palette/inheritancetools/sharedresource/apiconnection}ApiConnection"
+            cellEditor="com.tibco.bw.sharedresource.common.design.internal.picker.SharedResourceCellEditor:apiconnectionResource"
+            editControl="com.tibco.amf.design.sr.ui.internal.picker.SharedResourcePropertyValueViewer:apiconnectionResource"
+            icon="icons/obj16/apiconnection.png"
+            typeDescription="API Connection Shared Resource"
+            typeLabel="API Connection">
+      </propertyType>
+   </extension>
+   <extension point="com.tibco.bw.sharedresource.common.design.BWSharedResource">
+      <resourcetype resourceQName="{http://ns.acme.com/bw/palette/inheritancetools/sharedresource/apiconnection}ApiConnection"></resourcetype>
+   </extension>
+   <extension point="com.tibco.xpd.resources.workingCopyIndexer">
+      <indexer filePattern="apiconnectionResource" indexID="sr.index.apiconnectionResource"
+            indexerClass="com.tibco.amf.design.sr.core.internal.wc.GenericSharedResourceIndexProvider">
+      </indexer>
+   </extension>
+   <extension point="org.eclipse.ui.newWizards">
+      <wizard category="com.tibco.new"
+            class="com.acme.bw.inheritancetools.sharedresource.apiconnection.design.wizard.ApiConnectionWizard"
+            descriptionImage="icons/obj48/apiconnection.png"
+            icon="icons/obj16/apiconnection.png"
+            id="com.acme.bw.inheritancetools.sharedresource.apiconnection.design.wizard"
+            name="API Connection">
+      </wizard>
+   </extension>
+   <extension point="org.eclipse.ui.editors">
+      <editor
+            class="com.acme.bw.inheritancetools.sharedresource.apiconnection.design.editor.ApiConnectionEditor"
+            contributorClass="com.tibco.bw.sharedresource.common.design.forms.SREditorContributor"
+            default="true"
+            extensions="apiconnectionResource"
+            icon="icons/obj16/apiconnection.png"
+            id="com.acme.bw.inheritancetools.sharedresource.apiconnection.design.editor.ApiConnectionEditor"
+            name="API Connection">
+      </editor>
+   </extension>
+   <extension point="org.eclipse.ui.navigator.navigatorContent">
+      <commonWizard associatedExtensionId="com.tibco.xpd.projectExplorer.compositeContent"
+            menuGroupId="shared-resources" type="new"
+            wizardId="com.acme.bw.inheritancetools.sharedresource.apiconnection.design.wizard">
+         <enablement>
+            <or>
+               <and>
+                  <instanceof value="com.tibco.xpd.resources.projectconfig.SpecialFolder"></instanceof>
+                  <test property="com.tibco.xpd.resources.specialfolder.isOfKind"
+                        value="com.tibco.amx.zion.resource"></test>
+               </and>
+               <and>
+                  <instanceof value="org.eclipse.core.resources.IResource"></instanceof>
+                  <test property="com.tibco.xpd.resources.specialfolder.isRootSpecialFolder"
+                        value="com.tibco.amx.zion.resource"></test>
+               </and>
+            </or>
+         </enablement>
+      </commonWizard>
+   </extension>
+</plugin>

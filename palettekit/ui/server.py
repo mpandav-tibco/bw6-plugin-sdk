@@ -176,6 +176,8 @@ def reference_markdown() -> str:
         "input[], output[], fault[], or inputSchema/outputSchema/faultSchema "
         "({file: path.xsd|wsdl, element: RootElement} or {file, message}) "
         "to import fields from an XSD/WSDL file next to palette.yaml.\n"
+        "Inheritance: an activity or shared resource may set abstract: true (template only, "
+        "never generated) and/or extends: <Name> (single parent of the same kind).\n"
     )
 
 
@@ -775,12 +777,20 @@ def _preview_shared_resource_sections(fields: Any) -> list[dict]:
     return sections
 
 
+def _add_inheritance_preview(preview: dict, entry: dict) -> dict:
+    if entry.get("abstract"):
+        preview["abstract"] = True
+    if entry.get("extends"):
+        preview["extends"] = entry.get("extends")
+    return preview
+
+
 def _preview_shared_resource(sr: dict) -> dict:
-    return {
+    return _add_inheritance_preview({
         "name": sr.get("name"),
         "displayName": sr.get("displayName") or sr.get("name"),
         "sections": _preview_shared_resource_sections(sr.get("fields")),
-    }
+    }, sr)
 
 
 def _preview_activity_fields(act: dict, key: str) -> list[dict]:
@@ -868,7 +878,7 @@ def _preview_activity(act: dict) -> dict:
     ]
     if custom_tabs:
         preview["customTabs"] = custom_tabs
-    return preview
+    return _add_inheritance_preview(preview, act)
 
 
 def preview_structure(model: dict) -> dict:
