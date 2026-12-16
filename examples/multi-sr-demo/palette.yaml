@@ -8,6 +8,8 @@ palette:
   provider: Example
 
 sharedResources:
+  # Two shared resources in one palette. Each one gets its own model, design
+  # (Studio editor) and runtime bundles plus features - see the plan output.
   - name: ClientConnection
     displayName: Client Connection
     fields:
@@ -27,9 +29,12 @@ sharedResources:
 activities:
   - name: SendMessage
     kind: sync
+    # `resource:` binds the whole activity to one shared-resource type; the
+    # `clientConnection` property below is the picker the user sets in Studio,
+    # and BW injects the picked instance into the logic class (see logic/).
     resource: ClientConnection
     properties:
-      - { name: clientConnection, label: Client Connection, moduleProperty: true }
+      - { name: clientConnection, label: Client Connection, moduleProperty: true, resource: ClientConnection }
       - { name: destination, label: Destination, default: "" }
     input:
       - { name: payload, type: string }
@@ -40,7 +45,7 @@ activities:
     kind: starter
     resource: ListenerConnection
     properties:
-      - { name: listenerConnection, label: Listener Connection, moduleProperty: true }
+      - { name: listenerConnection, label: Listener Connection, moduleProperty: true, resource: ListenerConnection }
       - { name: destination, label: Destination, default: "" }
     output:
       - { name: payload, type: string }
