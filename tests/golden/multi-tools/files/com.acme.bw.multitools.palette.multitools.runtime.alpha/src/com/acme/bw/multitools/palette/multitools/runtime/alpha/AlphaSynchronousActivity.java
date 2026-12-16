@@ -6,6 +6,10 @@ import com.tibco.bw.runtime.annotation.Property;
 /**
  * Logic of the Alpha activity - YOURS to edit.
  *
+ * Alpha is the "inline schema" activity in this palette: the input/output
+ * fields below are fixed in palette.yaml, so there are no Input/Output
+ * Editor tabs and the logic always reads `text` and always writes `result`.
+ *
  * PaletteKit created this file once and never overwrites it (the package line
  * is kept in sync by the build; leave it as is).
  * Input and output types (AlphaInput, AlphaOutput) and all BW plumbing live in
@@ -21,16 +25,15 @@ public class AlphaSynchronousActivity<N> extends AlphaActivityBase<N> {
 
     @Override
     protected AlphaOutput execute(final AlphaInput input) throws Exception {
+        final String text = input.getText();
+        if (text == null || text.isEmpty()) {
+            // Any exception thrown here becomes an activity fault in the process.
+            throw new IllegalArgumentException("text must not be empty");
+        }
+        final String mode = activityConfig == null || activityConfig.getMode() == null
+                ? "a" : activityConfig.getMode();
         final AlphaOutput output = new AlphaOutput();
-        // TODO: implement the activity logic.
-        //
-        // Input (read these):
-        //   input.getText() -> String  (required)
-        //
-        // Output (fill these; required fields must be set or the activity faults):
-        //   output.setResult(<String>)  (required)
-        //
-        // Throw any exception to raise an activity fault.
+        output.setResult(mode + ": " + text);
         return output;
     }
 }

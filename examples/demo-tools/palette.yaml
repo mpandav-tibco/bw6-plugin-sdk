@@ -1,4 +1,10 @@
+# Demo Tools - your first complete palette (one activity, end to end).
+# This file is the source of truth: names, properties and schemas declared
+# here are exactly what you later see in BusinessWorks Studio. Edit this
+# file (and logic/), never the generated files under build/.
+
 palette:
+  # `name` becomes the activity type id: bw.demotools.priceorder
   name: DemoTools
   displayName: Demo Tools
   package: com.acme.bw.demotools
