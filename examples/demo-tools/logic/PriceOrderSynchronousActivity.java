@@ -39,15 +39,25 @@ public class PriceOrderSynchronousActivity<N> extends PriceOrderActivityBase<N> 
                 && Boolean.TRUE.equals(input.getShipping().getExpress());
 
         if (input.getItems().isEmpty()) {
-            throw new IllegalArgumentException("Order [" + input.getOrderId() + "] contains no items");
+            // Typed fault: the process can read errorCode/errorMsg from the fault variable.
+            final PriceOrderFault fault = new PriceOrderFault();
+            fault.setErrorCode("EMPTY_ORDER");
+            fault.setErrorMsg("Order [" + input.getOrderId() + "] contains no items");
+            throw new PriceOrderFaultException(fault.getErrorCode(), fault.getErrorMsg(), fault);
         }
 
         final PriceOrderOutput output = new PriceOrderOutput();
         BigDecimal subtotal = BigDecimal.ZERO;
         for (PriceOrderInput.Item item : input.getItems()) {
             final int quantity = item.getQuantity() == null ? 0 : item.getQuantity();
-            if (quantity <= 0) {
-                throw new IllegalArgumentException("Invalid quantity for SKU [" + item.getSku() + "]");
+            if (quantity <= 0 || item.getUnitPrice() == null) {
+                final PriceOrderFault fault = new PriceOrderFault();
+                fault.setErrorCode(quantity <= 0 ? "INVALID_QUANTITY" : "MISSING_PRICE");
+                fault.setErrorMsg(quantity <= 0
+                        ? "Invalid quantity for SKU [" + item.getSku() + "]"
+                        : "Missing unit price for SKU [" + item.getSku() + "]");
+                fault.setSku(item.getSku());
+                throw new PriceOrderFaultException(fault.getErrorCode(), fault.getErrorMsg(), fault);
             }
             final BigDecimal extended = item.getUnitPrice().multiply(BigDecimal.valueOf(quantity));
             subtotal = subtotal.add(extended);

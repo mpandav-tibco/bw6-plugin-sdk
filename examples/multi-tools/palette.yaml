@@ -1,6 +1,7 @@
-# Two-activity palette used to validate multi-activity SDK generation.
-# `palettekit build -d examples/multi-tools/palette.yaml ...` generates one
-# palette containing both activities.
+# Multi Tools - two activities in ONE palette (one drawer in Studio).
+# Alpha uses a fixed (inline) schema; Beta uses a dynamic schema whose
+# input/output element the user picks in Studio's Input/Output Editor.
+# Each activity gets its own generated bundle set; both install together.
 
 palette:
   name: MultiTools

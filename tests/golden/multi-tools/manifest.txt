@@ -132,7 +132,7 @@ d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.acme.bw.mu
 f6494f284f093b9a222d303cd0a5b564b367fd294bbaea8f0d5cf450a7a93c31  com.acme.bw.multitools.palette.multitools.runtime.alpha/src/com/acme/bw/multitools/palette/multitools/runtime/alpha/AlphaActivityBase.java
 739205664f7f2d2f091769e307ea719d3ff40172d766bb6ff4a88f4f8f2aae89  com.acme.bw.multitools.palette.multitools.runtime.alpha/src/com/acme/bw/multitools/palette/multitools/runtime/alpha/AlphaInput.java
 5950f4b47d19c46b594a129d9656726316b81378d64101677b165269bd368676  com.acme.bw.multitools.palette.multitools.runtime.alpha/src/com/acme/bw/multitools/palette/multitools/runtime/alpha/AlphaOutput.java
-269e8d68460c788f5c15c139493405b0656ff80db03c74deec2b066702880669  com.acme.bw.multitools.palette.multitools.runtime.alpha/src/com/acme/bw/multitools/palette/multitools/runtime/alpha/AlphaSynchronousActivity.java
+18306fd2f805d366892cbfd07f6ca2d51492fb65073b5c1fe91e4277425131f1  com.acme.bw.multitools.palette.multitools.runtime.alpha/src/com/acme/bw/multitools/palette/multitools/runtime/alpha/AlphaSynchronousActivity.java
 7a0a6765d1e621d8293d55cd42bb6f20aa531ed4b9d3c11b37b4c7e903204da1  com.acme.bw.multitools.palette.multitools.runtime.alpha/src/com/acme/bw/multitools/palette/multitools/runtime/alpha/AlphaXml.java
 4b1e81d59c99943c659dcd8196d1942918626eba13d7b40e7bc8a946b7922a62  com.acme.bw.multitools.palette.multitools.runtime.alpha/src/com/acme/bw/multitools/palette/multitools/runtime/alpha/ApiConnection.java
 a0d8f71a21d9a559ea4cf92868f7e3534496b48a61215f0fad4088bc8b1e44a5  com.acme.bw.multitools.palette.multitools.runtime.alpha/src/com/acme/bw/multitools/palette/multitools/runtime/alpha/MULTITOOLSConstants.java
@@ -154,7 +154,7 @@ d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.acme.bw.mu
 7911de600f1e94a1aaba15342291921138aeea99c01194073bb44ba5a4b6e902  com.acme.bw.multitools.palette.multitools.runtime.beta/src/com/acme/bw/multitools/palette/multitools/runtime/beta/BetaActivityBase.java
 40b5dbb36257dd65eaabe89b9b8990dbdced30cc2b6645c559ce96c69e950480  com.acme.bw.multitools.palette.multitools.runtime.beta/src/com/acme/bw/multitools/palette/multitools/runtime/beta/BetaInput.java
 76094c4babeaaf118880ac3d533985b0e0b4429cb2c5d8623ee2cadde8076133  com.acme.bw.multitools.palette.multitools.runtime.beta/src/com/acme/bw/multitools/palette/multitools/runtime/beta/BetaOutput.java
-03805dd8e3b0db63ee372dace804593eb7f04597a1e420444c8a3b1a619c216f  com.acme.bw.multitools.palette.multitools.runtime.beta/src/com/acme/bw/multitools/palette/multitools/runtime/beta/BetaSynchronousActivity.java
+50a7375e5de4bf8d34e43f5601a05fcf2211b23b68ea6466ca6817a4e533b041  com.acme.bw.multitools.palette.multitools.runtime.beta/src/com/acme/bw/multitools/palette/multitools/runtime/beta/BetaSynchronousActivity.java
 d5ac56fa7fa4bb512a06cfa8955dd920b713692e2794c5c6993584202a26f70c  com.acme.bw.multitools.palette.multitools.runtime.beta/src/com/acme/bw/multitools/palette/multitools/runtime/beta/BetaXml.java
 c677c812faff75435b9bb1a0bfd36691444b9335b773789ec04e58f8067d12f1  com.acme.bw.multitools.palette.multitools.runtime.beta/src/com/acme/bw/multitools/palette/multitools/runtime/beta/MULTITOOLSConstants.java
 44b072007793212195814333d50a9684db365f934a7b3372da4d572285924ad3  com.acme.bw.multitools.palette.multitools.runtime.beta/src/com/acme/bw/multitools/palette/multitools/runtime/beta/RuntimeMessageBundle.java
