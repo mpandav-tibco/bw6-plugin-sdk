@@ -83,7 +83,7 @@ eff3230f2947899c5bde3e6093927cfd7971c923403ec0690561e00483eb6cd4  com.acme.bw.ev
 a1d5100d044bbf060a7838a7064b5953bd3738e9cf6ef831ddae6211a05ece49  com.acme.bw.eventwatcher.palette.eventwatcher.runtime/src/com/acme/bw/eventwatcher/palette/eventwatcher/runtime/Resources.properties
 6d151f25ba63388e60f5c59c9f5fddcfad0d43252fa9f5a0b97c7f9bc6e6d7e3  com.acme.bw.eventwatcher.palette.eventwatcher.runtime/src/com/acme/bw/eventwatcher/palette/eventwatcher/runtime/RuntimeMessageBundle.java
 a26d9d10d34381d29cc3a86faa82ea9468a716fe0b07f7e63287087a75fa5ee8  com.acme.bw.eventwatcher.palette.eventwatcher.runtime/src/com/acme/bw/eventwatcher/palette/eventwatcher/runtime/WatchEventsActivityBase.java
-cc70cea11293a71f6ca58b5eafb876db187596c3fb2386d6040c7ab58843b993  com.acme.bw.eventwatcher.palette.eventwatcher.runtime/src/com/acme/bw/eventwatcher/palette/eventwatcher/runtime/WatchEventsEventSource.java
+6c7903b7fba73d07b8ca2107ee2f888cad8be87ac16464ce13178b2516199d48  com.acme.bw.eventwatcher.palette.eventwatcher.runtime/src/com/acme/bw/eventwatcher/palette/eventwatcher/runtime/WatchEventsEventSource.java
 9eb5a7d4689ff507f30d71a677398c477e5507766fff488272907656b42ef1d0  com.acme.bw.eventwatcher.palette.eventwatcher.runtime/src/com/acme/bw/eventwatcher/palette/eventwatcher/runtime/WatchEventsOutput.java
 7058e1c5fe876b7bede7646122f057ce0d605e58dc120b15b014c26205b3946d  com.acme.bw.eventwatcher.palette.eventwatcher.runtime/src/com/acme/bw/eventwatcher/palette/eventwatcher/runtime/WatchEventsXml.java
 d396fe42a48c0ee1b43d35149e5d8c8bbabf90906ee80ac8ecdcd60d8edf2b64  com.acme.bw.eventwatcher.palette.eventwatcher.runtime/src/com/acme/bw/eventwatcher/palette/eventwatcher/runtime/fault/EVENTWATCHERActivityBaseException.java

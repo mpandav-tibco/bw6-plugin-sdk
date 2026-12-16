@@ -16,7 +16,7 @@ activities:
   - name: SignalReceived
     kind: signalin
     schema: inline
-    description: Receives a signal and starts a process instance for every signal.
+    description: Waits inside a running process for a signal and continues with the signal data.
     properties:
       - { name: signalName, label: Signal Name, default: "order-received" }
     output:
