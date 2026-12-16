@@ -39,7 +39,7 @@ activities:
   - ref: ./activities/fetch.yaml    # activities/fetch.yaml holds the Fetch activity entry
 ```
 
-Several keys have alias spellings, which the loader accepts alongside the canonical camelCase name (the camelCase spelling wins when both are set): `shared_resources` for `sharedResources`, `module_property` for `moduleProperty`, `resource_type` and `qname` for `resourceType`, `resourceRef` for `resource`, `options` for `enum`, and `visible_when` / `showWhen` / `show_when` for `visibleWhen` (plus `enabled_when` and `required_when`, and the rule-internal `not_equals`, `inValues` and `values` - see [Conditional rules](#conditional-rules)):
+Several keys have alias spellings, which the loader accepts alongside the canonical camelCase name (the camelCase spelling wins when both are set): `shared_resources` for `sharedResources`, `module_property` for `moduleProperty`, `resource_type` and `qname` for `resourceType`, `resourceRef` for `resource`, `options` for `enum`, `display_name` for `displayName` (on the palette or a shared resource), `app_dir` for `demo.appDir`, and `visible_when` / `showWhen` / `show_when` / `shownWhen` for `visibleWhen` (plus `enabled_when` and `required_when`, and the rule-internal `not_equals`, `inValues` and `values` - see [Conditional rules](#conditional-rules)):
 
 ```yaml
 palette: { name: AliasTools, package: com.acme.bw.aliastools }
@@ -59,7 +59,7 @@ activities:
       - { name: legacyMode, type: boolean, module_property: false }
 ```
 
-Three spellings exist in the JSON Schema but are **not** read by the descriptor loader, so setting them has no effect: `shownWhen` on a field (use `visibleWhen` or `showWhen`), `display_name` on `palette` / a shared resource (use `displayName`), and `app_dir` on `demo` (use `appDir`). They pass schema validation because the schema defines them; the generated [descriptor reference](https://mpandav-tibco.github.io/bw6-plugin-sdk/DESCRIPTOR-REFERENCE/) marks each one accordingly.
+Every alias is read exactly like its canonical key wherever that key is read: `shownWhen` on a field or property, `display_name` on `palette` or a shared resource, and `app_dir` under `demo` are equivalent to `visibleWhen`, `displayName` and `appDir` respectively, and the canonical spelling wins when both are set. The generated [descriptor reference](https://mpandav-tibco.github.io/bw6-plugin-sdk/DESCRIPTOR-REFERENCE/) lists each alias next to its canonical key.
 
 ## `palette`
 

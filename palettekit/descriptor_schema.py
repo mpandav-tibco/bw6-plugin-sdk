@@ -207,12 +207,13 @@ def descriptor_schema() -> dict:
             "visibleWhen": {"$ref": "#/$defs/rule",
                             "description": "Conditional rule: hide this field (and exclude it from the "
                             "layout) unless the rule matches another field in the same section. The "
-                            "loader also reads the visible_when, showWhen and show_when spellings."},
+                            "loader also reads the visible_when, showWhen, show_when and shownWhen "
+                            "spellings."},
             "visible_when": {"$ref": "#/$defs/rule",
                              "description": "Snake-case alias of visibleWhen."},
             "shownWhen": {"$ref": "#/$defs/rule",
-                          "description": "Legacy spelling defined in the schema but not read by the "
-                          "descriptor loader; use visibleWhen (or its showWhen alias)."},
+                          "description": "Alias of visibleWhen (the loader also reads showWhen, "
+                          "show_when and visible_when); visibleWhen wins when both are set."},
             "enabledWhen": {"$ref": "#/$defs/rule",
                             "description": "Conditional rule: keep the field visible but "
                             "enable/disable it (recursively) unless the rule matches. Alias enabled_when."},
@@ -362,11 +363,16 @@ def descriptor_schema() -> dict:
             "visibleWhen": {"$ref": "#/$defs/rule",
                             "description": "Conditional rule: hide the property's whole row unless "
                             "the rule matches another property in the same tab. The loader also reads "
-                            "the visible_when, showWhen and show_when spellings; buttons may be targets."},
+                            "the visible_when, showWhen, show_when and shownWhen spellings; buttons "
+                            "may be targets."},
             "visible_when": {"$ref": "#/$defs/rule",
                              "description": "Snake-case alias of visibleWhen."},
             "showWhen": {"$ref": "#/$defs/rule",
-                         "description": "Alias of visibleWhen (the loader also reads show_when)."},
+                         "description": "Alias of visibleWhen (the loader also reads show_when and "
+                         "shownWhen)."},
+            "shownWhen": {"$ref": "#/$defs/rule",
+                          "description": "Alias of visibleWhen (the loader also reads showWhen, "
+                          "show_when and visible_when); visibleWhen wins when both are set."},
             "enabledWhen": {"$ref": "#/$defs/rule",
                             "description": "Conditional rule: enable/disable the property "
                             "(recursively) unless the rule matches. Alias enabled_when; buttons may "
@@ -562,8 +568,8 @@ def descriptor_schema() -> dict:
             "displayName": {"type": "string",
                             "description": "Editor title/label for the shared resource. Defaults to name."},
             "display_name": {"type": "string",
-                             "description": "Snake-case spelling present in the schema but not read "
-                             "by the descriptor loader; use displayName."},
+                             "description": "Snake-case alias of displayName (displayName wins when "
+                             "both are set)."},
             "icon": {"type": "string",
                      "description": "PNG path (relative to palette.yaml or absolute) replacing the "
                      "generated placeholder shared-resource icons (the 16/48 design slots); must "
@@ -596,8 +602,8 @@ def descriptor_schema() -> dict:
                             "description": "Human-readable palette label shown in the Studio palette "
                             "drawer. Defaults to name."},
             "display_name": {"type": "string",
-                             "description": "Snake-case spelling present in the schema but not read "
-                             "by the descriptor loader; use displayName."},
+                             "description": "Snake-case alias of displayName (displayName wins when "
+                             "both are set)."},
             "package": {"type": "string",
                         "description": "Java package and Eclipse bundle prefix (dot-separated "
                         "identifiers). The loader requires it, although the schema's required list "
@@ -630,8 +636,7 @@ def descriptor_schema() -> dict:
                        "sample BW application and .application project; build copies it into the "
                        "demo archive and palettekit test reads its .bwt tests."},
             "app_dir": {"type": "string",
-                        "description": "Snake-case spelling present in the schema but not read by "
-                        "the descriptor loader; use appDir."},
+                        "description": "Snake-case alias of appDir (appDir wins when both are set)."},
         },
     }
     ref = {

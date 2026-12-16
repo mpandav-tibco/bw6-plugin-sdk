@@ -38,7 +38,7 @@ PROPERTY_CONTROLS = {"text", "password", "combo", "checkbox", "radio", "spinner"
 BUTTON_PROPERTY_CONTROLS = {"button"}
 _BUTTON_ALLOWED_KEYS = frozenset({
     "name", "label", "tooltip", "tab", "control",
-    "visibleWhen", "visible_when", "showWhen", "show_when",
+    "visibleWhen", "visible_when", "showWhen", "show_when", "shownWhen",
     "enabledWhen", "enabled_when",
 })
 # String-valued picker/datetime controls. The datetime control cannot be a
@@ -403,6 +403,20 @@ def _validate_resource_reference(label: str, resource_type: str | None,
             "(letters, digits, '_', '-', '.'; no path separators or whitespace)")
 
 
+def alias_value(mapping: dict, canonical: str, *aliases: str, default=None):
+    """Value of *canonical* or the first alias spelling that is set.
+
+    Schema-advertised aliases behave exactly like their canonical key; the
+    canonical spelling always wins when both are present. A key explicitly set
+    to null counts as unset, matching the loader's ``or``-chained lookups.
+    """
+    for key in (canonical, *aliases):
+        value = mapping.get(key)
+        if value is not None:
+            return value
+    return default
+
+
 def _parse_rule(raw, owner: str) -> VisibilityRule | None:
     if raw is None:
         return None
@@ -423,7 +437,7 @@ def _parse_rule(raw, owner: str) -> VisibilityRule | None:
 
 
 def _parse_visible_when(item: dict, owner: str) -> VisibilityRule | None:
-    raw = item.get('visibleWhen') or item.get('visible_when') or item.get('showWhen') or item.get('show_when')
+    raw = alias_value(item, 'visibleWhen', 'visible_when', 'showWhen', 'show_when', 'shownWhen')
     return _parse_rule(raw, owner)
 
 
@@ -1540,9 +1554,10 @@ def _parse_one_shared_resource(item: dict, base_dir: Path | None,
     if name in seen:
         raise ValueError(f"duplicate shared resource name '{name}'")
     seen.add(name)
+    display = alias_value(item, "displayName", "display_name")
     resource = SharedResource(
         name=name,
-        display_name=str(item.get("displayName", name)),
+        display_name=str(display) if display is not None else name,
         fields=_parse_fields(item.get("fields"), owner=f"shared resource {name}"),
         custom_sections=_parse_custom_sections(item.get("customSections"), name),
         test_connection=_parse_test_connection(item.get("testConnection"), name),
@@ -1723,9 +1738,10 @@ def _parse_palette(data: dict, documentation: PaletteDocumentation | None = None
         raise ValueError(
             f"palette.version {version!r} is not a valid version "
             "(expected major.minor.micro, e.g. 1.0.0)")
+    display = alias_value(p, "displayName", "display_name")
     return Palette(
         name=name,
-        display_name=str(p.get("displayName", name)),
+        display_name=str(display) if display is not None else name,
         package=package,
         namespace=namespace,
         version=version,
@@ -1737,8 +1753,9 @@ def _parse_palette(data: dict, documentation: PaletteDocumentation | None = None
 
 def _demo_app_dir(path: Path, data: dict) -> Path | None:
     demo = data.get("demo") or {}
-    if demo.get("appDir"):
-        return (path.parent / demo["appDir"]).resolve()
+    app_dir = alias_value(demo, "appDir", "app_dir")
+    if app_dir:
+        return (path.parent / app_dir).resolve()
     return None
 
 

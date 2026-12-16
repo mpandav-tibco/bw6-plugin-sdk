@@ -46,6 +46,10 @@ SHARED_RESOURCE_LIST_KEYS = ("fields", "customSections")
 _KIND_ALIASES = {"signal-in": "signalin", "signal_in": "signalin"}
 _KINDS = {"starter", "sync", "async", "signalin"}
 _DROP_KEYS = {"name", "abstract", "extends"}
+# Schema-advertised alias -> canonical key. Normalised before a merge so a
+# child spelling overrides the parent's canonical key instead of both
+# surviving (the descriptor would then read the parent's canonical value).
+_SCALAR_ALIASES = {"display_name": "displayName"}
 
 
 @dataclass
@@ -179,7 +183,20 @@ def _merge_named_lists(base: list | None, child: list | None,
     return merged
 
 
+def _normalise_aliases(entry: dict) -> dict:
+    """Fold alias keys into their canonical spelling (canonical wins)."""
+    out = dict(entry)
+    for alias, canonical in _SCALAR_ALIASES.items():
+        if alias not in out:
+            continue
+        value = out.pop(alias)
+        out.setdefault(canonical, value)
+    return out
+
+
 def _merge_entry(parent: dict, child: dict, list_keys: tuple[str, ...]) -> dict:
+    parent = _normalise_aliases(parent)
+    child = _normalise_aliases(child)
     merged = copy.deepcopy(parent)
     for key in _DROP_KEYS:
         merged.pop(key, None)

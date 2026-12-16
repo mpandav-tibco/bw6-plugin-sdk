@@ -456,7 +456,7 @@
         },
         "visibleWhen": {
           "$ref": "#/$defs/rule",
-          "description": "Conditional rule: hide this field (and exclude it from the layout) unless the rule matches another field in the same section. The loader also reads the visible_when, showWhen and show_when spellings."
+          "description": "Conditional rule: hide this field (and exclude it from the layout) unless the rule matches another field in the same section. The loader also reads the visible_when, showWhen, show_when and shownWhen spellings."
         },
         "visible_when": {
           "$ref": "#/$defs/rule",
@@ -464,7 +464,7 @@
         },
         "shownWhen": {
           "$ref": "#/$defs/rule",
-          "description": "Legacy spelling defined in the schema but not read by the descriptor loader; use visibleWhen (or its showWhen alias)."
+          "description": "Alias of visibleWhen (the loader also reads showWhen, show_when and visible_when); visibleWhen wins when both are set."
         },
         "enabledWhen": {
           "$ref": "#/$defs/rule",
@@ -692,7 +692,7 @@
         },
         "visibleWhen": {
           "$ref": "#/$defs/rule",
-          "description": "Conditional rule: hide the property's whole row unless the rule matches another property in the same tab. The loader also reads the visible_when, showWhen and show_when spellings; buttons may be targets."
+          "description": "Conditional rule: hide the property's whole row unless the rule matches another property in the same tab. The loader also reads the visible_when, showWhen, show_when and shownWhen spellings; buttons may be targets."
         },
         "visible_when": {
           "$ref": "#/$defs/rule",
@@ -700,7 +700,11 @@
         },
         "showWhen": {
           "$ref": "#/$defs/rule",
-          "description": "Alias of visibleWhen (the loader also reads show_when)."
+          "description": "Alias of visibleWhen (the loader also reads show_when and shownWhen)."
+        },
+        "shownWhen": {
+          "$ref": "#/$defs/rule",
+          "description": "Alias of visibleWhen (the loader also reads showWhen, show_when and visible_when); visibleWhen wins when both are set."
         },
         "enabledWhen": {
           "$ref": "#/$defs/rule",
@@ -957,7 +961,7 @@
         },
         "display_name": {
           "type": "string",
-          "description": "Snake-case spelling present in the schema but not read by the descriptor loader; use displayName."
+          "description": "Snake-case alias of displayName (displayName wins when both are set)."
         },
         "icon": {
           "type": "string",
@@ -1007,7 +1011,7 @@
         },
         "display_name": {
           "type": "string",
-          "description": "Snake-case spelling present in the schema but not read by the descriptor loader; use displayName."
+          "description": "Snake-case alias of displayName (displayName wins when both are set)."
         },
         "package": {
           "type": "string",
@@ -1044,7 +1048,7 @@
         },
         "app_dir": {
           "type": "string",
-          "description": "Snake-case spelling present in the schema but not read by the descriptor loader; use appDir."
+          "description": "Snake-case alias of appDir (appDir wins when both are set)."
         }
       }
     },

@@ -24,7 +24,7 @@ Palette descriptor (palette.yaml): palette identity, activities, shared resource
 |---|---|---|---|---|---|
 | `name` | string | Yes | `^[A-Za-z_][A-Za-z0-9_]*$` | — | Palette identifier and class/bundle prefix; lower-cased into activity IDs (bw.&lt;name>.&lt;activity>), bundle segments and Java package segments. Must be an identifier and not a reserved Java word (case-insensitively). |
 | `displayName` | string | No | — | `name` | Human-readable palette label shown in the Studio palette drawer. Defaults to name. |
-| `display_name` | string | No | — | — | Snake-case spelling present in the schema but not read by the descriptor loader; use displayName. |
+| `display_name` | string | No | — | — | Snake-case alias of displayName (displayName wins when both are set). |
 | `package` | string | No | — | — | Java package and Eclipse bundle prefix (dot-separated identifiers). The loader requires it, although the schema's required list names only name. |
 | `namespace` | string | No | — | `http://ns.example.com/bw/palette/<name lower-cased>` | EMF package URI and base of each activity schema namespace. Defaults to http://ns.example.com/bw/palette/&lt;name lower-cased>. |
 | `version` | string | No | — | `1.0.0` | Bundle base version in major[.minor[.micro[.qualifier]]] form (for example 1.0.0); a build timestamp qualifier is appended at build time. Defaults to 1.0.0. |
@@ -51,7 +51,7 @@ Palette descriptor (palette.yaml): palette identity, activities, shared resource
 | Key | Type | Required | Allowed values | Default | Description |
 |---|---|---|---|---|---|
 | `appDir` | string | No | — | — | Folder (relative to palette.yaml or absolute) holding the sample BW application and .application project; build copies it into the demo archive and palettekit test reads its .bwt tests. |
-| `app_dir` | string | No | — | — | Snake-case spelling present in the schema but not read by the descriptor loader; use appDir. |
+| `app_dir` | string | No | — | — | Snake-case alias of appDir (appDir wins when both are set). |
 
 ## activity
 
@@ -103,9 +103,10 @@ Palette descriptor (palette.yaml): palette identity, activities, shared resource
 | `options` | array&lt;string> | No | — | `[]` | Alias of enum (enum takes precedence when both are set); static combo/radio values for string properties. |
 | `valuesFrom` | [valueSource](#valuesource) | No | — | — | Dynamic combo values from another property of the same activity ({property: &lt;name>}) or from a shared-resource field ({resource: &lt;name>, field: &lt;path>}, field may be a dotted path through nested object fields). Combo controls only; not combined with enum. The loader also accepts a bare property-name string, which the schema does not. |
 | `validation` | [validation](#validation) | No | — | — | Bounds for spinner controls ({min, max}); must be a mapping when present. |
-| `visibleWhen` | [rule](#rule) | No | — | — | Conditional rule: hide the property's whole row unless the rule matches another property in the same tab. The loader also reads the visible_when, showWhen and show_when spellings; buttons may be targets. |
+| `visibleWhen` | [rule](#rule) | No | — | — | Conditional rule: hide the property's whole row unless the rule matches another property in the same tab. The loader also reads the visible_when, showWhen, show_when and shownWhen spellings; buttons may be targets. |
 | `visible_when` | [rule](#rule) | No | — | — | Snake-case alias of visibleWhen. |
-| `showWhen` | [rule](#rule) | No | — | — | Alias of visibleWhen (the loader also reads show_when). |
+| `showWhen` | [rule](#rule) | No | — | — | Alias of visibleWhen (the loader also reads show_when and shownWhen). |
+| `shownWhen` | [rule](#rule) | No | — | — | Alias of visibleWhen (the loader also reads showWhen, show_when and visible_when); visibleWhen wins when both are set. |
 | `enabledWhen` | [rule](#rule) | No | — | — | Conditional rule: enable/disable the property (recursively) unless the rule matches. Alias enabled_when; buttons may be targets. |
 | `enabled_when` | [rule](#rule) | No | — | — | Snake-case alias of enabledWhen. |
 | `requiredWhen` | [rule](#rule) | No | — | — | Conditional rule: append " *" to the label while the rule matches. Alias required_when; rejected on buttons, which have no label. |
@@ -132,9 +133,9 @@ Palette descriptor (palette.yaml): palette identity, activities, shared resource
 | `readOnly` | boolean | No | — | `false` | True disables the control; the value still binds and is saved. Defaults to false. |
 | `priority` | integer | No | — | `0` | Render order within the section: higher values render first and declaration order breaks ties. Defaults to 0. |
 | `columns` | array&lt;[column](#column)> | No | — | `[]` | Table column definitions for an array field with nested fields, customizing the generated table's labels, widths and cell editors. |
-| `visibleWhen` | [rule](#rule) | No | — | — | Conditional rule: hide this field (and exclude it from the layout) unless the rule matches another field in the same section. The loader also reads the visible_when, showWhen and show_when spellings. |
+| `visibleWhen` | [rule](#rule) | No | — | — | Conditional rule: hide this field (and exclude it from the layout) unless the rule matches another field in the same section. The loader also reads the visible_when, showWhen, show_when and shownWhen spellings. |
 | `visible_when` | [rule](#rule) | No | — | — | Snake-case alias of visibleWhen. |
-| `shownWhen` | [rule](#rule) | No | — | — | Legacy spelling defined in the schema but not read by the descriptor loader; use visibleWhen (or its showWhen alias). |
+| `shownWhen` | [rule](#rule) | No | — | — | Alias of visibleWhen (the loader also reads showWhen, show_when and visible_when); visibleWhen wins when both are set. |
 | `enabledWhen` | [rule](#rule) | No | — | — | Conditional rule: keep the field visible but enable/disable it (recursively) unless the rule matches. Alias enabled_when. |
 | `enabled_when` | [rule](#rule) | No | — | — | Snake-case alias of enabledWhen. |
 | `requiredWhen` | [rule](#rule) | No | — | — | Conditional rule: append " *" to the label while the rule matches (the field's own optional setting is unchanged). Alias required_when. |
@@ -234,7 +235,7 @@ Palette descriptor (palette.yaml): palette identity, activities, shared resource
 | `abstract` | boolean | No | — | `false` | True marks a template-only entry: validated at load but never generated. Defaults to false. |
 | `extends` | string | No | `^[A-Za-z_][A-Za-z0-9_]*$` | — | Name of a single parent shared resource in the same palette to inherit from (single inheritance; chains work). Fields and customSections merge by entry name; unset scalar keys are inherited. |
 | `displayName` | string | No | — | `name` | Editor title/label for the shared resource. Defaults to name. |
-| `display_name` | string | No | — | — | Snake-case spelling present in the schema but not read by the descriptor loader; use displayName. |
+| `display_name` | string | No | — | — | Snake-case alias of displayName (displayName wins when both are set). |
 | `icon` | string | No | — | — | PNG path (relative to palette.yaml or absolute) replacing the generated placeholder shared-resource icons (the 16/48 design slots); must exist, have a PNG signature and be at most 1 MiB. |
 | `customSections` | array&lt;[customSection](#customsection)> | No | — | `[]` | Extra hand-written form sections (see customSection). Fields naming a custom section are model attributes only, bound by your hand-written section class under logic/design/. |
 | `testConnection` | boolean \| [testConnection](#testconnection) | No | — | `false` | Design-time Test Connection button in the shared-resource editor: true, false (the default when absent), or {label: &lt;button text>} (a testConnection object). Requires at least one field; clicking runs your logic/design/&lt;Resource>ConnectionTester off the UI thread. |
