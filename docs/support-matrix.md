@@ -29,6 +29,7 @@ Real BW Studio install E2E validation is environment-dependent (on-prem/gated).
 | Icons | optional PNG `icon` on the palette, on activities and on shared resources (path relative to `palette.yaml`, at most 1 MiB); the 16/32 palette, 16/32/48 activity and 16/48 shared-resource variants are derived from the one file - see Limitations for SVG and scaling |
 | Commands | `init`, `validate`, `plan`, `generate`, `docs`, `build`, `install` (including `install --package <zip>`), `package`, `uninstall`, `repair`, `dev` (watch/rebuild only), `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference` |
 | Generated documentation | `palettekit docs -d palette.yaml [-o OUT]` renders a self-contained HTML user guide (no network, one shared stylesheet) from the descriptor; `build` also writes it to `dist/palette/<version>/doc/` unless `--no-docs` is given. Palette `documentation` (overview/links) and activity `documentation` feed the pages; all descriptor text is HTML-escaped |
+| Studio help bundle | `generate`/`build` emit a `<package>.palette.<name>.help` bundle (member of the design feature, jarred into `design/plugins/`): Eclipse help TOC + contexts (one topic/context per activity and shared resource, over the same docgen pages, relative links only) and a `com.tibco.bw.design.BWContextHelp` registration keyed by the palette drawer's `productID`, whose base URL is the installed palette's `doc/index.html` (substituted at build time from `--bw-home`); the build's `doc/index.html` maps BW's `#cshid=` fragment to the activity page — see Limitations for Studio rendering |
 | Headless engine | sync/starter/async activities, shared resources, `.bwt` suites, OSGi console, clean exit, JUnit 5 extension |
 | Demo app generation | `palettekit test --generate-demo` drives `bwdesign` to create the BW module/application and process `.bwp`, writes sample properties/inputs into the `.bwp`, validates the app and optionally exports an EAR (the palette must be installed in Studio; no `.bwt` is created) |
 | Unit tests (engine-free) | `palettekit test --unit` creates user-owned `logic/test/<Activity>LogicTest.java` stubs once, builds the workspace, compiles them with the JUnit 5 jars shipped with BW and runs them via the JUnit Platform Launcher (no engine, no Maven); covers typed `execute(input)` (sync), `start(input, job)` over a Proxy controller (async) and the output bean + `writeFields` (starter/signalin) - see Limitations for what needs the engine |
@@ -254,6 +255,17 @@ These are the current limits; open work is in the [SDK roadmap](https://github.c
   resources, plus the generated message code and logger name); it contains
   no screenshots and cannot document custom logic under `logic/`, whose
   faults and log calls are palette-specific.
+- **Studio help rendering is unverified.** The generated help bundle and
+  the BW `BWContextHelp` registration (product id + `#cshid=` redirect in
+  the build's `doc/index.html`) are structure- and build-verified only:
+  whether Business Studio's Eclipse Help shows the TOC, whether F1
+  context help reaches the per-activity contexts, and whether the BW Help
+  view follows the redirect to the activity page all need a manual check
+  in a running Studio (see [HELP-INTEGRATION.md](HELP-INTEGRATION.md)).
+  The registration also assumes the palette is installed at the standard
+  `<BW_HOME>/bw/palettes/<name>/<version>/` location that `palettekit
+  install` uses; a palette copied elsewhere keeps a stale help URL
+  (users can override it with BW's customized help URL preference).
 
 ## Compatibility contract
 

@@ -67,6 +67,7 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 | `palettekit/verify.py` | fail-fast checks for known BW integration traps |
 | `palettekit/plan.py` | human-readable generation plan for a descriptor |
 | `palettekit/docgen.py` | render the static HTML user guide (`palettekit docs`; `build` writes it into the palette distribution's `doc/` folder) |
+| `palettekit/help_bundle.py` | generate the palette-level Studio help bundle (`<package>.palette.<name>.help`: Eclipse TOC/contexts over the docgen pages, `BWContextHelp` registration for the BW Help view, design-feature membership); `build` substitutes the palette-doc URL token once `--bw-home` is known |
 | `palettekit/doctor.py` | BW/Studio installation preflight checks |
 | `palettekit/bwinstall.py` | locate BW/Studio directories inside a TIBCO home |
 | `palettekit/scaffold.py` | create a starter descriptor/project |
@@ -97,6 +98,8 @@ com.acme.bw.demotools.palette.demotools.runtime.feature
 ```
 
 Shared resources add a parallel `<package>.sharedresource.<name>.{model,design,runtime}` set with features.
+
+Each palette also gets one help bundle, `<package>.palette.<name>.help` (no Java): the docgen pages with an Eclipse help TOC/contexts registration and the BW `BWContextHelp` plugin for per-activity topics in the BW Help view; it is a member of the first design feature so the normal p2 install carries it into Studio (see [HELP-INTEGRATION.md](HELP-INTEGRATION.md)).
 
 - **design**: palette drawer, activity type, signature, property sections, XSD, editor sections
 - **model**: EMF activity configuration model (`ecore`, `genmodel`, generated code)

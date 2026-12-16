@@ -931,7 +931,8 @@ class BuildOrchestrationTest(unittest.TestCase):
             manifest = json.loads((out / "dist" / "build-manifest.json").read_text())
             self.assertEqual(manifest["name"], "DemoTools")
             self.assertEqual(manifest["activities"], ["PriceOrder"])
-            self.assertEqual(manifest["projects"], ["p.runtime"])
+            self.assertEqual(manifest["projects"],
+                             ["com.acme.bw.demotools.palette.demotools.help", "p.runtime"])
             self.assertEqual(manifest["version"], "1.0.0")
             # finalize_versions ran for real on the rendered workspace
             self.assertNotIn(".qualifier", (out / "workspace" / "p.runtime" / "f.txt").read_text())

@@ -218,6 +218,34 @@ def _check_bundle_structure(ctx: _WorkspaceContext) -> list[str]:
     return problems
 
 
+def _check_help_doc_url(ctx: _WorkspaceContext) -> list[str]:
+    """Check 7: the BWContextHelp palette-doc URL token must be finalized."""
+    problems: list[str] = []
+    for p in ctx.files:
+        if p.suffix.lower() in BINARY_SUFFIXES:
+            continue
+        if "@@BW_PALETTE_DOC_URL@@" in ctx.texts.read(p):
+            problems.append(
+                f"unresolved BW_PALETTE_DOC_URL token in {p} "
+                "(build must substitute the installed palette doc URL)")
+    return problems
+
+
+def _check_help_feature_membership(ctx: _WorkspaceContext) -> list[str]:
+    """Check 8: a generated help bundle must be included in some feature."""
+    problems: list[str] = []
+    feature_texts = [ctx.texts.read(p) for p in ctx.files
+                     if p.name == "feature.xml"]
+    for project in ctx.workspace.iterdir():
+        if not project.is_dir() or not project.name.endswith(".help"):
+            continue
+        if not any(f'id="{project.name}"' in text for text in feature_texts):
+            problems.append(
+                f"help bundle {project.name} is not included in any design feature "
+                "(p2 would not install it with the palette)")
+    return problems
+
+
 _WORKSPACE_CHECKS: tuple[Callable[[_WorkspaceContext], list[str]], ...] = (
     _check_unresolved_content,
     _check_xsd_elements,
@@ -225,6 +253,8 @@ _WORKSPACE_CHECKS: tuple[Callable[[_WorkspaceContext], list[str]], ...] = (
     _check_ecore_references,
     _check_qualifier_again,
     _check_bundle_structure,
+    _check_help_doc_url,
+    _check_help_feature_membership,
 )
 
 

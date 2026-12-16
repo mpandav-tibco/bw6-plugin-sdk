@@ -65,6 +65,8 @@ palette:
 - `overview` is a string shown on the guide's home page.
 - `links` is a list of `{label, url}` mappings; both parts are required strings and `url` must be an `http`/`https` URL with a host. Anything else (relative URLs, other schemes, missing host, unknown keys) fails descriptor loading.
 
+The same pages are also shipped inside Studio as a generated help bundle (`<package>.palette.<name>.help`, a member of the design feature): `generate`/`build` register an Eclipse help TOC plus context help (one context per activity and per shared resource) and the BW context-help plugin that opens the installed palette's `doc/index.html` at the activity's `#cshid=` topic in the BW Help view. No extra descriptor key is needed; see [HELP-INTEGRATION.md](HELP-INTEGRATION.md). The standalone `palettekit docs` output is unchanged.
+
 ### Icons
 
 `palette.icon`, an activity's `icon` and a shared resource's `icon` name a PNG (relative to the `palette.yaml` file; an absolute path is kept as-is) that replaces the generated placeholder icon in Studio:

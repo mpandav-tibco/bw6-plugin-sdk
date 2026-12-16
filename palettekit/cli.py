@@ -514,6 +514,9 @@ def _cmd_generate(args: argparse.Namespace) -> int:
         from .sharedresource_generator import generate_shared_resources
         generated = generate_shared_resources(descriptor, out / "workspace")
         print(f"[palettekit] generated {len(descriptor.shared_resources)} shared resource(s) ({len(generated)} projects)")
+    from .help_bundle import generate_help_bundle
+    help_project = generate_help_bundle(descriptor, out / "workspace")
+    print(f"[palettekit] generated Studio help bundle {help_project.name}")
     warn_orphan_logic(descriptor)
     print(f"[palettekit] projects rendered at {out / 'workspace'}")
     return 0
