@@ -712,7 +712,8 @@ class Method:
 @dataclass(frozen=True)
 class TypeDecl:
     name: str
-    members: Sequence[Field | Method | TypeDecl] = ()
+    # Raw is the verbatim-source escape hatch: it renders member lines too.
+    members: Sequence[Field | Method | TypeDecl | Raw] = ()
     kind: str = "class"  # "class" | "interface"
     modifiers: Sequence[str] = ("public",)
     extends: str | None = None
@@ -753,11 +754,11 @@ class TypeDecl:
         return out
 
 
-def Class(name: str, members: Iterable[Field | Method | TypeDecl] = (), **kwargs) -> TypeDecl:
+def Class(name: str, members: Iterable[Field | Method | TypeDecl | Raw] = (), **kwargs) -> TypeDecl:
     return TypeDecl(name=name, members=tuple(members), kind="class", **kwargs)
 
 
-def Interface(name: str, members: Iterable[Field | Method | TypeDecl] = (), **kwargs) -> TypeDecl:
+def Interface(name: str, members: Iterable[Field | Method | TypeDecl | Raw] = (), **kwargs) -> TypeDecl:
     kwargs.pop("implements", None)
     return TypeDecl(name=name, members=tuple(members), kind="interface", **kwargs)
 
