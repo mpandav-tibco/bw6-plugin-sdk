@@ -253,7 +253,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.tibco.bw.p
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlasyncrequest/.classpath
 9e6773a0ee51ad830d309a96c718dd4b46fb4664c370d3ce82848ad614a8c22b  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlasyncrequest/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlasyncrequest/.settings/org.eclipse.jdt.core.prefs
-e61805267e5d5cc550cc51612244c2572028df6a5d78255a2338d6d0573cbbfb  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlasyncrequest/META-INF/MANIFEST.MF
+f9cba76945802f103c43e0d6da9ca35cf37b6124b0745a7f3b837aceda1fa3fc  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlasyncrequest/META-INF/MANIFEST.MF
 41ee1495391e13c6e998f65af1856d5f39ccd9c13dc6411a593adf5afadade72  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlasyncrequest/OSGI-INF/graphqlasyncrequest.xml
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlasyncrequest/build.properties
 09570475e3939accdb2777504b2eae20909ebc90761168c3b5ee3124c3fdff0b  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlasyncrequest/plugin.properties
@@ -288,7 +288,7 @@ e33eb60290e0b4d58ac5747546fef52917032d37ab5040bd800ab257ce4705bf  com.tibco.bw.p
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlmutation/.classpath
 3082c004d530c4d05b20dc34a3c4df78f2264eecc9240500d1a36c4438ca1cf7  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlmutation/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlmutation/.settings/org.eclipse.jdt.core.prefs
-3b8a65a7637cb63f3cd4b3e1398c48eb465dbf4ad652c0ebd612475b6fe8e562  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlmutation/META-INF/MANIFEST.MF
+a80a58003beffa0e10d5d5add37d74861c98f615a634ca5e410a4e670e494c72  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlmutation/META-INF/MANIFEST.MF
 10768c9b6b2d3927582ae04c13d74427373fd0ee52197910d943ca3420218aa3  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlmutation/OSGI-INF/graphqlmutation.xml
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlmutation/build.properties
 09570475e3939accdb2777504b2eae20909ebc90761168c3b5ee3124c3fdff0b  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlmutation/plugin.properties
@@ -322,7 +322,7 @@ d2b73c7c6f62935c6eb7ac252209b27c97a71f278083875ef8fcaf47c4c7fb8f  com.tibco.bw.p
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlquery/.classpath
 b20ee0a436a67aec8cc784061044599af094b0b6817ca5a2009392fb84e477ca  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlquery/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlquery/.settings/org.eclipse.jdt.core.prefs
-29f579fd53161a0dfe66799e81e239c8ab6cd09ad83d4e0fbb51e93a5159572a  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlquery/META-INF/MANIFEST.MF
+fcd4cce47f1b21f71537fb21639309f6b0edb540e27a3f4efa1684b33662504c  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlquery/META-INF/MANIFEST.MF
 284e3178604e14b71b5d7a8e4e0175a345320cf484ba551e1110f88f3bdc9372  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlquery/OSGI-INF/graphqlquery.xml
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlquery/build.properties
 09570475e3939accdb2777504b2eae20909ebc90761168c3b5ee3124c3fdff0b  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlquery/plugin.properties
@@ -356,7 +356,7 @@ e52dd766808cc594c261a81862f52b64b93f584c75092cff7b3c41f93239d4a5  com.tibco.bw.p
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlsubscription/.classpath
 e1af08ef06d2711623f2f4b61ba0f117a03ad51d937bd40ea1934017d75ea0d5  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlsubscription/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlsubscription/.settings/org.eclipse.jdt.core.prefs
-71e08defb72c488790cd731a1d689b27ee3cff5e5a04f73c95a47f96ac3d2f21  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlsubscription/META-INF/MANIFEST.MF
+038eeab83c8bc53fa321b34db4ab5fd97cba8d844f5035cb57237c07324d1e69  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlsubscription/META-INF/MANIFEST.MF
 286f72983adbee60bf05a14342ee02240674a0976204d21b7b7470f352b8f7f7  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlsubscription/OSGI-INF/graphqlsubscription.xml
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlsubscription/build.properties
 09570475e3939accdb2777504b2eae20909ebc90761168c3b5ee3124c3fdff0b  com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlsubscription/plugin.properties
@@ -390,7 +390,7 @@ dc2907e0006d5551ffd5b604a95f2085be1ecadc412a1bbb867e40181a522d02  com.tibco.bw.p
 c01ab02d05b8d647d3ab8d94279e5bfe04e4a694a4b4b5e6b35eebce56449688  com.tibco.bw.palette.graphql.sharedresource.graphqlclient.design/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.tibco.bw.palette.graphql.sharedresource.graphqlclient.design/icons/obj16/graphqlclient.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.tibco.bw.palette.graphql.sharedresource.graphqlclient.design/icons/obj48/graphqlclient.png
-ba76ba2cead4771c1ca2afac3cb515c83eb56d1ee1536dabbb4a2b835e3f6acc  com.tibco.bw.palette.graphql.sharedresource.graphqlclient.design/plugin.xml
+e2ae387784ed764a1832fdb0efcbfc31aeb8f1efa89c9cc67e898f002f5dc5d1  com.tibco.bw.palette.graphql.sharedresource.graphqlclient.design/plugin.xml
 84cc511b77540d9209e37f9bf7215194351d601e908acbc1b472af17b2f2052a  com.tibco.bw.palette.graphql.sharedresource.graphqlclient.design/src/com/tibco/bw/palette/graphql/sharedresource/graphqlclient/design/editor/GraphQLClientEditor.java
 fd9bd3df0423bb221015ba911222b5be995aee03ba1947fec7ff51e12ba1d99e  com.tibco.bw.palette.graphql.sharedresource.graphqlclient.design/src/com/tibco/bw/palette/graphql/sharedresource/graphqlclient/design/sections/GraphQLClientAdvancedSection.java
 bdb84c8713eb877e72c092c7702a08ca1cdaa1f4cb9c076a655d2da6d0c09271  com.tibco.bw.palette.graphql.sharedresource.graphqlclient.design/src/com/tibco/bw/palette/graphql/sharedresource/graphqlclient/design/sections/GraphQLClientAuthenticationSection.java
@@ -402,7 +402,7 @@ cf6081f1fa50a7c267fbae8733225a9b524a5e188854ae8f5acdb6d8376dabb5  com.tibco.bw.p
 0cc439b5a5a957d6e24ec1e7704615925675a8d75596c4efc81e17a7fd7080d4  com.tibco.bw.palette.graphql.sharedresource.graphqlclient.design/templates/plugin-xml-section-snippet.xml.txt
 dc2907e0006d5551ffd5b604a95f2085be1ecadc412a1bbb867e40181a522d02  com.tibco.bw.palette.graphql.sharedresource.graphqlclient.model.feature/build.properties
 5623ecff1da71007164b210d59c99b7b3c859086643cd11ec51810f6e4406984  com.tibco.bw.palette.graphql.sharedresource.graphqlclient.model.feature/feature.xml
-cee60ee23e4bc46988152aaedf845d619c0e00356612b0688bd1bd87b14c6d0f  com.tibco.bw.palette.graphql.sharedresource.graphqlclient.model/META-INF/MANIFEST.MF
+7f58d423a2e72b910a5b360462c3417229c596bedd73e07b3d86b16ad02b7ad4  com.tibco.bw.palette.graphql.sharedresource.graphqlclient.model/META-INF/MANIFEST.MF
 4b3fe533dffb2225fa446b451f5f7862a176096cf0e196b29ea17af166fb52cf  com.tibco.bw.palette.graphql.sharedresource.graphqlclient.model/OSGI-INF/graphqlclientConfigPropsProvider.xml
 61466e34b77e23a05acffaee7580ec7643a87bf24d4ae38c3797a61ed0937c12  com.tibco.bw.palette.graphql.sharedresource.graphqlclient.model/build.properties
 9ef732a70ce5b687e5fe0e165a94eecc810d5693807d287bad915f8deb3bb702  com.tibco.bw.palette.graphql.sharedresource.graphqlclient.model/model/graphqlclient.sharedresource.ecore

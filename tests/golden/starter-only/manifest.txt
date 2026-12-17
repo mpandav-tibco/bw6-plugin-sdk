@@ -74,7 +74,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.ev
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.eventwatcher.palette.eventwatcher.runtime/.classpath
 6bc83bf8f3464d686a6bd2511e04d300783d498704d434c8c990cbb76241abcb  com.acme.bw.eventwatcher.palette.eventwatcher.runtime/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.eventwatcher.palette.eventwatcher.runtime/.settings/org.eclipse.jdt.core.prefs
-58d531ad4c01444595637adaa9a211880c216a076890bff234feaf0e7a47b041  com.acme.bw.eventwatcher.palette.eventwatcher.runtime/META-INF/MANIFEST.MF
+e27b6c97854b8c8585486ca15fab4931681edfbbc2ba20721bae61a8803d8585  com.acme.bw.eventwatcher.palette.eventwatcher.runtime/META-INF/MANIFEST.MF
 47e3853e835c01d77eb5dad2bf1f1e4846f533da9c7a0e5711e33a9afa688a63  com.acme.bw.eventwatcher.palette.eventwatcher.runtime/OSGI-INF/watchevents.xml
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.acme.bw.eventwatcher.palette.eventwatcher.runtime/build.properties
 483738e46e67a564ee7ce3f9b92dab12ebdd33329ffa6097e9265f6fdc627d20  com.acme.bw.eventwatcher.palette.eventwatcher.runtime/plugin.properties

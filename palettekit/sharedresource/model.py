@@ -276,6 +276,7 @@ def _model_manifest_lines(
         f"Bundle-Version: {qualified_version(d.palette.version)}",
         f"Bundle-Vendor: {d.palette.provider}",
         "Bundle-RequiredExecutionEnvironment: JavaSE-17",
+        "Bundle-ActivationPolicy: lazy",
         "Bundle-ClassPath: .",
         f"Service-Component: OSGI-INF/{lower}ConfigPropsProvider.xml",
         f"Export-Package: {pkg}.{lower};version=\"{d.palette.version}\",",
@@ -297,6 +298,7 @@ def _model_manifest_lines(
         " org.eclipse.emf.ecore.xmi;version=\"[2.0.0,3.0.0)\",",
         " org.eclipse.osgi.util,",
         " org.osgi.service.component;version=\"[1.3.0,2.0.0)\"",
+        f"Provide-Capability: com.tibco.bw.sharedresource.model; name=bw.{lower}",
     ]
 
 

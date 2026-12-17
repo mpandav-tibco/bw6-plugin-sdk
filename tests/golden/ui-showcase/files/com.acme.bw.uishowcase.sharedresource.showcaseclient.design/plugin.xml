@@ -24,7 +24,11 @@
       </propertyType>
    </extension>
    <extension point="com.tibco.bw.sharedresource.common.design.BWSharedResource">
-      <resourcetype resourceQName="{http://ns.acme.com/bw/palette/uishowcase/sharedresource/showcaseclient}ShowcaseClient"></resourcetype>
+      <resourcetype resourceQName="{http://ns.acme.com/bw/palette/uishowcase/sharedresource/showcaseclient}ShowcaseClient">
+         <requirement requirementName="bw.showcaseclient"
+               requirementNamespace="com.tibco.bw.sharedresource.model">
+         </requirement>
+      </resourcetype>
    </extension>
    <extension point="com.tibco.xpd.resources.workingCopyIndexer">
       <indexer filePattern="showcaseclientResource" indexID="sr.index.showcaseclientResource"
