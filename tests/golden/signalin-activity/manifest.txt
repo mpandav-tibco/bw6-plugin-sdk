@@ -73,7 +73,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.si
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.signaltools.palette.signaltools.runtime/.classpath
 77ce41976f5524a2e7dba366dbb937dfc54b445a532f2b4573e92a8463bba9b7  com.acme.bw.signaltools.palette.signaltools.runtime/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.signaltools.palette.signaltools.runtime/.settings/org.eclipse.jdt.core.prefs
-76c956c73941ac7287b8b79a96df3cefa24059aaeb238621d14b3198fee886fd  com.acme.bw.signaltools.palette.signaltools.runtime/META-INF/MANIFEST.MF
+58231426d40c93953058858ae4c28925c8d37e87a89949be9c2026d847c4a83d  com.acme.bw.signaltools.palette.signaltools.runtime/META-INF/MANIFEST.MF
 652ea297a1529acf62fa9a0a63cf8a4fb05e55bc37abe3448993347748710de6  com.acme.bw.signaltools.palette.signaltools.runtime/OSGI-INF/signalreceived.xml
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.acme.bw.signaltools.palette.signaltools.runtime/build.properties
 7c28371f24b017e637cfd0f1f7db07250cb3ebb3ed55051d25ef79cf45ed33f1  com.acme.bw.signaltools.palette.signaltools.runtime/plugin.properties

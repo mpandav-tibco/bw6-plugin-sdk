@@ -48,6 +48,25 @@ class SdkGeneratorTest(unittest.TestCase):
             for factory in factories:
                 self.assertTrue(factory.startswith("com.tibco.bw.palette."), factory)
 
+    def test_runtime_manifests_import_the_emf_packages_they_use(self):
+        # Runtime code iterates repeating fields through the model's EList
+        # getters, so the runtime bundle must import the EMF packages it touches
+        # (a missing org.eclipse.emf.common.util showed up as
+        # NoClassDefFoundError: org/eclipse/emf/common/util/EList).
+        d = load(EXAMPLE)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = generate(d, Path(tmp) / "out", Path(tmp) / "staging")
+            manifests = [p / "META-INF" / "MANIFEST.MF" for p in out.iterdir()
+                         if p.is_dir() and ".runtime" in p.name
+                         and (p / "META-INF" / "MANIFEST.MF").is_file()]
+            self.assertTrue(manifests)
+            for manifest in manifests:
+                text = manifest.read_text()
+                for pkg in ("org.eclipse.emf.common;", "org.eclipse.emf.common.notify;",
+                            "org.eclipse.emf.common.util;", "org.eclipse.emf.ecore;",
+                            "org.eclipse.emf.ecore.util;"):
+                    self.assertIn(pkg, text, f"{pkg} missing from {manifest}")
+
     def test_id_rewrite_does_not_double_suffix(self):
         d = load(EXAMPLE)
         activity = d.activities[0]

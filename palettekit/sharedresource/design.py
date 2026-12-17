@@ -288,7 +288,11 @@ def _plugin_xml(
       </propertyType>
    </extension>
    <extension point="com.tibco.bw.sharedresource.common.design.BWSharedResource">
-      <resourcetype resourceQName="{{{ns}}}{name}"></resourcetype>
+      <resourcetype resourceQName="{{{ns}}}{name}">
+         <requirement requirementName="bw.{lower}"
+               requirementNamespace="com.tibco.bw.sharedresource.model">
+         </requirement>
+      </resourcetype>
    </extension>
    <extension point="com.tibco.xpd.resources.workingCopyIndexer">
       <indexer filePattern="{file_ext}" indexID="sr.index.{file_ext}"

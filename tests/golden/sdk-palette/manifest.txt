@@ -313,7 +313,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.co
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.connect.palette.acmeconnect.runtime.invokeasync/.classpath
 160b05f3ae5d21589402ba629c94d4374d02deae4bb240f04054404a900aff05  com.acme.bw.connect.palette.acmeconnect.runtime.invokeasync/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.connect.palette.acmeconnect.runtime.invokeasync/.settings/org.eclipse.jdt.core.prefs
-f1d4d26bfe517271759939bb34e770325106ae525d4d47ba9288c7a01861de01  com.acme.bw.connect.palette.acmeconnect.runtime.invokeasync/META-INF/MANIFEST.MF
+a75e5fa868c0924ebf1d7b08a9dc802bc99448d90c603abeae508b4cfb4b83ee  com.acme.bw.connect.palette.acmeconnect.runtime.invokeasync/META-INF/MANIFEST.MF
 3c7371165dea8bb106d77e33457b8b52c9e1846ec263bf17d02f851af5268f42  com.acme.bw.connect.palette.acmeconnect.runtime.invokeasync/OSGI-INF/invokeasync.xml
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.acme.bw.connect.palette.acmeconnect.runtime.invokeasync/build.properties
 bcd8f41b12e7e558aee82e2c8217c8a7af3a268f7818892bc201599fd9c72860  com.acme.bw.connect.palette.acmeconnect.runtime.invokeasync/plugin.properties
@@ -335,7 +335,7 @@ f7e8783db9a188cf8bfd949ad124ec96d60b5d21c4667f85f58c28438085eec9  com.acme.bw.co
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.connect.palette.acmeconnect.runtime.lookupcustomer/.classpath
 0cdfa23e741db266fc170e34331bf52458454ef8187d636931f5bad6ef6f94d6  com.acme.bw.connect.palette.acmeconnect.runtime.lookupcustomer/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.connect.palette.acmeconnect.runtime.lookupcustomer/.settings/org.eclipse.jdt.core.prefs
-bf072455f90003054cecb5f0c337be2d927bb19d0b25ab8a128af6b5cd2108aa  com.acme.bw.connect.palette.acmeconnect.runtime.lookupcustomer/META-INF/MANIFEST.MF
+49143401cb4e05f7c6e7e11b742cf9bff558e8358cec399ff41ba9db1c17d846  com.acme.bw.connect.palette.acmeconnect.runtime.lookupcustomer/META-INF/MANIFEST.MF
 c2530fc60a66dd45496058d69cb46e70f4e61526b372bc550c7285c18b56b3dd  com.acme.bw.connect.palette.acmeconnect.runtime.lookupcustomer/OSGI-INF/lookupcustomer.xml
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.acme.bw.connect.palette.acmeconnect.runtime.lookupcustomer/build.properties
 bcd8f41b12e7e558aee82e2c8217c8a7af3a268f7818892bc201599fd9c72860  com.acme.bw.connect.palette.acmeconnect.runtime.lookupcustomer/plugin.properties
@@ -356,7 +356,7 @@ e17c9d6cdf56d2cb5dc024b9d6c9f1e3e53e67256284b7b3e1f5d662ee74d5ac  com.acme.bw.co
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.connect.palette.acmeconnect.runtime.receiveevent/.classpath
 bd3944f3603545a4b1af63fbb1746dd5ede5064e16e40f5ca2379ae87d91b65f  com.acme.bw.connect.palette.acmeconnect.runtime.receiveevent/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.connect.palette.acmeconnect.runtime.receiveevent/.settings/org.eclipse.jdt.core.prefs
-863052f0f4089017a7ee7251c69056c24f552648735e33dd7ea1277bb887d8e6  com.acme.bw.connect.palette.acmeconnect.runtime.receiveevent/META-INF/MANIFEST.MF
+e388b3666088762e26f11d69759f8efc4531aaa56537ea7e6b9c1832db0ba345  com.acme.bw.connect.palette.acmeconnect.runtime.receiveevent/META-INF/MANIFEST.MF
 aa4978263a47feb36d08425eba66694c8a801d5bbad9b02f16559da8558556cc  com.acme.bw.connect.palette.acmeconnect.runtime.receiveevent/OSGI-INF/receiveevent.xml
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.acme.bw.connect.palette.acmeconnect.runtime.receiveevent/build.properties
 bcd8f41b12e7e558aee82e2c8217c8a7af3a268f7818892bc201599fd9c72860  com.acme.bw.connect.palette.acmeconnect.runtime.receiveevent/plugin.properties
@@ -376,7 +376,7 @@ d9a0302f9b262a81f3c32d42f6fd90b7e1df09ba8f94a8a40b67bf20ffa836c3  com.acme.bw.co
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.connect.palette.acmeconnect.runtime.sendrequest/.classpath
 76c39a23707f1ea1fc31db999b26d359acc46b29a094b46e70c1104c0263fd9b  com.acme.bw.connect.palette.acmeconnect.runtime.sendrequest/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.connect.palette.acmeconnect.runtime.sendrequest/.settings/org.eclipse.jdt.core.prefs
-c562165e06047fa006dc3ff1ffb720ffe1665cc20866e4af0feffc96eba6b56c  com.acme.bw.connect.palette.acmeconnect.runtime.sendrequest/META-INF/MANIFEST.MF
+334014ad8e465c1e7f64824e02351d955f207520647faffcf0ab153718672ca8  com.acme.bw.connect.palette.acmeconnect.runtime.sendrequest/META-INF/MANIFEST.MF
 f8e420a2a2302d54069daae7f4dfe797b6019608b241772d57fed6c2d8a180a8  com.acme.bw.connect.palette.acmeconnect.runtime.sendrequest/OSGI-INF/sendrequest.xml
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.acme.bw.connect.palette.acmeconnect.runtime.sendrequest/build.properties
 bcd8f41b12e7e558aee82e2c8217c8a7af3a268f7818892bc201599fd9c72860  com.acme.bw.connect.palette.acmeconnect.runtime.sendrequest/plugin.properties
@@ -398,7 +398,7 @@ c4a1d0c38f9e3b03dafb07abd88cb9c94c916350d9c07ff1a4f4633f2ef40b39  com.acme.bw.co
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.connect.palette.acmeconnect.runtime.transformorder/.classpath
 c2222536c890407ca6977085bc5c9e559946341a24cc6b2375744526d36277f4  com.acme.bw.connect.palette.acmeconnect.runtime.transformorder/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.connect.palette.acmeconnect.runtime.transformorder/.settings/org.eclipse.jdt.core.prefs
-942e1f7a9d859f704e95a45153a251bf3989729110fca6ec0c0bbea91d096d8a  com.acme.bw.connect.palette.acmeconnect.runtime.transformorder/META-INF/MANIFEST.MF
+43d0f47b95872778b1d2b29c8b24ab2748b3137ebc5626e81d740d21d0bb9383  com.acme.bw.connect.palette.acmeconnect.runtime.transformorder/META-INF/MANIFEST.MF
 7d2388fbbb59699b321999851f21d816f251b14c002ff692ae917a5439a2e66f  com.acme.bw.connect.palette.acmeconnect.runtime.transformorder/OSGI-INF/transformorder.xml
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.acme.bw.connect.palette.acmeconnect.runtime.transformorder/build.properties
 bcd8f41b12e7e558aee82e2c8217c8a7af3a268f7818892bc201599fd9c72860  com.acme.bw.connect.palette.acmeconnect.runtime.transformorder/plugin.properties
@@ -422,7 +422,7 @@ bca64309917e12a03b1e986c2bdeac8a64ff6fe76b64ba106995776c0d3687b6  com.acme.bw.co
 c01ab02d05b8d647d3ab8d94279e5bfe04e4a694a4b4b5e6b35eebce56449688  com.acme.bw.connect.sharedresource.apiconnection.design/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.connect.sharedresource.apiconnection.design/icons/obj16/apiconnection.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.connect.sharedresource.apiconnection.design/icons/obj48/apiconnection.png
-adc9671ef7c48a0aefcaf7dffe8a994a357f47e9a7a7a1cd26266d2a77a7216a  com.acme.bw.connect.sharedresource.apiconnection.design/plugin.xml
+5b63a0c71ca076be32ca59c89a502fee36b6fa1c2135892ff8015e0f19a1c60f  com.acme.bw.connect.sharedresource.apiconnection.design/plugin.xml
 84120faf7530d8a798048a7dd60da4c0b72a77459a0405573f20e4949f09d02d  com.acme.bw.connect.sharedresource.apiconnection.design/src/com/acme/bw/connect/sharedresource/apiconnection/design/editor/ApiConnectionEditor.java
 d67c5476c4bba49f68a07c1bddc3d4944427d2755afbc69e07271e78490d5411  com.acme.bw.connect.sharedresource.apiconnection.design/src/com/acme/bw/connect/sharedresource/apiconnection/design/sections/ApiConnectionMainSection.java
 237f9e7a1868dfd1322bb0e692ee9deb5a2b35fb184970253151409c154b78ae  com.acme.bw.connect.sharedresource.apiconnection.design/src/com/acme/bw/connect/sharedresource/apiconnection/design/sections/ApiConnectionPage.java
@@ -431,7 +431,7 @@ f60d6401ba2784984ddd9a1c2f68ee788ae036a735815efa5871951cdc9a1624  com.acme.bw.co
 730058252a243c9b50344970bb2e8433a355b5678aacfde224b219950170170e  com.acme.bw.connect.sharedresource.apiconnection.design/templates/plugin-xml-section-snippet.xml.txt
 dc2907e0006d5551ffd5b604a95f2085be1ecadc412a1bbb867e40181a522d02  com.acme.bw.connect.sharedresource.apiconnection.model.feature/build.properties
 381e840c5071c42a3b8639c16535c3f22d5e00b8b74a23adb32962399039aa72  com.acme.bw.connect.sharedresource.apiconnection.model.feature/feature.xml
-5f54a2799230464f58816dfda6aa5a5c1857ba2c6ca3976473350d70d244f659  com.acme.bw.connect.sharedresource.apiconnection.model/META-INF/MANIFEST.MF
+0fa758a8fabeaf9252969e75a4aee13db96caf2112190299e4e549d7f40a60f3  com.acme.bw.connect.sharedresource.apiconnection.model/META-INF/MANIFEST.MF
 5a1f599c712c24dbd0be7dcffefd202d68dcb92fdf5ca43fa7c14b33e9f0590f  com.acme.bw.connect.sharedresource.apiconnection.model/OSGI-INF/apiconnectionConfigPropsProvider.xml
 61466e34b77e23a05acffaee7580ec7643a87bf24d4ae38c3797a61ed0937c12  com.acme.bw.connect.sharedresource.apiconnection.model/build.properties
 5677d41411a8edc01786a044e14ce8753eb1328e69a3b238e7a6a15cd7bc98af  com.acme.bw.connect.sharedresource.apiconnection.model/model/apiconnection.sharedresource.ecore

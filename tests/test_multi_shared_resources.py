@@ -138,6 +138,57 @@ activities:
             manifest = (model / "META-INF" / "MANIFEST.MF").read_text()
             self.assertIn("Service-Component: OSGI-INF/clientconnConfigPropsProvider.xml", manifest)
 
+    def test_model_capability_and_design_requirement_match(self):
+        # BW's module manifest builder turns the design srExtension <requirement>
+        # into Require-Capability: com.tibco.bw.sharedresource.model, and the
+        # model bundle must provide the same name (native TIBCO SR bundles do).
+        d = Path(tempfile.mkdtemp())
+        (d / "palette.yaml").write_text("""
+palette:
+  name: Demo
+  package: com.example.demo
+  namespace: http://example.com/demo
+  version: 1.0.0
+  pluginId: com.example.demo.palette.demo
+sharedResources:
+  - name: ClientConn
+    fields:
+      - { name: host, type: string }
+activities:
+  - name: Send
+    kind: sync
+    resource: ClientConn
+    input: [{name: value, type: string}]
+    output: [{name: ok, type: boolean}]
+""")
+        desc = load(d / "palette.yaml")
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "ws"
+            render(desc, out)
+            generate_shared_resources(desc, out)
+            manifest = (out / "com.example.demo.sharedresource.clientconn.model"
+                        / "META-INF" / "MANIFEST.MF").read_text()
+            self.assertIn(
+                "Provide-Capability: com.tibco.bw.sharedresource.model; name=bw.clientconn",
+                manifest,
+            )
+            design_xml = (out / "com.example.demo.sharedresource.clientconn.design"
+                          / "plugin.xml").read_text()
+            import xml.etree.ElementTree as ET
+            design_root = ET.fromstring(design_xml)
+            reqs = [
+                (res.get("resourceQName"), req)
+                for res in design_root.iter("resourcetype")
+                for req in res.findall("requirement")
+            ]
+            self.assertEqual(len(reqs), 1)
+            qname, req = reqs[0]
+            self.assertEqual(qname, "{http://example.com/demo/sharedresource/clientconn}ClientConn")
+            self.assertEqual(req.get("requirementName"), "bw.clientconn")
+            self.assertEqual(req.get("requirementNamespace"), "com.tibco.bw.sharedresource.model")
+            for sr_extension in design_root.iter("srExtension"):
+                self.assertEqual(sr_extension.findall("requirement"), [])
+
     def test_invalid_resource_ref_still_fails(self):
         d = Path(tempfile.mkdtemp())
         (d / "palette.yaml").write_text("""

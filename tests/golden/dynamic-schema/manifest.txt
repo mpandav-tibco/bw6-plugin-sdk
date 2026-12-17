@@ -79,7 +79,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.dy
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.dynamictools.palette.dynamictools.runtime/.classpath
 87e366cf5600882ccfdf7697d9d175724e19400552b969a698624f3baa587975  com.acme.bw.dynamictools.palette.dynamictools.runtime/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.dynamictools.palette.dynamictools.runtime/.settings/org.eclipse.jdt.core.prefs
-a9d95d4532a67b0b258271280bbcce94925db5fa4f99bf3da7ad20b09b17de97  com.acme.bw.dynamictools.palette.dynamictools.runtime/META-INF/MANIFEST.MF
+a395f481673effcdafe6c962a5336e54716e3d94d8d91fe3cf53b58eea9340dc  com.acme.bw.dynamictools.palette.dynamictools.runtime/META-INF/MANIFEST.MF
 51a3a262f39a5c5e93d65787ba4d60ffa0ef00e8d242731f6074b06ab79390b6  com.acme.bw.dynamictools.palette.dynamictools.runtime/OSGI-INF/routemessage.xml
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.acme.bw.dynamictools.palette.dynamictools.runtime/build.properties
 c3a12f1770c5f0615c03ea766109cde0c69d1e425ad617da712058c765c43fb8  com.acme.bw.dynamictools.palette.dynamictools.runtime/plugin.properties

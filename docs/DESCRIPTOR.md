@@ -156,6 +156,12 @@ sharedResources:
 
 `name` is the type name activities reference with `resource: ApiConnection`; `displayName` is the editor title; `fields` drive both the EMF model and the generated design UI. `build` generates a model, design and runtime bundle plus feature projects for every shared resource. The optional `icon` PNG (see [Icons](#icons)) replaces the shared resource's 16/48 design icons. A shared resource may also declare `abstract: true` and/or `extends: <Name>`; see [Inheritance](#inheritance).
 
+The generated shared-resource bundles declare the
+`com.tibco.bw.sharedresource.model` capability (named `bw.<resource>`), and
+Studio adds the matching `Require-Capability` to the module manifest when the
+resource is used. A module project assembled by hand - not by Studio - must add
+that `Require-Capability` line itself.
+
 ### Shared-resource field keys
 
 Every field needs a `name`; `type` defaults to `string`. `label` defaults to the humanized name, `tooltip` is the hover text, `default` seeds the model value and `optional: true` marks it non-required in the model.

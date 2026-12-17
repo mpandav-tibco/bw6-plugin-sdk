@@ -24,7 +24,11 @@
       </propertyType>
    </extension>
    <extension point="com.tibco.bw.sharedresource.common.design.BWSharedResource">
-      <resourcetype resourceQName="{http://ns.acme.com/bw/palette/inheritancetools/sharedresource/apiconnection}ApiConnection"></resourcetype>
+      <resourcetype resourceQName="{http://ns.acme.com/bw/palette/inheritancetools/sharedresource/apiconnection}ApiConnection">
+         <requirement requirementName="bw.apiconnection"
+               requirementNamespace="com.tibco.bw.sharedresource.model">
+         </requirement>
+      </resourcetype>
    </extension>
    <extension point="com.tibco.xpd.resources.workingCopyIndexer">
       <indexer filePattern="apiconnectionResource" indexID="sr.index.apiconnectionResource"

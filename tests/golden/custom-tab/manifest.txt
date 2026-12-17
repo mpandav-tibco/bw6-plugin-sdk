@@ -76,7 +76,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.ta
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.tabtools.palette.tabtools.runtime/.classpath
 f9dba587e2a38b870ee10515e66cf1b5ece5044c78ac489f965689b0e86b7b2d  com.acme.bw.tabtools.palette.tabtools.runtime/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.tabtools.palette.tabtools.runtime/.settings/org.eclipse.jdt.core.prefs
-898e2a993eb68273f8bc949d755542192f86b8859f4bb42b372ec193e6047398  com.acme.bw.tabtools.palette.tabtools.runtime/META-INF/MANIFEST.MF
+8039bdf7d7083bb2e3c758b8a3bba5c084cb90aff283f342971cc8069d1a2039  com.acme.bw.tabtools.palette.tabtools.runtime/META-INF/MANIFEST.MF
 cca7e3800952c6b2aac27f2c0123e484bc96df8d34f887475be69d4e065ebc28  com.acme.bw.tabtools.palette.tabtools.runtime/OSGI-INF/fetchreport.xml
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.acme.bw.tabtools.palette.tabtools.runtime/build.properties
 88ec1d955c12b2ef5ae600b9f0285dd27439797556d4a5b0d99a1dc6291696b2  com.acme.bw.tabtools.palette.tabtools.runtime/plugin.properties

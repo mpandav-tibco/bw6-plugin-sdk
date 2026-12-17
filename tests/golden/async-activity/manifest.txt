@@ -75,7 +75,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.as
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.asynctools.palette.asynctools.runtime/.classpath
 1193d310623d44cb1ad4b5a0e69766f46926619c34ffa7f88485b48068e413b2  com.acme.bw.asynctools.palette.asynctools.runtime/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.asynctools.palette.asynctools.runtime/.settings/org.eclipse.jdt.core.prefs
-027d528df6cc80ab0fa06a45359d3cd72593b39195bf854e39d61578f84ce12b  com.acme.bw.asynctools.palette.asynctools.runtime/META-INF/MANIFEST.MF
+a20054d9b9015451370f0d708ab71edad81eb12ef92c90bf3cb0e89aceeec513  com.acme.bw.asynctools.palette.asynctools.runtime/META-INF/MANIFEST.MF
 8c365ff7a2805866ef9b2e137c566f5640099e1e0c65f2109f090b72f8dddb80  com.acme.bw.asynctools.palette.asynctools.runtime/OSGI-INF/submitjob.xml
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.acme.bw.asynctools.palette.asynctools.runtime/build.properties
 ce79af4d4f3fef6158573b8b0297c06dc9ea67b1e6afe61a8e902972c103c89b  com.acme.bw.asynctools.palette.asynctools.runtime/plugin.properties

@@ -124,7 +124,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.mu
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.multitools.palette.multitools.runtime.alpha/.classpath
 8bc555711623ebfd39caec5e33c8115169fef94e1e4cf9d22443710fc7437c65  com.acme.bw.multitools.palette.multitools.runtime.alpha/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.multitools.palette.multitools.runtime.alpha/.settings/org.eclipse.jdt.core.prefs
-4532d584c6672cbe0173eb257cb2c47b9803eb00cb65e05e960267363d2c03d4  com.acme.bw.multitools.palette.multitools.runtime.alpha/META-INF/MANIFEST.MF
+611dde446c21d130bec03f8fb060b897a3802869f1b158ea4bd146a94447ad13  com.acme.bw.multitools.palette.multitools.runtime.alpha/META-INF/MANIFEST.MF
 8b3105f394aea2a2eb4d2c79063605d54edfff3f153382d00b8c9f9de36cbc0d  com.acme.bw.multitools.palette.multitools.runtime.alpha/OSGI-INF/alpha.xml
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.acme.bw.multitools.palette.multitools.runtime.alpha/build.properties
 9ab7486ce66d1d57231de5680c8dcc1cb3380ae7a3cf827f6becff2826f0e72d  com.acme.bw.multitools.palette.multitools.runtime.alpha/plugin.properties
@@ -145,7 +145,7 @@ f00ee55d6bd8efeba78dfc8626af0bab9486e24ab53bf825badb1bc5f943ccb7  com.acme.bw.mu
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.multitools.palette.multitools.runtime.beta/.classpath
 06c2ce90cf4b8b1ee733d35277da3855562ae4010a4bec563f32f71f6048220b  com.acme.bw.multitools.palette.multitools.runtime.beta/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.multitools.palette.multitools.runtime.beta/.settings/org.eclipse.jdt.core.prefs
-130b2e3a6730800618151fd717629065454d5ed946c8866156cf9d5f029b8869  com.acme.bw.multitools.palette.multitools.runtime.beta/META-INF/MANIFEST.MF
+531fdb6fa3b2381a0579a555d68f3c523326f87b49f7e0d15008ed3820712e47  com.acme.bw.multitools.palette.multitools.runtime.beta/META-INF/MANIFEST.MF
 46396a3b2d937c8f7d47f6ecf13862655040ab3750804955f1645aac856bd0db  com.acme.bw.multitools.palette.multitools.runtime.beta/OSGI-INF/beta.xml
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.acme.bw.multitools.palette.multitools.runtime.beta/build.properties
 9ab7486ce66d1d57231de5680c8dcc1cb3380ae7a3cf827f6becff2826f0e72d  com.acme.bw.multitools.palette.multitools.runtime.beta/plugin.properties
