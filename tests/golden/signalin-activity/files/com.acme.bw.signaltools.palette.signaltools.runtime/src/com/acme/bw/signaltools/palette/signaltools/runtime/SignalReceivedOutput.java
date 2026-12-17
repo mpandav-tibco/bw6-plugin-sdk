@@ -1,4 +1,4 @@
-package com.acme.bw.signaltools.palette.signaltools.runtime.signalreceived;
+package com.acme.bw.signaltools.palette.signaltools.runtime;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;

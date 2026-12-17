@@ -55,7 +55,7 @@
       <config
             activityTypeID="bw.demotools.priceorder"
             eClassName="PriceOrder"
-            ePackageNSURI="http://ns.acme.com/bw/palette/demotools/PriceOrder"
+            ePackageNSURI="http://ns.acme.com/bw/palette/demotools"
             instanceName="%demotools.activity.default.priceorder.name"
             modelHelperClass="com.acme.bw.demotools.palette.demotools.design.priceorder.PriceOrderModelHelper">
       </config>

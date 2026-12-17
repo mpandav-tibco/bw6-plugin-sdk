@@ -2,7 +2,7 @@
 32d138fd1fc6c4679b712aafe0f00b5c2c7572027219f8ec2d68189621f53c74  com.acme.bw.multitools.palette.multitools.design.alpha/.project
 b2b60747317311ea7c2588bfb7e8222b22ec7ff01d379f7b7601ddf440b1887a  com.acme.bw.multitools.palette.multitools.design.alpha/.settings/org.eclipse.core.resources.prefs
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.multitools.palette.multitools.design.alpha/.settings/org.eclipse.jdt.core.prefs
-ae91c8023d9ac1e74275ef619f11fa3a38b841f084e6e96994e80fa099518b42  com.acme.bw.multitools.palette.multitools.design.alpha/META-INF/MANIFEST.MF
+76c7ec389ccd3422f13a442ceb008ac65c1c745f0716a50ee651c926f7558acc  com.acme.bw.multitools.palette.multitools.design.alpha/META-INF/MANIFEST.MF
 78d800618717d47ef35ef409f6452bd508474a011f08ed6583025bf943e9bb4a  com.acme.bw.multitools.palette.multitools.design.alpha/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.multitools.palette.multitools.design.alpha/icons/obj16/multitools_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.multitools.palette.multitools.design.alpha/icons/obj32/multitools_32x32.png
@@ -18,7 +18,7 @@ fedb3ebefeb50ce94f6438e4bbe3a306e81d360a454d3358cf4610fafac4fc28  com.acme.bw.mu
 10f3a0672c3acfd59fe92c06bb05a2902bc081a83f07b609e6324c2c48c2a52d  com.acme.bw.multitools.palette.multitools.design.beta/.project
 b2b60747317311ea7c2588bfb7e8222b22ec7ff01d379f7b7601ddf440b1887a  com.acme.bw.multitools.palette.multitools.design.beta/.settings/org.eclipse.core.resources.prefs
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.multitools.palette.multitools.design.beta/.settings/org.eclipse.jdt.core.prefs
-ed771c653ba4199cab9efa3bc403dfb4b6e3a4cd5cf15383e904cc36258fb072  com.acme.bw.multitools.palette.multitools.design.beta/META-INF/MANIFEST.MF
+fe825e9e47e4fdff3b3841e480ddf468847783ab4cfeae0171266a52ac733a49  com.acme.bw.multitools.palette.multitools.design.beta/META-INF/MANIFEST.MF
 78d800618717d47ef35ef409f6452bd508474a011f08ed6583025bf943e9bb4a  com.acme.bw.multitools.palette.multitools.design.beta/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.multitools.palette.multitools.design.beta/icons/obj16/multitools_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.multitools.palette.multitools.design.beta/icons/obj32/multitools_32x32.png
@@ -69,7 +69,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.mu
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.acme.bw.multitools.palette.multitools.model/.classpath
 577be831ffd13161d5976225c7e6c321761e7f3a8c8a0bff2e082f6c4a457370  com.acme.bw.multitools.palette.multitools.model/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.multitools.palette.multitools.model/.settings/org.eclipse.jdt.core.prefs
-65dccded591f9c10dad1b7d33b488b3a495443fd2e5633dbecc180b0bc778f59  com.acme.bw.multitools.palette.multitools.model/META-INF/MANIFEST.MF
+038591779847b263a48bf3a6fe46b3e59a4700097e857ad553eee1bf6457a548  com.acme.bw.multitools.palette.multitools.model/META-INF/MANIFEST.MF
 91e8ab355713b660884be4dff77e351d4d58451fbb7ed1bf40fd121c0da76955  com.acme.bw.multitools.palette.multitools.model/META-INF/module.msv
 fe30a545ff3c093e69033f698eca8af3c13e159e1173af6756f30dbf64e88f85  com.acme.bw.multitools.palette.multitools.model/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.multitools.palette.multitools.model/icons/obj16/multitools_alpha_16x16.png
@@ -116,7 +116,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.mu
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.multitools.palette.multitools.runtime/.classpath
 d62d7cb587aa9335f7d9979fc745df08cbc4ae66784cb49134d337d7f93b273d  com.acme.bw.multitools.palette.multitools.runtime/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.multitools.palette.multitools.runtime/.settings/org.eclipse.jdt.core.prefs
-a15a97d89f3064b777498fbb808f6c84a487adc5e70008347cb50a04ecc56a0b  com.acme.bw.multitools.palette.multitools.runtime/META-INF/MANIFEST.MF
+0c9a601e2227e277b060fe08b5dda30f82c5d77890e9928a43e1a98ed0115984  com.acme.bw.multitools.palette.multitools.runtime/META-INF/MANIFEST.MF
 8b3105f394aea2a2eb4d2c79063605d54edfff3f153382d00b8c9f9de36cbc0d  com.acme.bw.multitools.palette.multitools.runtime/OSGI-INF/alpha.xml
 46396a3b2d937c8f7d47f6ecf13862655040ab3750804955f1645aac856bd0db  com.acme.bw.multitools.palette.multitools.runtime/OSGI-INF/beta.xml
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.acme.bw.multitools.palette.multitools.runtime/build.properties

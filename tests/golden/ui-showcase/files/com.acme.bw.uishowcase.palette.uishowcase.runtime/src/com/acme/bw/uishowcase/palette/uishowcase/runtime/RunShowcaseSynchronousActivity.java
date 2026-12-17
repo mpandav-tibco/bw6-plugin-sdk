@@ -1,7 +1,7 @@
-package com.acme.bw.uishowcase.palette.uishowcase.runtime.runshowcase;
+package com.acme.bw.uishowcase.palette.uishowcase.runtime;
 
-import com.acme.bw.uishowcase.palette.uishowcase.model.runshowcase.uishowcase.RunShowcase;
-import com.acme.bw.uishowcase.palette.uishowcase.model.runshowcase.uishowcase.RunShowcaseHeadersEntry;
+import com.acme.bw.uishowcase.palette.uishowcase.model.uishowcase.RunShowcase;
+import com.acme.bw.uishowcase.palette.uishowcase.model.uishowcase.RunShowcaseHeadersEntry;
 import com.acme.bw.uishowcase.sharedresource.showcaseclient.runtime.ShowcaseClientResource;
 import com.tibco.bw.runtime.annotation.Property;
 

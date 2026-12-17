@@ -22,7 +22,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.tibco.bw.p
 f4da1d7fb9bc18051b061e077aca46032a832e03f3bc1fd51485a5e0f891b825  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest/.project
 4cf98e1905fdd2c38c8b5d380a9fe45a5ce61c1c5865487874e9b5e4617f990e  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest/.settings/org.eclipse.core.resources.prefs
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest/.settings/org.eclipse.jdt.core.prefs
-af1c7c99a2c86a73c8d0e2377303ad43dfda6bd51cce0f2744b099849f7fb03b  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest/META-INF/MANIFEST.MF
+9bbd7321c35fb3c51b5e88040f682407d5ba1cba0dbbd478de0a88fd7e5813e6  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest/META-INF/MANIFEST.MF
 78d800618717d47ef35ef409f6452bd508474a011f08ed6583025bf943e9bb4a  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest/icons/obj16/graphql_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest/icons/obj32/graphql_32x32.png
@@ -40,7 +40,7 @@ e375e261b2314b267cfdb98036acf9dff2ab2c029c5cbd933f8666af7ac1922f  com.tibco.bw.p
 c1aa38bb86588608b7db5e88cb9022f7079b7286bb9aeb7854d3c19dec28ef0c  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlmutation/.project
 4cf98e1905fdd2c38c8b5d380a9fe45a5ce61c1c5865487874e9b5e4617f990e  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlmutation/.settings/org.eclipse.core.resources.prefs
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlmutation/.settings/org.eclipse.jdt.core.prefs
-c76f67ed6ae6dcdf773b5ff1d096a1aeb1f83f12b129261436282b33ff952954  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlmutation/META-INF/MANIFEST.MF
+0bc17108b18f702cba49aed6c0a5195b76cc3e3d6ab736bc5a8929f9a85af478  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlmutation/META-INF/MANIFEST.MF
 78d800618717d47ef35ef409f6452bd508474a011f08ed6583025bf943e9bb4a  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlmutation/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlmutation/icons/obj16/graphql_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlmutation/icons/obj32/graphql_32x32.png
@@ -58,7 +58,7 @@ ce1e00715657ea7424bb6248bc397e23e1b24d0efd7b7b99419161e5330a853a  com.tibco.bw.p
 c624b86c41a1e126564b416435ae604cf5e7973ab8a973c52481752e7ed1d4d8  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlquery/.project
 4cf98e1905fdd2c38c8b5d380a9fe45a5ce61c1c5865487874e9b5e4617f990e  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlquery/.settings/org.eclipse.core.resources.prefs
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlquery/.settings/org.eclipse.jdt.core.prefs
-65007e7517faf9c867f6f1a1b231d0c880b07aa62989993189761d823858022b  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlquery/META-INF/MANIFEST.MF
+0b2aeac29af992cd845cd65115cffec446ce303049f3dad964e2278bc91d3aa9  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlquery/META-INF/MANIFEST.MF
 78d800618717d47ef35ef409f6452bd508474a011f08ed6583025bf943e9bb4a  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlquery/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlquery/icons/obj16/graphql_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlquery/icons/obj32/graphql_32x32.png
@@ -76,7 +76,7 @@ ea64d7f17e3f769c039cb07507d9567970e6508418e82075697fdd7f83932a6f  com.tibco.bw.p
 f83e7cbf1014dd48f2aaa00e5f475312669bfe5a2dd27e0a557475dac88fc55d  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlsubscription/.project
 4cf98e1905fdd2c38c8b5d380a9fe45a5ce61c1c5865487874e9b5e4617f990e  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlsubscription/.settings/org.eclipse.core.resources.prefs
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlsubscription/.settings/org.eclipse.jdt.core.prefs
-f3e02a7c13654117592a2619a78701dfd1413d870a1ed412a070d6d72825ded4  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlsubscription/META-INF/MANIFEST.MF
+8714765f37bafeee78b33627c2124f6a2b024ef4b32f5f1920d8c10cde1f4e33  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlsubscription/META-INF/MANIFEST.MF
 78d800618717d47ef35ef409f6452bd508474a011f08ed6583025bf943e9bb4a  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlsubscription/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlsubscription/icons/obj16/graphql_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.tibco.bw.palette.graphql.palette.graphql.design.graphqlsubscription/icons/obj32/graphql_32x32.png
@@ -118,7 +118,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.tibco.bw.p
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.tibco.bw.palette.graphql.palette.graphql.model/.classpath
 d67f1cf28db03b1ab9a370f5c4df50a9d4f6a717ed87adc3ff8b98437f17bd20  com.tibco.bw.palette.graphql.palette.graphql.model/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.tibco.bw.palette.graphql.palette.graphql.model/.settings/org.eclipse.jdt.core.prefs
-c552c689cb5f84e79af928c50225d8303d1dfb8a561c86d8b5455331830eb67f  com.tibco.bw.palette.graphql.palette.graphql.model/META-INF/MANIFEST.MF
+7e6d9618e48c5a8c88f7235bf3ffd5043ae7ce5dc31f7398e746e3540460b9b1  com.tibco.bw.palette.graphql.palette.graphql.model/META-INF/MANIFEST.MF
 91e8ab355713b660884be4dff77e351d4d58451fbb7ed1bf40fd121c0da76955  com.tibco.bw.palette.graphql.palette.graphql.model/META-INF/module.msv
 fe30a545ff3c093e69033f698eca8af3c13e159e1173af6756f30dbf64e88f85  com.tibco.bw.palette.graphql.palette.graphql.model/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.tibco.bw.palette.graphql.palette.graphql.model/icons/obj16/graphql_graphqlasyncrequest_16x16.png
@@ -199,7 +199,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.tibco.bw.p
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.tibco.bw.palette.graphql.palette.graphql.runtime/.classpath
 3a66b37cff23ef65bf7b9ff864c48e2554b109439c93b0c380d9150f17adb857  com.tibco.bw.palette.graphql.palette.graphql.runtime/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.tibco.bw.palette.graphql.palette.graphql.runtime/.settings/org.eclipse.jdt.core.prefs
-ec61a4c1a9957c1028ad584bb28dc4884eda6304d6d131fe2c6ae3961031fd7d  com.tibco.bw.palette.graphql.palette.graphql.runtime/META-INF/MANIFEST.MF
+72ce2e4b44bbea98ffaea8641b9d60d27f334c28492a5669ba366452f88f54d4  com.tibco.bw.palette.graphql.palette.graphql.runtime/META-INF/MANIFEST.MF
 41ee1495391e13c6e998f65af1856d5f39ccd9c13dc6411a593adf5afadade72  com.tibco.bw.palette.graphql.palette.graphql.runtime/OSGI-INF/graphqlasyncrequest.xml
 10768c9b6b2d3927582ae04c13d74427373fd0ee52197910d943ca3420218aa3  com.tibco.bw.palette.graphql.palette.graphql.runtime/OSGI-INF/graphqlmutation.xml
 284e3178604e14b71b5d7a8e4e0175a345320cf484ba551e1110f88f3bdc9372  com.tibco.bw.palette.graphql.palette.graphql.runtime/OSGI-INF/graphqlquery.xml

@@ -1,4 +1,4 @@
-package com.acme.bw.eventwatcher.palette.eventwatcher.runtime.watchevents;
+package com.acme.bw.eventwatcher.palette.eventwatcher.runtime;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;

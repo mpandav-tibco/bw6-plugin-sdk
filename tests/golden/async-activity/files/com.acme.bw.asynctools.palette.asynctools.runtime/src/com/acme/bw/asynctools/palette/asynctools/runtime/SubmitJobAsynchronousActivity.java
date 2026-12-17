@@ -1,4 +1,4 @@
-package com.acme.bw.asynctools.palette.asynctools.runtime.submitjob;
+package com.acme.bw.asynctools.palette.asynctools.runtime;
 
 import java.io.Serializable;
 import com.tibco.bw.runtime.ActivityFault;
@@ -9,7 +9,7 @@ import com.tibco.bw.runtime.AsyncActivityController;
 import com.tibco.bw.runtime.ProcessContext;
 import com.tibco.bw.runtime.annotation.Property;
 import com.tibco.bw.sharedresource.java.runtime.JavaGlobalInstanceResource;
-import com.acme.bw.asynctools.palette.asynctools.model.submitjob.asynctools.SubmitJob;
+import com.acme.bw.asynctools.palette.asynctools.model.asynctools.SubmitJob;
 
 /**
  * SubmitJob asynchronous activity scaffold.

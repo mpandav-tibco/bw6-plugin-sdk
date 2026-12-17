@@ -1,9 +1,8 @@
 Manifest-Version: 1.0
 Service-Component: OSGI-INF/fetchorder.xml,OSGI-INF/submitorder.xml
-Export-Package: 
- com.acme.bw.inheritancetools.palette.inherittools.runtime.fetchorder;ve
- rsion="1.0.0"; uses:="com.tibco.neo.localized,com.tibco.bw.runtime,
- javax.activation,  com.tibco.neo.localized",
+Export-Package: com.acme.bw.inheritancetools.palette.inherittools.runtim
+ e.fetchorder;version="1.0.0"; uses:="com.tibco.neo.localized,
+ com.tibco.bw.runtime,javax.activation,  com.tibco.neo.localized",
  com.acme.bw.inheritancetools.palette.inherittools.runtime.submitorder;v
  ersion="1.0.0"; uses:="com.tibco.neo.localized,com.tibco.bw.runtime,
  javax.activation,  com.tibco.neo.localized"
@@ -12,14 +11,14 @@ Provide-Capability: com.tibco.bw.palette; name=bw.inherittools
 Bundle-Version: 1.0.0.qualifier
 Bundle-Localization: plugin
 Bundle-Name: %pluginName
-Bundle-SymbolicName: 
- com.acme.bw.inheritancetools.palette.inherittools.runtime
+Bundle-SymbolicName: com.acme.bw.inheritancetools.palette.inherittools.r
+ untime
 Bundle-RequiredExecutionEnvironment: JavaSE-1.8
 Bundle-ManifestVersion: 2
-Import-Package: 
- com.acme.bw.inheritancetools.palette.inherittools.model.fetchorder.inhe
- rittools;version="1.0.0",com.tibco.bw.runtime.util;version="[6.0.0,
- 7.0.0)",com.tibco.bw.runtime;version="[6.0.0,7.0.0)",
+Import-Package: com.acme.bw.inheritancetools.palette.inherittools.model.
+ fetchorder.inherittools;version="1.0.0",
+ com.tibco.bw.runtime.util;version="[6.0.0,7.0.0)",
+ com.tibco.bw.runtime;version="[6.0.0,7.0.0)",
  com.tibco.bw.runtime.annotation;version="[6.0.0,7.0.0)",
  com.tibco.neo.localized;version="[2.5.0,3.0.0)",
  com.tibco.bw.sharedresource.java.runtime,

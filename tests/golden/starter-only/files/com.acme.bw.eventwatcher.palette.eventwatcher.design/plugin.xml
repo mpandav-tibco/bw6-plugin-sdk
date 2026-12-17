@@ -56,7 +56,7 @@
       <config
             activityTypeID="bw.eventwatcher.watchevents"
             eClassName="WatchEvents"
-            ePackageNSURI="http://ns.acme.com/bw/palette/eventwatcher/WatchEvents"
+            ePackageNSURI="http://ns.acme.com/bw/palette/eventwatcher"
             instanceName="%eventwatcher.activity.default.watchevents.name"
             modelHelperClass="com.acme.bw.eventwatcher.palette.eventwatcher.design.watchevents.WatchEventsModelHelper">
       </config>

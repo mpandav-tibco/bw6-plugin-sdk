@@ -1,4 +1,4 @@
-package com.acme.bw.dynamictools.palette.dynamictools.runtime.routemessage;
+package com.acme.bw.demotools.palette.demotools.runtime;
 
 import com.tibco.bw.runtime.ActivityFault;
 import com.tibco.bw.runtime.ActivityLifecycleFault;
@@ -15,10 +15,10 @@ import org.genxdm.io.FragmentBuilder;
  * user-owned activity class under logic/ next to palette.yaml.
  */
 /**
- * BW plumbing for the RouteMessage activity: decodes the input into RouteMessageInput,
- * calls {@link #execute(RouteMessageInput)} and encodes the returned RouteMessageOutput.
+ * BW plumbing for the PriceOrder activity: decodes the input into PriceOrderInput,
+ * calls {@link #execute(PriceOrderInput)} and encodes the returned PriceOrderOutput.
  */
-public abstract class RouteMessageActivityBase<N> extends SyncActivity<N> implements DYNAMICTOOLSConstants {
+public abstract class PriceOrderActivityBase<N> extends SyncActivity<N> implements DEMOTOOLSConstants {
 
     /** Process context of the job executing on this thread; set by the generated execute. */
     private final ThreadLocal<ProcessContext<N>> currentProcessContext =
@@ -63,8 +63,8 @@ public abstract class RouteMessageActivityBase<N> extends SyncActivity<N> implem
         try {
             final ProcessingContext<N> pc = processContext.getXMLProcessingContext();
             final Model<N> model = pc.getModel();
-            final RouteMessageInput in = RouteMessageInput.read(model, input);
-            final RouteMessageOutput out = execute(in);
+            final PriceOrderInput in = PriceOrderInput.read(model, input);
+            final PriceOrderOutput out = execute(in);
             if (out == null) {
                 throw new ActivityFault(activityContext, "Activity logic returned no output");
             }
@@ -72,12 +72,12 @@ public abstract class RouteMessageActivityBase<N> extends SyncActivity<N> implem
             final String ns = activityContext.getActivityOutputType() == null ? ""
                     : activityContext.getActivityOutputType().getTargetNamespace();
             b.startDocument(null, "xml");
-            b.startElement(ns, "RouteMessageOutput", "ns0");
+            b.startElement(ns, "PriceOrderOutput", "ns0");
             out.writeFields(b);
             b.endElement();
             b.endDocument();
             return model.getFirstChildElement(b.getNode());
-        } catch (RouteMessageFaultException e) {
+        } catch (PriceOrderFaultException e) {
             throw toActivityFault(e, processContext);
         } catch (ActivityFault e) {
             throw e;
@@ -90,8 +90,8 @@ public abstract class RouteMessageActivityBase<N> extends SyncActivity<N> implem
     }
 
 
-    /** Encodes the fault data of a thrown RouteMessageFaultException so the process can read it. */
-    private ActivityFault toActivityFault(final RouteMessageFaultException e,
+    /** Encodes the fault data of a thrown PriceOrderFaultException so the process can read it. */
+    private ActivityFault toActivityFault(final PriceOrderFaultException e,
             final ProcessContext<N> processContext) {
         final ProcessingContext<N> pc = processContext.getXMLProcessingContext();
         final Model<N> model = pc.getModel();
@@ -99,16 +99,16 @@ public abstract class RouteMessageActivityBase<N> extends SyncActivity<N> implem
         final String ns = activityContext.getActivityOutputType() == null ? ""
                 : activityContext.getActivityOutputType().getTargetNamespace();
         b.startDocument(null, "xml");
-        b.startElement(ns, "RouteMessageFault", "ns0");
+        b.startElement(ns, "PriceOrderFault", "ns0");
         if (e.getData() != null) {
             e.getData().writeFields(b);
         }
         b.endElement();
         b.endDocument();
         return new ActivityFault(activityContext, e.getCode(), e.getMessage(),
-                model.getFirstChildElement(b.getNode()), new QName(ns, "RouteMessageFault"), e.getCause());
+                model.getFirstChildElement(b.getNode()), new QName(ns, "PriceOrderFault"), e.getCause());
     }
 
     /** Implement the activity: map the typed input to the typed output. */
-    protected abstract RouteMessageOutput execute(RouteMessageInput input) throws Exception;
+    protected abstract PriceOrderOutput execute(PriceOrderInput input) throws Exception;
 }

@@ -55,7 +55,7 @@
       <config
             activityTypeID="bw.tabtools.fetchreport"
             eClassName="FetchReport"
-            ePackageNSURI="http://ns.acme.com/bw/palette/tabtools/FetchReport"
+            ePackageNSURI="http://ns.acme.com/bw/palette/tabtools"
             instanceName="%tabtools.activity.default.fetchreport.name"
             modelHelperClass="com.acme.bw.tabtools.palette.tabtools.design.fetchreport.FetchReportModelHelper">
       </config>

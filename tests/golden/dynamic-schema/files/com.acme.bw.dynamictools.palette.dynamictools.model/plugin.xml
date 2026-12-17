@@ -12,9 +12,9 @@
 
    <extension point="org.eclipse.emf.ecore.generated_package">
       <package
-            uri="http://ns.acme.com/bw/palette/dynamictools/RouteMessage"
-            class="com.acme.bw.dynamictools.palette.dynamictools.model.routemessage.dynamictools.DynamicToolsPackage"
-            genModel="model/dynamictools.activity.routemessage.genmodel"/>
+            uri="http://ns.acme.com/bw/palette/dynamictools"
+            class="com.acme.bw.dynamictools.palette.dynamictools.model.dynamictools.DynamicToolsPackage"
+            genModel="model/dynamictools.activity.genmodel"/>
    </extension>
    <extension
          point="com.tibco.bw.model.ActivityIcon">

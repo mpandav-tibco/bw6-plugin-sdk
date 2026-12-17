@@ -74,14 +74,20 @@ class _Ctx:
         return self.factory_type.rsplit(".", 1)[-1]
 
 
+def _is_multi(descriptor: Descriptor) -> bool:
+    return len(descriptor.activities) > 1
+
+
 def _runtime_package(descriptor: Descriptor, activity: Activity) -> str:
     base = f"{descriptor.palette.package}.palette.{descriptor.palette.name.lower()}.runtime"
-    return f"{base}.{activity.name.lower()}"
+    return f"{base}.{activity.name.lower()}" if _is_multi(descriptor) else base
 
 
 def _model_package(descriptor: Descriptor, activity: Activity) -> str:
     base = f"{descriptor.palette.package}.palette.{descriptor.palette.name.lower()}.model"
-    return f"{base}.{activity.name.lower()}.{descriptor.palette.name.lower()}"
+    if _is_multi(descriptor):
+        base = f"{base}.{activity.name.lower()}"
+    return f"{base}.{descriptor.palette.name.lower()}"
 
 
 def _runtime_class(activity: Activity, variant: str) -> str:
@@ -885,8 +891,12 @@ def _build_workspace(descriptor: Descriptor, bw_home: Path, out: Path) -> Path:
     workspace = out / "workspace"
     work = out / ".work" / "unit-tests"
     work.mkdir(parents=True, exist_ok=True)
-    from .sdk_generator import generate as generate_sdk
-    generate_sdk(descriptor, workspace, work / "staging")
+    if len(descriptor.activities) > 1:
+        from .sdk_generator import generate as generate_sdk
+        generate_sdk(descriptor, workspace, work / "staging")
+    else:
+        from .generator import render as render_single
+        render_single(descriptor, workspace)
     if descriptor.shared_resources:
         from .sharedresource_generator import generate_shared_resources
         generate_shared_resources(descriptor, workspace)

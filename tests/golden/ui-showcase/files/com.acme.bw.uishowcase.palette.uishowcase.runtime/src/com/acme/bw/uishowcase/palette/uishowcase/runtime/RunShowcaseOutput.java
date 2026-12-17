@@ -1,4 +1,4 @@
-package com.acme.bw.uishowcase.palette.uishowcase.runtime.runshowcase;
+package com.acme.bw.uishowcase.palette.uishowcase.runtime;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;

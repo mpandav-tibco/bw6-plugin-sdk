@@ -904,7 +904,14 @@ class BuildOrchestrationTest(unittest.TestCase):
 
         def fake_generate(desc, workspace, staging):
             calls["generate"] = (desc, workspace)
-            (workspace / "p.runtime").mkdir(parents=True)
+            _seed_workspace(workspace)
+
+        def fake_render(desc, workspace):
+            calls["render"] = (desc, workspace)
+            _seed_workspace(workspace)
+
+        def _seed_workspace(workspace):
+            (workspace / "p.runtime").mkdir(parents=True, exist_ok=True)
             (workspace / "p.runtime" / "f.txt").write_text("1.0.0.qualifier")
 
         def fake_assemble(dist, workspace, version, desc, include_docs=True):
@@ -915,6 +922,7 @@ class BuildOrchestrationTest(unittest.TestCase):
 
         patches = [
             mock.patch.object(buildmod, "_preflight_build", return_value={}),
+            mock.patch.object(buildmod, "render", fake_render),
             mock.patch("palettekit.sdk_generator.generate", fake_generate),
             mock.patch.object(buildmod, "warn_orphan_logic"),
             mock.patch.object(buildmod, "verify_workspace", lambda ws: calls.update(verify=ws)),
@@ -942,7 +950,8 @@ class BuildOrchestrationTest(unittest.TestCase):
             out = Path(td) / "out"
             palette, calls = self.run_build(descriptor, out, emf_codegen=False, jobs=3)
             self.assertEqual(palette, out / "dist" / "palette" / "1.0.0")
-            self.assertIn("generate", calls)
+            self.assertIn("render", calls)
+            self.assertNotIn("generate", calls)
             self.assertNotIn("codegen", calls)  # emf_codegen=False
             self.assertEqual(calls["compile"][0], 3)
             self.assertEqual(calls["compile"][1],

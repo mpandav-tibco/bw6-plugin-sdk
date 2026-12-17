@@ -1,9 +1,9 @@
-package com.acme.bw.demotools.palette.demotools.runtime.priceorder;
+package com.acme.bw.demotools.palette.demotools.runtime;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-import com.acme.bw.demotools.palette.demotools.model.priceorder.demotools.PriceOrder;
+import com.acme.bw.demotools.palette.demotools.model.demotools.PriceOrder;
 import com.tibco.bw.runtime.annotation.Property;
 
 /**

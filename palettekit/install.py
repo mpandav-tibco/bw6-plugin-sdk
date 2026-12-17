@@ -107,8 +107,11 @@ def _unversioned_p2_ius(units: list[tuple[str, str]], bw_home: Path | None) -> s
 def _fallback_p2_ius(descriptor: Descriptor) -> str:
     package = descriptor.palette.package
     name = descriptor.palette.name.lower()
-    ius = [f"{package}.palette.{name}.design.feature.{a.name.lower()}.feature.group"
-           for a in descriptor.activities]
+    multi = len(descriptor.activities) > 1
+    ius: list[str] = []
+    for activity in descriptor.activities:
+        suffix = f".{activity.name.lower()}" if multi else ""
+        ius.append(f"{package}.palette.{name}.design.feature{suffix}.feature.group")
     ius.append(f"{package}.palette.{name}.model.feature.feature.group")
     return ",".join(ius)
 

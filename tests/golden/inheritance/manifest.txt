@@ -12,7 +12,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.in
 aedf8ac8b9681c0c73998b5a78dd5f27e1deaa6c521a056644f8cc25938cfb7f  com.acme.bw.inheritancetools.palette.inherittools.design.fetchorder/.project
 f3914a5cce9d2d3150a5c2c0dff85f366b3e49911038b726043308aabef1c889  com.acme.bw.inheritancetools.palette.inherittools.design.fetchorder/.settings/org.eclipse.core.resources.prefs
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.inheritancetools.palette.inherittools.design.fetchorder/.settings/org.eclipse.jdt.core.prefs
-edf0d557e38c9490c22bf3aa24fcfcea80cfdb71efc1e007dc7d73abb8b2e7d0  com.acme.bw.inheritancetools.palette.inherittools.design.fetchorder/META-INF/MANIFEST.MF
+25bda57272ad85c2d1019ae0a995d38e22a608e75c548c57b06ca1e41df2235f  com.acme.bw.inheritancetools.palette.inherittools.design.fetchorder/META-INF/MANIFEST.MF
 78d800618717d47ef35ef409f6452bd508474a011f08ed6583025bf943e9bb4a  com.acme.bw.inheritancetools.palette.inherittools.design.fetchorder/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.inheritancetools.palette.inherittools.design.fetchorder/icons/obj16/inherittools_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.inheritancetools.palette.inherittools.design.fetchorder/icons/obj32/inherittools_32x32.png
@@ -30,7 +30,7 @@ a17143313ca8f379171f90aa5673cfed5af27f5b33902317e2a48af03c7ae65c  com.acme.bw.in
 1de42ead9afa6c89b7bf7214cb8901bce871a02a4d495034d42fca12236e2583  com.acme.bw.inheritancetools.palette.inherittools.design.submitorder/.project
 f3914a5cce9d2d3150a5c2c0dff85f366b3e49911038b726043308aabef1c889  com.acme.bw.inheritancetools.palette.inherittools.design.submitorder/.settings/org.eclipse.core.resources.prefs
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.inheritancetools.palette.inherittools.design.submitorder/.settings/org.eclipse.jdt.core.prefs
-352469a1d3ee41501ed61f5176cf66f3a9378e1b663b9700ce5faf656c43678a  com.acme.bw.inheritancetools.palette.inherittools.design.submitorder/META-INF/MANIFEST.MF
+cd1f4525f483d47b317dbcb9fa9030c2d71bce8c3ce71e348460e6984e82c0fa  com.acme.bw.inheritancetools.palette.inherittools.design.submitorder/META-INF/MANIFEST.MF
 78d800618717d47ef35ef409f6452bd508474a011f08ed6583025bf943e9bb4a  com.acme.bw.inheritancetools.palette.inherittools.design.submitorder/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.inheritancetools.palette.inherittools.design.submitorder/icons/obj16/inherittools_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.inheritancetools.palette.inherittools.design.submitorder/icons/obj32/inherittools_32x32.png
@@ -70,7 +70,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.in
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.acme.bw.inheritancetools.palette.inherittools.model/.classpath
 34942486d06871ded1137484c096ae80deb2932cf140322ca68d2ce2c74b7f06  com.acme.bw.inheritancetools.palette.inherittools.model/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.inheritancetools.palette.inherittools.model/.settings/org.eclipse.jdt.core.prefs
-0e78bd223e9371ff7df8f82fae3a6e8aaa91a893e23ea48d5a457c491fc8a89a  com.acme.bw.inheritancetools.palette.inherittools.model/META-INF/MANIFEST.MF
+41131eb49e4419d53c02cd331eb2cbf78d2d8581221ea56c1715a8608888aeb3  com.acme.bw.inheritancetools.palette.inherittools.model/META-INF/MANIFEST.MF
 91e8ab355713b660884be4dff77e351d4d58451fbb7ed1bf40fd121c0da76955  com.acme.bw.inheritancetools.palette.inherittools.model/META-INF/module.msv
 fe30a545ff3c093e69033f698eca8af3c13e159e1173af6756f30dbf64e88f85  com.acme.bw.inheritancetools.palette.inherittools.model/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.inheritancetools.palette.inherittools.model/icons/obj16/inherittools_fetchorder_16x16.png
@@ -117,7 +117,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.in
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.inheritancetools.palette.inherittools.runtime/.classpath
 2828a24700a927735ae9aeb89f33ba6ab469c0095072859f31d3f4c20ac4ba74  com.acme.bw.inheritancetools.palette.inherittools.runtime/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.inheritancetools.palette.inherittools.runtime/.settings/org.eclipse.jdt.core.prefs
-badc39ca64450c0eb04c15fcca4f5b0034d8bbfebc8a45aec5d01279509caae5  com.acme.bw.inheritancetools.palette.inherittools.runtime/META-INF/MANIFEST.MF
+61535e48bb3e11419adacbe2bf0451d49eeade6de23710cffec66464090232d9  com.acme.bw.inheritancetools.palette.inherittools.runtime/META-INF/MANIFEST.MF
 c34204b1d22a2f9e83e97bc81cb5cb8920b5c097948b66920fed9bd5325fe12b  com.acme.bw.inheritancetools.palette.inherittools.runtime/OSGI-INF/fetchorder.xml
 1b497ac7876672a5ce3bdae224b130590a0e110919e308d9ad6879ed25e1d01f  com.acme.bw.inheritancetools.palette.inherittools.runtime/OSGI-INF/submitorder.xml
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.acme.bw.inheritancetools.palette.inherittools.runtime/build.properties

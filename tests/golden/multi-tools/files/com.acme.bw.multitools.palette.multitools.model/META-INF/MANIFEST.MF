@@ -1,16 +1,15 @@
 Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-Name: %pluginName
-Bundle-SymbolicName: 
- com.acme.bw.multitools.palette.multitools.model;singleton:=true
+Bundle-SymbolicName: com.acme.bw.multitools.palette.multitools.model;sin
+ gleton:=true
 Bundle-Version: 1.0.0.qualifier
 Bundle-ClassPath: .
 Bundle-Vendor: %providerName
 Bundle-Localization: plugin
 Bundle-RequiredExecutionEnvironment: JavaSE-1.8
-Export-Package: 
- com.acme.bw.multitools.palette.multitools.model.alpha.multitools;versio
- n="1.0.0",
+Export-Package: com.acme.bw.multitools.palette.multitools.model.alpha.mu
+ ltitools;version="1.0.0",
  com.acme.bw.multitools.palette.multitools.model.alpha.multitools.impl;v
  ersion="1.0.0",
  com.acme.bw.multitools.palette.multitools.model.alpha.multitools.util;v

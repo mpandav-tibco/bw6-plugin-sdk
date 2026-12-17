@@ -12,9 +12,9 @@
 
    <extension point="org.eclipse.emf.ecore.generated_package">
       <package
-            uri="http://ns.acme.com/bw/palette/demotools/PriceOrder"
-            class="com.acme.bw.demotools.palette.demotools.model.priceorder.demotools.DemoToolsPackage"
-            genModel="model/demotools.activity.priceorder.genmodel"/>
+            uri="http://ns.acme.com/bw/palette/demotools"
+            class="com.acme.bw.demotools.palette.demotools.model.demotools.DemoToolsPackage"
+            genModel="model/demotools.activity.genmodel"/>
    </extension>
    <extension
          point="com.tibco.bw.model.ActivityIcon">

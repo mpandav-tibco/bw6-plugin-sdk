@@ -452,11 +452,11 @@ Real output, trimmed:
 [palettekit] generated 2 shared resource(s) (12 projects)
 [palettekit] generated Studio help bundle com.acme.bw.filesplit.palette.filesplit.help
 [palettekit] workspace verification passed
-[palettekit] EMF codegen com.acme.bw.filesplit.palette.filesplit.model.callapi (cached ...)
+[palettekit] EMF codegen com.acme.bw.filesplit.palette.filesplit.model (filesplit.activity.callapi.genmodel, cached ...)
 [palettekit] EMF codegen com.acme.bw.filesplit.sharedresource.httpconnection.model (cached ...)
 [palettekit] javac com.acme.bw.filesplit.sharedresource.httpconnection.runtime (3 files)
-[palettekit] javac com.acme.bw.filesplit.palette.filesplit.runtime.callapi (15 files)
-[palettekit] javac com.acme.bw.filesplit.palette.filesplit.runtime.pollevents (12 files)
+[palettekit] javac com.acme.bw.filesplit.palette.filesplit.model (22 files)
+[palettekit] javac com.acme.bw.filesplit.palette.filesplit.runtime (27 files)
 [palettekit] publishing p2 repository
   Generating metadata for ..
   Generation completed with success [4 seconds].

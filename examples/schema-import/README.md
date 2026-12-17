@@ -546,11 +546,11 @@ Real output, trimmed (jar timestamps differ per build):
 [palettekit] rendering Schema Import 1.0.0
 [palettekit] generated Studio help bundle com.example.schemaimport.palette.schemaimport.help
 [palettekit] workspace verification passed
-[palettekit] EMF codegen com.example.schemaimport.palette.schemaimport.model.getorder (cached a3a45fc780598dc3)
-[palettekit] javac com.example.schemaimport.palette.schemaimport.model.getorder (11 files)
+[palettekit] EMF codegen com.example.schemaimport.palette.schemaimport.model (schemaimport.activity.getorder.genmodel, cached ...)
+[palettekit] EMF codegen com.example.schemaimport.palette.schemaimport.model (schemaimport.activity.lookuporder.genmodel, cached ...)
+[palettekit] javac com.example.schemaimport.palette.schemaimport.model (22 files)
 [palettekit] javac com.example.schemaimport.palette.schemaimport.design.getorder (5 files)
-[palettekit] javac com.example.schemaimport.palette.schemaimport.runtime.getorder (15 files)
-[palettekit] javac com.example.schemaimport.palette.schemaimport.runtime.lookuporder (13 files)
+[palettekit] javac com.example.schemaimport.palette.schemaimport.runtime (28 files)
 [palettekit] publishing p2 repository
   Generating metadata for ..
   Generation completed with success [1 seconds].

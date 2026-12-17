@@ -1,4 +1,4 @@
-package com.acme.bw.asynctools.palette.asynctools.runtime.submitjob;
+package com.acme.bw.asynctools.palette.asynctools.runtime;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;

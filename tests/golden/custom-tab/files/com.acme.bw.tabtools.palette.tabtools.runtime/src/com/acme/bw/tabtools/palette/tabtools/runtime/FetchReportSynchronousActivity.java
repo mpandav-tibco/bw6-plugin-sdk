@@ -1,6 +1,6 @@
-package com.acme.bw.tabtools.palette.tabtools.runtime.fetchreport;
+package com.acme.bw.tabtools.palette.tabtools.runtime;
 
-import com.acme.bw.tabtools.palette.tabtools.model.fetchreport.tabtools.FetchReport;
+import com.acme.bw.tabtools.palette.tabtools.model.tabtools.FetchReport;
 import com.tibco.bw.runtime.annotation.Property;
 
 /**

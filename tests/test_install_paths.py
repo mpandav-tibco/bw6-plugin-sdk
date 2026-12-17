@@ -215,7 +215,7 @@ class P2IUsTest(unittest.TestCase):
             # the resolver regex only matches single-quoted version attributes
             # for feature groups, so it falls back to the synthetic names
             ius = installmod._p2_ius(descriptor, None, True, palette_dir)
-            self.assertIn("design.feature.priceorder.feature.group", ius)
+            self.assertIn("design.feature.feature.group", ius)
 
     def test_unversioned_filters_to_installed_when_any_installed(self):
         descriptor = load(DEMO)
@@ -263,7 +263,7 @@ class P2IUsTest(unittest.TestCase):
         ius = installmod._p2_ius(descriptor, None, True, None)
         self.assertEqual(
             ius,
-            "com.acme.bw.demotools.palette.demotools.design.feature.priceorder.feature.group,"
+            "com.acme.bw.demotools.palette.demotools.design.feature.feature.group,"
             "com.acme.bw.demotools.palette.demotools.model.feature.feature.group")
 
     def test_fallback_multi_activity_keeps_one_model_feature(self):

@@ -1,23 +1,19 @@
 Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-Name: %pluginName
-Bundle-SymbolicName: 
- com.acme.bw.tabtools.palette.tabtools.model;singleton:=true
+Bundle-SymbolicName: com.acme.bw.tabtools.palette.tabtools.model;singleton:=true
 Bundle-Version: 1.0.0.qualifier
 Bundle-ClassPath: .
 Bundle-Vendor: %providerName
 Bundle-Localization: plugin
 Bundle-RequiredExecutionEnvironment: JavaSE-1.8
 Export-Package: 
- com.acme.bw.tabtools.palette.tabtools.model.fetchreport.tabtools;versio
- n="1.0.0",
- com.acme.bw.tabtools.palette.tabtools.model.fetchreport.tabtools.impl;v
- ersion="1.0.0",
- com.acme.bw.tabtools.palette.tabtools.model.fetchreport.tabtools.util;v
- ersion="1.0.0",
- com.acme.bw.tabtools.palette.tabtools.model.fetchreport.utils;version="
- 1.0.0"
-Import-Package: com.tibco.bw.validation;version="[6.0.0,7.0.0)",
+ com.acme.bw.tabtools.palette.tabtools.model.tabtools;version="1.0.0",
+ com.acme.bw.tabtools.palette.tabtools.model.tabtools.impl;version="1.0.0",
+ com.acme.bw.tabtools.palette.tabtools.model.tabtools.util;version="1.0.0",
+ com.acme.bw.tabtools.palette.tabtools.model.utils;version="1.0.0"
+Import-Package: 
+ com.tibco.bw.validation;version="[6.0.0,7.0.0)",
  com.tibco.bw.validation.exception;version="[6.0.0,7.0.0)",
  com.tibco.bw.validation.process;version="[6.0.0,7.0.0)",
  com.tibco.bw.validation.process.bindings;version="[6.0.0,7.0.0)",

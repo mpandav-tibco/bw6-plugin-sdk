@@ -1,6 +1,6 @@
-package com.acme.bw.signaltools.palette.signaltools.runtime.signalreceived;
+package com.acme.bw.signaltools.palette.signaltools.runtime;
 
-import com.acme.bw.signaltools.palette.signaltools.model.signalreceived.signaltools.SignalReceived;
+import com.acme.bw.signaltools.palette.signaltools.model.signaltools.SignalReceived;
 import com.tibco.bw.runtime.ActivityLifecycleFault;
 import com.tibco.bw.runtime.ActivityLogger;
 import com.tibco.bw.runtime.annotation.Property;

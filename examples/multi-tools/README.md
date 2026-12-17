@@ -284,12 +284,11 @@ Real output, trimmed:
 [palettekit] rendering Multi Tools 1.0.0
 [palettekit] generated Studio help bundle com.acme.bw.multitools.palette.multitools.help
 [palettekit] workspace verification passed
-[palettekit] EMF codegen com.acme.bw.multitools.palette.multitools.model.alpha (c5699ff71cf45a66)
-[palettekit] EMF codegen com.acme.bw.multitools.palette.multitools.model.beta (e37cf9a69f4eb7df)
-[palettekit] javac com.acme.bw.multitools.palette.multitools.model.alpha (11 files)
+[palettekit] EMF codegen com.acme.bw.multitools.palette.multitools.model (multitools.activity.alpha.genmodel, c5699ff71cf45a66)
+[palettekit] EMF codegen com.acme.bw.multitools.palette.multitools.model (multitools.activity.beta.genmodel, c5699ff71cf45a66)
+[palettekit] javac com.acme.bw.multitools.palette.multitools.model (22 files)
 [palettekit] javac com.acme.bw.multitools.palette.multitools.design.beta (9 files)
-[palettekit] javac com.acme.bw.multitools.palette.multitools.runtime.alpha (13 files)
-[palettekit] javac com.acme.bw.multitools.palette.multitools.runtime.beta (13 files)
+[palettekit] javac com.acme.bw.multitools.palette.multitools.runtime (26 files)
 [palettekit] publishing p2 repository
   Generating metadata for ..
   Generation completed with success [2 seconds].

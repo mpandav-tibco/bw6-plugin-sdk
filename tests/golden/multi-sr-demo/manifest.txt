@@ -12,7 +12,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.example.bw
 d7fc2a46df9be1d2ae75a4b04b20cd0dd74b22e1f74bc91177ee64d60868dacd  com.example.bw.messaging.palette.messagingdemo.design.receivemessage/.project
 072503a0e178ee86a0a2ab4e9ac552624a4f42b221944b5f86141928085a72d3  com.example.bw.messaging.palette.messagingdemo.design.receivemessage/.settings/org.eclipse.core.resources.prefs
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.example.bw.messaging.palette.messagingdemo.design.receivemessage/.settings/org.eclipse.jdt.core.prefs
-6b96cfeb4366b13f0dc9b8aba07b5a89972f8987dd4210e1fa872aaa1902a447  com.example.bw.messaging.palette.messagingdemo.design.receivemessage/META-INF/MANIFEST.MF
+1ef29a8635be70867f81ad52ba5c50fe857bb739570417162b1a42bdbb5823c0  com.example.bw.messaging.palette.messagingdemo.design.receivemessage/META-INF/MANIFEST.MF
 78d800618717d47ef35ef409f6452bd508474a011f08ed6583025bf943e9bb4a  com.example.bw.messaging.palette.messagingdemo.design.receivemessage/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.example.bw.messaging.palette.messagingdemo.design.receivemessage/icons/obj16/messagingdemo_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.example.bw.messaging.palette.messagingdemo.design.receivemessage/icons/obj32/messagingdemo_32x32.png
@@ -28,7 +28,7 @@ a8f0b580323b30b24bba28d9f8d78538a79b16ff18dd5b9764962dd041d3385f  com.example.bw
 3981a90184558a4b322e90ab1c37f2d245f11549086da610cf712213c179d701  com.example.bw.messaging.palette.messagingdemo.design.sendmessage/.project
 072503a0e178ee86a0a2ab4e9ac552624a4f42b221944b5f86141928085a72d3  com.example.bw.messaging.palette.messagingdemo.design.sendmessage/.settings/org.eclipse.core.resources.prefs
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.example.bw.messaging.palette.messagingdemo.design.sendmessage/.settings/org.eclipse.jdt.core.prefs
-012437fbf8c7fae885bb2758f4ce9873f63c0e7159804340838624859d809d49  com.example.bw.messaging.palette.messagingdemo.design.sendmessage/META-INF/MANIFEST.MF
+4398376736a4b173475bec17a902234cc561850db0c4a823318cc6e5f67b7270  com.example.bw.messaging.palette.messagingdemo.design.sendmessage/META-INF/MANIFEST.MF
 78d800618717d47ef35ef409f6452bd508474a011f08ed6583025bf943e9bb4a  com.example.bw.messaging.palette.messagingdemo.design.sendmessage/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.example.bw.messaging.palette.messagingdemo.design.sendmessage/icons/obj16/messagingdemo_16x16.png
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.example.bw.messaging.palette.messagingdemo.design.sendmessage/icons/obj32/messagingdemo_32x32.png
@@ -67,7 +67,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.example.bw
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.example.bw.messaging.palette.messagingdemo.model/.classpath
 7ef9cb85db0731228af5825f1f0390fdbb9707f139107599ce0dd48b8981a10d  com.example.bw.messaging.palette.messagingdemo.model/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.example.bw.messaging.palette.messagingdemo.model/.settings/org.eclipse.jdt.core.prefs
-148d4b17cdb8434c14bb19f6326d2ef68456d0d4f21093ab09cc9af476b35c36  com.example.bw.messaging.palette.messagingdemo.model/META-INF/MANIFEST.MF
+b4ab5da0073d055d2e3f12ae426d22aae8f1f9682399977582e0ad0f6e9fc1b3  com.example.bw.messaging.palette.messagingdemo.model/META-INF/MANIFEST.MF
 91e8ab355713b660884be4dff77e351d4d58451fbb7ed1bf40fd121c0da76955  com.example.bw.messaging.palette.messagingdemo.model/META-INF/module.msv
 fe30a545ff3c093e69033f698eca8af3c13e159e1173af6756f30dbf64e88f85  com.example.bw.messaging.palette.messagingdemo.model/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.example.bw.messaging.palette.messagingdemo.model/icons/obj16/messagingdemo_receivemessage_16x16.png
@@ -114,7 +114,7 @@ d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.example.bw
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.example.bw.messaging.palette.messagingdemo.runtime/.classpath
 23e39efd247416801c4ede1b7fec7c9ff65b2cb74377608970b4e3a6dab633f0  com.example.bw.messaging.palette.messagingdemo.runtime/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.example.bw.messaging.palette.messagingdemo.runtime/.settings/org.eclipse.jdt.core.prefs
-243bbf575e9a18628c3f41da53a70310053d7d81b76af87d58d49b061fb28e35  com.example.bw.messaging.palette.messagingdemo.runtime/META-INF/MANIFEST.MF
+075558dabc0508a4d09eec33d0fb679c9e6c2fcde8899769fde0d9e2d71a1e41  com.example.bw.messaging.palette.messagingdemo.runtime/META-INF/MANIFEST.MF
 7d31c81e97c61544a2ccaacfbc898407a3c76466e8af16af9f1064a71495c7e0  com.example.bw.messaging.palette.messagingdemo.runtime/OSGI-INF/receivemessage.xml
 0ed8c40b73363b4a12082d13738ab1ed75ec976825cdfc86e984aabc1e301a04  com.example.bw.messaging.palette.messagingdemo.runtime/OSGI-INF/sendmessage.xml
 d0d9f51367b83c8965f3545c282eca9650da026010a4a3aac79594b03b297bae  com.example.bw.messaging.palette.messagingdemo.runtime/build.properties

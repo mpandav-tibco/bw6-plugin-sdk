@@ -1,8 +1,8 @@
-package com.acme.bw.dynamictools.palette.dynamictools.runtime.routemessage;
+package com.acme.bw.dynamictools.palette.dynamictools.runtime;
 
 import javax.xml.namespace.QName;
 
-import com.acme.bw.dynamictools.palette.dynamictools.model.routemessage.dynamictools.RouteMessage;
+import com.acme.bw.dynamictools.palette.dynamictools.model.dynamictools.RouteMessage;
 import com.tibco.bw.runtime.annotation.Property;
 
 /**

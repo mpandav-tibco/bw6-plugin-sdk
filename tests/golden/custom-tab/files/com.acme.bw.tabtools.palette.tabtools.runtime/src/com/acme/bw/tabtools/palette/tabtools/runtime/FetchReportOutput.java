@@ -1,4 +1,4 @@
-package com.acme.bw.tabtools.palette.tabtools.runtime.fetchreport;
+package com.acme.bw.tabtools.palette.tabtools.runtime;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;

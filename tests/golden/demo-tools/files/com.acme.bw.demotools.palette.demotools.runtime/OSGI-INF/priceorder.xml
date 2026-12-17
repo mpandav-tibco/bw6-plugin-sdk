@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Overridable true -->
 <scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.1.0" factory="com.tibco.bw.palette.demotools.PriceOrder" name="bw.demotools.priceorder">
-   <implementation class="com.acme.bw.demotools.palette.demotools.runtime.priceorder.PriceOrderSynchronousActivity"/>
+   <implementation class="com.acme.bw.demotools.palette.demotools.runtime.PriceOrderSynchronousActivity"/>
    <property name="activityTypeID" type="String" value="bw.demotools.priceorder"/>
-   <property name="modelPackageClass" type="String" value="com.acme.bw.demotools.palette.demotools.model.priceorder.demotools.DemoToolsPackage"/>
-   <property name="runtimeClass" type="String" value="com.acme.bw.demotools.palette.demotools.runtime.priceorder.PriceOrderSynchronousActivity"/>
+   <property name="modelPackageClass" type="String" value="com.acme.bw.demotools.palette.demotools.model.demotools.DemoToolsPackage"/>
+   <property name="runtimeClass" type="String" value="com.acme.bw.demotools.palette.demotools.runtime.PriceOrderSynchronousActivity"/>
 </scr:component>

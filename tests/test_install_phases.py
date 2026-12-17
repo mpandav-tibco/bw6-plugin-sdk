@@ -36,7 +36,7 @@ DESIGN_IU = "com.acme.bw.demotools.palette.demotools.design.feature.feature.grou
 MODEL_IU = "com.acme.bw.demotools.palette.demotools.model.feature.feature.group"
 VERSIONED_IUS = f"{DESIGN_IU}/1.0.0,{MODEL_IU}/1.0.0"
 FALLBACK_IUS = (
-    "com.acme.bw.demotools.palette.demotools.design.feature.priceorder.feature.group,"
+    "com.acme.bw.demotools.palette.demotools.design.feature.feature.group,"
     f"{MODEL_IU}")
 
 

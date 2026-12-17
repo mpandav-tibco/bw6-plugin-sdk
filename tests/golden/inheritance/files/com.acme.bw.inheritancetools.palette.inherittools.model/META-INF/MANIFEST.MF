@@ -1,16 +1,15 @@
 Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-Name: %pluginName
-Bundle-SymbolicName: 
- com.acme.bw.inheritancetools.palette.inherittools.model;singleton:=true
+Bundle-SymbolicName: com.acme.bw.inheritancetools.palette.inherittools.m
+ odel;singleton:=true
 Bundle-Version: 1.0.0.qualifier
 Bundle-ClassPath: .
 Bundle-Vendor: %providerName
 Bundle-Localization: plugin
 Bundle-RequiredExecutionEnvironment: JavaSE-1.8
-Export-Package: 
- com.acme.bw.inheritancetools.palette.inherittools.model.fetchorder.inhe
- rittools;version="1.0.0",
+Export-Package: com.acme.bw.inheritancetools.palette.inherittools.model.
+ fetchorder.inherittools;version="1.0.0",
  com.acme.bw.inheritancetools.palette.inherittools.model.fetchorder.inhe
  rittools.impl;version="1.0.0",
  com.acme.bw.inheritancetools.palette.inherittools.model.fetchorder.inhe

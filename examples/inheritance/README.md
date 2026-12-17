@@ -404,7 +404,7 @@ What was generated:
   unit.
 
 Files that are **yours**: `palette.yaml` and the two Java files under
-`logic/`. Their copies inside the runtime bundles are regenerated; your
+`logic/`. Their copies inside the runtime bundle are regenerated; your
 originals are never overwritten. Template merging is a descriptor-loading
 step, not Java inheritance: each concrete activity still gets its own
 generated base class and its own stub extending it.
@@ -513,12 +513,12 @@ Real output, trimmed (jar timestamps differ per build):
 [palettekit] generated 1 shared resource(s) (6 projects)
 [palettekit] generated Studio help bundle com.acme.bw.inheritancetools.palette.inherittools.help
 [palettekit] workspace verification passed
-[palettekit] EMF codegen com.acme.bw.inheritancetools.palette.inherittools.model.fetchorder (cached a5d7b278b5dc4847)
+[palettekit] EMF codegen com.acme.bw.inheritancetools.palette.inherittools.model (inherittools.activity.fetchorder.genmodel, cached 05e0ce9d199950cd)
 [palettekit] EMF codegen com.acme.bw.inheritancetools.sharedresource.apiconnection.model (cached f0706fc92ff583e9)
 [palettekit] javac com.acme.bw.inheritancetools.sharedresource.apiconnection.model (10 files)
 [palettekit] javac com.acme.bw.inheritancetools.palette.inherittools.design.fetchorder (6 files)
-[palettekit] javac com.acme.bw.inheritancetools.palette.inherittools.runtime.fetchorder (15 files)
-[palettekit] javac com.acme.bw.inheritancetools.palette.inherittools.runtime.submitorder (15 files)
+[palettekit] javac com.acme.bw.inheritancetools.palette.inherittools.model (22 files)
+[palettekit] javac com.acme.bw.inheritancetools.palette.inherittools.runtime (30 files)
 [palettekit] javac com.acme.bw.inheritancetools.sharedresource.apiconnection.runtime (3 files)
 [palettekit] publishing p2 repository
   Generating metadata for ..

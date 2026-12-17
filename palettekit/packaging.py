@@ -270,8 +270,11 @@ def _design_feature_xml(descriptor: Descriptor, prefix: str) -> str:
     lower = palette.name.lower()
     version = _attr(palette.version)
     features = [f"{palette.package}.palette.{lower}.model.feature"]
-    features += [f"{palette.package}.palette.{lower}.design.feature.{a.name.lower()}"
-                 for a in descriptor.activities]
+    if len(descriptor.activities) > 1:
+        features += [f"{palette.package}.palette.{lower}.design.feature.{a.name.lower()}"
+                     for a in descriptor.activities]
+    else:
+        features.append(f"{palette.package}.palette.{lower}.design.feature")
     lines = [
         f'  <installerFeature name="design" version="{version}"'
         ' parentNode="design-node" profileUID="typical">',

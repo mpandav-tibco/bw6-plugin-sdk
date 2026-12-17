@@ -358,8 +358,8 @@ python -m palettekit.cli build -d examples/graphql-connector/palette.yaml -o bui
 Real output, trimmed (43 jar/feature lines omitted):
 
 ```console
-[palettekit] javac com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlquery (26 files)
-[palettekit] javac com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlasync... (27 files)
+[palettekit] javac com.tibco.bw.palette.graphql.palette.graphql.model (44 files)
+[palettekit] javac com.tibco.bw.palette.graphql.palette.graphql.runtime (102 files)
 [palettekit] publishing p2 repository
   Generation completed with success [11 seconds].
 [palettekit] demo archive <workdir>/build/dist/GraphQL-1.0.0.zip

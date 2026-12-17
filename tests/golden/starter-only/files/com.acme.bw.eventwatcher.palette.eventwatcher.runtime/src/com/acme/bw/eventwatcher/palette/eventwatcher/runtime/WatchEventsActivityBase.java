@@ -1,4 +1,4 @@
-package com.acme.bw.signaltools.palette.signaltools.runtime.signalreceived;
+package com.acme.bw.eventwatcher.palette.eventwatcher.runtime;
 
 import com.tibco.bw.runtime.ActivityLifecycleFault;
 import com.tibco.bw.runtime.EventSource;
@@ -12,10 +12,10 @@ import org.genxdm.io.FragmentBuilder;
  * user-owned activity class under logic/ next to palette.yaml.
  */
 /**
- * BW plumbing for the SignalReceived event source: owns the BW lifecycle and
- * encodes every {@code SignalReceivedOutput} passed to {@code emit} as a new event.
+ * BW plumbing for the WatchEvents event source: owns the BW lifecycle and
+ * encodes every {@code WatchEventsOutput} passed to {@code emit} as a new event.
  */
-public abstract class SignalReceivedActivityBase<N> extends EventSource<N> implements SIGNALTOOLSConstants {
+public abstract class WatchEventsActivityBase<N> extends EventSource<N> implements EVENTWATCHERConstants {
 
     private volatile boolean started;
 
@@ -63,7 +63,7 @@ public abstract class SignalReceivedActivityBase<N> extends EventSource<N> imple
     }
 
     /** Encode one event and start a process instance with it. Callable from any thread. */
-    protected final void emit(final SignalReceivedOutput output) {
+    protected final void emit(final WatchEventsOutput output) {
         if (output == null) {
             throw new IllegalStateException("Activity logic produced no event output");
         }
@@ -74,7 +74,7 @@ public abstract class SignalReceivedActivityBase<N> extends EventSource<N> imple
             final String ns = eventSourceContext.getEventSourceOutputType() == null ? ""
                     : eventSourceContext.getEventSourceOutputType().getTargetNamespace();
             b.startDocument(null, "xml");
-            b.startElement(ns, "SignalReceivedOutput", "ns0");
+            b.startElement(ns, "WatchEventsOutput", "ns0");
             output.writeFields(b);
             b.endElement();
             b.endDocument();

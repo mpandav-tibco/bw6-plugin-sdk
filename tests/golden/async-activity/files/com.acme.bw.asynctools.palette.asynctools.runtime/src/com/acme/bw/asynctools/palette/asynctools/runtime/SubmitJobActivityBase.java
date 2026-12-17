@@ -1,4 +1,4 @@
-package com.acme.bw.asynctools.palette.asynctools.runtime.submitjob;
+package com.acme.bw.asynctools.palette.asynctools.runtime;
 
 import com.tibco.bw.runtime.ActivityFault;
 import com.tibco.bw.runtime.ActivityLifecycleFault;

@@ -1,4 +1,4 @@
-package com.acme.bw.dynamictools.palette.dynamictools.runtime.routemessage;
+package com.acme.bw.dynamictools.palette.dynamictools.runtime;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;

@@ -1,6 +1,6 @@
-package com.acme.bw.eventwatcher.palette.eventwatcher.runtime.watchevents;
+package com.acme.bw.eventwatcher.palette.eventwatcher.runtime;
 
-import com.acme.bw.eventwatcher.palette.eventwatcher.model.watchevents.eventwatcher.WatchEvents;
+import com.acme.bw.eventwatcher.palette.eventwatcher.model.eventwatcher.WatchEvents;
 import com.tibco.bw.runtime.ActivityLifecycleFault;
 import com.tibco.bw.runtime.ActivityLogger;
 import com.tibco.bw.runtime.annotation.Property;

@@ -55,7 +55,7 @@
       <config
             activityTypeID="bw.dynamictools.routemessage"
             eClassName="RouteMessage"
-            ePackageNSURI="http://ns.acme.com/bw/palette/dynamictools/RouteMessage"
+            ePackageNSURI="http://ns.acme.com/bw/palette/dynamictools"
             instanceName="%dynamictools.activity.default.routemessage.name"
             modelHelperClass="com.acme.bw.dynamictools.palette.dynamictools.design.routemessage.RouteMessageModelHelper">
       </config>

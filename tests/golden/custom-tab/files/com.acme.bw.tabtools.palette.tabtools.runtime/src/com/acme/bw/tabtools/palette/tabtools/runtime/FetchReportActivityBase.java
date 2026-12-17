@@ -1,4 +1,4 @@
-package com.acme.bw.tabtools.palette.tabtools.runtime.fetchreport;
+package com.acme.bw.tabtools.palette.tabtools.runtime;
 
 import com.tibco.bw.runtime.ActivityFault;
 import com.tibco.bw.runtime.ActivityLifecycleFault;

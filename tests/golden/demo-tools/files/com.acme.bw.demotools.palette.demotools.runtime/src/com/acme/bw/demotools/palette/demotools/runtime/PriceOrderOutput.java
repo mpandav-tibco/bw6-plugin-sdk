@@ -1,4 +1,4 @@
-package com.acme.bw.demotools.palette.demotools.runtime.priceorder;
+package com.acme.bw.demotools.palette.demotools.runtime;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;

@@ -1,8 +1,11 @@
+import io
 import re
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+from palettekit.cli import main as cli_main
 from palettekit.descriptor import load
 from palettekit.sdk_generator import _replace_ids, generate
 
@@ -130,23 +133,45 @@ class SdkGeneratorTest(unittest.TestCase):
         for project in out.iterdir():
             self.assertIsNone(stale.fullmatch(project.name), project)
 
-    def test_single_activity_uses_the_same_layout(self):
-        descriptor, out = self.generate(SINGLE)
+    def test_single_activity_keeps_the_plain_layout(self):
+        # One activity: the pre-PR single-activity layout must be kept - plain
+        # bundle names, palette-level namespace and Java package, no
+        # .model.<activity> / .runtime.<activity> bundles.
+        descriptor = load(SINGLE)
+        self.assertEqual(len(descriptor.activities), 1)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        out = Path(tmp.name) / "out"
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            rc = cli_main(["generate", "-d", str(SINGLE), "-o", str(out)])
+        self.assertEqual(rc, 0)
+        workspace = out / "workspace"
         base = descriptor.palette.package
         pal = descriptor.palette.name.lower()
-        projects = {p.name for p in out.iterdir() if p.is_dir()}
-        self.assertEqual(projects, {
-            f"{base}.palette.{pal}.design",
-            f"{base}.palette.{pal}.design.feature",
-            f"{base}.palette.{pal}.model",
-            f"{base}.palette.{pal}.model.feature",
-            f"{base}.palette.{pal}.runtime",
-            f"{base}.palette.{pal}.runtime.feature",
-        })
-        self.assertEqual(_manifest(out / f"{base}.palette.{pal}.model")
-                          .count("Provide-Capability:"), 1)
-        self.assertEqual(_manifest(out / f"{base}.palette.{pal}.runtime")
-                          .count("Provide-Capability:"), 1)
+        act = descriptor.activities[0].name.lower()
+        projects = {p.name for p in workspace.iterdir() if p.is_dir()}
+        for name in (f"{base}.palette.{pal}.design",
+                     f"{base}.palette.{pal}.design.feature",
+                     f"{base}.palette.{pal}.model",
+                     f"{base}.palette.{pal}.model.feature",
+                     f"{base}.palette.{pal}.runtime",
+                     f"{base}.palette.{pal}.runtime.feature"):
+            self.assertIn(name, projects)
+        for kind in ("design", "model", "runtime"):
+            self.assertNotIn(f"{base}.palette.{pal}.{kind}.{act}", projects)
+        # palette-level namespace, plain model package
+        ecore = next((workspace / f"{base}.palette.{pal}.model").rglob("*.ecore"))
+        self.assertIn(f'nsURI="{descriptor.palette.namespace}"', ecore.read_text())
+        self.assertNotIn(f"{base}.palette.{pal}.model.{act}", ecore.read_text())
+        plugin_xml = (workspace / f"{base}.palette.{pal}.model" / "plugin.xml").read_text()
+        self.assertIn(f'uri="{descriptor.palette.namespace}"', plugin_xml)
+        self.assertNotIn(f"{base}.palette.{pal}.model.{act}", plugin_xml)
+        # plain runtime package (no activity segment)
+        runtime_src = workspace / f"{base}.palette.{pal}.runtime" / "src"
+        java = [p for p in runtime_src.rglob("*.java")]
+        self.assertTrue(java)
+        self.assertFalse(any(p.parent.name == act for p in java), java)
+        self.assertTrue(any(p.name.endswith("SynchronousActivity.java") for p in java))
 
     def test_runtime_manifest_imports_the_emf_packages_it_uses(self):
         # Runtime code iterates repeating fields through the model's EList

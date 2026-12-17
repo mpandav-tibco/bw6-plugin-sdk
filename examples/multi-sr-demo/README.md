@@ -388,10 +388,10 @@ and feature):
 [palettekit] generated 2 shared resource(s) (12 projects)
 [palettekit] workspace verification passed
 [palettekit] EMF codegen com.example.bw.messaging.sharedresource.clientconnection.model (a24c31ed476fbf51)
-[palettekit] EMF codegen com.example.bw.messaging.palette.messagingdemo.model.sendmessage (810ac99b1aa80d18)
+[palettekit] EMF codegen com.example.bw.messaging.palette.messagingdemo.model (messagingdemo.activity.sendmessage.genmodel, 810ac99b1aa80d18)
 [palettekit] javac com.example.bw.messaging.sharedresource.listenerconnection.runtime (3 files)
-[palettekit] javac com.example.bw.messaging.palette.messagingdemo.runtime.receivemessage (12 files)
-[palettekit] javac com.example.bw.messaging.palette.messagingdemo.runtime.sendmessage (13 files)
+[palettekit] javac com.example.bw.messaging.palette.messagingdemo.model (22 files)
+[palettekit] javac com.example.bw.messaging.palette.messagingdemo.runtime (25 files)
 [palettekit] publishing p2 repository
   Generation completed with success [5 seconds].
 [palettekit] demo archive <workdir>/build/dist/MessagingDemo-1.0.0.zip
@@ -399,8 +399,8 @@ and feature):
 [palettekit] palette assembled at <workdir>/build/dist/palette/1.0.0
 ```
 
-`build` renders again, runs EMF code generation for the model bundles,
-compiles everything — including your two `logic/` files — jars the bundles,
+`build` renders again, runs EMF code generation for the palette's model
+bundle, compiles everything — including your two `logic/` files — jars the bundles,
 publishes a p2 repository, writes the generated HTML documentation, and
 assembles the installable palette under `build/dist/palette/1.0.0/` plus a
 shareable `MessagingDemo-1.0.0.zip`. `--no-install` stops there: nothing is

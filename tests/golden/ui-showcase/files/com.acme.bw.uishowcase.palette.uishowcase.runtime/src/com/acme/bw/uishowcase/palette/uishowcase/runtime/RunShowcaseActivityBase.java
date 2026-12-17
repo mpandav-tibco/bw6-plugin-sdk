@@ -1,4 +1,4 @@
-package com.acme.bw.uishowcase.palette.uishowcase.runtime.runshowcase;
+package com.acme.bw.uishowcase.palette.uishowcase.runtime;
 
 import com.tibco.bw.runtime.ActivityFault;
 import com.tibco.bw.runtime.ActivityLifecycleFault;

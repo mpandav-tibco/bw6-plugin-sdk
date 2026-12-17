@@ -55,7 +55,7 @@
       <config
             activityTypeID="bw.asynctools.submitjob"
             eClassName="SubmitJob"
-            ePackageNSURI="http://ns.acme.com/bw/palette/asynctools/SubmitJob"
+            ePackageNSURI="http://ns.acme.com/bw/palette/asynctools"
             instanceName="%asynctools.activity.default.submitjob.name"
             modelHelperClass="com.acme.bw.asynctools.palette.asynctools.design.submitjob.SubmitJobModelHelper">
       </config>

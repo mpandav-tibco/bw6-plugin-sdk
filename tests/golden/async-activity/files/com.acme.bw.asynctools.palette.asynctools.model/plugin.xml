@@ -12,9 +12,9 @@
 
    <extension point="org.eclipse.emf.ecore.generated_package">
       <package
-            uri="http://ns.acme.com/bw/palette/asynctools/SubmitJob"
-            class="com.acme.bw.asynctools.palette.asynctools.model.submitjob.asynctools.AsyncToolsPackage"
-            genModel="model/asynctools.activity.submitjob.genmodel"/>
+            uri="http://ns.acme.com/bw/palette/asynctools"
+            class="com.acme.bw.asynctools.palette.asynctools.model.asynctools.AsyncToolsPackage"
+            genModel="model/asynctools.activity.genmodel"/>
    </extension>
    <extension
          point="com.tibco.bw.model.ActivityIcon">

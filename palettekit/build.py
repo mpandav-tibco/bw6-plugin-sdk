@@ -19,7 +19,7 @@ from . import fsutil, javac_classpath
 from .bwinstall import bw_dir, studio_dir
 from .descriptor import Descriptor
 from .errors import BuildError
-from .generator import warn_orphan_logic
+from .generator import render, warn_orphan_logic
 from .help_bundle import finalize_help_urls
 from .manifest import get as manifest_get
 from .manifest import headers as manifest_headers
@@ -902,8 +902,11 @@ def build(descriptor: Descriptor, bw_home: Path, out: Path, emf_codegen: bool = 
     dist.mkdir(parents=True)
 
     print(f"[palettekit] rendering {descriptor.palette.display_name} {version}")
-    from .sdk_generator import generate as generate_sdk
-    generate_sdk(descriptor, workspace, work / "staging")
+    if len(descriptor.activities) > 1:
+        from .sdk_generator import generate as generate_sdk
+        generate_sdk(descriptor, workspace, work / "staging")
+    else:
+        render(descriptor, workspace)
     if descriptor.shared_resources:
         from .sharedresource_generator import generate_shared_resources
         generated = generate_shared_resources(descriptor, workspace)
