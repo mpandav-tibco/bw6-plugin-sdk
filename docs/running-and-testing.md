@@ -66,9 +66,10 @@ palette first (`palettekit install`, then restart Studio), then:
    `Started BW Application`.
 
 !!! note "Windows"
-    The CLI pipeline and the headless engine both run on Windows 11; see the
-    [support matrix](support-matrix.md#platforms) for the BW versions verified
-    there. Run the demo from Studio if the engine cannot start.
+    The CLI pipeline (BW 6.12 HF05), Studio and the headless engine (BW 6.13)
+    run on Windows 11; see the [support matrix](support-matrix.md#platforms)
+    for the BW versions verified there. Run the demo from Studio if the engine
+    cannot start.
 
 ## `palettekit test`
 

@@ -6,16 +6,16 @@ What PaletteKit supports today, and where validation stops. The target is a desc
 
 | Platform | What is verified |
 |---|---|
-| macOS (aarch64) | BW 6.12 / Business Studio 4.0 end to end: build, install, Studio and the headless engine |
-| Windows 11 | The CLI pipeline against BW 6.12 hotfix 4: `validate`, `plan`, `generate`, `build`, `install`, `repair`, `uninstall`, `dev` (rebuild/reinstall only); the headless engine against BW 6.13 (see Limitations) |
+| Windows 11 | BW 6.12 HF05: build, install, headless `bwdesign` validation, Studio and a real local AppNode (the seven validation kit apps); the CLI pipeline (`validate`, `plan`, `generate`, `build`, `install`, `repair`, `uninstall`, `dev` - rebuild/reinstall only); the headless engine against BW 6.13 (see Limitations) |
+| macOS aarch64 | Verified with BW 6.12 / Business Studio 4.0 before the one-bundle layout; not re-tested since |
 | Linux | Not validated with BW or Business Studio |
 
 ## Supported
 
 | Area | Support |
 |---|---|
-| BW6 | 6.x, version auto-detected from the TIBCO/BW home; validated on BW 6.12 (6.13 console differences are listed under Limitations) |
-| OS | macOS aarch64 (validated end to end), Windows 11 (CLI pipeline); Linux is not validated with BW or Studio - see Platforms |
+| BW6 | 6.x, version auto-detected from the TIBCO/BW home; validated on BW 6.12 HF05 on Windows (CLI pipeline, Studio and a real local AppNode); BW 6.13 is the headless engine target (console differences are listed under Limitations) |
+| OS | Windows 11 (BW 6.12 HF05: CLI pipeline, Studio and a real local AppNode; BW 6.13 headless engine); Linux is not validated with BW or Studio; macOS was verified before the current layout and not re-tested - see Platforms |
 | Activity kinds | `sync`, `async`, `starter` (event source), `signalin` (Signal-In event source; aliases `signal-in`, `signal_in`) |
 | Schema modes | `inline` and `dynamic` (Input/Output Editor tabs) |
 | Imported schemas | `inputSchema`/`outputSchema`/`faultSchema` import the activity fields from a local XSD file (one global element) or from the inline `types` schemas of a WSDL file (by `message` or by `element`), converted into the inline field model at descriptor load time; see Limitations for the supported constructs |
@@ -62,9 +62,14 @@ These are the current limits; anything not listed as supported above is not supp
   raw-API async/starter class keeps compiling beside the generated base (the
   base is additive).
 
-- **Studio run coverage.** Sync activities are validated in Studio;
-  multi-activity starter/async palettes have not been run in Studio yet (they
-  are covered by the headless engine).
+- **Studio run coverage.** Sync activities and shared resources are verified
+  in Studio on Windows (BW 6.12 HF05) with the one-design/one-model/one-runtime
+  layout: the validation kit apps 01 UI showcase, 03 schema import and 04
+  inheritance run correctly in Studio after the layout change. Kit apps 02
+  custom tab, 05a starter-only, 05b Signal-In and 06 alias check are built,
+  headless-validated and run on a real local AppNode, but their Studio runs
+  are left for the user to confirm. Other multi-activity starter/async palettes
+  remain covered by the headless engine.
 - **Unit tests without the engine are logic-only.** `palettekit test --unit`
   calls the typed logic entry point directly and builds `activityConfig`
   through the EMF Factory, but it cannot exercise XML decoding/encoding
@@ -84,7 +89,7 @@ These are the current limits; anything not listed as supported above is not supp
   as a compiling skeleton and never overwrites; properties declared with
   `tab: <custom tab>` are model attributes only (no generated control, no
   conditional rules) and the hand-written section binds them. The `plugin.xml`
-  registration follows the PDK shape, but rendering of a custom tab in Studio
+  registration follows the PDK shape; rendering of a custom tab in Studio
   is not verified.
 - **Custom shared-resource sections are hand-written.** `customSections`
   registers extra sections on the generated SR form page: the section class
@@ -97,8 +102,8 @@ These are the current limits; anything not listed as supported above is not supp
   control, no conditional rules) and the hand-written section binds them. A
   resource declaring `customSections` no longer gets the non-compiled
   `templates/SRSectionTemplate.java.txt` starter (resources without custom
-  sections keep that template unchanged). Rendering of a custom section in
-  Studio is not verified.
+  sections keep that template unchanged). The custom section renders in Studio
+  on Windows (BW 6.12, kit `01-ui-showcase`).
 - **Shared-resource test connection is hand-written logic in a generated
   section.** `testConnection: true` (or `{label: ...}`) on a shared resource
   with at least one field generates a `<Resource>TestConnectionSection` on
@@ -113,8 +118,9 @@ These are the current limits; anything not listed as supported above is not supp
   thrown becomes a failure message. The tester compiles into the design
   bundle only and must not depend on the runtime bundle, so logic it needs
   has to live in the design bundle. The stub returns a failed
-  "not implemented" result until implemented. Rendering and clicking it in
-  Studio is not verified.
+  "not implemented" result until implemented. The button, result label and
+  click flow are verified in Studio on Windows (BW 6.12, kit
+  `01-ui-showcase`).
 - **Activity property UI.** The General tab is always generated; the Advanced
   tab (section class and `plugin.xml` registration) is generated only when an
   activity declares at least one `tab: advanced` property, so activities
@@ -135,8 +141,12 @@ These are the current limits; anything not listed as supported above is not supp
   `logic/design/<Activity><Property>ButtonHandler.java`, created once and
   never overwritten, as `onClick(Shell, <Activity> model)` from inside a
   recording command on the section's editing domain, so handler edits to
-  the model are transactional. File,
-  directory, datetime, table, activity-reference and button widgets are
+  the model are transactional. Spinner and check-box value conversion, the
+  Advanced tab (showing only properties declared `tab: advanced`),
+  the shared-resource editor with its module-property picker and Test
+  Connection button, and the activity button widget are verified in Studio on
+  Windows (BW 6.12; kits `01-ui-showcase`, `04-inheritance`).
+  File, directory, datetime, table and activity-reference widgets are
   generated, but their rendering in Studio is unverified, as is the runtime
   persistence round-trip of table rows. Shared-resource fields additionally
   generate key/value table controls. `visibleWhen`/`enabledWhen`/
@@ -205,9 +215,9 @@ These are the current limits; anything not listed as supported above is not supp
 
 ### Platforms and the engine
 
-- **Platform validation.** Verified on macOS aarch64 with BW6 6.12 / Business
-  Studio 4.0 and on Windows 11 (CLI pipeline with BW 6.12 hotfix 4, headless
-  engine with BW 6.13). Linux is not validated with BW or Studio.
+- **Platform validation.** Verified on Windows 11 with BW 6.12 HF05 (CLI
+  pipeline, Studio and a real local AppNode) and with BW 6.13 as the headless
+  engine target. macOS was verified before the current layout and has not been re-tested; Linux is not validated with BW or Studio.
 - **BW 6.13.** Descriptor-driven palettes, including shared resources, build and
   compile against BW 6.13 as well as 6.12 (Windows 11). Generated
   shared-resource code avoids `SharedResourceContext.getDependencyHandler()`,

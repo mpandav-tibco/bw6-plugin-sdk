@@ -1,7 +1,7 @@
 # Full SDK-mode descriptor example: one palette, every activity shape.
 # `palettekit plan -d examples/sdk-palette/palette.yaml` shows the generation plan.
-# `build` generates every activity as its own bundle set and merges them into
-# one palette.
+# `build` renders all activities into one design bundle, one model bundle and
+# one runtime bundle (plus a design and a model feature) for the palette.
 
 palette:
   name: AcmeConnect

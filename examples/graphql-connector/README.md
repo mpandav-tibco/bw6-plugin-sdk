@@ -248,8 +248,8 @@ Real output, trimmed:
 [palettekit] projects rendered at <workdir>/build/workspace
 ```
 
-`generate` renders one design bundle for every activity, one model and one
-runtime bundle for the palette (plus a design and a model feature), and the
+`generate` renders one design bundle holding every activity, one model and
+one runtime bundle for the palette (plus a design and a model feature), and the
 `GraphQLClient` shared resource's own bundles, copies your `logic/` files
 into each activity's Java package (fixing `package` lines), and writes the
 activity XSDs. Nothing under `logic/` is ever overwritten — those files are

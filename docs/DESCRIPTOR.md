@@ -203,7 +203,7 @@ sharedResources:
 - A field with `section: <custom section name>` becomes a model attribute only: the EMF attribute (with its default) and the runtime getter exist, but no control is generated in any generated section. Conditional rules (`visibleWhen`/`enabledWhen`/`requiredWhen`) on such a field, or referencing one, are rejected at load time, because there is no generated section to implement them; implement them in your section class instead.
 - For each custom section, `palettekit generate` (and `build`) creates `logic/design/<Resource><Section>Section.java` once and never overwrites it. It is a compiling skeleton in package `<palette package>.sharedresource.<resource>.design.sections` extending BW's `AbstractBWSharedResourceSection`, with `getSectionHeaderLabel()` returning the section `label`, an empty `initBindings()` and a `createChildControl` containing a commented example binding the section's first scalar field. Edit it freely; the copy compiled into the design bundle has its `package` line and model-package import kept in sync, like the runtime stubs under `logic/`. The file is copied into the design bundle's `src/` during generation, in the same package as the generated sections, so `palettekit build` compiles it (and the design stubs under `logic/design/` are part of the `palettekit dev` fingerprint).
 - Registration follows the generated sections: the generated `<Resource>Page` instantiates each custom section with `addSectionControl(body, new <Resource><Section>Section())` after the generated scalar and table sections, in declaration order. Shared-resource sections are shown through that form page, so they are not registered through `plugin.xml` (the `propertySections` extension is the activity editor's mechanism). For a resource that declares `customSections`, the non-compiled `templates/SRSectionTemplate.java.txt` starter (and its plugin.xml snippet) is no longer written - the stub replaces it; resources without custom sections keep those templates unchanged.
-- Rendering of hand-written sections in Studio is not verified.
+- Hand-written shared-resource sections are verified in Studio on Windows (BW 6.12, kit `01-ui-showcase`).
 
 #### Test connection
 
@@ -229,7 +229,7 @@ sharedResources:
 
   `config` is the resource's typed EMF model object (`getInput()` cast by the generated section), so read the fields through the generated getters (`config.getBaseUrl()`, `config.isEnabled()`, ...) instead of `eGet`. It runs off the UI thread: only read `config`, never modify it, and never touch SWT widgets from the tester. `TestResult` is a tiny generated value class in the same design package (`public final boolean ok`, `public final String message`, plus `isOk()`/`getMessage()`); it is regenerated on every generate/build, so do not edit it. The generated tester stub compiles as-is and returns a failed result (`"Test connection not implemented yet for <Resource>."`) until you implement it.
 - The tester is compiled into the **design** bundle only. It must not depend on the runtime bundle (no tester, section or `TestResult` class is generated into the runtime bundle): if the test needs runtime logic, put the code it needs - or an adaptation of it - in the tester itself, in the design bundle.
-- `palettekit plan` lists the tester as a hand-written artifact. Rendering in Studio is not verified.
+- `palettekit plan` lists the tester as a hand-written artifact. The button and its result label are verified in Studio on Windows (BW 6.12, kit `01-ui-showcase`).
 
 #### Controls
 
@@ -529,7 +529,7 @@ activities:
 
   `shell` is the clicked button's shell (the parent for dialogs such as `MessageDialog`), and `model` is the activity EMF object - `getInput()` cast to the activity type by the generated section - so the handler can read or modify the activity's other properties. A new handler instance is created per click and `onClick` runs on the UI thread; do not retain the shell or the model beyond the call.
 - Transactional edits: the generated section invokes `onClick` inside an `org.eclipse.emf.transaction.RecordingCommand` on the section's transactional editing domain (`AbstractBWTransactionalSection.getEditingDomain()`, when one is available; it falls back to a direct call without a workbench editing domain). Plain setters on `model` inside `onClick` are therefore recorded as one undoable command and mark the process dirty - there is no need (and no safe way) to open a second transaction from the handler. The whole `onClick` call runs while that command executes, on the UI thread: keep it simple, do not touch the model from background threads, and note that even a dialog shown from `onClick` (as the ui-showcase example does) opens while the command is executing.
-- `palettekit plan` lists each button's handler as a hand-written artifact. Rendering in Studio is not verified.
+- `palettekit plan` lists each button's handler as a hand-written artifact. The button control is verified in Studio on Windows (BW 6.12, kit `01-ui-showcase`).
 
 ### Custom tabs
 
@@ -653,11 +653,12 @@ The root element must have a complex type. Constructs with no inline representat
   (including `moduleProperty`, `default` and `requiredWhen`) is rejected at
   load time, and clicking it calls your user-owned
   `logic/design/<Activity><Property>ButtonHandler.java` (see
-  [Button](#button)). File/directory picker, datetime,
-  table, activity-reference and button widgets are generated, but their
-  rendering in Studio (and, for tables, the runtime persistence round-trip of
-  the row list) is not verified. Shared-resource fields additionally support
-  the key/value table control.
+  [Button](#button)). The button control is verified in Studio on Windows
+  (BW 6.12, kit `01-ui-showcase`). File/directory picker, datetime, table and
+  activity-reference widgets are generated, but their rendering in Studio
+  (and, for tables, the runtime persistence round-trip of the row list) is not
+  verified. Shared-resource fields additionally support the key/value table
+  control.
 - `valuesFrom` reads a shared-resource field with
   `BWResourceUtil.getSharedResourceEObject`; a dotted path resolves through
   nested object fields to their flattened EMF attribute. It lists scalars (or a

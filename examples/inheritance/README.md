@@ -385,8 +385,9 @@ Real output, trimmed:
 
 What was generated:
 
-- Design bundles and features for `FetchOrder` and `SubmitOrder` only,
-  plus one model and one runtime bundle for the palette, with merged
+- One design bundle (and design feature) registering `FetchOrder` and
+  `SubmitOrder` only, plus one model and one runtime bundle (and model
+  feature) for the palette, with merged
   schemas such as `FetchOrderInput` (`correlationId`, `orderId`) and
   `FetchOrderFault` (`errorCode`, `errorMsg`; `SubmitOrderFault` adds
   `detail`). In the `FetchOrder` model, `timeout` carries the child's default

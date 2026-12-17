@@ -134,11 +134,11 @@ the full option list.
 
 ## Windows path issues
 
-Windows 11 is validated for the CLI pipeline (`validate`, `plan`, `generate`,
-`build`, `install`, `repair`, `uninstall`, `dev`) against BW 6.12 hotfix 4 and
-for the headless engine against BW 6.13; see the
-[support matrix](support-matrix.md#platforms) for what is verified where. If
-you are on Windows:
+Windows 11 is validated against BW 6.12 HF05 for the CLI pipeline (`validate`,
+`plan`, `generate`, `build`, `install`, `repair`, `uninstall`, `dev`), Studio
+and a real local AppNode, and against BW 6.13 for the headless engine; see the
+[support matrix](support-matrix.md#platforms) for what is verified where. macOS
+is not verified. If you are on Windows:
 
 - Quote every path that contains spaces:
   `--bw-home "C:\Program Files\tibco\..."`.
