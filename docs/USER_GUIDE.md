@@ -62,7 +62,7 @@ the palette name, version and node counts. Nothing is written to disk.
 
 ```console
 $ palettekit generate -d examples/ui-showcase/palette.yaml -o build --bw-home "$BW_HOME"
-[palettekit] generated 1 shared resource(s) (6 projects)
+[palettekit] generated 1 shared resource(s) (5 projects)
 [palettekit] generated Studio help bundle com.acme.bw.uishowcase.palette.uishowcase.help
 [palettekit] projects rendered at build/workspace
 ```
@@ -75,7 +75,7 @@ model/design/runtime fragments) into `build/workspace` without compiling.
 ```console
 $ palettekit build -d examples/ui-showcase/palette.yaml -o build --no-install --bw-home "$BW_HOME"
 [palettekit] rendering UI Showcase 1.0.0
-[palettekit] generated 1 shared resource(s) (6 projects)
+[palettekit] generated 1 shared resource(s) (5 projects)
 [palettekit] workspace verification passed
 [palettekit] EMF codegen com.acme.bw.uishowcase.palette.uishowcase.model (cached 65f3350b4dde65c5)
 [palettekit] EMF codegen com.acme.bw.uishowcase.sharedresource.showcaseclient.model (cached 0c5612b8cd8c69f1)
@@ -99,10 +99,8 @@ Note: Recompile with -Xlint:unchecked for details.
 [palettekit] jar com.acme.bw.uishowcase.sharedresource.showcaseclient.runtime_1.0.0.jar
 [palettekit] feature com.acme.bw.uishowcase.palette.uishowcase.design.feature
 [palettekit] feature com.acme.bw.uishowcase.palette.uishowcase.model.feature
-[palettekit] feature com.acme.bw.uishowcase.palette.uishowcase.runtime.feature
 [palettekit] feature com.acme.bw.uishowcase.sharedresource.showcaseclient.design.feature
 [palettekit] feature com.acme.bw.uishowcase.sharedresource.showcaseclient.model.feature
-[palettekit] feature com.acme.bw.uishowcase.sharedresource.showcaseclient.runtime.feature
 [palettekit] publishing p2 repository
   Generating metadata for ..
   Generation completed with success [0 seconds].
@@ -166,8 +164,8 @@ activities:
 ```
 
 A palette can contain several activities and shared resources. It ships one
-model bundle and one runtime bundle; each activity gets its own design bundle
-and Java package inside them.
+design bundle, one model bundle and one runtime bundle, with each activity
+keeping its own Java package inside them.
 
 ## Working in Business Studio
 

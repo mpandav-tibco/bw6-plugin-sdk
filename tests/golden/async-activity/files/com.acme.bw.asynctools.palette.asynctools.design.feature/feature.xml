@@ -18,10 +18,6 @@
       %license
    </license>
 
-   <includes
-         id="com.acme.bw.asynctools.palette.asynctools.model.feature"
-         version="1.0.0.qualifier"/>
-
    <plugin
          id="com.acme.bw.asynctools.palette.asynctools.design"
          download-size="0"

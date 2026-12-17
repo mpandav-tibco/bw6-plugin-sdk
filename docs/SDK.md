@@ -35,19 +35,18 @@ Shared resources are supported by **every activity kind** (`starter`, `sync`, `a
 Per palette (once):
 
 ```
+<base>.palette.<name>.design                       one, every activity
+<base>.palette.<name>.design.feature
 <base>.palette.<name>.model
 <base>.palette.<name>.runtime
-<base>.palette.<name>.model.feature
-<base>.palette.<name>.runtime.feature
+<base>.palette.<name>.model.feature                model + runtime bundles
 lib/bwextension.ini
 p2 repository
 ```
 
-Per activity:
+Per activity (inside the palette bundles):
 
 ```
-<base>.palette.<name>.design.<activity>
-<base>.palette.<name>.design.feature.<activity>
 design/schema/<Activity>Schema.xsd          (inline mode)
 design/src/.../<activity>/<Activity>Signature.java
 design/src/.../<activity>/<Activity>GeneralSection.java
@@ -70,7 +69,7 @@ runtime resource class + SCR component
 
 ## Model strategy
 
-PaletteKit generates one EClass per activity, each with its own Java package and ecore nsURI, and merges them into ONE model bundle and ONE runtime bundle per palette. BW resolves a palette by a single capability name and Studio/AppNode loads only its own model bundle, so per-activity model/runtime bundles cannot work. Design bundles stay one per activity.
+PaletteKit generates one EClass per activity, each with its own Java package and ecore nsURI, and merges them into ONE model bundle and ONE runtime bundle per palette. BW resolves a palette by a single capability name and Studio/AppNode loads only its own model bundle, so per-activity model/runtime bundles cannot work. The design bundle is one bundle too: it registers every activity, with the palette drawer declared once.
 
 ## Dynamic schema mode
 
@@ -101,7 +100,7 @@ The core is in **Python** because it is a build-time code generator: YAML/XML/zi
 | 2 | dynamic Input/Output Editors | done |
 | 3 | SDK descriptor (multi-activity, kinds, shared resources) + plan | done |
 | 4 | activity kinds in the generator (`starter`/`sync`/`async`) | done |
-| 4b | multi-activity codegen (one model/runtime bundle, one design bundle per activity) | done |
+| 4b | multi-activity codegen (one design, one model and one runtime bundle; two features) | done |
 | 5 | shared resource codegen + injection | done: multiple SRs, native references, custom SR palette example |
 | 6 | starter/async multi-activity Studio run matrix | engine run verified; Studio run matrix pending |
 | 7 | Advanced-tab codegen | done |

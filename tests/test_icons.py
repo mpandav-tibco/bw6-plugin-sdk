@@ -281,7 +281,7 @@ class IconGenerationTest(unittest.TestCase):
             model_plugin = (model / "plugin.xml").read_text(encoding="utf-8")
             self.assertIn('diagramIcon="icons/obj48/icontools_dothing_48x48.png"', model_plugin)
 
-    def test_multi_activity_icons_land_in_suffixed_bundles(self):
+    def test_multi_activity_icons_land_in_merged_bundles(self):
         from palettekit.descriptor import Activity, Descriptor, Palette
         from palettekit.sdk_generator import generate as sdk_generate
 
@@ -300,8 +300,8 @@ class IconGenerationTest(unittest.TestCase):
             out = root / "ws"
             sdk_generate(descriptor, out, root / "staging")
             model = out / "com.acme.bw.icontools.palette.icontools.model"
+            design = out / "com.acme.bw.icontools.palette.icontools.design"
             for act, icon, exact in (("alpha", alpha_icon, 48), ("beta", beta_icon, 32)):
-                design = out / f"com.acme.bw.icontools.palette.icontools.design.{act}"
                 self.assertEqual(
                     (design / "icons/obj32/icontools_32x32.png").read_bytes(),
                     palette_icon.read_bytes(), act)

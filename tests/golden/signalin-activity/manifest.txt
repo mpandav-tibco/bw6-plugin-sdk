@@ -1,7 +1,7 @@
 9e82deddb49b15386d72bd775890d267219d08694e2bc3f2b3e52601cdb900f1  com.acme.bw.signaltools.palette.signaltools.design.feature/.project
 eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.signaltools.palette.signaltools.design.feature/build.properties
 87afce7ff2c828d07e190e6e87041f0b88277aea0c1887650f2dd6a284b3cca2  com.acme.bw.signaltools.palette.signaltools.design.feature/feature.properties
-5df004edb0d5cf7ced6934a0c5318f19bebb29326fa230df862d2df34b74c94e  com.acme.bw.signaltools.palette.signaltools.design.feature/feature.xml
+fe1671161386b30545fd0c91431fbd42b60c7bd5781754094503aa562d583bb0  com.acme.bw.signaltools.palette.signaltools.design.feature/feature.xml
 d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.signaltools.palette.signaltools.design.feature/license.txt
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.signaltools.palette.signaltools.design/.classpath
 5934e0422588b29bf5d256095716091089c02726a935883cf3b859b473408215  com.acme.bw.signaltools.palette.signaltools.design/.project
@@ -28,7 +28,7 @@ f5036487d87e85b87a3d27908f64c2b00939f79cca65c259b89afae3296d4b3c  com.acme.bw.si
 1f73c4cd2de738826ee63ae2267a33d1fd9f3f0670838afa7e58e22c945e6397  com.acme.bw.signaltools.palette.signaltools.help/error-codes.html
 2cb6d452c665eecae8547afed6aab4fcd63684a5c2de14ad898d96bf1a809128  com.acme.bw.signaltools.palette.signaltools.help/getting-started.html
 ab61289d3d85571d47d9cb69fedda1d17f10e27fffdf3cdb798d7a66ba16e523  com.acme.bw.signaltools.palette.signaltools.help/index.html
-d6f6a267cfb26ac7e0d0bf099164aa85a0372e7c3458f276c0d8faa1496b19ea  com.acme.bw.signaltools.palette.signaltools.help/installation.html
+482c0974ae15bc615c813adcd65e4e984b0f8c1209625417f058aa0df70d9b5a  com.acme.bw.signaltools.palette.signaltools.help/installation.html
 3591ff7609cfd3a23263dceb92534f49c62541f08d8b10822e1cd02c965ab58e  com.acme.bw.signaltools.palette.signaltools.help/log-levels.html
 4ff2ec3879abe01432e0583ecfc3983d8cadb24e814985281d352810ce1f6967  com.acme.bw.signaltools.palette.signaltools.help/plugin.properties
 fe2a407552ecdd5082b027c13e392ac900718538bc2d23e54ce5b5da12a07aa0  com.acme.bw.signaltools.palette.signaltools.help/plugin.xml
@@ -38,7 +38,7 @@ afc4e20f6642030ee91a527d4d4d09b0bec0537d95261eeb4ce83040c32dbfc0  com.acme.bw.si
 494fa0eb40cdb29ada243c9358fd310974c0c5d73ba40e6a821cbb93e6889921  com.acme.bw.signaltools.palette.signaltools.model.feature/.project
 eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.signaltools.palette.signaltools.model.feature/build.properties
 0654eeabbca9df9e76fe6f3e0e92eb57a1e9b35b51213fee8eb192671f18af16  com.acme.bw.signaltools.palette.signaltools.model.feature/feature.properties
-7ad66228232f7ab1b0654540592a5b4da67ce6c6713a1c39ef7cd5de354517f4  com.acme.bw.signaltools.palette.signaltools.model.feature/feature.xml
+d2efaf98f708cad8630167fba165baed88c54722f60be58205285db48e96845c  com.acme.bw.signaltools.palette.signaltools.model.feature/feature.xml
 d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.signaltools.palette.signaltools.model.feature/license.txt
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.acme.bw.signaltools.palette.signaltools.model/.classpath
 dfdae91373504dee939f8934414751bb1272f39420d86663b51355d83aa5f554  com.acme.bw.signaltools.palette.signaltools.model/.project
@@ -65,11 +65,6 @@ e8412b0d3dfc6c40fdf3f2486b19be0abf44892ad86f37b35b420f1f970074a2  com.acme.bw.si
 aa4018e40863ca552ae85aabb44557a945c3f6bf6c3013144d77960c32a93ec6  com.acme.bw.signaltools.palette.signaltools.model/src/com/acme/bw/signaltools/palette/signaltools/model/signaltools/impl/SignalToolsPackageImpl.java
 b0e9f28a435a546610a361f3a62e8e7455bdfaef90b61fe8456ab9d2dc6dd985  com.acme.bw.signaltools.palette.signaltools.model/src/com/acme/bw/signaltools/palette/signaltools/model/signaltools/util/SignalToolsAdapterFactory.java
 a32f766a0b7ef51a0197da4a205d41ee3c67f03e60845358bcfe414348e8b670  com.acme.bw.signaltools.palette.signaltools.model/src/com/acme/bw/signaltools/palette/signaltools/model/signaltools/util/SignalToolsSwitch.java
-7e8aa67fc717dc5387aab49e5489a99be40207023151bffa54514270e9d2a106  com.acme.bw.signaltools.palette.signaltools.runtime.feature/.project
-eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.signaltools.palette.signaltools.runtime.feature/build.properties
-7653fd8d4cc576d11348ee89e787e60164b954a518b543a435a683a7d27c37c6  com.acme.bw.signaltools.palette.signaltools.runtime.feature/feature.properties
-f36e3b9232dcc02f5a3da10156e94457d82332939cb119555e65b5e9f96b0f9c  com.acme.bw.signaltools.palette.signaltools.runtime.feature/feature.xml
-d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.signaltools.palette.signaltools.runtime.feature/license.txt
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.signaltools.palette.signaltools.runtime/.classpath
 77ce41976f5524a2e7dba366dbb937dfc54b445a532f2b4573e92a8463bba9b7  com.acme.bw.signaltools.palette.signaltools.runtime/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.signaltools.palette.signaltools.runtime/.settings/org.eclipse.jdt.core.prefs

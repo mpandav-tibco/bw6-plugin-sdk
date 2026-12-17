@@ -1,7 +1,7 @@
 # Multi Tools - two activities in ONE palette (one drawer in Studio).
 # Alpha uses a fixed (inline) schema; Beta uses a dynamic schema whose
 # input/output element the user picks in Studio's Input/Output Editor.
-# Each activity gets its own generated bundle set; both install together.
+# Each activity registers in the palette's one design bundle; both install together.
 
 palette:
   name: MultiTools

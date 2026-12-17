@@ -34,11 +34,11 @@ class GoldenRenderTest(unittest.TestCase):
             generate_sdk(d, out, staging)
             finalize_versions(out, "202601010000")
             verify_workspace(out)
-            # one design owns palette, other does not
-            alpha = (out / "com.acme.bw.multitools.palette.multitools.design.alpha" / "plugin.xml").read_text()
-            beta = (out / "com.acme.bw.multitools.palette.multitools.design.beta" / "plugin.xml").read_text()
-            self.assertIn("com.tibco.bw.design.Palette", alpha)
-            self.assertNotIn("com.tibco.bw.design.Palette", beta)
+            # one design bundle owns the palette drawer, once, for both activities
+            design = (out / "com.acme.bw.multitools.palette.multitools.design" / "plugin.xml").read_text()
+            self.assertEqual(design.count("com.tibco.bw.design.Palette"), 1)
+            for activity in d.activities:
+                self.assertIn(f"bw.multitools.{activity.name.lower()}", design)
 
     def test_cli_plan_generate_clean(self):
         with tempfile.TemporaryDirectory() as tmp:

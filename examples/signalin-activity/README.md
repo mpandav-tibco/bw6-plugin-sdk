@@ -215,7 +215,7 @@ Shared resources (0):
   -
 
 Generated bundles:
-  design plugin + feature per activity, one model and one runtime plugin + feature (6 Eclipse projects)
+  one design, one model and one runtime plugin, plus one design and one model feature (5 Eclipse projects)
 
 Per activity:
   SignalReceived: signature, palette entry, SCR component, EventSource
@@ -223,8 +223,8 @@ Per activity:
 
 Read the plan line: `in=0` (nothing feeds it), `out=2`, `fault=0`, and no
 `advanced=` count — there is no Advanced-tab property, so no Advanced tab
-will be generated. Six Eclipse projects will be generated: design, model
-and runtime bundles plus their three feature projects.
+will be generated. Five Eclipse projects will be generated: design, model
+and runtime bundles plus a design and a model feature.
 
 ## Step 3 - Generate
 
@@ -372,7 +372,6 @@ Real output, trimmed (jar timestamps differ per build):
 [palettekit] jar com.acme.bw.signaltools.palette.signaltools.runtime_1.0.0.<timestamp>.jar
 [palettekit] feature com.acme.bw.signaltools.palette.signaltools.design.feature
 [palettekit] feature com.acme.bw.signaltools.palette.signaltools.model.feature
-[palettekit] feature com.acme.bw.signaltools.palette.signaltools.runtime.feature
 [palettekit] publishing p2 repository
   Generating metadata for ..
   Generation completed with success [1 seconds].

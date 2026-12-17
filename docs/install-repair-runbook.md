@@ -29,7 +29,7 @@ palettekit repair -d palette.yaml -o build --bw-home <BW_HOME> --json
 Repair checks:
 - palette files exist (`bw/palettes/<palette>/<version>`)
 - palette link exists (`bw/<bw-version>/ext/palettes/<package>.<palette>.link`)
-- expected design/model feature IUs are installed in Studio p2 profile
+- expected design feature IUs are installed in Studio p2 profile
 
 Repair actions:
 - restores missing files/link from `build/dist/palette/<version>` when available

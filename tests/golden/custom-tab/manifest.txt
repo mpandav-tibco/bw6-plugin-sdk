@@ -1,7 +1,7 @@
 f5a9f8d398c8947dd280d68201c4d376513500a52bf31526dd0a8dcee2e39acd  com.acme.bw.tabtools.palette.tabtools.design.feature/.project
 eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.tabtools.palette.tabtools.design.feature/build.properties
 1f23687bd89f33b511e495ad7345a3d1ee1ccc35b3fd129f1dc22072e4017876  com.acme.bw.tabtools.palette.tabtools.design.feature/feature.properties
-89bd520220334efe37d30538acca45ff66534f1d89b181220134338454c1d848  com.acme.bw.tabtools.palette.tabtools.design.feature/feature.xml
+90f6320ab402c51b5227097e16817074355244cb5ef9cf22c074de8c102834cf  com.acme.bw.tabtools.palette.tabtools.design.feature/feature.xml
 d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.tabtools.palette.tabtools.design.feature/license.txt
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.tabtools.palette.tabtools.design/.classpath
 0becee536dbd39426e5e8453dac43f70c814b137504baf3d48942894cdec8105  com.acme.bw.tabtools.palette.tabtools.design/.project
@@ -31,7 +31,7 @@ db4e15120b404ed5d570376ee2f4d44ba0586dce440a1fcbfb78106c6f0d6d8a  com.acme.bw.ta
 9b64c26952905bd3fe82065b61a1c77d958a95c50f916706d736b509d4f4e08b  com.acme.bw.tabtools.palette.tabtools.help/error-codes.html
 11c04f350021da5c167dee60a96e3efef87b593415aac48dc86cdc510f993e32  com.acme.bw.tabtools.palette.tabtools.help/getting-started.html
 a01fb96e5f8251cf153b9b083f70092c16f6287da49a444605d4288cb46bcb80  com.acme.bw.tabtools.palette.tabtools.help/index.html
-a04439376108946bd82deff1242503dcfc3907d71b62205137f815a9528490aa  com.acme.bw.tabtools.palette.tabtools.help/installation.html
+92098140aa9ae4fc77f0741d36cfed2453b6fa8c46bb9676cd01e9ccf0722479  com.acme.bw.tabtools.palette.tabtools.help/installation.html
 535fe65326dc42ad2ffaa46b1fed2e4bd3649553806d82be67f165382d639a01  com.acme.bw.tabtools.palette.tabtools.help/log-levels.html
 dfae4bdb14c93ab0873b4cf1cd74e2ddcf8e3544ed416b64d4d1abdabfa9514e  com.acme.bw.tabtools.palette.tabtools.help/plugin.properties
 067e631c96df4f6a271760e6dd879ac86e16034cfadcf844a14a4e9de1f78b39  com.acme.bw.tabtools.palette.tabtools.help/plugin.xml
@@ -41,7 +41,7 @@ dfae4bdb14c93ab0873b4cf1cd74e2ddcf8e3544ed416b64d4d1abdabfa9514e  com.acme.bw.ta
 5601b24a3db29f2ea62d173e441d3b1fc0b72f52e891b6f0e4c37de6679b1b09  com.acme.bw.tabtools.palette.tabtools.model.feature/.project
 eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.tabtools.palette.tabtools.model.feature/build.properties
 2d37d2213309e7368cfd700919632cd9413f3e06a59266634fc401346b03f2d5  com.acme.bw.tabtools.palette.tabtools.model.feature/feature.properties
-ad063c85b74127fc84758df13869b4861f51a6e1bb61af4ac0d0470a294ea453  com.acme.bw.tabtools.palette.tabtools.model.feature/feature.xml
+b91e9b527c07a55fc86e8478d50ff5e19ab780e7073bf5b6251d02a04577139a  com.acme.bw.tabtools.palette.tabtools.model.feature/feature.xml
 d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.tabtools.palette.tabtools.model.feature/license.txt
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.acme.bw.tabtools.palette.tabtools.model/.classpath
 1ffc58b8c0189734cceab244b906aa2099c0f9ace144166365b43111010c000f  com.acme.bw.tabtools.palette.tabtools.model/.project
@@ -68,11 +68,6 @@ faf680e25f63622f0dcdf5463a13c80b8d9cec25eb1ea8fe84ef39147274b263  com.acme.bw.ta
 ac2cf2302ba59720e0d6843cc8e08dda6dfcd774670e53b5a23d74e50faf30bc  com.acme.bw.tabtools.palette.tabtools.model/src/com/acme/bw/tabtools/palette/tabtools/model/tabtools/impl/TabToolsPackageImpl.java
 41c9157f5ac1454f27d947f61c3384dd431b982be5841dbdf26b00f069e43ab0  com.acme.bw.tabtools.palette.tabtools.model/src/com/acme/bw/tabtools/palette/tabtools/model/tabtools/util/TabToolsAdapterFactory.java
 6203fbd5219c335edede91e754af2adf41f7a0a753c6fab99e0358f12c530dd8  com.acme.bw.tabtools.palette.tabtools.model/src/com/acme/bw/tabtools/palette/tabtools/model/tabtools/util/TabToolsSwitch.java
-1db7bd7d9943bf530193ef32ae5b8375f6fb3d8c079376acd82065ebbca4f7f8  com.acme.bw.tabtools.palette.tabtools.runtime.feature/.project
-eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.tabtools.palette.tabtools.runtime.feature/build.properties
-b421094c26c71b9801b319beaf2ad1884bb601c3e725e7de360a03bd4e295409  com.acme.bw.tabtools.palette.tabtools.runtime.feature/feature.properties
-ed05f69e56a94389ede58e0ad7ad49a0ec2e6795f4494b91cac265dcaf01612d  com.acme.bw.tabtools.palette.tabtools.runtime.feature/feature.xml
-d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.tabtools.palette.tabtools.runtime.feature/license.txt
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.tabtools.palette.tabtools.runtime/.classpath
 f9dba587e2a38b870ee10515e66cf1b5ece5044c78ac489f965689b0e86b7b2d  com.acme.bw.tabtools.palette.tabtools.runtime/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.tabtools.palette.tabtools.runtime/.settings/org.eclipse.jdt.core.prefs

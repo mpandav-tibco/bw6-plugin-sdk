@@ -75,13 +75,8 @@ def format_plan(d: Descriptor) -> str:
         lines.append("  -")
     lines.append("")
     lines.append("Generated bundles:")
-    if len(d.activities) == 1:
-        lines.append("  design / model / runtime plugins + features (6 Eclipse projects)")
-    else:
-        total = 2 * len(d.activities) + 4
-        lines.append(
-            "  design plugin + feature per activity, one model and one runtime "
-            f"plugin + feature ({total} Eclipse projects)")
+    lines.append("  one design, one model and one runtime plugin, plus one design and one "
+                 "model feature (5 Eclipse projects)")
     lines.append("")
     lines.append("Per activity:")
     for a in d.activities:
@@ -100,5 +95,6 @@ def format_plan(d: Descriptor) -> str:
         lines.append("Shared resources:")
         for r in d.shared_resources:
             lines.append(f"  - {r.name}: {r.display_name} ({len(r.fields)} fields) "
-                         f"[model/design/runtime + features{_test_connection_extra(r)}]")
+                         f"[model/design/runtime bundles + design and model features"
+                         f"{_test_connection_extra(r)}]")
     return "\n".join(lines)

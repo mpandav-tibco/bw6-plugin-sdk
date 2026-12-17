@@ -49,7 +49,7 @@ where the Studio step applies):
    scratch BW home: palette files and the `.link` file land exactly where
    a plain `palettekit install --no-studio` puts them and the install
    report says `installed_no_studio`. Without `--no-studio`, also confirm
-   the design/model feature IUs reach the Studio profile and the palette
+   the design feature IUs reach the Studio profile and the palette
    is visible after a Studio restart, including an upgrade from the
    previous version.
 5. **No docs:** `palettekit package --no-docs` omits `doc/` and nothing

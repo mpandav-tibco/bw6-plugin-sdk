@@ -28,16 +28,11 @@ CONTENT_XML = (
     "<repository>"
     "<unit id='com.acme.bw.demotools.palette.demotools.design.feature.feature.group' version='1.0.0'>"
     "</unit>"
-    "<unit id='com.acme.bw.demotools.palette.demotools.model.feature.feature.group' version='1.0.0'>"
-    "</unit>"
     "</repository>"
 )
 DESIGN_IU = "com.acme.bw.demotools.palette.demotools.design.feature.feature.group"
-MODEL_IU = "com.acme.bw.demotools.palette.demotools.model.feature.feature.group"
-VERSIONED_IUS = f"{DESIGN_IU}/1.0.0,{MODEL_IU}/1.0.0"
-FALLBACK_IUS = (
-    "com.acme.bw.demotools.palette.demotools.design.feature.feature.group,"
-    f"{MODEL_IU}")
+VERSIONED_IUS = f"{DESIGN_IU}/1.0.0"
+FALLBACK_IUS = DESIGN_IU
 
 
 def fake_bw_home(root: Path, java: bool = True) -> Path:
@@ -106,7 +101,7 @@ class P2IUsFallbackBranchTest(unittest.TestCase):
             (palette_dir / "p2repos" / "content.xml").write_text(CONTENT_XML)
             self.assertEqual(
                 installmod._p2_ius(self.descriptor, None, False, palette_dir),
-                f"{DESIGN_IU},{MODEL_IU}")
+                f"{DESIGN_IU}")
 
     def test_missing_content_file_falls_back_to_synthetic_names(self):
         with tempfile.TemporaryDirectory() as td:
@@ -416,8 +411,7 @@ class RepairPhaseTest(unittest.TestCase):
     def test_repo_and_expected_ius_come_from_source_when_palette_missing(self):
         with tempfile.TemporaryDirectory() as td:
             home, out = self.installed(Path(td))
-            write_profile(home, f"<unit id='{DESIGN_IU}' version='1.0.0'/>"
-                                f"<unit id='{MODEL_IU}' version='1.0.0'/>")
+            write_profile(home, f"<unit id='{DESIGN_IU}' version='1.0.0'/>")
             shutil.rmtree(palette_dst(home, self.descriptor))
             with redirect_stdout(io.StringIO()):
                 result = installmod.repair(self.descriptor, home, out, studio=True)
@@ -449,8 +443,7 @@ class RepairPhaseTest(unittest.TestCase):
             home, out = self.installed(Path(td))
 
             def run_p2(cmd, label):
-                write_profile(home, f"<unit id='{DESIGN_IU}' version='1.0.0'/>"
-                                    f"<unit id='{MODEL_IU}' version='1.0.0'/>")
+                write_profile(home, f"<unit id='{DESIGN_IU}' version='1.0.0'/>")
 
             with mock.patch.object(installmod, "_p2_uninstall",
                                    side_effect=OSError("uninstall boom")), \

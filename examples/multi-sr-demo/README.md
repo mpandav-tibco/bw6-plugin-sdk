@@ -254,7 +254,7 @@ Shared resources (2):
   ListenerConnection Listener Connection (4 fields)
 
 Generated bundles:
-  design plugin + feature per activity, one model and one runtime plugin + feature (8 Eclipse projects)
+  one design, one model and one runtime plugin, plus one design and one model feature (5 Eclipse projects)
 ```
 
 Count the projects: 8 for the palette (a design plug-in and feature per
@@ -272,7 +272,7 @@ python -m palettekit.cli generate -d examples/multi-sr-demo/palette.yaml -o buil
 Real output, trimmed:
 
 ```console
-[palettekit] generated 2 shared resource(s) (12 projects)
+[palettekit] generated 2 shared resource(s) (10 projects)
 [palettekit] generated Studio help bundle com.example.bw.messaging.palette.messagingdemo.help
 [palettekit] projects rendered at <workdir>/build/workspace
 ```
@@ -280,10 +280,10 @@ Real output, trimmed:
 `generate` renders the Eclipse projects under `build/workspace/` — one
 `...sharedresource.clientconnection.{model,design,runtime}` set,
 one `...sharedresource.listenerconnection.*` set, and for the palette one
-`...palette.messagingdemo.design.{sendmessage,receivemessage}` bundle per
-activity plus one shared `...palette.messagingdemo.model` and one
-`...palette.messagingdemo.runtime` bundle, each with feature projects. It
-also copies your two `logic/` files into the runtime project (fixing their
+shared `...palette.messagingdemo.design` bundle holding both activities'
+packages plus one shared `...palette.messagingdemo.model` and one
+`...palette.messagingdemo.runtime` bundle, with a design and a model feature.
+It also copies your two `logic/` files into the runtime project (fixing their
 `package` lines for the per-activity Java packages) and writes the activity
 XSDs. If a `logic/` file were missing, `generate` would create a stub there
 and say so; it never overwrites a file you own.
@@ -385,7 +385,7 @@ and feature):
 
 ```console
 [palettekit] rendering Messaging Demo 1.0.0
-[palettekit] generated 2 shared resource(s) (12 projects)
+[palettekit] generated 2 shared resource(s) (10 projects)
 [palettekit] workspace verification passed
 [palettekit] EMF codegen com.example.bw.messaging.sharedresource.clientconnection.model (a24c31ed476fbf51)
 [palettekit] EMF codegen com.example.bw.messaging.palette.messagingdemo.model (messagingdemo.activity.sendmessage.genmodel, 810ac99b1aa80d18)

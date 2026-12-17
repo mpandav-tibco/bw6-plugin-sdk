@@ -295,15 +295,15 @@ Shared resources (2):
   OAuth2Client       OAuth2 Client (5 fields)
 
 Generated bundles:
-  design plugin + feature per activity, one model and one runtime plugin + feature (8 Eclipse projects)
+  one design, one model and one runtime plugin, plus one design and one model feature (5 Eclipse projects)
 
 Per activity:
   CallApi: signature, palette entry, SCR component, SyncActivity
   PollEvents: signature, palette entry, SCR component, EventSource
 
 Shared resources:
-  - HTTPConnection: HTTP Connection (5 fields) [model/design/runtime + features]
-  - OAuth2Client: OAuth2 Client (5 fields) [model/design/runtime + features]
+  - HTTPConnection: HTTP Connection (5 fields) [model/design/runtime bundles + design and model features]
+  - OAuth2Client: OAuth2 Client (5 fields) [model/design/runtime bundles + design and model features]
 ```
 
 The plan proves composition worked before you generate anything: both
@@ -322,13 +322,13 @@ palette projects plus 12 shared-resource projects.
 Real output:
 
 ```text
-[palettekit] generated 2 shared resource(s) (12 projects)
+[palettekit] generated 2 shared resource(s) (10 projects)
 [palettekit] generated Studio help bundle com.acme.bw.filesplit.palette.filesplit.help
 [palettekit] projects rendered at <workdir>/build/workspace
 ```
 
-Under `build/workspace/` there is one design bundle per activity
-(`...design.callapi`, `...design.pollevents`), one shared model bundle and
+Under `build/workspace/` there is one design bundle holding each activity's
+package (`...design.callapi`, `...design.pollevents`), one shared model bundle and
 one shared runtime bundle for the palette, and one bundle set per shared
 resource (`...sharedresource.httpconnection.*`,
 `...sharedresource.oauth2client.*`) - the loader has merged every
@@ -449,7 +449,7 @@ Real output, trimmed:
 
 ```text
 [palettekit] rendering File Split 1.0.0
-[palettekit] generated 2 shared resource(s) (12 projects)
+[palettekit] generated 2 shared resource(s) (10 projects)
 [palettekit] generated Studio help bundle com.acme.bw.filesplit.palette.filesplit.help
 [palettekit] workspace verification passed
 [palettekit] EMF codegen com.acme.bw.filesplit.palette.filesplit.model (filesplit.activity.callapi.genmodel, cached ...)

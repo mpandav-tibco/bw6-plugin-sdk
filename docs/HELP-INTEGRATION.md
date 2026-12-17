@@ -95,8 +95,8 @@ runtime bundles (it is generated at palette level, not per activity):
   (`palettekit/docgen.py`: overview, installation, getting started, one
   page per activity and shared resource, error codes, log levels,
   troubleshooting, plus `style.css`), with relative links only.
-- **Feature membership**: the help bundle is a `<plugin>` of the
-  (first) design feature, so `palettekit install`'s normal p2 install of
+- **Feature membership**: the help bundle is a `<plugin>` of the design
+  feature, so `palettekit install`'s normal p2 install of
   the design features installs it into Studio with the palette; `build`
   jars it into `design/plugins/` like the other design bundles. No new
   descriptor key is needed: the wiring derives from the existing palette

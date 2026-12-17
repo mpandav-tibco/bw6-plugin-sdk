@@ -630,10 +630,13 @@ def copy_features(workspace: Path, dist: Path, version: str) -> None:
     for project in sorted(workspace.iterdir()):
         if not project.is_dir() or ".feature" not in project.name:
             continue
-        kind = "runtime" if ".runtime.feature" in project.name else "design"
-        target_dirs = [dist / kind / "features" / project.name]
+        # Model features carry the model and runtime bundles and ship with the
+        # runtime palette; design features (palette and shared resources) are
+        # the ones published into the Studio p2 repository.
         if ".model.feature" in project.name:
-            target_dirs.append(dist / "runtime" / "features" / project.name)
+            target_dirs = [dist / "runtime" / "features" / project.name]
+        else:
+            target_dirs = [dist / "design" / "features" / project.name]
         for target in target_dirs:
             if target.exists():
                 shutil.rmtree(target)

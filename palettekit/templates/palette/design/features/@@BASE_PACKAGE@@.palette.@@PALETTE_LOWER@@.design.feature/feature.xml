@@ -18,10 +18,6 @@
       %license
    </license>
 
-   <includes
-         id="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.model.feature"
-         version="1.0.0.qualifier"/>
-
    <plugin
          id="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.design"
          download-size="0"

@@ -278,15 +278,15 @@ Shared resources (0):
   -
 
 Generated bundles:
-  design plugin + feature per activity, one model and one runtime plugin + feature (6 Eclipse projects)
+  one design, one model and one runtime plugin, plus one design and one model feature (5 Eclipse projects)
 
 Per activity:
   PriceOrder: signature, palette entry, SCR component, SyncActivity
 ```
 
 Read the plan line by line: one activity, `sync`, inline schema, 5 input
-fields, 9 output fields, 3 fault fields; six Eclipse projects will be
-generated (design/model/runtime plugins plus a feature each). If you edit
+fields, 9 output fields, 3 fault fields; five Eclipse projects will be
+generated (design/model/runtime plugins plus a design and a model feature). If you edit
 the descriptor, re-run `validate` after every edit - it is the cheapest
 check there is.
 
@@ -440,7 +440,6 @@ Real output, trimmed (jar lines collapsed):
 [palettekit] javac com.acme.bw.demotools.palette.demotools.design (5 files)
 [palettekit] javac com.acme.bw.demotools.palette.demotools.runtime (15 files)
 [palettekit] jar com.acme.bw.demotools.palette.demotools.design_1.0.0.<timestamp>.jar
-[palettekit] feature com.acme.bw.demotools.palette.demotools.runtime.feature
 [palettekit] publishing p2 repository
   Generating metadata for ..
   Generation completed with success [1 seconds].

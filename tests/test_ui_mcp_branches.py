@@ -237,18 +237,19 @@ class SdkPostprocessBranchesTest(unittest.TestCase):
                 sdk_generator._postprocess(staging, descriptor, descriptor.activities[0],
                                            first=False)
 
-            self.assertTrue((staging / f"{base}.design.query").is_dir())
+            self.assertTrue((staging / f"{base}.design").is_dir())
             self.assertTrue((staging / f"{base}.model.query").is_dir())
-            plugin = (staging / f"{base}.design.query" / "plugin.xml").read_text()
+            plugin = (staging / f"{base}.design" / "plugin.xml").read_text()
             self.assertNotIn("com.tibco.bw.design.Palette", plugin)
             self.assertIn(
                 'ePackageNSURI="http://ns.example.com/bw/palette/mytools/Query"', plugin)
-            self.assertIn(f'id="{base}.design.query"', plugin)
+            self.assertIn(f'id="{base}.design"', plugin)
+            self.assertNotIn(f'id="{base}.design.query"', plugin)
             model_text = (staging / f"{base}.model.query" / "a.txt").read_text()
             self.assertIn("http://ns.example.com/bw/palette/mytools/Query", model_text)
             self.assertIn(f"id {base}.model.query", model_text)
             self.assertEqual((staging / "unreadable.txt").read_text(), "hello\n")
-            self.assertEqual((staging / f"{base}.design.query" / "icon.png").read_bytes(),
+            self.assertEqual((staging / f"{base}.design" / "icon.png").read_bytes(),
                              f"{base}.design".encode())
 
 

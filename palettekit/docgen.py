@@ -935,7 +935,7 @@ def _installation_body(descriptor: Any) -> str:
         "<p>Installing copies the palette to "
         f"<code>{palette_dst}</code>, writes the palette link file "
         f"<code>{link_path}</code> (with <code>type=bw6</code> and "
-        "<code>layout=bw6ext</code>), installs the design and model features "
+        "<code>layout=bw6ext</code>), installs the design features "
         "into Studio with the p2 director, refreshes Studio's runtime target "
         "and writes <code>install-report.json</code> next to the palette. "
         "Installing a new version first removes the previous version's "

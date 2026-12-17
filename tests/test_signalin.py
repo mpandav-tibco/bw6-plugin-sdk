@@ -149,15 +149,24 @@ class SignalinGeneratedTest(unittest.TestCase):
         return hits[0].read_text(errors="replace")
 
     def test_plugin_xml_signalin_has_no_starter_attrs(self):
+        import re
+
+        def activity_block(text: str, activity_id: str) -> str:
+            match = re.search(
+                rf'<activityType\s+activityTypeID="{re.escape(activity_id)}".*?</activityType>',
+                text, re.DOTALL)
+            self.assertIsNotNone(match, activity_id)
+            return match.group(0)
+
         with tempfile.TemporaryDirectory() as td:
             workspace = self._generate(Path(td))
-            signalin = self._find(workspace, 'activityTypeID="bw.signaltools.signalreceived"',
-                                  "plugin.xml", ".design.")
+            plugin_xml = self._find(workspace, 'activityTypeID="bw.signaltools.signalreceived"',
+                                   "plugin.xml", ".design")
+            signalin = activity_block(plugin_xml, "bw.signaltools.signalreceived")
             self.assertIn('type="Signalin"', signalin)
             self.assertNotIn("isEventSource", signalin)
             self.assertNotIn("canCreateInstance", signalin)
-            starter = self._find(workspace, 'activityTypeID="bw.signaltools.receiveevent"',
-                                 "plugin.xml", ".design.")
+            starter = activity_block(plugin_xml, "bw.signaltools.receiveevent")
             self.assertIn('type="Starter"', starter)
             self.assertIn('isEventSource="true"', starter)
             self.assertIn('canCreateInstance="true"', starter)

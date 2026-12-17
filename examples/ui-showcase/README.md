@@ -478,20 +478,20 @@ Shared resources (1):
   ShowcaseClient     UI Showcase Client (21 fields)
 
 Generated bundles:
-  design plugin + feature per activity, one model and one runtime plugin + feature (6 Eclipse projects)
+  one design, one model and one runtime plugin, plus one design and one model feature (5 Eclipse projects)
 
 Per activity:
   RunShowcase: signature, palette entry, SCR component, SyncActivity, button "Test Connection" handler (hand-written)
 
 Shared resources:
-  - ShowcaseClient: UI Showcase Client (21 fields) [model/design/runtime + features]
+  - ShowcaseClient: UI Showcase Client (21 fields) [model/design/runtime bundles + design and model features]
 ```
 
 Read the plan before you generate: one sync activity bound to one shared
-resource with 21 fields, `in=1 out=1 fault=0`, 6 Eclipse projects for the
-palette (a design plugin and feature, one model and one runtime plugin and
-feature) plus the resource's own design/model/runtime projects and
-features, and the button handler listed as hand-written - it is yours,
+resource with 21 fields, `in=1 out=1 fault=0`, 5 Eclipse projects for the
+palette (one design, one model and one runtime plugin, a design feature and a
+model feature) plus the resource's own design/model/runtime projects and
+design/model features, and the button handler listed as hand-written - it is yours,
 not generated at build time.
 
 ## Step 3 - Generate
@@ -503,7 +503,7 @@ python bin/palettekit generate -d examples/ui-showcase/palette.yaml -o build/ui-
 Real output, trimmed:
 
 ```text
-[palettekit] generated 1 shared resource(s) (6 projects)
+[palettekit] generated 1 shared resource(s) (5 projects)
 [palettekit] generated Studio help bundle com.acme.bw.uishowcase.palette.uishowcase.help
 [palettekit] projects rendered at <workdir>/build/ui-showcase/workspace
 ```
@@ -512,9 +512,9 @@ No `created ...` lines appear because every file under `logic/` already
 exists in this example. (If you delete one, the next `generate` recreates
 it as a stub and prints `[palettekit] created <path> - this file is
 yours; it is never overwritten`.) Generation writes `build/ui-showcase/workspace/`:
-for the activity, `.design`, `.model`, `.runtime` plugins and their
-features; for the resource, `showcaseclient.design/model/runtime` plus
-features; and a `.help` bundle. Worth opening:
+for the activity, `.design`, `.model`, `.runtime` plugins and the design and
+model features; for the resource, `showcaseclient.design/model/runtime` plus
+its design and model features; and a `.help` bundle. Worth opening:
 
 - `.../showcaseclient.design/.../sections/ShowcaseClientConnectionSection.java`
   (and `...TLSSection`, `...AdvancedSection`, `...TagsSection`) - the
@@ -650,7 +650,7 @@ Real output, trimmed (jar lines and the EMF cache hashes vary per build):
 
 ```text
 [palettekit] rendering UI Showcase 1.0.0
-[palettekit] generated 1 shared resource(s) (6 projects)
+[palettekit] generated 1 shared resource(s) (5 projects)
 [palettekit] generated Studio help bundle com.acme.bw.uishowcase.palette.uishowcase.help
 [palettekit] workspace verification passed
 [palettekit] EMF codegen com.acme.bw.uishowcase.palette.uishowcase.model (cached ...)
@@ -663,10 +663,8 @@ Real output, trimmed (jar lines and the EMF cache hashes vary per build):
 [palettekit] javac com.acme.bw.uishowcase.palette.uishowcase.runtime (13 files)
 [palettekit] feature com.acme.bw.uishowcase.palette.uishowcase.design.feature
 [palettekit] feature com.acme.bw.uishowcase.palette.uishowcase.model.feature
-[palettekit] feature com.acme.bw.uishowcase.palette.uishowcase.runtime.feature
 [palettekit] feature com.acme.bw.uishowcase.sharedresource.showcaseclient.design.feature
 [palettekit] feature com.acme.bw.uishowcase.sharedresource.showcaseclient.model.feature
-[palettekit] feature com.acme.bw.uishowcase.sharedresource.showcaseclient.runtime.feature
 [palettekit] publishing p2 repository
   Generation completed with success [2 seconds].
 [palettekit] wrote 9 documentation file(s) to build/ui-showcase/dist/palette/1.0.0/doc

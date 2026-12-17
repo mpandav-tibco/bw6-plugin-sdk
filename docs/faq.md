@@ -14,7 +14,7 @@ deeper.
 | `descriptor must declare at least one activity` | `activities` is missing or empty | add at least one activity |
 | `field x: unsupported type 'notatype'` | typo or unsupported schema type | use one of the supported types in the [Descriptor reference](DESCRIPTOR.md#schema-fields) |
 | `palette.name must be a valid identifier (letters/digits/underscore, no leading digit): None` | `palette.name` missing | add a `palette:` block with `name` and `package` |
-| `activity names must be unique: ['A', 'A']` | two activities share a name | rename one - each activity gets its own design bundle and Java package |
+| `activity names must be unique: ['A', 'A']` | two activities share a name | rename one - each activity gets its own Java package and palette entry |
 | `failed to parse YAML: while parsing ... line N, column M` | YAML syntax/indentation error | fix the line the parser points at; use two-space indentation |
 | `failed to parse YAML: [Errno 2] No such file or directory` | `-d` points at a missing file | check the path |
 

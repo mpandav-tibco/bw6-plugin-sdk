@@ -202,12 +202,12 @@ python -m palettekit.cli generate -d examples/multifile-descriptor/palette.yaml 
 Real output, trimmed:
 
 ```console
-[palettekit] generated 2 shared resource(s) (12 projects)
+[palettekit] generated 2 shared resource(s) (10 projects)
 [palettekit] projects rendered at <workdir>/build/workspace
 ```
 
 Under `build/workspace/` you will find a `...sharedresource.oauth2client.*`
-bundle set (model/design/runtime + features) generated from the pack, with
+bundle set (model/design/runtime bundles plus design and model features) generated from the pack, with
 one EMF attribute per field. The pack file is never copied or compiled — it
 is read at descriptor-load time, like any other part of the descriptor.
 

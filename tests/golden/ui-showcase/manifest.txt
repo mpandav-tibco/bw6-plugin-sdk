@@ -1,7 +1,7 @@
 3024e23e7b4d695523c9068c8f294c409f385b183222a580ce8a6093a68a9c3a  com.acme.bw.uishowcase.palette.uishowcase.design.feature/.project
 eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.uishowcase.palette.uishowcase.design.feature/build.properties
 e4af522bcffa08f0b12d4136bb9efffab49775db018e23de7fa16e8b59e73586  com.acme.bw.uishowcase.palette.uishowcase.design.feature/feature.properties
-f737429822c2eb51355be2fecbefe614d66ce42ab52b24eaff3a32932f76f3bf  com.acme.bw.uishowcase.palette.uishowcase.design.feature/feature.xml
+63f9e07f6b9d445927b006bda5e1549b951a50791fe5249cc4ba990e496402af  com.acme.bw.uishowcase.palette.uishowcase.design.feature/feature.xml
 d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.uishowcase.palette.uishowcase.design.feature/license.txt
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.uishowcase.palette.uishowcase.design/.classpath
 fe77daa49db05f7621a48befbb192afcaba3b01238b3bc3fa8ee9d065319e908  com.acme.bw.uishowcase.palette.uishowcase.design/.project
@@ -29,7 +29,7 @@ c5f0c1e0d016d40566b732decc8c54af74b3471baa9c37f0b5e2729d9662ead1  com.acme.bw.ui
 7f997e62c86db5197a3aa8624a2a96e3bbe718d9d27e89f1a8abc9a043322878  com.acme.bw.uishowcase.palette.uishowcase.help/error-codes.html
 945bc431e847acd3109197a155c6bbc134b08fc10bc22a67fa2d0567f37bdcda  com.acme.bw.uishowcase.palette.uishowcase.help/getting-started.html
 9b612c3c6b7b03a85d262e0df9a743e24ada33ca1999fa2867a4c238242edcbc  com.acme.bw.uishowcase.palette.uishowcase.help/index.html
-8d1e98e3ff5ba587d43ef3336ee059c59e64174ab767ed82e1b576168365b1c2  com.acme.bw.uishowcase.palette.uishowcase.help/installation.html
+b89b6d2f792b46fcccba209ece0f6fb57085a2701c3197709a7d52d7420a8bfe  com.acme.bw.uishowcase.palette.uishowcase.help/installation.html
 60124a034648b3001f72f6c643e3dc54b278c45a1468d9ed99e7eb3709e22974  com.acme.bw.uishowcase.palette.uishowcase.help/log-levels.html
 bd5996187d83abc398d4ee86996b29391bb8cabaf4061fcf7fa583812b925fe7  com.acme.bw.uishowcase.palette.uishowcase.help/plugin.properties
 f220fb71aa8e7c7f9b42aaf161746230651c1e2bafba26ab28a7db40fc6ca5eb  com.acme.bw.uishowcase.palette.uishowcase.help/plugin.xml
@@ -40,7 +40,7 @@ db63b9bea950b2659aa807432b7622bcd7fcf602641ced13c282b88dac9cea16  com.acme.bw.ui
 e0aef401becd3a91f71bb88b423a5975fbe7cc97ef57fe9647b42783aa478913  com.acme.bw.uishowcase.palette.uishowcase.model.feature/.project
 eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.uishowcase.palette.uishowcase.model.feature/build.properties
 7df340e819d957f11191b6446f8b6516677d409b7e837dc2e20f1ae7e728b346  com.acme.bw.uishowcase.palette.uishowcase.model.feature/feature.properties
-233a81a7a923b4d53a8428ef75af98077ec3cd5f8cff6568456bfcd205d3c41f  com.acme.bw.uishowcase.palette.uishowcase.model.feature/feature.xml
+cf4cf6d73147dc54b5b4bf04ea5e6deba982714317e938755742c80872b31aac  com.acme.bw.uishowcase.palette.uishowcase.model.feature/feature.xml
 d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.uishowcase.palette.uishowcase.model.feature/license.txt
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.acme.bw.uishowcase.palette.uishowcase.model/.classpath
 07efac0d29052abd0a135c69adde038aae34426a80f831b6804836e839bcdb93  com.acme.bw.uishowcase.palette.uishowcase.model/.project
@@ -67,11 +67,6 @@ de6c68dce3943ff21182d9ba66c9a3f7a18cfd300c4b0a44db1072703cea1b10  com.acme.bw.ui
 587114eda2185eb289b0c66420acd9270547b89a112aed2c0c308a28c0b3a032  com.acme.bw.uishowcase.palette.uishowcase.model/src/com/acme/bw/uishowcase/palette/uishowcase/model/uishowcase/impl/UIShowcasePackageImpl.java
 252744cf1c528ac272c688c441bfdb589e4d2ec35fc04e259fbd042358a5cdb8  com.acme.bw.uishowcase.palette.uishowcase.model/src/com/acme/bw/uishowcase/palette/uishowcase/model/uishowcase/util/UIShowcaseAdapterFactory.java
 5b4a638b096e996e1ba9016f7695a1b05ae54c1e8449fb49f8f9066c429fc88e  com.acme.bw.uishowcase.palette.uishowcase.model/src/com/acme/bw/uishowcase/palette/uishowcase/model/uishowcase/util/UIShowcaseSwitch.java
-9fce9eabd11d38106d2b249d4fa972181d3b9b6f5a642b10a45bb1f937621b38  com.acme.bw.uishowcase.palette.uishowcase.runtime.feature/.project
-eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.uishowcase.palette.uishowcase.runtime.feature/build.properties
-82bc7cdf17e390301f271849de5b5376bd35d364936d636f4449e8b2fab930b9  com.acme.bw.uishowcase.palette.uishowcase.runtime.feature/feature.properties
-73aa6fc25fc9179204973efe66d72aefe797e47ba5afe250ec8c6b9fb9d6ca48  com.acme.bw.uishowcase.palette.uishowcase.runtime.feature/feature.xml
-d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.uishowcase.palette.uishowcase.runtime.feature/license.txt
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.uishowcase.palette.uishowcase.runtime/.classpath
 044025a76a21c9b01320bf8216e888322503e6ddb6c742c1c20d0a2287156d99  com.acme.bw.uishowcase.palette.uishowcase.runtime/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.uishowcase.palette.uishowcase.runtime/.settings/org.eclipse.jdt.core.prefs
@@ -94,7 +89,7 @@ a23330fcbeab9c019560504ff894a83c3f683003de627b7182f6c1550af54986  com.acme.bw.ui
 0fda69c636e5c38e5b10893a845771be1bdecba5b9a1dff967ba19232b29973d  com.acme.bw.uishowcase.palette.uishowcase.runtime/src/com/acme/bw/uishowcase/palette/uishowcase/runtime/util/PaletteUtil.java
 d324bed4c1dbc53a8fc7f9e11379011f7648e2c6183da6176d1497e93efa447c  com.acme.bw.uishowcase.palette.uishowcase.runtime/src/com/acme/bw/uishowcase/palette/uishowcase/runtime/util/UISHOWCASEPluginLogger.java
 dc2907e0006d5551ffd5b604a95f2085be1ecadc412a1bbb867e40181a522d02  com.acme.bw.uishowcase.sharedresource.showcaseclient.design.feature/build.properties
-5e00bec7428c37f1083fcd8cfe6d3f60a31f0bc9e39c161eed252b93ee61eb32  com.acme.bw.uishowcase.sharedresource.showcaseclient.design.feature/feature.xml
+43f82cc4ec08b9ca230e2163f76fcae0ae8b41c526ea2ebc65f91949a0a6973b  com.acme.bw.uishowcase.sharedresource.showcaseclient.design.feature/feature.xml
 95719b90c1f4e259c27de9866409bcae854edad15951e989a9b9141fd22bdb75  com.acme.bw.uishowcase.sharedresource.showcaseclient.design/META-INF/MANIFEST.MF
 c01ab02d05b8d647d3ab8d94279e5bfe04e4a694a4b4b5e6b35eebce56449688  com.acme.bw.uishowcase.sharedresource.showcaseclient.design/build.properties
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  com.acme.bw.uishowcase.sharedresource.showcaseclient.design/icons/obj16/showcaseclient.png
@@ -112,7 +107,7 @@ c231f700def9b70a845ec876ad20c316e77f8cace68a749b9e63445236920893  com.acme.bw.ui
 ec07f4e1c869b03e930b66a6183343fb6d4da116fbc1c33ac23b39b2b56b32aa  com.acme.bw.uishowcase.sharedresource.showcaseclient.design/src/com/acme/bw/uishowcase/sharedresource/showcaseclient/design/sections/TestResult.java
 78da152bf6604641a42ab041633eb3c122fd5a270eedbdbf8776d76cb91f6a18  com.acme.bw.uishowcase.sharedresource.showcaseclient.design/src/com/acme/bw/uishowcase/sharedresource/showcaseclient/design/wizard/ShowcaseClientWizard.java
 dc2907e0006d5551ffd5b604a95f2085be1ecadc412a1bbb867e40181a522d02  com.acme.bw.uishowcase.sharedresource.showcaseclient.model.feature/build.properties
-8202f3729a60bda38a493c3f8f5db1ce7ad67495d445757b1eb6627ce68e9df1  com.acme.bw.uishowcase.sharedresource.showcaseclient.model.feature/feature.xml
+7f84a54dd9cef87876083a0b54b30826204756a45e301f6c4b22925b32a970cd  com.acme.bw.uishowcase.sharedresource.showcaseclient.model.feature/feature.xml
 605f2b4809a2a50b7b3f615a92c0c9e64adb5b87118176206b0cb74865204311  com.acme.bw.uishowcase.sharedresource.showcaseclient.model/META-INF/MANIFEST.MF
 14873b7d78365ab7be9192e27d31d77a90d6b3c6417158a0d371d0047960be04  com.acme.bw.uishowcase.sharedresource.showcaseclient.model/OSGI-INF/showcaseclientConfigPropsProvider.xml
 61466e34b77e23a05acffaee7580ec7643a87bf24d4ae38c3797a61ed0937c12  com.acme.bw.uishowcase.sharedresource.showcaseclient.model/build.properties
@@ -121,8 +116,6 @@ dc2907e0006d5551ffd5b604a95f2085be1ecadc412a1bbb867e40181a522d02  com.acme.bw.ui
 cd2a8e42602f7e6def93c67ce3601eeb12718636732a20528f19815100bfa3fc  com.acme.bw.uishowcase.sharedresource.showcaseclient.model/plugin.xml
 532534c4a1bd3372af9bdd2561f2d51456975022913b045fc02fdbe20145684d  com.acme.bw.uishowcase.sharedresource.showcaseclient.model/src-custom/com/acme/bw/uishowcase/sharedresource/showcaseclient/config/ShowcaseClientConfigPropsProvider.java
 bc5ca047db8afb1fec6ec26aa0f1bac820185286ee79f377c8ad20fab320621d  com.acme.bw.uishowcase.sharedresource.showcaseclient.model/src-custom/com/acme/bw/uishowcase/sharedresource/showcaseclient/config/ShowcaseClientConfigPropsProviderFactory.java
-dc2907e0006d5551ffd5b604a95f2085be1ecadc412a1bbb867e40181a522d02  com.acme.bw.uishowcase.sharedresource.showcaseclient.runtime.feature/build.properties
-e015f632add0ae9de25eba138382d037b760951d1b4bbed545d5e0d6468cadcb  com.acme.bw.uishowcase.sharedresource.showcaseclient.runtime.feature/feature.xml
 778d3d836b4934bf0cdb5e7c925e3d4acfd4e14644f6e797f5ec8e2af0fcf221  com.acme.bw.uishowcase.sharedresource.showcaseclient.runtime/META-INF/MANIFEST.MF
 a3838b08f2f81a8d5720ba093cd9448c43b9dd2e82e1b3c60c2fda5d5b1d6305  com.acme.bw.uishowcase.sharedresource.showcaseclient.runtime/OSGI-INF/showcaseclientfactory.xml
 c98c90de6d398679a65aa6ab5244312455b9e2089f400c910e93acdd462224e1  com.acme.bw.uishowcase.sharedresource.showcaseclient.runtime/build.properties

@@ -191,7 +191,7 @@ Shared resources (0):
   -
 
 Generated bundles:
-  design plugin + feature per activity, one model and one runtime plugin + feature (6 Eclipse projects)
+  one design, one model and one runtime plugin, plus one design and one model feature (5 Eclipse projects)
 
 Per activity:
   RouteMessage: signature, palette entry, SCR component, SyncActivity, input editor, output editor, QName model features
@@ -215,8 +215,8 @@ $ palettekit generate -d examples/dynamic-schema/palette.yaml -o examples/dynami
 [palettekit] projects rendered at <workdir>/build/workspace
 ```
 
-`generate` renders six Eclipse projects under `build/workspace/` (design,
-model and runtime bundles plus features). The files that matter here:
+`generate` renders five Eclipse projects under `build/workspace/` (design,
+model and runtime bundles plus a design and a model feature). The files that matter here:
 
 - `...design/.../routemessage/RouteMessageInputEditorSection.java` and
   `RouteMessageOutputEditorSection.java` — the two editor tabs.

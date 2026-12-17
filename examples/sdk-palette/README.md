@@ -299,7 +299,7 @@ Shared resources (1):
   ApiConnection      API Connection (3 fields)
 
 Generated bundles:
-  design plugin + feature per activity, one model and one runtime plugin + feature (14 Eclipse projects)
+  one design, one model and one runtime plugin, plus one design and one model feature (5 Eclipse projects)
 
 Per activity:
   ReceiveEvent: signature, palette entry, SCR component, EventSource
@@ -309,18 +309,18 @@ Per activity:
   InvokeAsync: signature, palette entry, SCR component, AsyncActivity, input editor, output editor, QName model features
 
 Shared resources:
-  - ApiConnection: API Connection (3 fields) [model/design/runtime + features]
+  - ApiConnection: API Connection (3 fields) [model/design/runtime bundles + design and model features]
 ```
 
 Read it as the recipe for Step 3: `in=0` for the starter (no input),
 `advanced=2`/`advanced=1` where Advanced tabs appear, `input editor,
 output editor, QName model features` only on the two dynamic activities,
-and 14 projects for 5 activities - because there is one design plugin and
-feature per activity, plus one model plugin/feature and one runtime
-plugin/feature for the whole palette. Each activity keeps its own Java
-package inside those shared bundles, so a fault in one activity's code
-points at that activity's package while the palette stays one installable
-unit.
+and 5 projects for the palette - one design plugin registering all five
+activities, one model plugin, one runtime plugin, and a design and a model
+feature - plus the shared resource's own five projects. Each activity keeps
+its own Java package inside those shared bundles, so a fault in one
+activity's code points at that activity's package while the palette stays
+one installable unit.
 
 ## Step 3 - Generate
 
@@ -331,7 +331,7 @@ python bin/palettekit generate -d examples/sdk-palette/palette.yaml -o build/sdk
 Real output, trimmed:
 
 ```text
-[palettekit] generated 1 shared resource(s) (6 projects)
+[palettekit] generated 1 shared resource(s) (5 projects)
 [palettekit] generated Studio help bundle com.acme.bw.connect.palette.acmeconnect.help
 [palettekit] projects rendered at <workdir>/build/sdk-palette/workspace
 ```
@@ -525,24 +525,22 @@ python bin/palettekit build -d examples/sdk-palette/palette.yaml -o build/sdk-pa
 ```
 
 Real output, trimmed (the middle javac/jar/feature lines are shortened;
-the design lines repeat once per activity, and EMF cache hashes vary per
-build):
+EMF cache hashes vary per build):
 
 ```text
 [palettekit] rendering ACME Connect 1.0.0
-[palettekit] generated 1 shared resource(s) (6 projects)
+[palettekit] generated 1 shared resource(s) (5 projects)
 [palettekit] generated Studio help bundle com.acme.bw.connect.palette.acmeconnect.help
 [palettekit] workspace verification passed
 [palettekit] EMF codegen com.acme.bw.connect.palette.acmeconnect.model (acmeconnect.activity.transformorder.genmodel, cached ...)
 [palettekit] javac com.acme.bw.connect.sharedresource.apiconnection.model (10 files)
 [palettekit] javac com.acme.bw.connect.palette.acmeconnect.model (55 files)
-[palettekit] javac com.acme.bw.connect.palette.acmeconnect.design.receiveevent (6 files)
-[palettekit] javac com.acme.bw.connect.palette.acmeconnect.design.sendrequest (5 files)
+[palettekit] javac com.acme.bw.connect.palette.acmeconnect.design (32 files)
 [palettekit] javac com.acme.bw.connect.palette.acmeconnect.runtime (66 files)
-[palettekit] feature com.acme.bw.connect.palette.acmeconnect.design.feature.invokeasync
+[palettekit] feature com.acme.bw.connect.palette.acmeconnect.design.feature
 [palettekit] feature com.acme.bw.connect.palette.acmeconnect.model.feature
-[palettekit] feature com.acme.bw.connect.palette.acmeconnect.runtime.feature
-[palettekit] feature com.acme.bw.connect.sharedresource.apiconnection.runtime.feature
+[palettekit] feature com.acme.bw.connect.sharedresource.apiconnection.design.feature
+[palettekit] feature com.acme.bw.connect.sharedresource.apiconnection.model.feature
 [palettekit] publishing p2 repository
   Generation completed with success [5 seconds].
 [palettekit] wrote 13 documentation file(s) to build/sdk-palette/dist/palette/1.0.0/doc
@@ -554,12 +552,11 @@ build):
 What the build checks: the generated workspace verifies; EMF codegen runs
 for every genmodel in the palette's single model bundle (cached when
 unchanged); `javac` compiles every bundle against the JDK shipped with BW -
-the merged model (55 files for these five activities), the design bundles
-(5-6 files for the inline activities and the starter, 9 for a dynamic
-activity, whose editor classes add files), and the merged runtime bundle
-including your `logic/` files; jars, features and the p2 repository are
-assembled with Eclipse's own publisher; the HTML guide is written (13
-files); and the assembled palette is verified. `--no-install` stops
+the merged model (55 files for these five activities), the one design bundle
+(every activity's sections and editors in their own packages), and the merged
+runtime bundle including your `logic/` files; jars, features and the p2
+repository are assembled with Eclipse's own publisher; the HTML guide is
+written (13 files); and the assembled palette is verified. `--no-install` stops
 before touching your BW installation. Output lands in
 `build/sdk-palette/workspace/` and `build/sdk-palette/dist/`
 (`dist/palette/1.0.0/`, plus `AcmeConnect-1.0.0.zip`). `javac` `Note:`
@@ -715,7 +712,7 @@ behaviour, not a broken generation. See
 | `LookupCustomer` / `InvokeAsync` show no fields to map, or edits in the editor seem to change nothing at run time | dynamic schema: the element is picked per instance in the Input/Output Editor and stored as a QName; the selection is design-time only | pick the element for the instance; in logic, branch on `activityConfig.getInputElementQName()` / `getOutputElementQName()` - or switch the activity to `schema: inline` with declared fields |
 | `TransformOrder` faults with `has no items` / `has an item without a sku` | strict mode (default `"true"`) rejects empty orders and sku-less items | map at least one item with a sku, or untick **Strict mode** |
 | `TransformOrder` faults on an unset output field after you edit the logic | a required output field must be set before returning | set both `orderId` and `itemCount` (the compiler lists the lines your edit broke) |
-| Build compiles more projects than expected (14 for 5 activities) | normal for this example: one design plugin + feature per activity, plus one model and one runtime plugin + feature | nothing to fix; use `plan` to see the layout before building |
+| Build compiles more projects than expected (11 for 5 activities) | normal for this example: one design, one model and one runtime plugin, a design and a model feature, a help bundle, and the shared resource's five projects | nothing to fix; use `plan` to see the layout before building |
 | Run reports `Missing Constraint: Require-Capability com.tibco.bw.palette` | stale launch configuration from before this palette was installed | delete the old BWApplication run configuration (**Run > Run Configurations**) and run again |
 | Drawer does not appear after install | Studio reads palette links at startup, or the install stopped before the Studio p2 step (`--no-studio`) | restart Studio; re-run plain `install`; check with `palettekit doctor --bw-home "$BW_HOME"` |
 | Demo generation cannot resolve the activities | `--generate-demo` drives `bwdesign`, which needs the palette installed first | run Step 6, restart Studio once, then generate the demo |

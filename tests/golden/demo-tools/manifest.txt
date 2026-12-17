@@ -1,7 +1,7 @@
 da79aa26fde542880990a86321b65ee62d7810a38c8cdd4cb7a6537397b7fd25  com.acme.bw.demotools.palette.demotools.design.feature/.project
 eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.demotools.palette.demotools.design.feature/build.properties
 a19c1c63e8ff87a8ccdffa7069409ae764c2ab4907025fcabd8e80aa40614347  com.acme.bw.demotools.palette.demotools.design.feature/feature.properties
-0e762c5fe8c266ba122d7770286de3fe13aadb91df3f161af731379da0eb729c  com.acme.bw.demotools.palette.demotools.design.feature/feature.xml
+a15a0644e702177ecaba6fc9fd23943e9becc473ceee8df5445027acd0d27a7c  com.acme.bw.demotools.palette.demotools.design.feature/feature.xml
 d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.demotools.palette.demotools.design.feature/license.txt
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.demotools.palette.demotools.design/.classpath
 94489aec989c6b460b07d51cf432b0a97fce7e3abbe0961f371e417e8e6d1b74  com.acme.bw.demotools.palette.demotools.design/.project
@@ -28,7 +28,7 @@ debc1cfe45254d02d47bf7db9f5c9adf772dc749de2759a779b345d5744ed915  com.acme.bw.de
 0e8621390e3dc1df4d68c7cff7f77b94d1becf16624b3be05042d34ece0c1f4c  com.acme.bw.demotools.palette.demotools.help/error-codes.html
 278f713e7cd4d8336b382ae1c2b3a8bf4ceb2fd3316772828c2baaa264fbee00  com.acme.bw.demotools.palette.demotools.help/getting-started.html
 78a5f683b3ac7c8f9764c05dda93f66f717f08571025184eaa62e12e1eb9fdea  com.acme.bw.demotools.palette.demotools.help/index.html
-549569999fea8b4fdb5712f6ccc788cdb8ff3023767ebfeec5b79478a17bde35  com.acme.bw.demotools.palette.demotools.help/installation.html
+b801c04d2761074f3cdf2b4b87bdbef4a01c6c38a46a7875d522294cb4c3901c  com.acme.bw.demotools.palette.demotools.help/installation.html
 bb9ddd188aa1b70f4ecf91846ebab29c9334c07e4d30783e83acfdb90d5a0009  com.acme.bw.demotools.palette.demotools.help/log-levels.html
 8c9eca0b1ce34e356f4deaa94296885483d7213f7b20e416e97549b51af1c103  com.acme.bw.demotools.palette.demotools.help/plugin.properties
 b2e5415db8e83b5b58e549a724c0e6aabad7f5620922f5d1f8793e3425593200  com.acme.bw.demotools.palette.demotools.help/plugin.xml
@@ -38,7 +38,7 @@ b2e5415db8e83b5b58e549a724c0e6aabad7f5620922f5d1f8793e3425593200  com.acme.bw.de
 d5072dbd630f189a61791def416b5e09c35479b5fdaddca721699e6e7009e5e7  com.acme.bw.demotools.palette.demotools.model.feature/.project
 eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.demotools.palette.demotools.model.feature/build.properties
 99e6c70cc7863bc3cc32ccaebc5aa0e822eb9f153f9e455b40c97ceac1b0e572  com.acme.bw.demotools.palette.demotools.model.feature/feature.properties
-3c67ecf48ab289e188a383947e2c24765dd2ff34bdaed94085bba8fbfa983d79  com.acme.bw.demotools.palette.demotools.model.feature/feature.xml
+7b878526882d96070d4ceedff7e81aaef680e08a7b64976ee0d6c06ff093b4bd  com.acme.bw.demotools.palette.demotools.model.feature/feature.xml
 d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.demotools.palette.demotools.model.feature/license.txt
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.acme.bw.demotools.palette.demotools.model/.classpath
 94009df0c26f6914e8e8e5ff0e53319831ae5163b326edd793f4a0306a84b815  com.acme.bw.demotools.palette.demotools.model/.project
@@ -65,11 +65,6 @@ f3461b25684ed3192e57fdba9bbd8821c3b9b039faad86901152e36b2d16eaea  com.acme.bw.de
 d983fcd1f0f33f32742d8f863e8c56d54e9da174f536dec5edbefecc05d27329  com.acme.bw.demotools.palette.demotools.model/src/com/acme/bw/demotools/palette/demotools/model/demotools/impl/PriceOrderImpl.java
 833d122bebb988c0744d117c5f9bfa81617b21affee6b2deb1f01d777ec69651  com.acme.bw.demotools.palette.demotools.model/src/com/acme/bw/demotools/palette/demotools/model/demotools/util/DemoToolsAdapterFactory.java
 03b9187c247e0a88e4fcff4e9870cb2585dea158f90f745c6b9f77d180b2d745  com.acme.bw.demotools.palette.demotools.model/src/com/acme/bw/demotools/palette/demotools/model/demotools/util/DemoToolsSwitch.java
-154c9fb3f026d1e19c07c3757e44f649c92a59e4a1eb8227a33225e29b12b8ed  com.acme.bw.demotools.palette.demotools.runtime.feature/.project
-eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.demotools.palette.demotools.runtime.feature/build.properties
-9752e0f8283e287449d84a06f57f79f50cef4b8879c1bdd7dacd4806440f836e  com.acme.bw.demotools.palette.demotools.runtime.feature/feature.properties
-43b0181a7c43f947a90deabdd848a351270e17edf9bd904ed99727cab009c8d3  com.acme.bw.demotools.palette.demotools.runtime.feature/feature.xml
-d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.demotools.palette.demotools.runtime.feature/license.txt
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.demotools.palette.demotools.runtime/.classpath
 4eb9dcda79a29e5ffe98d1f436c053aa1c12d5a7fa5cec32bd493076d0077a8d  com.acme.bw.demotools.palette.demotools.runtime/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.demotools.palette.demotools.runtime/.settings/org.eclipse.jdt.core.prefs

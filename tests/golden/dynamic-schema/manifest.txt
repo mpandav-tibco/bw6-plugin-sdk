@@ -1,7 +1,7 @@
 6ff76a64e5ae8cfc6146e0e45f5fa42ee312b29f70d16583711624d37009dd9c  com.acme.bw.dynamictools.palette.dynamictools.design.feature/.project
 eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.dynamictools.palette.dynamictools.design.feature/build.properties
 cb6332a826a4b4f0edaab85b9a7d9e39ddb282ccd2ba8404dbe4fbb9704dd88a  com.acme.bw.dynamictools.palette.dynamictools.design.feature/feature.properties
-6b011f3737ce64b48e8ee139708fe18bc0937e5cb49c02e5491336168e57794a  com.acme.bw.dynamictools.palette.dynamictools.design.feature/feature.xml
+2b67ea0912a41299cb13bda550407338a8e9964a8fab24134936bc1be00c63c9  com.acme.bw.dynamictools.palette.dynamictools.design.feature/feature.xml
 d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.dynamictools.palette.dynamictools.design.feature/license.txt
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.dynamictools.palette.dynamictools.design/.classpath
 bc3e3bfbd1c8d1a23d24ae4721bbeee0cd3a139998dffc8f8d79f28ba233062c  com.acme.bw.dynamictools.palette.dynamictools.design/.project
@@ -34,7 +34,7 @@ a3a3c9c37ca9772223dc854daa54bb7c0e84ba10a0866f9e9f61e10c4c83110f  com.acme.bw.dy
 2224f16f42d78c27d5881f8cc1ea40d72abc62979d600dbb499a8fe40147860b  com.acme.bw.dynamictools.palette.dynamictools.help/error-codes.html
 32243da9b11aac06554d931305e1376d8f424fc31ecf9c9db25f5364440f316e  com.acme.bw.dynamictools.palette.dynamictools.help/getting-started.html
 744ec2517d57112b35d0d7fb6f2dd5c7b3335f4d4faa13a413802cf48826d048  com.acme.bw.dynamictools.palette.dynamictools.help/index.html
-52c4c9408ec31f48fbdd0db994c848d9a7a6768a62243d6026f0ec171267cfe3  com.acme.bw.dynamictools.palette.dynamictools.help/installation.html
+d73042007c80edb7b6c0fc3017c00d739b72681387bc8eb411fc5bbfae1acba4  com.acme.bw.dynamictools.palette.dynamictools.help/installation.html
 b70b05cf53042a8f24a414a92d446a7444f43a12fc5af0963d8524ed360365ff  com.acme.bw.dynamictools.palette.dynamictools.help/log-levels.html
 b9c79aeaf58080a582939c0bea9925ea3ebd14e75ce55f069c03632564da1ced  com.acme.bw.dynamictools.palette.dynamictools.help/plugin.properties
 ccc847d61b2924746fa7936a2f9f7dcf01830878b484719680e637415f89a95c  com.acme.bw.dynamictools.palette.dynamictools.help/plugin.xml
@@ -44,7 +44,7 @@ ccc847d61b2924746fa7936a2f9f7dcf01830878b484719680e637415f89a95c  com.acme.bw.dy
 8597a79a39a77ef15b22e286b7248313d3441f25a4d63a2911acae9187861e1d  com.acme.bw.dynamictools.palette.dynamictools.model.feature/.project
 eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.dynamictools.palette.dynamictools.model.feature/build.properties
 9796322dc9a3a54f62812a2357a0163dd1140f2f5ba3a4acbfada7a23d98399b  com.acme.bw.dynamictools.palette.dynamictools.model.feature/feature.properties
-79afb455b02fabfa21a6a378b686edb9027ad575f61c731b7278559c07e0eafc  com.acme.bw.dynamictools.palette.dynamictools.model.feature/feature.xml
+f9f2716258f4944d2366f7380b76acf72fd831408e93516daeeaf2d0d4c5ec7a  com.acme.bw.dynamictools.palette.dynamictools.model.feature/feature.xml
 d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.dynamictools.palette.dynamictools.model.feature/license.txt
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.acme.bw.dynamictools.palette.dynamictools.model/.classpath
 8acaab919b282b57253a827d4e6caf846d302920ef546069d41e942729386be9  com.acme.bw.dynamictools.palette.dynamictools.model/.project
@@ -71,11 +71,6 @@ dff09eb1cbe54e7888cafdd199b14d82549cbfdfd9db6713b994a150a9c6b839  com.acme.bw.dy
 59300034264f2e5cbf8b7747c4370792a0ff06b89d5e0ad42dadb80a8eb2a216  com.acme.bw.dynamictools.palette.dynamictools.model/src/com/acme/bw/dynamictools/palette/dynamictools/model/dynamictools/impl/RouteMessageImpl.java
 e486ba9f85dd6601206f35768a4971d18d82648daee0a39459b13cb25c722284  com.acme.bw.dynamictools.palette.dynamictools.model/src/com/acme/bw/dynamictools/palette/dynamictools/model/dynamictools/util/DynamicToolsAdapterFactory.java
 88b216c71e6c1a67c361cbe535049a724734e79c07cb552f94c1e71bae1e2d4b  com.acme.bw.dynamictools.palette.dynamictools.model/src/com/acme/bw/dynamictools/palette/dynamictools/model/dynamictools/util/DynamicToolsSwitch.java
-6f52532d03b1e480be64981962e9a9dabbdab91fb4a9ba6488410dfbba3d459f  com.acme.bw.dynamictools.palette.dynamictools.runtime.feature/.project
-eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.dynamictools.palette.dynamictools.runtime.feature/build.properties
-06837ae5657794d18533c56fe62c4dfe4ce49a7c34bfc86682753cde8574d44b  com.acme.bw.dynamictools.palette.dynamictools.runtime.feature/feature.properties
-a7ebcd0e2b94345b945fbb2aa0ec03ec948b5cb3a8d9bfe66301bcba7e249c29  com.acme.bw.dynamictools.palette.dynamictools.runtime.feature/feature.xml
-d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.dynamictools.palette.dynamictools.runtime.feature/license.txt
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.dynamictools.palette.dynamictools.runtime/.classpath
 87e366cf5600882ccfdf7697d9d175724e19400552b969a698624f3baa587975  com.acme.bw.dynamictools.palette.dynamictools.runtime/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.dynamictools.palette.dynamictools.runtime/.settings/org.eclipse.jdt.core.prefs

@@ -1,0 +1,322 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+
+   <extension
+         point="com.tibco.bw.design.Palette">
+      <paletteDrawer
+            expanded="false"
+            largeIcon="icons/obj32/acmeconnect_32x32.png"
+            name="%acmeconnect.palette.name"
+            paletteID="bw.acmeconnect"
+            priority="500"
+            productID="bw.acmeconnect.product"
+            smallIcon="icons/obj16/acmeconnect_16x16.png"
+            tooltip="%acmeconnect.palette.tooltip">
+      </paletteDrawer>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.acmeconnect.receiveevent"
+            name="%acmeconnect.activity.receiveevent.name"
+            isEventSource="true"
+            canCreateInstance="true"
+            type="Starter"
+            priority="100"
+            tooltip="%acmeconnect.activity.receiveevent.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.acmeconnect">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.acmeconnect.receiveevent"
+            signatureClass="com.acme.bw.connect.palette.acmeconnect.design.receiveevent.ReceiveEventSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.acmeconnect.receiveevent"
+            eClassName="ReceiveEvent"
+            ePackageNSURI="http://ns.acme.com/bw/palette/connect/ReceiveEvent"
+            instanceName="%acmeconnect.activity.default.receiveevent.name"
+            modelHelperClass="com.acme.bw.connect.palette.acmeconnect.design.receiveevent.ReceiveEventModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.acme.bw.connect.palette.acmeconnect.design.receiveevent.ReceiveEventGeneralSection"
+               filter="com.acme.bw.connect.palette.acmeconnect.design.receiveevent.ReceiveEventGeneralSection"
+               id="bw.acmeconnect.receiveevent.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.connect.palette.acmeconnect.design.receiveevent.ReceiveEventAdvancedSection"
+               filter="com.acme.bw.connect.palette.acmeconnect.design.receiveevent.ReceiveEventAdvancedSection"
+               id="bw.acmeconnect.receiveevent.advanced"
+               tab="tibco.bw.activity.property.tab.advanced">
+         </propertySection>
+
+      </propertySections>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.acmeconnect.transformorder"
+            name="%acmeconnect.activity.transformorder.name"
+            
+            type="Standard"
+            priority="100"
+            tooltip="%acmeconnect.activity.transformorder.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.acmeconnect">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.acmeconnect.transformorder"
+            signatureClass="com.acme.bw.connect.palette.acmeconnect.design.transformorder.TransformOrderSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.acmeconnect.transformorder"
+            eClassName="TransformOrder"
+            ePackageNSURI="http://ns.acme.com/bw/palette/connect/TransformOrder"
+            instanceName="%acmeconnect.activity.default.transformorder.name"
+            modelHelperClass="com.acme.bw.connect.palette.acmeconnect.design.transformorder.TransformOrderModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.acme.bw.connect.palette.acmeconnect.design.transformorder.TransformOrderGeneralSection"
+               filter="com.acme.bw.connect.palette.acmeconnect.design.transformorder.TransformOrderGeneralSection"
+               id="bw.acmeconnect.transformorder.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.connect.palette.acmeconnect.design.transformorder.TransformOrderAdvancedSection"
+               filter="com.acme.bw.connect.palette.acmeconnect.design.transformorder.TransformOrderAdvancedSection"
+               id="bw.acmeconnect.transformorder.advanced"
+               tab="tibco.bw.activity.property.tab.advanced">
+         </propertySection>
+
+      </propertySections>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.acmeconnect.lookupcustomer"
+            name="%acmeconnect.activity.lookupcustomer.name"
+            
+            type="Standard"
+            priority="100"
+            tooltip="%acmeconnect.activity.lookupcustomer.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.acmeconnect">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.acmeconnect.lookupcustomer"
+            signatureClass="com.acme.bw.connect.palette.acmeconnect.design.lookupcustomer.LookupCustomerSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.acmeconnect.lookupcustomer"
+            eClassName="LookupCustomer"
+            ePackageNSURI="http://ns.acme.com/bw/palette/connect/LookupCustomer"
+            instanceName="%acmeconnect.activity.default.lookupcustomer.name"
+            modelHelperClass="com.acme.bw.connect.palette.acmeconnect.design.lookupcustomer.LookupCustomerModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.acme.bw.connect.palette.acmeconnect.design.lookupcustomer.LookupCustomerGeneralSection"
+               filter="com.acme.bw.connect.palette.acmeconnect.design.lookupcustomer.LookupCustomerGeneralSection"
+               id="bw.acmeconnect.lookupcustomer.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.connect.palette.acmeconnect.design.lookupcustomer.LookupCustomerInputEditorSection"
+               filter="com.acme.bw.connect.palette.acmeconnect.design.lookupcustomer.LookupCustomerInputEditorSection"
+               id="bw.acmeconnect.lookupcustomer.inputEditor"
+               tab="tibco.bw.activity.property.tab.inputEditor">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.connect.palette.acmeconnect.design.lookupcustomer.LookupCustomerOutputEditorSection"
+               filter="com.acme.bw.connect.palette.acmeconnect.design.lookupcustomer.LookupCustomerOutputEditorSection"
+               id="bw.acmeconnect.lookupcustomer.outputEditor"
+               tab="tibco.bw.activity.property.tab.outputEditor">
+         </propertySection>
+      </propertySections>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.acmeconnect.sendrequest"
+            name="%acmeconnect.activity.sendrequest.name"
+            
+            type="Standard"
+            priority="100"
+            tooltip="%acmeconnect.activity.sendrequest.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.acmeconnect">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.acmeconnect.sendrequest"
+            signatureClass="com.acme.bw.connect.palette.acmeconnect.design.sendrequest.SendRequestSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.acmeconnect.sendrequest"
+            eClassName="SendRequest"
+            ePackageNSURI="http://ns.acme.com/bw/palette/connect/SendRequest"
+            instanceName="%acmeconnect.activity.default.sendrequest.name"
+            modelHelperClass="com.acme.bw.connect.palette.acmeconnect.design.sendrequest.SendRequestModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.acme.bw.connect.palette.acmeconnect.design.sendrequest.SendRequestGeneralSection"
+               filter="com.acme.bw.connect.palette.acmeconnect.design.sendrequest.SendRequestGeneralSection"
+               id="bw.acmeconnect.sendrequest.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+
+      </propertySections>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.acmeconnect.invokeasync"
+            name="%acmeconnect.activity.invokeasync.name"
+            
+            type="Standard"
+            priority="100"
+            tooltip="%acmeconnect.activity.invokeasync.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.acmeconnect">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.acmeconnect.invokeasync"
+            signatureClass="com.acme.bw.connect.palette.acmeconnect.design.invokeasync.InvokeAsyncSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.acmeconnect.invokeasync"
+            eClassName="InvokeAsync"
+            ePackageNSURI="http://ns.acme.com/bw/palette/connect/InvokeAsync"
+            instanceName="%acmeconnect.activity.default.invokeasync.name"
+            modelHelperClass="com.acme.bw.connect.palette.acmeconnect.design.invokeasync.InvokeAsyncModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.acme.bw.connect.palette.acmeconnect.design.invokeasync.InvokeAsyncGeneralSection"
+               filter="com.acme.bw.connect.palette.acmeconnect.design.invokeasync.InvokeAsyncGeneralSection"
+               id="bw.acmeconnect.invokeasync.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.connect.palette.acmeconnect.design.invokeasync.InvokeAsyncInputEditorSection"
+               filter="com.acme.bw.connect.palette.acmeconnect.design.invokeasync.InvokeAsyncInputEditorSection"
+               id="bw.acmeconnect.invokeasync.inputEditor"
+               tab="tibco.bw.activity.property.tab.inputEditor">
+         </propertySection>
+         <propertySection
+               class="com.acme.bw.connect.palette.acmeconnect.design.invokeasync.InvokeAsyncOutputEditorSection"
+               filter="com.acme.bw.connect.palette.acmeconnect.design.invokeasync.InvokeAsyncOutputEditorSection"
+               id="bw.acmeconnect.invokeasync.outputEditor"
+               tab="tibco.bw.activity.property.tab.outputEditor">
+         </propertySection>
+      </propertySections>
+   </extension>
+   
+</plugin>
