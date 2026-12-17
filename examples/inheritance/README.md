@@ -342,14 +342,14 @@ Shared resources (1):
   ApiConnection      API Connection (4 fields) extends BaseConnection
 
 Generated bundles:
-  design plugin + feature per activity, one model and one runtime plugin + feature (8 Eclipse projects)
+  one design, one model and one runtime plugin, plus one design and one model feature (5 Eclipse projects)
 
 Per activity:
   FetchOrder: signature, palette entry, SCR component, SyncActivity
   SubmitOrder: signature, palette entry, SCR component, SyncActivity
 
 Shared resources:
-  - ApiConnection: API Connection (4 fields) [model/design/runtime + features]
+  - ApiConnection: API Connection (4 fields) [model/design/runtime bundles + design and model features]
 ```
 
 Reading it:
@@ -378,7 +378,7 @@ need BW:
 Real output, trimmed:
 
 ```console
-[palettekit] generated 1 shared resource(s) (6 projects)
+[palettekit] generated 1 shared resource(s) (5 projects)
 [palettekit] generated Studio help bundle com.acme.bw.inheritancetools.palette.inherittools.help
 [palettekit] projects rendered at <workdir>/build/workspace
 ```
@@ -392,7 +392,7 @@ What was generated:
   `detail`). In the `FetchOrder` model, `timeout` carries the child's default
   `60`, in the position the base declared it; `SubmitOrder`'s model keeps
   `30`.
-- One bundle set for `ApiConnection` (model/design/runtime + features). Its
+- One bundle set for `ApiConnection` (model/design/runtime bundles plus design and model features). Its
   model exposes `getHost()`, `getPort()` (default `8443` — the override),
   `getTimeout()` and `getApiKey()`; its runtime interface is
   `ApiConnectionResource`.
@@ -510,13 +510,13 @@ Real output, trimmed (jar timestamps differ per build):
 
 ```console
 [palettekit] rendering Inherit Tools 1.0.0
-[palettekit] generated 1 shared resource(s) (6 projects)
+[palettekit] generated 1 shared resource(s) (5 projects)
 [palettekit] generated Studio help bundle com.acme.bw.inheritancetools.palette.inherittools.help
 [palettekit] workspace verification passed
 [palettekit] EMF codegen com.acme.bw.inheritancetools.palette.inherittools.model (inherittools.activity.fetchorder.genmodel, cached 05e0ce9d199950cd)
 [palettekit] EMF codegen com.acme.bw.inheritancetools.sharedresource.apiconnection.model (cached f0706fc92ff583e9)
 [palettekit] javac com.acme.bw.inheritancetools.sharedresource.apiconnection.model (10 files)
-[palettekit] javac com.acme.bw.inheritancetools.palette.inherittools.design.fetchorder (6 files)
+[palettekit] javac com.acme.bw.inheritancetools.palette.inherittools.design (13 files)
 [palettekit] javac com.acme.bw.inheritancetools.palette.inherittools.model (22 files)
 [palettekit] javac com.acme.bw.inheritancetools.palette.inherittools.runtime (30 files)
 [palettekit] javac com.acme.bw.inheritancetools.sharedresource.apiconnection.runtime (3 files)

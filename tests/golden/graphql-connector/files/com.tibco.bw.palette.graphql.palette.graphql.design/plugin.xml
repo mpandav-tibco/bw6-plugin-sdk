@@ -1,0 +1,260 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+
+   <extension
+         point="com.tibco.bw.design.Palette">
+      <paletteDrawer
+            expanded="false"
+            largeIcon="icons/obj32/graphql_32x32.png"
+            name="%graphql.palette.name"
+            paletteID="bw.graphql"
+            priority="500"
+            productID="bw.graphql.product"
+            smallIcon="icons/obj16/graphql_16x16.png"
+            tooltip="%graphql.palette.tooltip">
+      </paletteDrawer>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.graphql.graphqlquery"
+            name="%graphql.activity.graphqlquery.name"
+            
+            type="Standard"
+            priority="100"
+            tooltip="%graphql.activity.graphqlquery.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.graphql">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.graphql.graphqlquery"
+            signatureClass="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlquery.GraphQLQuerySignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.graphql.graphqlquery"
+            eClassName="GraphQLQuery"
+            ePackageNSURI="http://ns.tibco.com/bw/palette/graphql/GraphQLQuery"
+            instanceName="%graphql.activity.default.graphqlquery.name"
+            modelHelperClass="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlquery.GraphQLQueryModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlquery.GraphQLQueryGeneralSection"
+               filter="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlquery.GraphQLQueryGeneralSection"
+               id="bw.graphql.graphqlquery.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+         <propertySection
+               class="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlquery.GraphQLQueryAdvancedSection"
+               filter="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlquery.GraphQLQueryAdvancedSection"
+               id="bw.graphql.graphqlquery.advanced"
+               tab="tibco.bw.activity.property.tab.advanced">
+         </propertySection>
+
+      </propertySections>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.graphql.graphqlmutation"
+            name="%graphql.activity.graphqlmutation.name"
+            
+            type="Standard"
+            priority="100"
+            tooltip="%graphql.activity.graphqlmutation.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.graphql">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.graphql.graphqlmutation"
+            signatureClass="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlmutation.GraphQLMutationSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.graphql.graphqlmutation"
+            eClassName="GraphQLMutation"
+            ePackageNSURI="http://ns.tibco.com/bw/palette/graphql/GraphQLMutation"
+            instanceName="%graphql.activity.default.graphqlmutation.name"
+            modelHelperClass="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlmutation.GraphQLMutationModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlmutation.GraphQLMutationGeneralSection"
+               filter="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlmutation.GraphQLMutationGeneralSection"
+               id="bw.graphql.graphqlmutation.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+         <propertySection
+               class="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlmutation.GraphQLMutationAdvancedSection"
+               filter="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlmutation.GraphQLMutationAdvancedSection"
+               id="bw.graphql.graphqlmutation.advanced"
+               tab="tibco.bw.activity.property.tab.advanced">
+         </propertySection>
+
+      </propertySections>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.graphql.graphqlasyncrequest"
+            name="%graphql.activity.graphqlasyncrequest.name"
+            
+            type="Standard"
+            priority="100"
+            tooltip="%graphql.activity.graphqlasyncrequest.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.graphql">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.graphql.graphqlasyncrequest"
+            signatureClass="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest.GraphQLAsyncRequestSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.graphql.graphqlasyncrequest"
+            eClassName="GraphQLAsyncRequest"
+            ePackageNSURI="http://ns.tibco.com/bw/palette/graphql/GraphQLAsyncRequest"
+            instanceName="%graphql.activity.default.graphqlasyncrequest.name"
+            modelHelperClass="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest.GraphQLAsyncRequestModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest.GraphQLAsyncRequestGeneralSection"
+               filter="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest.GraphQLAsyncRequestGeneralSection"
+               id="bw.graphql.graphqlasyncrequest.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+         <propertySection
+               class="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest.GraphQLAsyncRequestAdvancedSection"
+               filter="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlasyncrequest.GraphQLAsyncRequestAdvancedSection"
+               id="bw.graphql.graphqlasyncrequest.advanced"
+               tab="tibco.bw.activity.property.tab.advanced">
+         </propertySection>
+
+      </propertySections>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.graphql.graphqlsubscription"
+            name="%graphql.activity.graphqlsubscription.name"
+            isEventSource="true"
+            canCreateInstance="true"
+            type="Starter"
+            priority="100"
+            tooltip="%graphql.activity.graphqlsubscription.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.graphql">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.graphql.graphqlsubscription"
+            signatureClass="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlsubscription.GraphQLSubscriptionSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.graphql.graphqlsubscription"
+            eClassName="GraphQLSubscription"
+            ePackageNSURI="http://ns.tibco.com/bw/palette/graphql/GraphQLSubscription"
+            instanceName="%graphql.activity.default.graphqlsubscription.name"
+            modelHelperClass="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlsubscription.GraphQLSubscriptionModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlsubscription.GraphQLSubscriptionGeneralSection"
+               filter="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlsubscription.GraphQLSubscriptionGeneralSection"
+               id="bw.graphql.graphqlsubscription.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+         <propertySection
+               class="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlsubscription.GraphQLSubscriptionAdvancedSection"
+               filter="com.tibco.bw.palette.graphql.palette.graphql.design.graphqlsubscription.GraphQLSubscriptionAdvancedSection"
+               id="bw.graphql.graphqlsubscription.advanced"
+               tab="tibco.bw.activity.property.tab.advanced">
+         </propertySection>
+
+      </propertySections>
+   </extension>
+   
+</plugin>

@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+
+   <extension
+         point="com.tibco.bw.design.Palette">
+      <paletteDrawer
+            expanded="false"
+            largeIcon="icons/obj32/schemaimport_32x32.png"
+            name="%schemaimport.palette.name"
+            paletteID="bw.schemaimport"
+            priority="500"
+            productID="bw.schemaimport.product"
+            smallIcon="icons/obj16/schemaimport_16x16.png"
+            tooltip="%schemaimport.palette.tooltip">
+      </paletteDrawer>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.schemaimport.getorder"
+            name="%schemaimport.activity.getorder.name"
+            
+            type="Standard"
+            priority="100"
+            tooltip="%schemaimport.activity.getorder.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.schemaimport">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.schemaimport.getorder"
+            signatureClass="com.example.schemaimport.palette.schemaimport.design.getorder.GetOrderSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.schemaimport.getorder"
+            eClassName="GetOrder"
+            ePackageNSURI="http://example.com/bw/palette/schemaimport/GetOrder"
+            instanceName="%schemaimport.activity.default.getorder.name"
+            modelHelperClass="com.example.schemaimport.palette.schemaimport.design.getorder.GetOrderModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.example.schemaimport.palette.schemaimport.design.getorder.GetOrderGeneralSection"
+               filter="com.example.schemaimport.palette.schemaimport.design.getorder.GetOrderGeneralSection"
+               id="bw.schemaimport.getorder.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+
+      </propertySections>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.schemaimport.lookuporder"
+            name="%schemaimport.activity.lookuporder.name"
+            
+            type="Standard"
+            priority="100"
+            tooltip="%schemaimport.activity.lookuporder.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.schemaimport">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.schemaimport.lookuporder"
+            signatureClass="com.example.schemaimport.palette.schemaimport.design.lookuporder.LookupOrderSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.schemaimport.lookuporder"
+            eClassName="LookupOrder"
+            ePackageNSURI="http://example.com/bw/palette/schemaimport/LookupOrder"
+            instanceName="%schemaimport.activity.default.lookuporder.name"
+            modelHelperClass="com.example.schemaimport.palette.schemaimport.design.lookuporder.LookupOrderModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.example.schemaimport.palette.schemaimport.design.lookuporder.LookupOrderGeneralSection"
+               filter="com.example.schemaimport.palette.schemaimport.design.lookuporder.LookupOrderGeneralSection"
+               id="bw.schemaimport.lookuporder.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+
+      </propertySections>
+   </extension>
+   
+</plugin>

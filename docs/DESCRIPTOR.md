@@ -141,7 +141,7 @@ demo:
 
 ## `sharedResources[]`
 
-Optional shared resources that activities can bind to. Multiple resources are supported; each generates its own model/design/runtime feature set.
+Optional shared resources that activities can bind to. Multiple resources are supported; each generates its own model/design/runtime bundle set with a design and a model feature.
 
 ```yaml
 sharedResources:
@@ -154,7 +154,7 @@ sharedResources:
       - { name: timeout, type: int, default: 30000, optional: true }
 ```
 
-`name` is the type name activities reference with `resource: ApiConnection`; `displayName` is the editor title; `fields` drive both the EMF model and the generated design UI. `build` generates a model, design and runtime bundle plus feature projects for every shared resource. The optional `icon` PNG (see [Icons](#icons)) replaces the shared resource's 16/48 design icons. A shared resource may also declare `abstract: true` and/or `extends: <Name>`; see [Inheritance](#inheritance).
+`name` is the type name activities reference with `resource: ApiConnection`; `displayName` is the editor title; `fields` drive both the EMF model and the generated design UI. `build` generates a model, design and runtime bundle plus a design and a model feature for every shared resource. The optional `icon` PNG (see [Icons](#icons)) replaces the shared resource's 16/48 design icons. A shared resource may also declare `abstract: true` and/or `extends: <Name>`; see [Inheritance](#inheritance).
 
 The generated shared-resource bundles declare the
 `com.tibco.bw.sharedresource.model` capability (named `bw.<resource>`), and
@@ -374,7 +374,7 @@ activities:
 
 ## `activities[]`
 
-Each activity in the list gets its own design bundle and Java package; all activities share the palette's one model bundle and one runtime bundle.
+Each activity in the list is registered in the palette's one design bundle, with its own Java package; all activities share the palette's one model bundle and one runtime bundle.
 
 | Key | Required | Used for |
 |---|---|---|

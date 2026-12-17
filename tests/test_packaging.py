@@ -37,12 +37,9 @@ BWEXTENSION = (
 
 DESIGN_IU = ("com.acme.bw.propertyrules.palette.propertyrules"
              ".design.feature.feature.group")
-MODEL_IU = ("com.acme.bw.propertyrules.palette.propertyrules"
-            ".model.feature.feature.group")
 CONTENT_XML = (
     "<repository>"
     f"<unit id='{DESIGN_IU}' version='1.0.0.20260101'></unit>"
-    f"<unit id='{MODEL_IU}' version='1.0.0.20260101'></unit>"
     "</repository>"
 )
 
@@ -542,19 +539,21 @@ class PackageRealBuildTest(unittest.TestCase):
 
 
 class DesignFeatureXmlTest(unittest.TestCase):
-    def test_lists_one_model_and_every_design_feature(self):
+    def test_lists_the_palette_and_shared_resource_design_features(self):
         from palettekit.packaging import _design_feature_xml
 
-        descriptor = load(ROOT / "examples" / "multi-tools" / "palette.yaml")
+        descriptor = load(ROOT / "examples" / "ui-showcase" / "palette.yaml")
         text = _design_feature_xml(descriptor, "prefix")
         self.assertIn(
-            'uid="assembly_com_acme_bw_multitools_palette_multitools_model_feature"',
+            'uid="assembly_com_acme_bw_uishowcase_palette_uishowcase_design_feature"',
             text)
-        for activity in descriptor.activities:
+        for resource in descriptor.shared_resources:
             self.assertIn(
-                "uid=\"assembly_com_acme_bw_multitools_palette_multitools"
-                f"_design_feature_{activity.name.lower()}\"", text)
-        self.assertEqual(text.count("<assembly uid="), 3)
+                f'uid="assembly_com_acme_bw_uishowcase_sharedresource_'
+                f'{resource.name.lower()}_design_feature"', text)
+        self.assertNotIn(".model.feature", text)
+        self.assertNotIn(".runtime.feature", text)
+        self.assertEqual(text.count("<assembly uid="), 1 + len(descriptor.shared_resources))
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 551c2013582f723738a961e18a5127fc8a1ba5b4ef6dca417a25c5bd404a57c4  com.acme.bw.asynctools.palette.asynctools.design.feature/.project
 eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.asynctools.palette.asynctools.design.feature/build.properties
 581d1baa7500da89734428f1c7e189c1afc88d7c8e50ba3b81bbe7dfd6927d90  com.acme.bw.asynctools.palette.asynctools.design.feature/feature.properties
-5ddd471d64834ac9d120ff2f6709ca94dda833ce3f0d7e1334ee6a386c4c5e1c  com.acme.bw.asynctools.palette.asynctools.design.feature/feature.xml
+2b256456c477d065b1cc02c386a837b0306abc83b9509811fe7d3d2066eb9133  com.acme.bw.asynctools.palette.asynctools.design.feature/feature.xml
 d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.asynctools.palette.asynctools.design.feature/license.txt
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.asynctools.palette.asynctools.design/.classpath
 1f990f444436de632c2046971cffc2e2d24134dd38cfc01a0f917200f1261c8a  com.acme.bw.asynctools.palette.asynctools.design/.project
@@ -30,7 +30,7 @@ db3492966777c997c7c5c2ebec6d5e49861b506246e379fc20d4f64b5a1c7993  com.acme.bw.as
 1f5fa43a05c095219f0da54288385e97907c08c2781de971292303b863afe9f9  com.acme.bw.asynctools.palette.asynctools.help/error-codes.html
 264b5e4e532caae6291424f2ed956db9d6aba137371d4939591f49a664d40ce4  com.acme.bw.asynctools.palette.asynctools.help/getting-started.html
 3d5086b41e4e92c33a53491de74193d1260fd3f399927117dbf4eb7f47052b8a  com.acme.bw.asynctools.palette.asynctools.help/index.html
-108a6e030f0c57958e1898e11685ada20b59368a59b86ea3060826cacf486253  com.acme.bw.asynctools.palette.asynctools.help/installation.html
+baf4226fc1558da74f0aa2b8752b1eed01ef197b7a7702e44b7b575104ffaf17  com.acme.bw.asynctools.palette.asynctools.help/installation.html
 4057d14c4a11e472a4c7e6d643886e33f221a12cd7110c5cc443c339b16d6228  com.acme.bw.asynctools.palette.asynctools.help/log-levels.html
 1c9a6723bb00aca3d7b7a498d8477190b788698d78a1b60dbb97784e39c97756  com.acme.bw.asynctools.palette.asynctools.help/plugin.properties
 5afb0529f3783cb5b5c1328e5a6ea884f0bbe6d86f38a105f1c09f8fef5a4e28  com.acme.bw.asynctools.palette.asynctools.help/plugin.xml
@@ -40,7 +40,7 @@ db3492966777c997c7c5c2ebec6d5e49861b506246e379fc20d4f64b5a1c7993  com.acme.bw.as
 d7bded356138e3a165d7ae2248aed53877ecdaf8aaac75cd645998f68fc18b22  com.acme.bw.asynctools.palette.asynctools.model.feature/.project
 eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.asynctools.palette.asynctools.model.feature/build.properties
 b4f57bdfaaaf0f965013001598c32d1d781d3e58b817da9deb15ab816d150fa8  com.acme.bw.asynctools.palette.asynctools.model.feature/feature.properties
-ba92906bc2372e5e841e319c9362533106dd8af7c09985b6cb5cf2c7f872144e  com.acme.bw.asynctools.palette.asynctools.model.feature/feature.xml
+18e5806432e06b2d840e9c4c3665bb1e05736f5ddaa47f0ed771703539528052  com.acme.bw.asynctools.palette.asynctools.model.feature/feature.xml
 d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.asynctools.palette.asynctools.model.feature/license.txt
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.acme.bw.asynctools.palette.asynctools.model/.classpath
 9c2484717e738a664f4b8767d55b11c37a1b1fe003a9170e05ec233356608fe6  com.acme.bw.asynctools.palette.asynctools.model/.project
@@ -67,11 +67,6 @@ a4b73a6fe3d3cd9a173561d1006ab57d0fcb2ff191047c62620c1bf496bfb78c  com.acme.bw.as
 ed98aa9c86a26b453adb3d3f3e543a3dcf7c9a5f4e5179e55bdef4c18f7050b0  com.acme.bw.asynctools.palette.asynctools.model/src/com/acme/bw/asynctools/palette/asynctools/model/asynctools/impl/SubmitJobImpl.java
 bd21af146c037630562e9f0ae2f7d3644133e3740b6463c67cd7373124e4626d  com.acme.bw.asynctools.palette.asynctools.model/src/com/acme/bw/asynctools/palette/asynctools/model/asynctools/util/AsyncToolsAdapterFactory.java
 191126f4f5cc314ecca2b6ea7158d5db09c59d69c445b9db935c28d1fc391550  com.acme.bw.asynctools.palette.asynctools.model/src/com/acme/bw/asynctools/palette/asynctools/model/asynctools/util/AsyncToolsSwitch.java
-ea7886bd5e6e8d3e8fd5475de750571574e69f84a0e0f0e7714c0ad17c0dbe17  com.acme.bw.asynctools.palette.asynctools.runtime.feature/.project
-eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.asynctools.palette.asynctools.runtime.feature/build.properties
-540281ea7ecb3fab269f8dc60eb6dc0d9a24f38696b157f7626e3096e3b9d557  com.acme.bw.asynctools.palette.asynctools.runtime.feature/feature.properties
-810efcee7e90708f97e4f875d8445549c51dac3d93228bf6e7942a2f5d2241cb  com.acme.bw.asynctools.palette.asynctools.runtime.feature/feature.xml
-d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.asynctools.palette.asynctools.runtime.feature/license.txt
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.asynctools.palette.asynctools.runtime/.classpath
 1193d310623d44cb1ad4b5a0e69766f46926619c34ffa7f88485b48068e413b2  com.acme.bw.asynctools.palette.asynctools.runtime/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.asynctools.palette.asynctools.runtime/.settings/org.eclipse.jdt.core.prefs

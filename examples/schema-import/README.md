@@ -337,7 +337,7 @@ Shared resources (0):
   -
 
 Generated bundles:
-  design plugin + feature per activity, one model and one runtime plugin + feature (8 Eclipse projects)
+  one design, one model and one runtime plugin, plus one design and one model feature (5 Eclipse projects)
 
 Per activity:
   GetOrder: signature, palette entry, SCR component, SyncActivity
@@ -350,9 +350,8 @@ Read the counts: `GetOrder` has `in=5` (`orderId`, `customer`, `items`,
 declares no `faultSchema`. The plan says `schema=inline` even though no
 fields are written inline: the import happens at load time and produces
 exactly the inline field model, so from here on nothing distinguishes the
-two spellings. Eight Eclipse projects will be generated: a design bundle and
-feature per activity, plus one model and one runtime bundle with their
-features.
+two spellings. Five Eclipse projects will be generated: one design bundle,
+one model bundle, one runtime bundle, and a design and a model feature.
 
 ## Step 3 - Generate
 
@@ -373,8 +372,9 @@ Real output, trimmed:
 What was generated, per activity (shown for `GetOrder`; `LookupOrder` is the
 same shape):
 
-- `com.example.schemaimport.palette.schemaimport.design.getorder` — the
-  Studio-side design bundle: palette registration, the General property
+- `com.example.schemaimport.palette.schemaimport.design` — the Studio-side
+  design bundle (one for the whole palette; `GetOrder`'s classes live in its
+  `design.getorder` package): palette registration, the General property
   section (this activity declares no properties, so the section is empty of
   fields), and `schema/GetOrderSchema.xsd`. Open that XSD and you will see
   `GetOrderInput`, `GetOrderOutput`, `GetOrderFault` generated from the
@@ -549,7 +549,7 @@ Real output, trimmed (jar timestamps differ per build):
 [palettekit] EMF codegen com.example.schemaimport.palette.schemaimport.model (schemaimport.activity.getorder.genmodel, cached ...)
 [palettekit] EMF codegen com.example.schemaimport.palette.schemaimport.model (schemaimport.activity.lookuporder.genmodel, cached ...)
 [palettekit] javac com.example.schemaimport.palette.schemaimport.model (22 files)
-[palettekit] javac com.example.schemaimport.palette.schemaimport.design.getorder (5 files)
+[palettekit] javac com.example.schemaimport.palette.schemaimport.design (9 files)
 [palettekit] javac com.example.schemaimport.palette.schemaimport.runtime (28 files)
 [palettekit] publishing p2 repository
   Generating metadata for ..

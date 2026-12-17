@@ -159,7 +159,7 @@ Shared resources (0):
   -
 
 Generated bundles:
-  design plugin + feature per activity, one model and one runtime plugin + feature (6 Eclipse projects)
+  one design, one model and one runtime plugin, plus one design and one model feature (5 Eclipse projects)
 
 Per activity:
   Greet: signature, palette entry, SCR component, SyncActivity
@@ -206,7 +206,8 @@ build/workspace/
   com.acme.bw.mytools.palette.mytools.design           palette entry, sections, XSD
   com.acme.bw.mytools.palette.mytools.model            EMF activity model
   com.acme.bw.mytools.palette.mytools.runtime          activity implementation
-  com.acme.bw.mytools.palette.mytools.{design,model,runtime}.feature
+  com.acme.bw.mytools.palette.mytools.design.feature
+  com.acme.bw.mytools.palette.mytools.model.feature     model + runtime bundles
 ```
 
 Two files are worth opening right away:
@@ -277,7 +278,6 @@ $ palettekit build -d palette.yaml -o build --bw-home "$BW_HOME" --no-install
 [palettekit] jar com.acme.bw.mytools.palette.mytools.runtime_1.0.0.202612141552.jar
 [palettekit] feature com.acme.bw.mytools.palette.mytools.design.feature
 [palettekit] feature com.acme.bw.mytools.palette.mytools.model.feature
-[palettekit] feature com.acme.bw.mytools.palette.mytools.runtime.feature
 [palettekit] publishing p2 repository
   Generating metadata for ..
   Generation completed with success [0 seconds].

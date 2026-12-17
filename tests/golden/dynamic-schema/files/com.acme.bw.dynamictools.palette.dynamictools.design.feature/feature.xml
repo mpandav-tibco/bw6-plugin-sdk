@@ -18,10 +18,6 @@
       %license
    </license>
 
-   <includes
-         id="com.acme.bw.dynamictools.palette.dynamictools.model.feature"
-         version="1.0.0.qualifier"/>
-
    <plugin
          id="com.acme.bw.dynamictools.palette.dynamictools.design"
          download-size="0"

@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+
+<!--
+ <copyright>
+ </copyright>
+ Overridable true
+ $Id$
+-->
+
+<plugin>
+
+   <extension
+         point="com.tibco.bw.design.Palette">
+      <paletteDrawer
+            expanded="false"
+            largeIcon="icons/obj32/messagingdemo_32x32.png"
+            name="%messagingdemo.palette.name"
+            paletteID="bw.messagingdemo"
+            priority="500"
+            productID="bw.messagingdemo.product"
+            smallIcon="icons/obj16/messagingdemo_16x16.png"
+            tooltip="%messagingdemo.palette.tooltip">
+      </paletteDrawer>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.messagingdemo.sendmessage"
+            name="%messagingdemo.activity.sendmessage.name"
+            
+            type="Standard"
+            priority="100"
+            tooltip="%messagingdemo.activity.sendmessage.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.messagingdemo">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.messagingdemo.sendmessage"
+            signatureClass="com.example.bw.messaging.palette.messagingdemo.design.sendmessage.SendMessageSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.messagingdemo.sendmessage"
+            eClassName="SendMessage"
+            ePackageNSURI="http://ns.example.com/bw/messaging/SendMessage"
+            instanceName="%messagingdemo.activity.default.sendmessage.name"
+            modelHelperClass="com.example.bw.messaging.palette.messagingdemo.design.sendmessage.SendMessageModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.example.bw.messaging.palette.messagingdemo.design.sendmessage.SendMessageGeneralSection"
+               filter="com.example.bw.messaging.palette.messagingdemo.design.sendmessage.SendMessageGeneralSection"
+               id="bw.messagingdemo.sendmessage.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+
+      </propertySections>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityType">
+      <activityType
+            activityTypeID="bw.messagingdemo.receivemessage"
+            name="%messagingdemo.activity.receivemessage.name"
+            isEventSource="true"
+            canCreateInstance="true"
+            type="Starter"
+            priority="100"
+            tooltip="%messagingdemo.activity.receivemessage.tooltip"
+            visible="true">
+         <palette
+               paletteID="bw.messagingdemo">
+         </palette>
+      </activityType>
+
+      
+   </extension>
+   
+     <extension
+         point="com.tibco.bw.design.ActivitySignature">
+      <signature
+            activityTypeID="bw.messagingdemo.receivemessage"
+            signatureClass="com.example.bw.messaging.palette.messagingdemo.design.receivemessage.ReceiveMessageSignature">
+      </signature>
+   </extension>
+   
+   <extension
+         point="com.tibco.bw.design.ActivityTypeConfigEMF">
+      <config
+            activityTypeID="bw.messagingdemo.receivemessage"
+            eClassName="ReceiveMessage"
+            ePackageNSURI="http://ns.example.com/bw/messaging/ReceiveMessage"
+            instanceName="%messagingdemo.activity.default.receivemessage.name"
+            modelHelperClass="com.example.bw.messaging.palette.messagingdemo.design.receivemessage.ReceiveMessageModelHelper">
+      </config>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.views.properties.tabbed.propertySections">
+      <propertySections
+            contributorId="com.tibco.bw.core.design.process.editor">
+         <propertySection
+               afterSection="com.tibco.bw.design.activity.general"
+               class="com.example.bw.messaging.palette.messagingdemo.design.receivemessage.ReceiveMessageGeneralSection"
+               filter="com.example.bw.messaging.palette.messagingdemo.design.receivemessage.ReceiveMessageGeneralSection"
+               id="bw.messagingdemo.receivemessage.general"
+               tab="tibco.bw.activity.property.tab.general">
+         </propertySection>
+
+      </propertySections>
+   </extension>
+   
+</plugin>

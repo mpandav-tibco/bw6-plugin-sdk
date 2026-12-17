@@ -27,14 +27,9 @@ CONTENT_XML = (
     "<repository>"
     "<unit id='com.acme.bw.demotools.palette.demotools.design.feature.feature.group' version='1.0.0'>"
     "</unit>"
-    "<unit id='com.acme.bw.demotools.palette.demotools.model.feature.feature.group' version='1.0.0'>"
-    "</unit>"
-    "<unit id='com.acme.bw.demotools.palette.demotools.runtime.feature.feature.group' "
-    "version='1.0.0'></unit>"
     "</repository>"
 )
 DESIGN_IU = "com.acme.bw.demotools.palette.demotools.design.feature.feature.group"
-MODEL_IU = "com.acme.bw.demotools.palette.demotools.model.feature.feature.group"
 
 
 def fake_bw_home(root: Path, java=True, launcher=True) -> Path:
@@ -203,7 +198,7 @@ class P2IUsTest(unittest.TestCase):
             (palette_dir / "p2repos").mkdir(parents=True)
             (palette_dir / "p2repos" / "content.xml").write_text(CONTENT_XML)
             ius = installmod._p2_ius(descriptor, None, True, palette_dir)
-            self.assertEqual(ius, f"{DESIGN_IU}/1.0.0,{MODEL_IU}/1.0.0")
+            self.assertEqual(ius, f"{DESIGN_IU}/1.0.0")
 
     def test_double_quoted_content_xml(self):
         descriptor = load(DEMO)
@@ -246,7 +241,7 @@ class P2IUsTest(unittest.TestCase):
             (palette_dir / "p2repos").mkdir(parents=True)
             (palette_dir / "p2repos" / "content.xml").write_text(CONTENT_XML)
             self.assertEqual(installmod._p2_ius(descriptor, home, False, palette_dir),
-                             f"{DESIGN_IU},{MODEL_IU}")
+                             DESIGN_IU)
 
     def test_ius_from_installed_palette_location_via_bw_home(self):
         descriptor = load(DEMO)
@@ -256,17 +251,16 @@ class P2IUsTest(unittest.TestCase):
             (dst / "p2repos").mkdir(parents=True)
             (dst / "p2repos" / "content.xml").write_text(CONTENT_XML)
             self.assertEqual(installmod._p2_ius(descriptor, home, True),
-                             f"{DESIGN_IU}/1.0.0,{MODEL_IU}/1.0.0")
+                             f"{DESIGN_IU}/1.0.0")
 
     def test_fallback_single_activity_names(self):
         descriptor = load(DEMO)
         ius = installmod._p2_ius(descriptor, None, True, None)
         self.assertEqual(
             ius,
-            "com.acme.bw.demotools.palette.demotools.design.feature.feature.group,"
-            "com.acme.bw.demotools.palette.demotools.model.feature.feature.group")
+            "com.acme.bw.demotools.palette.demotools.design.feature.feature.group")
 
-    def test_fallback_multi_activity_keeps_one_model_feature(self):
+    def test_fallback_multi_activity_has_one_design_feature(self):
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "palette.yaml"
             path.write_text(
@@ -279,12 +273,7 @@ class P2IUsTest(unittest.TestCase):
                 "output: [{name: b, type: string}]}\n")
             descriptor = load(path)
             ius = installmod._p2_ius(descriptor, None, True, None)
-            self.assertIn(".design.feature.alpha.feature.group", ius)
-            self.assertIn(".design.feature.beta.feature.group", ius)
-            self.assertIn(".model.feature.feature.group", ius)
-            self.assertNotIn(".model.feature.alpha", ius)
-            self.assertNotIn(".model.feature.beta", ius)
-            self.assertEqual(len(ius.split(",")), 3)
+            self.assertEqual(ius, "com.example.multi.palette.multi.design.feature.feature.group")
 
 
 class P2UninstallTest(unittest.TestCase):
@@ -536,7 +525,7 @@ class InstallStudioTest(unittest.TestCase):
             cmd, label = seen[0]
             self.assertEqual(label, "install")
             self.assertEqual(cmd[cmd.index("-installIU") + 1],
-                             f"{DESIGN_IU}/1.0.0,{MODEL_IU}/1.0.0")
+                             f"{DESIGN_IU}/1.0.0")
             self.assertIn("org.eclipse.equinox.p2.director", cmd)
             self.assertEqual(cmd[cmd.index("-profile") + 1], "TIBCOBusinessStudio-4.0")
             metadata = cmd[cmd.index("-metadataRepository") + 1]
@@ -544,7 +533,7 @@ class InstallStudioTest(unittest.TestCase):
             self.assertTrue(any("Features Installation" in token for token in cmd))
             report = read_report(home, self.descriptor)
             self.assertEqual(report["status"], "installed")
-            self.assertEqual(report["installed_ius"], f"{DESIGN_IU}/1.0.0,{MODEL_IU}/1.0.0")
+            self.assertEqual(report["installed_ius"], f"{DESIGN_IU}/1.0.0")
             self.assertEqual(report["post_ius_count"], 0)
 
     def test_already_installed_target_skips_p2(self):
@@ -553,8 +542,7 @@ class InstallStudioTest(unittest.TestCase):
             out = make_out(root, self.descriptor)
             home = fake_bw_home(root)
             write_profile(home,
-                          f"<unit id='{DESIGN_IU}' version='1.0.0'/>"
-                          f"<unit id='{MODEL_IU}' version='1.0.0'/>")
+                          f"<unit id='{DESIGN_IU}' version='1.0.0'/>")
             with mock.patch.object(buildmod, "_run_p2") as run, \
                     mock.patch.object(installmod, "_p2_uninstall") as uninstall, \
                     redirect_stdout(io.StringIO()) as captured:
@@ -759,13 +747,12 @@ class RepairTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             home, out = self.installed(Path(td))
             write_profile(home,
-                          f"<unit id='{DESIGN_IU}' version='1.0.0'/>"
-                          f"<unit id='{MODEL_IU}' version='1.0.0'/>")
+                          f"<unit id='{DESIGN_IU}' version='1.0.0'/>")
             with redirect_stdout(io.StringIO()):
                 result = installmod.repair(self.descriptor, home, out, studio=True)
             self.assertEqual(result["status"], "ok")
             self.assertTrue(result["p2_ok"])
-            self.assertEqual(result["expected_ius"], f"{DESIGN_IU}/1.0.0,{MODEL_IU}/1.0.0")
+            self.assertEqual(result["expected_ius"], f"{DESIGN_IU}/1.0.0")
             self.assertEqual(result["actions"], [])
 
     def test_repair_p2_reinstalls_and_recovers(self):
@@ -777,8 +764,7 @@ class RepairTest(unittest.TestCase):
                 seen.append((cmd, label))
                 # installing the IUs makes them appear in the profile registry
                 write_profile(home,
-                              f"<unit id='{DESIGN_IU}' version='1.0.0'/>"
-                              f"<unit id='{MODEL_IU}' version='1.0.0'/>")
+                              f"<unit id='{DESIGN_IU}' version='1.0.0'/>")
 
             with mock.patch.object(buildmod, "_run_p2", fake_run_p2), \
                     redirect_stdout(io.StringIO()):
@@ -789,7 +775,7 @@ class RepairTest(unittest.TestCase):
             cmd, label = seen[-1]
             self.assertEqual(label, "repair-install")
             self.assertEqual(cmd[cmd.index("-installIU") + 1],
-                             f"{DESIGN_IU}/1.0.0,{MODEL_IU}/1.0.0")
+                             f"{DESIGN_IU}/1.0.0")
 
     def test_repair_p2_without_repo_or_ius_needs_manual_repair(self):
         with tempfile.TemporaryDirectory() as td:

@@ -18,10 +18,6 @@
       %license
    </license>
 
-   <includes
-         id="com.acme.bw.demotools.palette.demotools.model.feature"
-         version="1.0.0.qualifier"/>
-
    <plugin
          id="com.acme.bw.demotools.palette.demotools.design"
          download-size="0"

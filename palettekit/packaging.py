@@ -269,12 +269,9 @@ def _design_feature_xml(descriptor: Descriptor, prefix: str) -> str:
     palette = descriptor.palette
     lower = palette.name.lower()
     version = _attr(palette.version)
-    features = [f"{palette.package}.palette.{lower}.model.feature"]
-    if len(descriptor.activities) > 1:
-        features += [f"{palette.package}.palette.{lower}.design.feature.{a.name.lower()}"
-                     for a in descriptor.activities]
-    else:
-        features.append(f"{palette.package}.palette.{lower}.design.feature")
+    features = [f"{palette.package}.palette.{lower}.design.feature"]
+    features += [f"{palette.package}.sharedresource.{r.name.lower()}.design.feature"
+                 for r in descriptor.shared_resources]
     lines = [
         f'  <installerFeature name="design" version="{version}"'
         ' parentNode="design-node" profileUID="typical">',
@@ -489,7 +486,7 @@ def _install_md(descriptor: Descriptor, palette_dir: Path) -> str:
         "   `eclipse-platform/bundlepool/1.0/org.eclipse.equinox.p2.engine/profileRegistry/`;",
         "   the launcher is the newest `org.eclipse.equinox.launcher_*.jar`",
         "   in the p2director plugins folder. The IU ids above are the",
-        "   versioned design/model feature groups published in",
+        "   versioned design feature groups published in",
         "   `p2repos/content.xml`.",
         "",
         "4. Refresh Studio's runtime target (what `palettekit install`",

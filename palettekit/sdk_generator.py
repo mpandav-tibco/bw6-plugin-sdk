@@ -1,11 +1,11 @@
 """Palette generation for descriptors with any number of activities.
 
 The single-activity template is rendered once per activity, then the copies
-are given a unique bundle/package identity.  Design bundles stay one per
-activity; the model and runtime projects are merged into one bundle each,
-because BW resolves a palette by ONE capability name and loads only its own
-model/runtime bundle (per-activity bundles made all but one activity fail
-with "Package with uri .../<Activity> not found").
+are merged into ONE design bundle, ONE model bundle and ONE runtime bundle,
+with two features (design, model).  BW resolves a palette by ONE capability
+name and loads only its own model/runtime bundle (per-activity bundles made
+all but one activity fail with "Package with uri .../<Activity> not found"),
+and the design bundle is one plugin registering every activity.
 """
 
 from __future__ import annotations
@@ -25,14 +25,12 @@ def _replace_ids(text: str, descriptor: Descriptor, activity: Activity) -> str:
     base = descriptor.palette.package
     pal = descriptor.palette.name.lower()
     act = activity.name.lower()
-    # Design bundles stay one per activity, but a palette with a single
-    # activity keeps the plain design bundle name.
-    design = f".{act}" if len(descriptor.activities) > 1 else ""
+    # The design bundle and feature are palette-level: their Java packages are
+    # already per activity (the template path carries the activity name), so
+    # only the model and runtime projects get an activity identity here. They
+    # are merged back into one bundle each afterwards.
     mapping = {
-        f"{base}.palette.{pal}.design.feature": f"{base}.palette.{pal}.design.feature{design}",
         f"{base}.palette.{pal}.model.feature": f"{base}.palette.{pal}.model.feature.{act}",
-        f"{base}.palette.{pal}.runtime.feature": f"{base}.palette.{pal}.runtime.feature.{act}",
-        f"{base}.palette.{pal}.design": f"{base}.palette.{pal}.design{design}",
         f"{base}.palette.{pal}.model": f"{base}.palette.{pal}.model.{act}",
         f"{base}.palette.{pal}.runtime": f"{base}.palette.{pal}.runtime.{act}",
     }
@@ -148,20 +146,18 @@ def _relocate_staging_java(staging: Path) -> None:
             _relocate_java(project)
 
 
-def _strip_palette_drawer(staging: Path, act: str) -> None:
-    """Remove the palette drawer extension from a non-first design bundle."""
-    design = next((p for p in staging.iterdir() if p.name.endswith(f".design.{act}")), None)
-    if design:
-        plugin_xml = design / "plugin.xml"
-        if plugin_xml.exists():
-            text = plugin_xml.read_text()
-            text = re.sub(r"\s*<extension\s+point=\"com\.tibco\.bw\.design\.Palette\">.*?</extension>",
-                          "", text, flags=re.DOTALL)
-            plugin_xml.write_text(text)
+def _strip_palette_drawer(staging: Path, descriptor: Descriptor) -> None:
+    """Remove the palette drawer extension from a non-first design render."""
+    design = staging / f"{descriptor.palette.package}.palette.{descriptor.palette.name.lower()}.design"
+    plugin_xml = design / "plugin.xml"
+    if plugin_xml.exists():
+        text = plugin_xml.read_text()
+        text = re.sub(r"\s*<extension\s+point=\"com\.tibco\.bw\.design\.Palette\">.*?</extension>",
+                      "", text, flags=re.DOTALL)
+        plugin_xml.write_text(text)
 
 
 def _postprocess(staging: Path, descriptor: Descriptor, activity: Activity, first: bool) -> None:
-    act = activity.name.lower()
     ns_old = descriptor.palette.namespace
     ns_new = f"{ns_old}/{activity.name}"
 
@@ -175,9 +171,9 @@ def _postprocess(staging: Path, descriptor: Descriptor, activity: Activity, firs
     # 3. relocate Java sources to their (new) packages
     _relocate_staging_java(staging)
 
-    # 4. only the first design bundle owns the palette drawer
+    # 4. only the first design render owns the palette drawer
     if not first:
-        _strip_palette_drawer(staging, act)
+        _strip_palette_drawer(staging, descriptor)
 
 
 # ---- merge the per-activity renders into one model/runtime bundle per palette ----
@@ -272,6 +268,36 @@ def _merge_plugin_xml(target: Path, other: Path) -> None:
                       errors="surrogateescape")
 
 
+def _merge_properties(target: Path, other: Path) -> None:
+    """Union two .properties files; the target's value wins on a shared key."""
+    text = target.read_text(errors="surrogateescape")
+    seen = {line.split("=", 1)[0].strip() for line in text.splitlines()
+            if "=" in line and not line.lstrip().startswith(("#", "!"))}
+    extra = []
+    for line in other.read_text(errors="surrogateescape").splitlines():
+        if "=" not in line or line.lstrip().startswith(("#", "!")):
+            continue
+        key = line.split("=", 1)[0].strip()
+        if key in seen:
+            continue
+        seen.add(key)
+        extra.append(line)
+    if extra:
+        target.write_text(text.rstrip("\n") + "\n" + "\n".join(extra) + "\n",
+                          errors="surrogateescape")
+
+
+def _merge_design_bundle(src: Path, dst: Path) -> None:
+    """Merge one activity's design render into the palette design bundle."""
+    _merge_manifest(dst / "META-INF" / "MANIFEST.MF",
+                    src / "META-INF" / "MANIFEST.MF",
+                    dst / "META-INF" / "MANIFEST.MF",
+                    f"{dst.name};singleton:=true")
+    _merge_plugin_xml(dst / "plugin.xml", src / "plugin.xml")
+    _merge_properties(dst / "plugin.properties", src / "plugin.properties")
+    _merge_tree(src, dst)
+
+
 def _merge_model_projects(out_dir: Path, descriptor: Descriptor, acts: list[str]) -> None:
     """Per-activity model bundles -> one model bundle, one capability."""
     base = descriptor.palette.package
@@ -322,48 +348,22 @@ def _rewrite_file_ids(path: Path, mapping: dict[str, str]) -> None:
 
 
 def _merge_feature_projects(out_dir: Path, descriptor: Descriptor, acts: list[str]) -> None:
-    """One model feature and one runtime feature; design features point at them."""
+    """Collapse the per-activity feature copies into the two palette features.
+
+    The design feature is already palette-level (one render is kept); the
+    model feature is one project holding the model and runtime bundles.
+    """
     base = descriptor.palette.package
     pal = descriptor.palette.name.lower()
     model_feature = out_dir / f"{base}.palette.{pal}.model.feature"
-    runtime_feature = out_dir / f"{base}.palette.{pal}.runtime.feature"
     fsutil.rename(out_dir / f"{model_feature.name}.{acts[0]}", model_feature)
-    fsutil.rename(out_dir / f"{runtime_feature.name}.{acts[0]}", runtime_feature)
     for act in acts[1:]:
         fsutil.rmtree(out_dir / f"{model_feature.name}.{act}")
-        fsutil.rmtree(out_dir / f"{runtime_feature.name}.{act}")
     model_ids = {
         f"{model_feature.name}.{acts[0]}": model_feature.name,
-        f"{base}.palette.{pal}.model.{acts[0]}": f"{base}.palette.{pal}.model",
     }
     _rewrite_file_ids(model_feature / "feature.xml", model_ids)
     _rewrite_file_ids(model_feature / ".project", model_ids)
-    runtime_ids = {
-        f"{runtime_feature.name}.{acts[0]}": runtime_feature.name,
-        f"{model_feature.name}.{acts[0]}": model_feature.name,
-        f"{base}.palette.{pal}.runtime.{acts[0]}": f"{base}.palette.{pal}.runtime",
-    }
-    _rewrite_file_ids(runtime_feature / "feature.xml", runtime_ids)
-    _rewrite_file_ids(runtime_feature / ".project", runtime_ids)
-    for act in acts:
-        design = out_dir / f"{base}.palette.{pal}.design.feature.{act}"
-        if not design.is_dir():
-            design = out_dir / f"{base}.palette.{pal}.design.feature"
-        _rewrite_file_ids(design / "feature.xml", {
-            f"{model_feature.name}.{act}": model_feature.name,
-        })
-        feature_xml = design / "feature.xml"
-        text = feature_xml.read_text(errors="surrogateescape")
-        model_plugin = f'id="{base}.palette.{pal}.model"'
-        if model_plugin not in text and "</feature>" in text:
-            entry = ("   <plugin\n"
-                     f'         {model_plugin}\n'
-                     '         download-size="0"\n'
-                     '         install-size="0"\n'
-                     '         version="1.0.0.qualifier"\n'
-                     '         unpack="false"/>\n')
-            feature_xml.write_text(text.replace("</feature>", entry + "</feature>", 1),
-                                   errors="surrogateescape")
 
 
 def _rewire_require_bundle(manifest_path: Path, mapping: dict[str, str]) -> None:
@@ -417,7 +417,6 @@ def _rewire_merged_references(out_dir: Path, descriptor: Descriptor,
         mapping[f"{model}.{act}"] = model
         mapping[f"{runtime}.{act}"] = runtime
         mapping[f"{model}.feature.{act}"] = f"{model}.feature"
-        mapping[f"{runtime}.feature.{act}"] = f"{runtime}.feature"
     for project in sorted(p for p in out_dir.iterdir() if p.is_dir()):
         _rewire_require_bundle(project / "META-INF" / "MANIFEST.MF", mapping)
         for name in ("plugin.xml", "feature.xml", "build.properties",
@@ -428,7 +427,7 @@ def _rewire_merged_references(out_dir: Path, descriptor: Descriptor,
 
 
 def _merge_palette_projects(out_dir: Path, descriptor: Descriptor) -> None:
-    """Merge the per-activity projects into one model/runtime bundle."""
+    """Merge the per-activity renders into one design, model and runtime bundle."""
     acts = [activity.name.lower() for activity in descriptor.activities]
     _merge_model_projects(out_dir, descriptor, acts)
     _merge_runtime_projects(out_dir, descriptor, acts)
@@ -452,11 +451,17 @@ def generate(descriptor: Descriptor, out_dir: Path, staging_root: Path) -> Path:
         render(rm, staging)
         _postprocess(staging, descriptor, activity, first=(i == 0))
         for project in sorted(staging.iterdir()):
-            if project.is_dir():
-                target = out_dir / project.name
-                if target.exists():
-                    raise SystemExit(f"[palettekit] duplicate generated project {project.name}")
+            if not project.is_dir():
+                continue
+            target = out_dir / project.name
+            if not target.exists():
                 shutil.copytree(project, target)
+            elif project.name.endswith(".design"):
+                _merge_design_bundle(project, target)
+            elif project.name.endswith(".design.feature"):
+                continue  # one design feature: the first render's copy is complete
+            else:
+                raise SystemExit(f"[palettekit] duplicate generated project {project.name}")
     _merge_palette_projects(out_dir, descriptor)
     # The per-activity renders are intermediate: the merged projects above are
     # the output. Dropping them keeps the build tree free of stale bundle names.

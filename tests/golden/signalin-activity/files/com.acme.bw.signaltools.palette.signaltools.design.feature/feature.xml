@@ -18,10 +18,6 @@
       %license
    </license>
 
-   <includes
-         id="com.acme.bw.signaltools.palette.signaltools.model.feature"
-         version="1.0.0.qualifier"/>
-
    <plugin
          id="com.acme.bw.signaltools.palette.signaltools.design"
          download-size="0"

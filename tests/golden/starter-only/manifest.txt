@@ -1,7 +1,7 @@
 042e8b162a81db7c233d6d6adde2de34e031df7f2087fefe497efecc4700ddbb  com.acme.bw.eventwatcher.palette.eventwatcher.design.feature/.project
 eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.eventwatcher.palette.eventwatcher.design.feature/build.properties
 4ef6b208de36f10de6e0f60b4d1e39766900b3f2c1d033576f83b1107ef12948  com.acme.bw.eventwatcher.palette.eventwatcher.design.feature/feature.properties
-49bbab2cc86db42ad698b8eef6953d0e2889c4cb93a64b726452529c5d14aaa8  com.acme.bw.eventwatcher.palette.eventwatcher.design.feature/feature.xml
+6c0c5e56f3a2854f51095dabc7e4be2a0399718b10ccec66afe6494eb17f128b  com.acme.bw.eventwatcher.palette.eventwatcher.design.feature/feature.xml
 d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.eventwatcher.palette.eventwatcher.design.feature/license.txt
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.eventwatcher.palette.eventwatcher.design/.classpath
 0deeec90d1bc5e1eea5daa4f1cca3ac54c18175f6a8552a34e3a7d4e4c43abf8  com.acme.bw.eventwatcher.palette.eventwatcher.design/.project
@@ -29,7 +29,7 @@ fe722656d0046e0ba8b030aacb5acc8f13691ba658175a2952d2c3c896572db3  com.acme.bw.ev
 6d00788bc7ffc0621f72fbd7df02efbb6eea1da6ba51a135e1a8cf7c14322876  com.acme.bw.eventwatcher.palette.eventwatcher.help/error-codes.html
 b6a12613cc58a0053b0ce040eaf2498b55b7e48b817c5d767afef65a2704a791  com.acme.bw.eventwatcher.palette.eventwatcher.help/getting-started.html
 eeb51ca9643cb5584526ecef142c62cd5d000b971a1b9b2c7a3a0f33898d3111  com.acme.bw.eventwatcher.palette.eventwatcher.help/index.html
-862a5b7e88b893f682ea3ac9d0fa1bd7d3992172c9f6e3f398bad0e6c21ffecc  com.acme.bw.eventwatcher.palette.eventwatcher.help/installation.html
+0f69f23bccd3685666e4bf0e2f91653f1607fa6d6571ae5b32c1e957bdd29cba  com.acme.bw.eventwatcher.palette.eventwatcher.help/installation.html
 7ac1894586ea42de2f6e1e9281dc05b38ca67ce3e6f152b671e639886108342e  com.acme.bw.eventwatcher.palette.eventwatcher.help/log-levels.html
 8ae6e874e17bce0815b7ae5598adcdfeeabb67b4f8ed54b0e65a23d9d5894ef6  com.acme.bw.eventwatcher.palette.eventwatcher.help/plugin.properties
 68e7971eb04ed871d0c36923129f3603257eebeb300bf3af7981f781f1b1258d  com.acme.bw.eventwatcher.palette.eventwatcher.help/plugin.xml
@@ -39,7 +39,7 @@ a2e995eeb49bdd9d3fadcfda5586da7ae6e53e7a2c0f660a0f7fb94e728bb4b6  com.acme.bw.ev
 cd9193f8eaf700a3cc9cd17388e1c5bf3ce60c220a9ce97d41a6d5469b79842a  com.acme.bw.eventwatcher.palette.eventwatcher.model.feature/.project
 eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.eventwatcher.palette.eventwatcher.model.feature/build.properties
 8f6f25a9c826e94a25a5988177d6c94e10a43ba904bbce65bd81db26da1c48a0  com.acme.bw.eventwatcher.palette.eventwatcher.model.feature/feature.properties
-d37bb93fe6a67b071a2071d844f863df2f5fbf213b80f7c168fdfe6312e49117  com.acme.bw.eventwatcher.palette.eventwatcher.model.feature/feature.xml
+7cbaca7418d40e77c7accfcadde1fe9cb6dace021f81d1d4ab7325b9807e0429  com.acme.bw.eventwatcher.palette.eventwatcher.model.feature/feature.xml
 d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.eventwatcher.palette.eventwatcher.model.feature/license.txt
 8db6dbec3517502c459536254ea5d421c4485d618611b69507ab7c6f00780eb5  com.acme.bw.eventwatcher.palette.eventwatcher.model/.classpath
 375909863ff32da4570f9f4ea5def6bf1aadea4f1029d8a6dedb660b55518a4f  com.acme.bw.eventwatcher.palette.eventwatcher.model/.project
@@ -66,11 +66,6 @@ f86a66b615ce27d9df3869be6caa05195c2d64d5bb32a54ede3d0c8aaa5892e5  com.acme.bw.ev
 8db806e4a024a8d10cdefbd60449310ad09b2a9fd6060c9a1dea84335f707e5a  com.acme.bw.eventwatcher.palette.eventwatcher.model/src/com/acme/bw/eventwatcher/palette/eventwatcher/model/eventwatcher/impl/WatchEventsImpl.java
 ac7a170d6012808a20f3aa80ce4e556ebca9cc5b1891480631ad123a376bc0ec  com.acme.bw.eventwatcher.palette.eventwatcher.model/src/com/acme/bw/eventwatcher/palette/eventwatcher/model/eventwatcher/util/EventWatcherAdapterFactory.java
 f3e9a94d8a65214e4e176b45cbfc58a8fddeb8e130c6f1b78ab60fc33599059a  com.acme.bw.eventwatcher.palette.eventwatcher.model/src/com/acme/bw/eventwatcher/palette/eventwatcher/model/eventwatcher/util/EventWatcherSwitch.java
-02fcfcf167a38d22fef638af2bb8aac56e336789c16c3b6d9524794f794829ef  com.acme.bw.eventwatcher.palette.eventwatcher.runtime.feature/.project
-eeedceccc33c5d0490951568ff6f686f76b56e02cb3e2b6e5b49cfae599b8eb7  com.acme.bw.eventwatcher.palette.eventwatcher.runtime.feature/build.properties
-d0dc34500ba97a84074e5872614e38b5570fb8b25dd4187cc5a9464c61eb45a8  com.acme.bw.eventwatcher.palette.eventwatcher.runtime.feature/feature.properties
-1736f6fc1370eea37ed37ff91f96f51efa39acf9097228cc262d8c6a78685c22  com.acme.bw.eventwatcher.palette.eventwatcher.runtime.feature/feature.xml
-d03b12b7a8580d1e2c68c883fe02c4f99856cd07189abc870dcf521beecef4f6  com.acme.bw.eventwatcher.palette.eventwatcher.runtime.feature/license.txt
 7d4e5e1632dd96fee346073e70b4aefbb897145409c6157e3e41b57809c71ff7  com.acme.bw.eventwatcher.palette.eventwatcher.runtime/.classpath
 6bc83bf8f3464d686a6bd2511e04d300783d498704d434c8c990cbb76241abcb  com.acme.bw.eventwatcher.palette.eventwatcher.runtime/.project
 f8a3ea31d2894cd082b125d8fd3fa98b51222bebc64e72839820395b7f52bf74  com.acme.bw.eventwatcher.palette.eventwatcher.runtime/.settings/org.eclipse.jdt.core.prefs

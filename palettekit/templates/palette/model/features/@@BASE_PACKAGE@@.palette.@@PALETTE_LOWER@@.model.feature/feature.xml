@@ -24,4 +24,11 @@
          install-size="0"
          version="1.0.0.qualifier"
          unpack="false"/>
+
+   <plugin
+         id="@@BASE_PACKAGE@@.palette.@@PALETTE_LOWER@@.runtime"
+         download-size="0"
+         install-size="0"
+         version="1.0.0.qualifier"
+         unpack="false"/>
 </feature>

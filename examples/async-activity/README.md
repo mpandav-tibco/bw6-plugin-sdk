@@ -210,15 +210,15 @@ Shared resources (0):
   -
 
 Generated bundles:
-  design plugin + feature per activity, one model and one runtime plugin + feature (6 Eclipse projects)
+  one design, one model and one runtime plugin, plus one design and one model feature (5 Eclipse projects)
 
 Per activity:
   SubmitJob: signature, palette entry, SCR component, AsyncActivity
 ```
 
-Read the plan line: `in=1`, `out=2`, `fault=2`, `advanced=1`. Six Eclipse
-projects will be generated: design, model and runtime bundles plus their
-three feature projects.
+Read the plan line: `in=1`, `out=2`, `fault=2`, `advanced=1`. Five Eclipse
+projects will be generated: design, model and runtime bundles plus a design
+and a model feature.
 
 ## Step 3 - Generate
 
@@ -410,7 +410,6 @@ Real output, trimmed (jar timestamps differ per build):
 [palettekit] jar com.asme.bw.asynctools.palette.asynctools.runtime_1.0.0.<timestamp>.jar
 [palettekit] feature com.acme.bw.asynctools.palette.asynctools.design.feature
 [palettekit] feature com.acme.bw.asynctools.palette.asynctools.model.feature
-[palettekit] feature com.acme.bw.asynctools.palette.asynctools.runtime.feature
 [palettekit] publishing p2 repository
   Generating metadata for ..
   Generation completed with success [2 seconds].

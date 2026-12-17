@@ -37,8 +37,8 @@ map text into Alpha, read `result`; map a number into Beta, read
 - What a dynamic selection means at run time: it is stored as a QName in
   the activity model and your logic must honour it -
   [Writing activity logic, dynamic schema activities](https://mpandav-tibco.github.io/bw6-plugin-sdk/ACTIVITY-LOGIC/#dynamic-schema-activities)
-- How the generator keeps one design bundle per activity and one model and
-  one runtime bundle for the palette, and how `plan` reports it -
+- How the generator keeps one design, one model and one runtime bundle for
+  the palette, and how `plan` reports it -
   [Concepts, palette](https://mpandav-tibco.github.io/bw6-plugin-sdk/concepts/#palette)
 
 ## Before you start
@@ -172,7 +172,7 @@ Shared resources (0):
   -
 
 Generated bundles:
-  design plugin + feature per activity, one model and one runtime plugin + feature (8 Eclipse projects)
+  one design, one model and one runtime plugin, plus one design and one model feature (5 Eclipse projects)
 
 Per activity:
   Alpha: signature, palette entry, SCR component, SyncActivity
@@ -182,9 +182,9 @@ Per activity:
 Read the per-activity lines: Alpha gets the four standard artifacts;
 Beta additionally gets the input/output editors and the QName model
 features. That is the whole difference between the schema modes, visible
-before anything is generated. Two activities means 8 projects: a design
-plugin and feature per activity, plus one model and one runtime plugin and
-feature. Add one shared help bundle.
+before anything is generated. Two activities still mean five projects: one
+design plugin registering both activities, one model plugin, one runtime
+plugin, and a design and a model feature. Add one shared help bundle.
 
 ## Step 3 - Generate
 
@@ -199,20 +199,20 @@ Real output:
 [palettekit] projects rendered at <workdir>/build/workspace
 ```
 
-Under `build/workspace/` each activity has its own design/model/runtime
-projects and features: `...design.alpha`, `...design.beta`,
-`...model.alpha`, `...model.beta`, `...runtime.alpha`,
-`...runtime.beta` (plus `.feature.alpha`/`.feature.beta` and similar).
-Beta's design project additionally contains `BetaInputEditorSection.java`,
-`BetaOutputEditorSection.java` and `BetaSchemaEditorTree.java`; Alpha's
-does not - `dynamic` really does switch the generated artifacts.
+Under `build/workspace/` there is one bundle of each kind - `...design`,
+`...model`, `...runtime` - plus the `...design.feature` and `...model.feature`
+projects. Every activity keeps its own Java package inside the design bundle
+(`...design.alpha`, `...design.beta`): Beta's package additionally contains
+`BetaInputEditorSection.java`, `BetaOutputEditorSection.java` and
+`BetaSchemaEditorTree.java`; Alpha's does not - `dynamic` really does switch
+the generated artifacts.
 
 Yours versus generated, as always: `palette.yaml` and the two files under
 `logic/` are yours and are never overwritten (a missing one is created
 once, with a `[palettekit] created ...` message). Everything under
-`build/` is generated; each runtime project receives a *copy* of your
-logic file with its package line rewritten to that activity's bundle
-package, which is why the file in `logic/` can keep one simple package
+`build/` is generated; each runtime package receives a *copy* of your
+logic file with its package line rewritten to that activity's package,
+which is why the file in `logic/` can keep one simple package
 declaration.
 
 ## Step 4 - Write the activity logic
@@ -287,7 +287,7 @@ Real output, trimmed:
 [palettekit] EMF codegen com.acme.bw.multitools.palette.multitools.model (multitools.activity.alpha.genmodel, c5699ff71cf45a66)
 [palettekit] EMF codegen com.acme.bw.multitools.palette.multitools.model (multitools.activity.beta.genmodel, c5699ff71cf45a66)
 [palettekit] javac com.acme.bw.multitools.palette.multitools.model (22 files)
-[palettekit] javac com.acme.bw.multitools.palette.multitools.design.beta (9 files)
+[palettekit] javac com.acme.bw.multitools.palette.multitools.design (13 files)
 [palettekit] javac com.acme.bw.multitools.palette.multitools.runtime (26 files)
 [palettekit] publishing p2 repository
   Generating metadata for ..

@@ -93,7 +93,7 @@ def _p2_units_from_content(content: Path | None) -> list[tuple[str, str]]:
         return []
     text = content.read_text(errors="ignore")
     return re.findall(
-        r"<unit id='([^']*(?:design|model)[^']*feature\.group)' version='([^']+)'", text)
+        r"<unit id='([^']*design[^']*feature\.group)' version='([^']+)'", text)
 
 
 def _unversioned_p2_ius(units: list[tuple[str, str]], bw_home: Path | None) -> str:
@@ -107,12 +107,9 @@ def _unversioned_p2_ius(units: list[tuple[str, str]], bw_home: Path | None) -> s
 def _fallback_p2_ius(descriptor: Descriptor) -> str:
     package = descriptor.palette.package
     name = descriptor.palette.name.lower()
-    multi = len(descriptor.activities) > 1
-    ius: list[str] = []
-    for activity in descriptor.activities:
-        suffix = f".{activity.name.lower()}" if multi else ""
-        ius.append(f"{package}.palette.{name}.design.feature{suffix}.feature.group")
-    ius.append(f"{package}.palette.{name}.model.feature.feature.group")
+    ius = [f"{package}.palette.{name}.design.feature.feature.group"]
+    ius += [f"{package}.sharedresource.{r.name.lower()}.design.feature.feature.group"
+            for r in descriptor.shared_resources]
     return ",".join(ius)
 
 

@@ -28,11 +28,12 @@ def generate_shared_resources(descriptor: Descriptor | RenderModel, workspace: P
         _design_project(workspace, rm, r)
         _runtime_project(workspace, rm, r)
         pkg = _pkg(rm.palette.package, r)
-        # features
+        # features: one design feature (design bundle) and one model feature
+        # (model + runtime bundles); the runtime feature is folded into the
+        # model feature.
         for suffix, label, plugins in [
-            ("model.feature", f"{r.display_name} Model", [f"{pkg}.model"]),
-            ("design.feature", f"{r.display_name} Design", [f"{pkg}.model", f"{pkg}.design"]),
-            ("runtime.feature", f"{r.display_name} Runtime", [f"{pkg}.model", f"{pkg}.runtime"]),
+            ("design.feature", f"{r.display_name} Design", [f"{pkg}.design"]),
+            ("model.feature", f"{r.display_name} Model", [f"{pkg}.model", f"{pkg}.runtime"]),
         ]:
             proj = workspace / f"{pkg}.{suffix}"
             _feature(proj, f"{pkg}.{suffix}", label, qualified_version(rm.palette.version), rm.palette.provider, plugins)

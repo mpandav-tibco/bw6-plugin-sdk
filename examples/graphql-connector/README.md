@@ -243,13 +243,13 @@ python -m palettekit.cli generate -d examples/graphql-connector/palette.yaml -o 
 Real output, trimmed:
 
 ```console
-[palettekit] generated 1 shared resource(s) (6 projects)
+[palettekit] generated 1 shared resource(s) (5 projects)
 [palettekit] generated Studio help bundle com.tibco.bw.palette.graphql.palette.graphql.help
 [palettekit] projects rendered at <workdir>/build/workspace
 ```
 
-`generate` renders the design bundle and feature per activity plus one model
-and one runtime bundle for the palette (and their features), and the
+`generate` renders one design bundle for every activity, one model and one
+runtime bundle for the palette (plus a design and a model feature), and the
 `GraphQLClient` shared resource's own bundles, copies your `logic/` files
 into each activity's Java package (fixing `package` lines), and writes the
 activity XSDs. Nothing under `logic/` is ever overwritten — those files are

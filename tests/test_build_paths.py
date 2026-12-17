@@ -617,7 +617,6 @@ class BundleVersionJarCopyTest(unittest.TestCase):
                                        {".project": "x", "build.properties": "x", "f.txt": "f"})
             (design / ".settings").mkdir()
             (design / ".settings" / "prefs").write_text("x")
-            self.make_project(ws, "p.runtime.feature", None, {"f.txt": "f"})
             self.make_project(ws, "p.model.feature", None, {"f.txt": "f"})
             self.make_project(ws, "p.runtime.one", None, {"f.txt": "f"})
             stale = dist / "design" / "features" / "p.design.feature"
@@ -631,9 +630,9 @@ class BundleVersionJarCopyTest(unittest.TestCase):
             self.assertFalse((copied / ".project").exists())
             self.assertFalse((copied / "build.properties").exists())
             self.assertFalse((copied / ".settings").exists())
-            self.assertTrue((dist / "runtime" / "features" / "p.runtime.feature" / "f.txt").is_file())
+            # the model feature (model + runtime bundles) ships with the runtime
             self.assertTrue((dist / "runtime" / "features" / "p.model.feature" / "f.txt").is_file())
-            self.assertTrue((dist / "design" / "features" / "p.model.feature" / "f.txt").is_file())
+            self.assertFalse((dist / "design" / "features" / "p.model.feature").exists())
             self.assertFalse((dist / "runtime" / "features" / "p.runtime.one").exists())
 
 
