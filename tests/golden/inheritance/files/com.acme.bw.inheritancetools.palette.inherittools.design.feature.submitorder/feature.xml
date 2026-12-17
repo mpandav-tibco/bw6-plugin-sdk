@@ -19,7 +19,7 @@
    </license>
 
    <includes
-         id="com.acme.bw.inheritancetools.palette.inherittools.model.feature.submitorder"
+         id="com.acme.bw.inheritancetools.palette.inherittools.model.feature"
          version="1.0.0.qualifier"/>
 
    <plugin
@@ -29,4 +29,10 @@
          version="1.0.0.qualifier"
          unpack="false"/>
 
+   <plugin
+         id="com.acme.bw.inheritancetools.palette.inherittools.model"
+         download-size="0"
+         install-size="0"
+         version="1.0.0.qualifier"
+         unpack="false"/>
 </feature>

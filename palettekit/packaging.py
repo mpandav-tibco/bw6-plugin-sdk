@@ -267,19 +267,23 @@ def _runtime_feature_xml(descriptor: Descriptor, prefix: str) -> str:
 
 def _design_feature_xml(descriptor: Descriptor, prefix: str) -> str:
     palette = descriptor.palette
-    pkg = palette.package.replace(".", "_")
     lower = palette.name.lower()
     version = _attr(palette.version)
+    features = [f"{palette.package}.palette.{lower}.model.feature"]
+    features += [f"{palette.package}.palette.{lower}.design.feature.{a.name.lower()}"
+                 for a in descriptor.activities]
     lines = [
         f'  <installerFeature name="design" version="{version}"'
         ' parentNode="design-node" profileUID="typical">',
         "    <assemblyList>",
-        f'      <assembly uid="assembly_{_attr(pkg)}_palette_{_attr(lower)}_model_feature"'
-        f' overrideTargetDirectory="$L{{{prefix}.extension.palettes.design.home}}"'
-        f' version="{version}"/>',
-        f'      <assembly uid="assembly_{_attr(pkg)}_palette_{_attr(lower)}_design_feature"'
-        f' overrideTargetDirectory="$L{{{prefix}.extension.palettes.design.home}}"'
-        f' version="{version}"/>',
+    ]
+    for feature in features:
+        uid = "assembly_" + feature.replace(".", "_")
+        lines.append(
+            f'      <assembly uid="{_attr(uid)}"'
+            f' overrideTargetDirectory="$L{{{prefix}.extension.palettes.design.home}}"'
+            f' version="{version}"/>')
+    lines += [
         "    </assemblyList>",
         '    <dependency description="BusinessWorks Design" type="feature"'
         ' uid="Design_BW" version="6.0.0"/>',

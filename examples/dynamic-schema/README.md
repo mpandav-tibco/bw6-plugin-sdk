@@ -191,7 +191,7 @@ Shared resources (0):
   -
 
 Generated bundles:
-  design / model / runtime plugins + features (6 Eclipse projects)
+  design plugin + feature per activity, one model and one runtime plugin + feature (6 Eclipse projects)
 
 Per activity:
   RouteMessage: signature, palette entry, SCR component, SyncActivity, input editor, output editor, QName model features

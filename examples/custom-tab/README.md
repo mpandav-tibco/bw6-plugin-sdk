@@ -201,7 +201,7 @@ Shared resources (0):
   -
 
 Generated bundles:
-  design / model / runtime plugins + features (6 Eclipse projects)
+  design plugin + feature per activity, one model and one runtime plugin + feature (6 Eclipse projects)
 
 Per activity:
   FetchReport: signature, palette entry, SCR component, SyncActivity, custom tab "Diagnostics" section (hand-written)

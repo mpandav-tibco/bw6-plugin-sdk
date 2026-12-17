@@ -19,7 +19,7 @@ What PaletteKit supports today, and where validation stops. The target is a desc
 | Activity kinds | `sync`, `async`, `starter` (event source), `signalin` (Signal-In event source; aliases `signal-in`, `signal_in`) |
 | Schema modes | `inline` and `dynamic` (Input/Output Editor tabs) |
 | Imported schemas | `inputSchema`/`outputSchema`/`faultSchema` import the activity fields from a local XSD file (one global element) or from the inline `types` schemas of a WSDL file (by `message` or by `element`), converted into the inline field model at descriptor load time; see Limitations for the supported constructs |
-| Activities per palette | multiple; each generated as its own bundle set and merged |
+| Activities per palette | multiple; one model and one runtime bundle per palette, one design bundle per activity |
 | Shared resources | multiple per palette; model/design/runtime/features generated; activities can bind them by name, and fields can reference native BW resources |
 | Shared-resource field types | string, password, int, long, short, boolean, float, double, decimal, object, array, file |
 | Shared-resource features | default, label, tooltip, required/optional, moduleProperty, enum, section, control, hidden, placeholder, readOnly, priority, columns, group, valueMap, resource reference, `visibleWhen`/`enabledWhen`/`requiredWhen`, validation, user-owned custom sections (`customSections`, see Limitations), design-time test connection (`testConnection`, see Limitations) |

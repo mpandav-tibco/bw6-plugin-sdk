@@ -12,9 +12,9 @@
 
    <extension point="org.eclipse.emf.ecore.generated_package">
       <package
-            uri="http://ns.acme.com/bw/palette/signaltools"
-            class="com.acme.bw.signaltools.palette.signaltools.model.signaltools.SignalToolsPackage"
-            genModel="model/signaltools.activity.genmodel"/>
+            uri="http://ns.acme.com/bw/palette/signaltools/SignalReceived"
+            class="com.acme.bw.signaltools.palette.signaltools.model.signalreceived.signaltools.SignalToolsPackage"
+            genModel="model/signaltools.activity.signalreceived.genmodel"/>
    </extension>
    <extension
          point="com.tibco.bw.model.ActivityIcon">

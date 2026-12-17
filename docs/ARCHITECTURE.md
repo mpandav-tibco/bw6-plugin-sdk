@@ -61,7 +61,7 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 | `palettekit/java_emitter.py` | small Java source emitter used by the generators |
 | `palettekit/runtime_templates.py` | runtime activity sources (typed logic for generic sync/async/starter activities; no connector-specific code) |
 | `palettekit/logic_codegen.py` / `palettekit/logic_codegen_async.py` | generated `<Activity>Input`/`<Activity>Output` beans, `<Activity>ActivityBase` plumbing and user-owned stubs for sync, resp. async (`<Activity>Job`) and starter (`emit`) activities |
-| `palettekit/sdk_generator.py` | merge per-activity renders into one multi-activity palette workspace |
+| `palettekit/sdk_generator.py` | render each activity of a palette, keep one design bundle per activity and merge the model/runtime projects into one bundle each |
 | `palettekit/sharedresource/` (package) | generate shared-resource model/design/runtime bundles and features |
 | `palettekit/build.py` | javac, jar, p2 publish, palette assembly, EMF codegen orchestration |
 | `palettekit/install.py` | p2 install/uninstall, target refresh, install report, repair; `install --package` verifies a package zip and reuses this flow |
@@ -88,26 +88,35 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 
 ## Generated projects
 
-For palette `com.acme.bw.demotools` / activity `PriceOrder`:
+For palette `com.acme.bw.demotools` with activities `PriceOrder` and `RefundOrder`:
 
 ```
-com.acme.bw.demotools.palette.demotools.design
-com.acme.bw.demotools.palette.demotools.model
-com.acme.bw.demotools.palette.demotools.runtime
-com.acme.bw.demotools.palette.demotools.design.feature
-com.acme.bw.demotools.palette.demotools.model.feature
-com.acme.bw.demotools.palette.demotools.runtime.feature
+com.acme.bw.demotools.palette.demotools.design.priceorder          one per activity
+com.acme.bw.demotools.palette.demotools.design.refundorder
+com.acme.bw.demotools.palette.demotools.design.feature.priceorder   one per activity
+com.acme.bw.demotools.palette.demotools.design.feature.refundorder
+com.acme.bw.demotools.palette.demotools.model                       one
+com.acme.bw.demotools.palette.demotools.model.feature               one
+com.acme.bw.demotools.palette.demotools.runtime                     one
+com.acme.bw.demotools.palette.demotools.runtime.feature             one
 ```
+
+A palette has exactly one model bundle and one runtime bundle, whatever the
+number of activities: BW resolves a palette by one capability name and
+Studio/AppNode wires one runtime bundle per palette. Every activity keeps its
+own Java package and ecore nsURI inside the merged model bundle
+(`.../PriceOrder`, `.../RefundOrder`), and its own SCR component descriptor
+inside the merged runtime bundle.
 
 Shared resources add a parallel `<package>.sharedresource.<name>.{model,design,runtime}` set with features.
 
 Each palette also gets one help bundle, `<package>.palette.<name>.help` (no Java): the docgen pages with an Eclipse help TOC/contexts registration and the BW `BWContextHelp` plugin for per-activity topics in the BW Help view; it is a member of the first design feature so the normal p2 install carries it into Studio (see [HELP-INTEGRATION.md](HELP-INTEGRATION.md)).
 
-- **design**: palette drawer, activity type, signature, property sections, XSD, editor sections
-- **model**: EMF activity configuration model (`ecore`, `genmodel`, generated code)
-- **runtime**: activity implementation and SCR component
+- **design**: palette drawer (first bundle only), activity type, signature, property sections, XSD, editor sections
+- **model**: EMF activity configuration model (`ecore`, `genmodel`, generated code) for every activity
+- **runtime**: activity implementations and one SCR component per activity
 
-The model bundle is installed both at design time and at runtime; the runtime bundle provides the `com.tibco.bw.palette; name=bw.<palette>` capability the BW module requires.
+The model bundle is installed both at design time and at runtime; it provides `com.tibco.bw.model; name=bw.<palette>`, while the runtime bundle provides the `com.tibco.bw.palette; name=bw.<palette>` capability the BW module requires.
 
 ## Extension points used in Studio
 

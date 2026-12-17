@@ -55,7 +55,7 @@
       <config
             activityTypeID="bw.signaltools.signalreceived"
             eClassName="SignalReceived"
-            ePackageNSURI="http://ns.acme.com/bw/palette/signaltools"
+            ePackageNSURI="http://ns.acme.com/bw/palette/signaltools/SignalReceived"
             instanceName="%signaltools.activity.default.signalreceived.name"
             modelHelperClass="com.acme.bw.signaltools.palette.signaltools.design.signalreceived.SignalReceivedModelHelper">
       </config>

@@ -37,8 +37,9 @@ map text into Alpha, read `result`; map a number into Beta, read
 - What a dynamic selection means at run time: it is stored as a QName in
   the activity model and your logic must honour it -
   [Writing activity logic, dynamic schema activities](https://mpandav-tibco.github.io/bw6-plugin-sdk/ACTIVITY-LOGIC/#dynamic-schema-activities)
-- How the generator gives each activity its own bundle set, and how
-  `plan` reports it - [Concepts, palette](https://mpandav-tibco.github.io/bw6-plugin-sdk/concepts/#palette)
+- How the generator keeps one design bundle per activity and one model and
+  one runtime bundle for the palette, and how `plan` reports it -
+  [Concepts, palette](https://mpandav-tibco.github.io/bw6-plugin-sdk/concepts/#palette)
 
 ## Before you start
 
@@ -145,7 +146,7 @@ Each activity has one property in the General tab: Alpha's **Mode**
 integer by the logic). Each activity's input/output fields are its own:
 declared names may repeat across activities without colliding, because
 every activity generates its own types (`AlphaInput`/`BetaInput`) in its
-own bundle set.
+own Java package.
 
 ## Step 2 - Validate and plan
 
@@ -171,7 +172,7 @@ Shared resources (0):
   -
 
 Generated bundles:
-  design / model / runtime plugins + features (6 projects per activity, 12 total)
+  design plugin + feature per activity, one model and one runtime plugin + feature (8 Eclipse projects)
 
 Per activity:
   Alpha: signature, palette entry, SCR component, SyncActivity
@@ -181,8 +182,9 @@ Per activity:
 Read the per-activity lines: Alpha gets the four standard artifacts;
 Beta additionally gets the input/output editors and the QName model
 features. That is the whole difference between the schema modes, visible
-before anything is generated. Two activities means 12 projects (6 each)
-plus one shared help bundle.
+before anything is generated. Two activities means 8 projects: a design
+plugin and feature per activity, plus one model and one runtime plugin and
+feature. Add one shared help bundle.
 
 ## Step 3 - Generate
 
@@ -392,16 +394,17 @@ against a running BusinessWorks installation.
    `logic/GammaSynchronousActivity.java` by copying Alpha's file and
    adjusting names (`GammaActivityBase`, `GammaInput`, `GammaOutput`,
    `activityConfig.getMode()` stays). Run `validate`, `plan` (it should
-   now say 3 activities / 18 projects), rebuild, reinstall: Gamma appears
+   now say 3 activities / 10 projects), rebuild, reinstall: Gamma appears
    in the same drawer.
 2. **Flip a schema mode.** Change Alpha's `schema` to `dynamic`. Regenerate
    and confirm `plan` lists input/output editors for Alpha too, and that
    Alpha gains Input/Output Editor tabs in Studio after reinstall. The
    shipped Alpha logic still handles the descriptor default.
-3. **Prove bundle independence.** Break Beta's logic on purpose (rename a
+3. **Prove activity isolation.** Break Beta's logic on purpose (rename a
    setter), run `build --no-install`, and read the `javac` error: it names
-   the Beta bundle only. Fix it, and note Alpha's bundles recompiled
-   untouched. Each activity is its own bundle set.
+   Beta's package only. Fix it, and note Alpha's classes recompiled
+   untouched. Each activity keeps its own Java package inside the palette's
+   one runtime bundle.
 4. **Change a default.** Set Beta's Factor default to `"3"` in
    `palette.yaml`. New Beta instances in Studio start at 3; existing
    process instances keep their saved value. Rebuild and reinstall to see
@@ -422,7 +425,7 @@ against a running BusinessWorks installation.
 | Beta's output does not change although you picked something in the Input/Output Editor | The editor selection is design-time only; the shipped logic handles the descriptor default element | Branch on `activityConfig.getInputElementQName()` / `getOutputElementQName()` in `execute()` to honour a custom element |
 | Alpha faults with "text must not be empty" | The process mapped nothing (or an empty string) to `text` | Map a non-empty value in Alpha's Input tab |
 | Beta multiplies by 2 no matter what Factor says | Factor property holds text that is empty or non-numeric in this instance, so the logic falls back to 2 | Set **Factor** to a plain integer such as `3` in Beta's General tab |
-| `javac` error mentions a file under `build/workspace/.../runtime.beta/` although you edited `logic/` | Expected: the build compiles a package-rewritten copy of your logic file inside each activity's runtime bundle | Fix the file under `logic/` named in the error, then rebuild |
+| `javac` error mentions a file under `build/workspace/.../runtime/.../beta/` although you edited `logic/` | Expected: the build compiles a package-rewritten copy of your logic file inside Beta's Java package in the palette's one runtime bundle | Fix the file under `logic/` named in the error, then rebuild |
 
 ## Next steps
 

@@ -35,10 +35,10 @@ Shared resources are supported by **every activity kind** (`starter`, `sync`, `a
 Per palette (once):
 
 ```
-<base>.palette.<name>.design
 <base>.palette.<name>.model
 <base>.palette.<name>.runtime
-+ three matching features
+<base>.palette.<name>.model.feature
+<base>.palette.<name>.runtime.feature
 lib/bwextension.ini
 p2 repository
 ```
@@ -46,16 +46,18 @@ p2 repository
 Per activity:
 
 ```
+<base>.palette.<name>.design.<activity>
+<base>.palette.<name>.design.feature.<activity>
 design/schema/<Activity>Schema.xsd          (inline mode)
 design/src/.../<activity>/<Activity>Signature.java
 design/src/.../<activity>/<Activity>GeneralSection.java
 design/src/.../<activity>/<Activity>AdvancedSection.java   (only when the activity declares advanced properties)
 design/src/.../<activity>/<Activity>{Input,Output}EditorSection.java   (dynamic)
 design/src/.../<activity>/<Activity>SchemaEditorTree.java               (dynamic)
-runtime/src/.../<Activity>{Sync,Async,EventSource}.java
+runtime/src/.../<activity>/<Activity>{Sync,Async,EventSource}.java
 runtime/OSGI-INF/<activity>.xml
 plugin.xml entries: ActivityType, Signature, ActivityTypeConfigEMF, property sections
-model: one EClass per activity
+model: one EClass per activity (own package and nsURI inside the one model bundle)
 ```
 
 Per shared resource:
@@ -68,7 +70,7 @@ runtime resource class + SCR component
 
 ## Model strategy
 
-PaletteKit generates one EClass per activity as an independent bundle set and merges the activities into one palette. A generic config EClass with the union of features remains an option if the bundle count becomes a problem, but it is not the current implementation.
+PaletteKit generates one EClass per activity, each with its own Java package and ecore nsURI, and merges them into ONE model bundle and ONE runtime bundle per palette. BW resolves a palette by a single capability name and Studio/AppNode loads only its own model bundle, so per-activity model/runtime bundles cannot work. Design bundles stay one per activity.
 
 ## Dynamic schema mode
 
@@ -99,7 +101,7 @@ The core is in **Python** because it is a build-time code generator: YAML/XML/zi
 | 2 | dynamic Input/Output Editors | done |
 | 3 | SDK descriptor (multi-activity, kinds, shared resources) + plan | done |
 | 4 | activity kinds in the generator (`starter`/`sync`/`async`) | done |
-| 4b | multi-activity codegen (modular per-activity bundles) | done |
+| 4b | multi-activity codegen (one model/runtime bundle, one design bundle per activity) | done |
 | 5 | shared resource codegen + injection | done: multiple SRs, native references, custom SR palette example |
 | 6 | starter/async multi-activity Studio run matrix | engine run verified; Studio run matrix pending |
 | 7 | Advanced-tab codegen | done |

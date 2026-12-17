@@ -16,7 +16,7 @@ from . import engine as engine_module
 from .bwinstall import bw_dir
 from .descriptor import Descriptor, load, resource_picker_warnings
 from .errors import PaletteKitError
-from .generator import render, warn_orphan_logic
+from .generator import warn_orphan_logic
 from .plan import format_plan
 from .scaffold import init as scaffold_init
 
@@ -524,11 +524,8 @@ def _cmd_mcp(args: argparse.Namespace) -> int:
 def _cmd_generate(args: argparse.Namespace) -> int:
     descriptor = _load_descriptor(args)
     out = _out_path(args)
-    if len(descriptor.activities) > 1:
-        from .sdk_generator import generate as generate_sdk
-        generate_sdk(descriptor, out / "workspace", out / ".work" / "staging")
-    else:
-        render(descriptor, out / "workspace")
+    from .sdk_generator import generate as generate_sdk
+    generate_sdk(descriptor, out / "workspace", out / ".work" / "staging")
     if descriptor.shared_resources:
         from .sharedresource_generator import generate_shared_resources
         generated = generate_shared_resources(descriptor, out / "workspace")

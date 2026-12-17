@@ -295,7 +295,7 @@ Shared resources (2):
   OAuth2Client       OAuth2 Client (5 fields)
 
 Generated bundles:
-  design / model / runtime plugins + features (6 projects per activity, 12 total)
+  design plugin + feature per activity, one model and one runtime plugin + feature (8 Eclipse projects)
 
 Per activity:
   CallApi: signature, palette entry, SCR component, SyncActivity
@@ -310,8 +310,8 @@ The plan proves composition worked before you generate anything: both
 referenced activities appear (CallApi with its resource binding, the
 PollEvents starter with `in=0` and one advanced property), and both
 shared resources - including the cross-folder OAuth2Client - are
-resolved with their five fields each. The generator will produce 12
-activity projects plus 12 shared-resource projects.
+resolved with their five fields each. The generator will produce 8
+palette projects plus 12 shared-resource projects.
 
 ## Step 3 - Generate
 
@@ -327,8 +327,9 @@ Real output:
 [palettekit] projects rendered at <workdir>/build/workspace
 ```
 
-Under `build/workspace/` there is one bundle set per activity
-(`...design.callapi`, `...design.pollevents`, ...) and one per shared
+Under `build/workspace/` there is one design bundle per activity
+(`...design.callapi`, `...design.pollevents`), one shared model bundle and
+one shared runtime bundle for the palette, and one bundle set per shared
 resource (`...sharedresource.httpconnection.*`,
 `...sharedresource.oauth2client.*`) - the loader has merged every
 fragment into one palette model, so downstream generation cannot tell

@@ -349,9 +349,10 @@ one). Rules:
 
 - File names ending in `SynchronousActivity`, `AsynchronousActivity` or
   `EventSource` are reserved for the activity classes.
-- A multi-activity palette builds one runtime bundle per activity and copies every
-  helper into each, so keep helpers independent of one activity's generated
-  `<Activity>Input` / `<Activity>Output` types.
+- The palette has one runtime bundle, but each activity keeps its own Java
+  package, so every helper is copied into each activity's package; keep helpers
+  independent of one activity's generated `<Activity>Input` / `<Activity>Output`
+  types.
 - Third-party jars are not handled; helpers can use the JDK and the BW runtime API.
 
 ## Renaming, moving and regenerating

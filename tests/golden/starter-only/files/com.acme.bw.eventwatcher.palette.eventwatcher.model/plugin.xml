@@ -12,9 +12,9 @@
 
    <extension point="org.eclipse.emf.ecore.generated_package">
       <package
-            uri="http://ns.acme.com/bw/palette/eventwatcher"
-            class="com.acme.bw.eventwatcher.palette.eventwatcher.model.eventwatcher.EventWatcherPackage"
-            genModel="model/eventwatcher.activity.genmodel"/>
+            uri="http://ns.acme.com/bw/palette/eventwatcher/WatchEvents"
+            class="com.acme.bw.eventwatcher.palette.eventwatcher.model.watchevents.eventwatcher.EventWatcherPackage"
+            genModel="model/eventwatcher.activity.watchevents.genmodel"/>
    </extension>
    <extension
          point="com.tibco.bw.model.ActivityIcon">

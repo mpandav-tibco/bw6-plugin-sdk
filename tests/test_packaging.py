@@ -541,5 +541,21 @@ class PackageRealBuildTest(unittest.TestCase):
             self.assertTrue(link.is_file())
 
 
+class DesignFeatureXmlTest(unittest.TestCase):
+    def test_lists_one_model_and_every_design_feature(self):
+        from palettekit.packaging import _design_feature_xml
+
+        descriptor = load(ROOT / "examples" / "multi-tools" / "palette.yaml")
+        text = _design_feature_xml(descriptor, "prefix")
+        self.assertIn(
+            'uid="assembly_com_acme_bw_multitools_palette_multitools_model_feature"',
+            text)
+        for activity in descriptor.activities:
+            self.assertIn(
+                "uid=\"assembly_com_acme_bw_multitools_palette_multitools"
+                f"_design_feature_{activity.name.lower()}\"", text)
+        self.assertEqual(text.count("<assembly uid="), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

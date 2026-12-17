@@ -45,7 +45,8 @@ activities:
         plan = format_plan(d)
         self.assertIn("Shared resources:", plan)
         self.assertIn("ApiConnection", plan)
-        self.assertIn("6 projects per activity, 30 total", plan)
+        self.assertIn("one model and one runtime plugin + feature", plan)
+        self.assertIn("14 Eclipse projects", plan)
 
     def test_scaffold_creates_descriptor(self):
         with tempfile.TemporaryDirectory() as tmp:

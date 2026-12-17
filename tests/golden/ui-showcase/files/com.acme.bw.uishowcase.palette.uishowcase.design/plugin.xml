@@ -55,7 +55,7 @@
       <config
             activityTypeID="bw.uishowcase.runshowcase"
             eClassName="RunShowcase"
-            ePackageNSURI="http://ns.acme.com/bw/palette/uishowcase"
+            ePackageNSURI="http://ns.acme.com/bw/palette/uishowcase/RunShowcase"
             instanceName="%uishowcase.activity.default.runshowcase.name"
             modelHelperClass="com.acme.bw.uishowcase.palette.uishowcase.design.runshowcase.RunShowcaseModelHelper">
       </config>

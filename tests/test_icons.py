@@ -299,12 +299,12 @@ class IconGenerationTest(unittest.TestCase):
                 Activity(name="Beta", icon=beta_icon)])
             out = root / "ws"
             sdk_generate(descriptor, out, root / "staging")
+            model = out / "com.acme.bw.icontools.palette.icontools.model"
             for act, icon, exact in (("alpha", alpha_icon, 48), ("beta", beta_icon, 32)):
                 design = out / f"com.acme.bw.icontools.palette.icontools.design.{act}"
                 self.assertEqual(
                     (design / "icons/obj32/icontools_32x32.png").read_bytes(),
                     palette_icon.read_bytes(), act)
-                model = out / f"com.acme.bw.icontools.palette.icontools.model.{act}"
                 exact_path = model / f"icons/obj{exact}/icontools_{act}_{exact}x{exact}.png"
                 self.assertEqual(exact_path.read_bytes(), icon.read_bytes(), act)
                 for size in (16, 32, 48):

@@ -94,9 +94,11 @@ def fold(name: str, value: str) -> str:
     while len(current.encode("utf-8")) > 72:
         raw = current.encode("utf-8")
         cut = 72
-        while cut > 0 and raw[cut - 1:cut] not in (b",", b" "):
+        while cut > 1 and raw[cut - 1:cut] not in (b",", b" "):
             cut -= 1
-        if cut == 0:
+        if cut <= 1:
+            # No break point beyond the continuation's leading space: hard-cut
+            # so the loop always makes progress.
             cut = 72
         lines.append(raw[:cut].decode("utf-8", "ignore"))
         current = " " + raw[cut:].decode("utf-8", "ignore")

@@ -35,7 +35,9 @@ CONTENT_XML = (
 DESIGN_IU = "com.acme.bw.demotools.palette.demotools.design.feature.feature.group"
 MODEL_IU = "com.acme.bw.demotools.palette.demotools.model.feature.feature.group"
 VERSIONED_IUS = f"{DESIGN_IU}/1.0.0,{MODEL_IU}/1.0.0"
-FALLBACK_IUS = f"{DESIGN_IU},{MODEL_IU}"
+FALLBACK_IUS = (
+    "com.acme.bw.demotools.palette.demotools.design.feature.priceorder.feature.group,"
+    f"{MODEL_IU}")
 
 
 def fake_bw_home(root: Path, java: bool = True) -> Path:
@@ -103,7 +105,8 @@ class P2IUsFallbackBranchTest(unittest.TestCase):
             (palette_dir / "p2repos").mkdir(parents=True)
             (palette_dir / "p2repos" / "content.xml").write_text(CONTENT_XML)
             self.assertEqual(
-                installmod._p2_ius(self.descriptor, None, False, palette_dir), FALLBACK_IUS)
+                installmod._p2_ius(self.descriptor, None, False, palette_dir),
+                f"{DESIGN_IU},{MODEL_IU}")
 
     def test_missing_content_file_falls_back_to_synthetic_names(self):
         with tempfile.TemporaryDirectory() as td:

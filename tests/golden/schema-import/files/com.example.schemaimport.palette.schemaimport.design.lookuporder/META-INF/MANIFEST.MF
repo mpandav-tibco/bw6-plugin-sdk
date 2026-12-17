@@ -1,16 +1,24 @@
 Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-Name: %pluginName
-Bundle-SymbolicName: com.example.schemaimport.palette.schemaimport.design.lookuporder;singleton:=true
+Bundle-SymbolicName: 
+ com.example.schemaimport.palette.schemaimport.design.lookuporder;single
+ ton:=true
 Bundle-Version: 1.0.0.qualifier
 Bundle-Localization: plugin
-Bundle-Activator: com.example.schemaimport.palette.schemaimport.design.lookuporder.SchemaImportActivator
+Bundle-Activator: 
+ com.example.schemaimport.palette.schemaimport.design.lookuporder.Schema
+ ImportActivator
 Bundle-Vendor: %providerName
-Require-Bundle: com.example.schemaimport.palette.schemaimport.model.lookuporder;bundle-version="1.0.0",
- com.tibco.bw.design;bundle-version="[6.0.0,7.0.0)",
+Require-Bundle: 
+ com.example.schemaimport.palette.schemaimport.model;bundle-version="1.0
+ .0",com.tibco.bw.design;bundle-version="[6.0.0,7.0.0)",
  com.tibco.bw.model.eclipse;bundle-version="[6.0.0,7.0.0)",
  com.tibco.amf.sca.model.validation;bundle-version="[3.901.0,4.0.0)"
 Bundle-RequiredExecutionEnvironment: JavaSE-1.8
 Bundle-ActivationPolicy: lazy
-Export-Package: com.example.schemaimport.palette.schemaimport.design.lookuporder;version="1.0.0",
- com.example.schemaimport.palette.schemaimport.design.lookuporder;version="1.0.0"
+Export-Package: 
+ com.example.schemaimport.palette.schemaimport.design.lookuporder;versio
+ n="1.0.0",
+ com.example.schemaimport.palette.schemaimport.design.lookuporder;versio
+ n="1.0.0"

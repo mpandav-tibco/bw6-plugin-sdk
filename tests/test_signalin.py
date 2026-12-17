@@ -300,8 +300,10 @@ class SignalinCompileTest(unittest.TestCase):
         ))
         javac = _find_jre_bin(bw_home(), "javac")
         self.assertTrue(javac.is_file(), javac)
-        model_pkg = "com.acme.bw.signaltools.palette.signaltools.model.signaltools"
-        runtime_pkg = "com.acme.bw.signaltools.palette.signaltools.runtime"
+        model_pkg = ("com.acme.bw.signaltools.palette.signaltools.model"
+                     ".signalreceived.signaltools")
+        runtime_pkg = ("com.acme.bw.signaltools.palette.signaltools.runtime"
+                       ".signalreceived")
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
             work = tmp / "signalin-activity"

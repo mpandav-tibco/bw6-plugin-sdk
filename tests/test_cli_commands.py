@@ -424,20 +424,23 @@ def fake_descriptor(root, activities=1, shared=0):
 
 
 class WiringTest(TempDescriptorTest):
-    def test_generate_multi_activity_uses_sdk_generator(self):
-        descriptor = fake_descriptor(self.root, activities=2)
-        with mock.patch.object(cli, "load", return_value=descriptor), \
-                mock.patch("palettekit.sdk_generator.generate") as gen, \
-                mock.patch.object(cli, "warn_orphan_logic"):
-            rc, out, _err = run_cli(["generate", "-d", "x.yaml", "-o", str(self.root / "b")])
-        self.assertEqual(rc, 0)
-        gen.assert_called_once()
-        self.assertEqual(gen.call_args.args[0], descriptor)
+    def test_generate_uses_sdk_generator_for_any_activity_count(self):
+        for count in (1, 2):
+            with self.subTest(activities=count):
+                descriptor = fake_descriptor(self.root, activities=count)
+                with mock.patch.object(cli, "load", return_value=descriptor), \
+                        mock.patch("palettekit.sdk_generator.generate") as gen, \
+                        mock.patch.object(cli, "warn_orphan_logic"):
+                    rc, _out, _err = run_cli(
+                        ["generate", "-d", "x.yaml", "-o", str(self.root / f"b{count}")])
+                self.assertEqual(rc, 0)
+                gen.assert_called_once()
+                self.assertEqual(gen.call_args.args[0], descriptor)
 
     def test_generate_with_shared_resources_reports_count(self):
         descriptor = fake_descriptor(self.root, activities=1, shared=2)
         with mock.patch.object(cli, "load", return_value=descriptor), \
-                mock.patch.object(cli, "render"), \
+                mock.patch("palettekit.sdk_generator.generate"), \
                 mock.patch("palettekit.sharedresource_generator.generate_shared_resources",
                            return_value=[Path("p1"), Path("p2"), Path("p3")]) as gen, \
                 mock.patch.object(cli, "warn_orphan_logic"):

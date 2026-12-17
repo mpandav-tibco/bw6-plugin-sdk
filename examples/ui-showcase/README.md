@@ -478,7 +478,7 @@ Shared resources (1):
   ShowcaseClient     UI Showcase Client (21 fields)
 
 Generated bundles:
-  design / model / runtime plugins + features (6 Eclipse projects)
+  design plugin + feature per activity, one model and one runtime plugin + feature (6 Eclipse projects)
 
 Per activity:
   RunShowcase: signature, palette entry, SCR component, SyncActivity, button "Test Connection" handler (hand-written)
@@ -489,7 +489,8 @@ Shared resources:
 
 Read the plan before you generate: one sync activity bound to one shared
 resource with 21 fields, `in=1 out=1 fault=0`, 6 Eclipse projects for the
-activity plus the resource's own design/model/runtime projects and
+palette (a design plugin and feature, one model and one runtime plugin and
+feature) plus the resource's own design/model/runtime projects and
 features, and the button handler listed as hand-written - it is yours,
 not generated at build time.
 

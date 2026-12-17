@@ -318,14 +318,15 @@ class CustomTabGenerationTest(unittest.TestCase):
             self.assertIn("bw.diagtools.probe.diagnostics = Diag & Trace", properties)
 
     def test_without_custom_tabs_plugin_xml_is_unchanged(self):
+        from palettekit.sdk_generator import generate as generate_sdk
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
             work = tmp / "demo-tools"
             shutil.copytree(ROOT / "examples" / "demo-tools", work)
             workspace = tmp / "ws"
-            render(load(work / "palette.yaml"), workspace)
-            built = next(p for p in workspace.rglob("plugin.xml")
-                         if ".design" in p.as_posix()).read_bytes().replace(b"\r\n", b"\n")
+            generate_sdk(load(work / "palette.yaml"), workspace, tmp / "staging")
+            built = (workspace / "com.acme.bw.demotools.palette.demotools.design"
+                     / "plugin.xml").read_bytes().replace(b"\r\n", b"\n")
             golden = (ROOT / "tests" / "golden" / "demo-tools" / "files"
                       / "com.acme.bw.demotools.palette.demotools.design"
                       / "plugin.xml").read_bytes()

@@ -1,8 +1,9 @@
 Manifest-Version: 1.0
 Service-Component: OSGI-INF/priceorder.xml
-Export-Package: com.acme.bw.demotools.palette.demotools.runtime;version="1.0.0";
-  uses:="com.tibco.neo.localized,com.tibco.bw.runtime,javax.activation,
-   com.tibco.neo.localized"
+Export-Package: 
+ com.acme.bw.demotools.palette.demotools.runtime.priceorder;version="1.0
+ .0"; uses:="com.tibco.neo.localized,com.tibco.bw.runtime,
+ javax.activation,  com.tibco.neo.localized"
 Bundle-Vendor: %providerName
 Provide-Capability: com.tibco.bw.palette; name=bw.demotools
 Bundle-Version: 1.0.0.qualifier
@@ -11,8 +12,9 @@ Bundle-Name: %pluginName
 Bundle-SymbolicName: com.acme.bw.demotools.palette.demotools.runtime
 Bundle-RequiredExecutionEnvironment: JavaSE-1.8
 Bundle-ManifestVersion: 2
-Import-Package: com.acme.bw.demotools.palette.demotools.model.demotools;version="1.0.0",
- com.tibco.bw.runtime.util;version="[6.0.0,7.0.0)",
+Import-Package: 
+ com.acme.bw.demotools.palette.demotools.model.priceorder.demotools;vers
+ ion="1.0.0",com.tibco.bw.runtime.util;version="[6.0.0,7.0.0)",
  com.tibco.bw.runtime;version="[6.0.0,7.0.0)",
  com.tibco.bw.runtime.annotation;version="[6.0.0,7.0.0)",
  com.tibco.neo.localized;version="[2.5.0,3.0.0)",
@@ -22,9 +24,8 @@ Import-Package: com.acme.bw.demotools.palette.demotools.model.demotools;version=
  org.eclipse.emf.common.util;version="[0.0.0,3.0.0)",
  org.eclipse.emf.ecore;version="[2.4.2,3.0.0)",
  org.eclipse.emf.ecore.util;version="[0.0.0,3.0.0)",
- org.genxdm;version="[1.0.0,2.0.0)",
- org.genxdm.axes;version="[1.0.0,2.0.0)",
- org.genxdm.io;version="[1.0.0,2.0.0)",
+ org.genxdm;version="[1.0.0,2.0.0)",org.genxdm.axes;version="[1.0.0,
+ 2.0.0)",org.genxdm.io;version="[1.0.0,2.0.0)",
  org.genxdm.mutable;version="[1.0.0,2.0.0)",
  org.genxdm.nodes;version="[1.0.0,2.0.0)",
  org.genxdm.typed;version="[1.0.0,2.0.0)",

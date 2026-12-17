@@ -12,9 +12,9 @@
 
    <extension point="org.eclipse.emf.ecore.generated_package">
       <package
-            uri="http://ns.acme.com/bw/palette/tabtools"
-            class="com.acme.bw.tabtools.palette.tabtools.model.tabtools.TabToolsPackage"
-            genModel="model/tabtools.activity.genmodel"/>
+            uri="http://ns.acme.com/bw/palette/tabtools/FetchReport"
+            class="com.acme.bw.tabtools.palette.tabtools.model.fetchreport.tabtools.TabToolsPackage"
+            genModel="model/tabtools.activity.fetchreport.genmodel"/>
    </extension>
    <extension
          point="com.tibco.bw.model.ActivityIcon">

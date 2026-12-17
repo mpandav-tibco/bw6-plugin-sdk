@@ -19,7 +19,7 @@ from . import fsutil, javac_classpath
 from .bwinstall import bw_dir, studio_dir
 from .descriptor import Descriptor
 from .errors import BuildError
-from .generator import render, warn_orphan_logic
+from .generator import warn_orphan_logic
 from .help_bundle import finalize_help_urls
 from .manifest import get as manifest_get
 from .manifest import headers as manifest_headers
@@ -284,14 +284,14 @@ def run_emf_codegen(workspace: Path, bw_home: Path, work: Path, jobs: int = 2) -
     for project in sorted(workspace.iterdir()):
         if not (project.is_dir() and ".model" in project.name and (project / "model").is_dir()):
             continue
-        genmodel = next((project / "model").glob("*.genmodel"), None)
-        if genmodel is None:
+        genmodels = sorted((project / "model").glob("*.genmodel"))
+        if not genmodels:
             continue
         key = _codegen_cache_key(project)
-        tasks.append((project, genmodel, key, cache_root / key))
+        tasks.append((project, genmodels, key, cache_root / key))
 
     def generate(task) -> None:
-        project, genmodel, key, cache = task
+        project, genmodels, key, cache = task
         if (cache / "src").is_dir():
             print(f"[palettekit] EMF codegen {project.name} (cached {key})")
             if (project / "src").exists():
@@ -299,49 +299,60 @@ def run_emf_codegen(workspace: Path, bw_home: Path, work: Path, jobs: int = 2) -
             shutil.copytree(cache / "src", project / "src")
             return
 
-        # Create the directories first and only then resolve them: resolving a
-        # path that does not exist yet can return a "\\?\C:\..." form on
-        # Windows, which Eclipse rejects for -data ("metadata area could not be
-        # written"). That made parallel cold-cache builds fail intermittently.
-        target = work / "emf" / project.name
-        data = work / "emf" / ("ws-" + project.name)
-        for path in (target, data):
-            if path.exists():
-                fsutil.rmtree(path)
-            path.mkdir(parents=True)
-        target, data = _native_path(target), _native_path(data)
-        # A private configuration area on top of Studio's (shared, read-only):
-        # parallel launches then share no state, and nothing is written into
-        # the Studio installation (it used to collect a log file per build).
-        private = work / "emf" / ("cfg-" + project.name)
-        private.mkdir(parents=True, exist_ok=True)
-        private = _native_path(private)
+        # One model project holds one genmodel per activity: generate every
+        # one and merge the Java trees. The cache key is project-level, so a
+        # cached project always contains the output of all its genmodels.
+        combined = work / "emf" / project.name
+        if combined.exists():
+            fsutil.rmtree(combined)
+        combined.mkdir(parents=True)
+        for genmodel in genmodels:
+            label = f"{project.name}-{genmodel.stem}"
+            # Create the directories first and only then resolve them: resolving a
+            # path that does not exist yet can return a "\\?\C:\..." form on
+            # Windows, which Eclipse rejects for -data ("metadata area could not be
+            # written"). That made parallel cold-cache builds fail intermittently.
+            target = work / "emf" / label
+            data = work / "emf" / ("ws-" + label)
+            for path in (target, data):
+                if path.exists():
+                    fsutil.rmtree(path)
+                path.mkdir(parents=True)
+            target, data = _native_path(target), _native_path(data)
+            # A private configuration area on top of Studio's (shared, read-only):
+            # parallel launches then share no state, and nothing is written into
+            # the Studio installation (it used to collect a log file per build).
+            private = work / "emf" / ("cfg-" + label)
+            private.mkdir(parents=True, exist_ok=True)
+            private = _native_path(private)
 
-        print(f"[palettekit] EMF codegen {project.name} ({key})")
-        proc = subprocess.run(
-            [
-                str(paths["java"]),
-                f"-Dosgi.sharedConfiguration.area={configuration.resolve().as_uri()}",
-                "-jar", str(launcher),
-                "-configuration", str(private),
-                "-data", str(data),
-                "-application", "org.eclipse.emf.codegen.ecore.Generator",
-                "-model", str(_native_path(genmodel)), str(target),
-            ],
-            capture_output=True, text=True, check=False,
-        )
-        generated = target / "src"
-        if not generated.is_dir() or not any(generated.rglob("*.java")):
-            raise SystemExit(
-                f"[palettekit] EMF codegen produced no Java for {project.name}\n"
-                + "\n".join(proc.stdout.splitlines()[-40:])
+            print(f"[palettekit] EMF codegen {project.name} ({genmodel.name}, {key})")
+            proc = subprocess.run(
+                [
+                    str(paths["java"]),
+                    f"-Dosgi.sharedConfiguration.area={configuration.resolve().as_uri()}",
+                    "-jar", str(launcher),
+                    "-configuration", str(private),
+                    "-data", str(data),
+                    "-application", "org.eclipse.emf.codegen.ecore.Generator",
+                    "-model", str(_native_path(genmodel)), str(target),
+                ],
+                capture_output=True, text=True, check=False,
             )
+            generated = target / "src"
+            if not generated.is_dir() or not any(generated.rglob("*.java")):
+                raise SystemExit(
+                    f"[palettekit] EMF codegen produced no Java for {project.name}\n"
+                    + "\n".join(proc.stdout.splitlines()[-40:])
+                )
+            shutil.copytree(generated, combined, dirs_exist_ok=True)
         if cache.exists():
             shutil.rmtree(cache)
-        shutil.copytree(generated, cache / "src")
+        cache.mkdir(parents=True)
+        shutil.copytree(combined, cache / "src")
         if (project / "src").exists():
             shutil.rmtree(project / "src")
-        shutil.copytree(generated, project / "src")
+        shutil.copytree(combined, project / "src")
 
     if tasks:
         with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
@@ -891,11 +902,8 @@ def build(descriptor: Descriptor, bw_home: Path, out: Path, emf_codegen: bool = 
     dist.mkdir(parents=True)
 
     print(f"[palettekit] rendering {descriptor.palette.display_name} {version}")
-    if len(descriptor.activities) > 1:
-        from .sdk_generator import generate as generate_sdk
-        generate_sdk(descriptor, workspace, work / "staging")
-    else:
-        render(descriptor, workspace)
+    from .sdk_generator import generate as generate_sdk
+    generate_sdk(descriptor, workspace, work / "staging")
     if descriptor.shared_resources:
         from .sharedresource_generator import generate_shared_resources
         generated = generate_shared_resources(descriptor, workspace)

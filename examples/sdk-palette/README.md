@@ -299,7 +299,7 @@ Shared resources (1):
   ApiConnection      API Connection (3 fields)
 
 Generated bundles:
-  design / model / runtime plugins + features (6 projects per activity, 30 total)
+  design plugin + feature per activity, one model and one runtime plugin + feature (14 Eclipse projects)
 
 Per activity:
   ReceiveEvent: signature, palette entry, SCR component, EventSource
@@ -315,12 +315,12 @@ Shared resources:
 Read it as the recipe for Step 3: `in=0` for the starter (no input),
 `advanced=2`/`advanced=1` where Advanced tabs appear, `input editor,
 output editor, QName model features` only on the two dynamic activities,
-and 6 projects per activity - **30 total**, because each activity is
-generated as its own design/model/runtime bundle set (plus features) and
-merged into the one palette. That per-activity split is how this example
-differs from the single-activity ones: a fault or a rebuild in one
-activity's bundle does not rebuild the others' Java, at the cost of more
-projects.
+and 14 projects for 5 activities - because there is one design plugin and
+feature per activity, plus one model plugin/feature and one runtime
+plugin/feature for the whole palette. Each activity keeps its own Java
+package inside those shared bundles, so a fault in one activity's code
+points at that activity's package while the palette stays one installable
+unit.
 
 ## Step 3 - Generate
 
@@ -342,10 +342,10 @@ current typed stub and prints `[palettekit] created <path> - this file is
 yours; it is never overwritten` - note that recreating a starter/async
 file this way gives you the *typed* stub described in Step 4, replacing
 the older raw scaffold shipped here.) In `build/sdk-palette/workspace/`
-you get 30 activity projects (`...design.<activity>`, `...model.<activity>`,
-`...runtime.<activity>` and their three features each), 6 shared-resource
-projects for `ApiConnection`, and one `.help` bundle. Spot-check the
-differences the plan promised:
+you get 14 palette projects: `...design.<activity>` and its feature per
+activity, one `...model` and one `...runtime` plugin with their features,
+6 shared-resource projects for `ApiConnection`, and one `.help` bundle.
+Spot-check the differences the plan promised:
 
 - `...runtime.receiveevent/.../ReceiveEventOutput.java` - the typed event
   bean; there is no `ReceiveEventInput.java` (a starter has no input).
@@ -712,7 +712,7 @@ behaviour, not a broken generation. See
 | `LookupCustomer` / `InvokeAsync` show no fields to map, or edits in the editor seem to change nothing at run time | dynamic schema: the element is picked per instance in the Input/Output Editor and stored as a QName; the selection is design-time only | pick the element for the instance; in logic, branch on `activityConfig.getInputElementQName()` / `getOutputElementQName()` - or switch the activity to `schema: inline` with declared fields |
 | `TransformOrder` faults with `has no items` / `has an item without a sku` | strict mode (default `"true"`) rejects empty orders and sku-less items | map at least one item with a sku, or untick **Strict mode** |
 | `TransformOrder` faults on an unset output field after you edit the logic | a required output field must be set before returning | set both `orderId` and `itemCount` (the compiler lists the lines your edit broke) |
-| Build compiles far more projects than expected (30 activity projects) | normal for this example: 6 projects per activity, merged into one palette | nothing to fix; use `plan` to see the per-activity split before building |
+| Build compiles more projects than expected (14 for 5 activities) | normal for this example: one design plugin + feature per activity, plus one model and one runtime plugin + feature | nothing to fix; use `plan` to see the layout before building |
 | Run reports `Missing Constraint: Require-Capability com.tibco.bw.palette` | stale launch configuration from before this palette was installed | delete the old BWApplication run configuration (**Run > Run Configurations**) and run again |
 | Drawer does not appear after install | Studio reads palette links at startup, or the install stopped before the Studio p2 step (`--no-studio`) | restart Studio; re-run plain `install`; check with `palettekit doctor --bw-home "$BW_HOME"` |
 | Demo generation cannot resolve the activities | `--generate-demo` drives `bwdesign`, which needs the palette installed first | run Step 6, restart Studio once, then generate the demo |

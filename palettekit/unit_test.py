@@ -4,8 +4,8 @@ For every activity with a built-in runtime variant this module renders a
 JUnit 5 test once under ``logic/test/<Activity>LogicTest.java`` next to the
 descriptor (user-owned, like the ``logic/`` activity stubs: created once,
 never overwritten).  The test lives in the activity's runtime package of the
-*final* palette (multi-activity palettes suffix the package per activity),
-so it can call the ``protected`` typed logic entry point and use the typed
+*final* palette (every activity gets its own Java package), so it can call
+the ``protected`` typed logic entry point and use the typed
 ``<Activity>Input`` / ``<Activity>Output`` beans directly.
 
 No BW engine is started: the sync test calls ``execute(input)``, the async
@@ -74,20 +74,14 @@ class _Ctx:
         return self.factory_type.rsplit(".", 1)[-1]
 
 
-def _is_multi(descriptor: Descriptor) -> bool:
-    return len(descriptor.activities) > 1
-
-
 def _runtime_package(descriptor: Descriptor, activity: Activity) -> str:
     base = f"{descriptor.palette.package}.palette.{descriptor.palette.name.lower()}.runtime"
-    return f"{base}.{activity.name.lower()}" if _is_multi(descriptor) else base
+    return f"{base}.{activity.name.lower()}"
 
 
 def _model_package(descriptor: Descriptor, activity: Activity) -> str:
     base = f"{descriptor.palette.package}.palette.{descriptor.palette.name.lower()}.model"
-    if _is_multi(descriptor):
-        base = f"{base}.{activity.name.lower()}"
-    return f"{base}.{descriptor.palette.name.lower()}"
+    return f"{base}.{activity.name.lower()}.{descriptor.palette.name.lower()}"
 
 
 def _runtime_class(activity: Activity, variant: str) -> str:
@@ -891,12 +885,8 @@ def _build_workspace(descriptor: Descriptor, bw_home: Path, out: Path) -> Path:
     workspace = out / "workspace"
     work = out / ".work" / "unit-tests"
     work.mkdir(parents=True, exist_ok=True)
-    if len(descriptor.activities) > 1:
-        from .sdk_generator import generate as generate_sdk
-        generate_sdk(descriptor, workspace, work / "staging")
-    else:
-        from .generator import render as render_single
-        render_single(descriptor, workspace)
+    from .sdk_generator import generate as generate_sdk
+    generate_sdk(descriptor, workspace, work / "staging")
     if descriptor.shared_resources:
         from .sharedresource_generator import generate_shared_resources
         generate_shared_resources(descriptor, workspace)

@@ -484,9 +484,10 @@ def _normalise_user_text(text: str, rm: RenderModel, runtime_pkg: str, helper_pk
 def _copy_logic_helpers(rm: RenderModel, runtime_pkg: str, source_root: Path) -> None:
     """Copy helper classes from ``logic/`` (any depth) into the runtime bundle.
 
-    A helper in ``logic/util/`` lands in the ``util`` sub-package. Multi-activity
-    palettes build one runtime bundle per activity, so every helper is copied
-    into each of them; keep helpers independent of activity-specific types.
+    A helper in ``logic/util/`` lands in the ``util`` sub-package. The palette
+    has one runtime bundle, but each activity keeps its own Java package, so
+    every helper is copied into each of them; keep helpers independent of
+    activity-specific types.
     """
     logic = logic_dir_for(rm)
     if logic is None or not logic.is_dir():

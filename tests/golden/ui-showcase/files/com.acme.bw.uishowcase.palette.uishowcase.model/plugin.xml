@@ -12,9 +12,9 @@
 
    <extension point="org.eclipse.emf.ecore.generated_package">
       <package
-            uri="http://ns.acme.com/bw/palette/uishowcase"
-            class="com.acme.bw.uishowcase.palette.uishowcase.model.uishowcase.UIShowcasePackage"
-            genModel="model/uishowcase.activity.genmodel"/>
+            uri="http://ns.acme.com/bw/palette/uishowcase/RunShowcase"
+            class="com.acme.bw.uishowcase.palette.uishowcase.model.runshowcase.uishowcase.UIShowcasePackage"
+            genModel="model/uishowcase.activity.runshowcase.genmodel"/>
    </extension>
    <extension
          point="com.tibco.bw.model.ActivityIcon">
