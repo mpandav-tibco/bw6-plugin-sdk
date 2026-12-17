@@ -417,7 +417,7 @@ against a running BusinessWorks installation.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `[palettekit] INVALID: ...` on `validate` | Descriptor typo (for example `schema: inlinee`) or a duplicate activity name | Read the message, fix the descriptor; activity names must be unique because each becomes its own bundles |
+| `[palettekit] INVALID: ...` on `validate` | Descriptor typo (for example `schema: inlinee`) or a duplicate activity name | Read the message, fix the descriptor; activity names must be unique because each gets its own Java package and palette entry in the palette's bundles |
 | `pass --bw-home (or set BW_HOME) to the BW6 installation` on `build` | `BW_HOME` not set in this shell | Set it (see *Before you start*) or pass `--bw-home "$BW_HOME"` |
 | Only one activity in the **Multi Tools** drawer | Install used `--no-studio`, or Studio was not restarted, or an older palette version is installed | Close Studio, run plain `palettekit install`, restart; check with `palettekit doctor --bw-home "$BW_HOME"` |
 | Run fails with `Missing Constraint: Require-Capability com.tibco.bw.palette` | Stale BWApplication run configuration from before the install | Delete it under *Run > Run Configurations*, run again |
