@@ -112,7 +112,7 @@ def _fallback_p2_ius(descriptor: Descriptor) -> str:
     for activity in descriptor.activities:
         suffix = f".{activity.name.lower()}" if multi else ""
         ius.append(f"{package}.palette.{name}.design.feature{suffix}.feature.group")
-        ius.append(f"{package}.palette.{name}.model.feature{suffix}.feature.group")
+    ius.append(f"{package}.palette.{name}.model.feature.feature.group")
     return ",".join(ius)
 
 

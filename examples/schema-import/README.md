@@ -337,7 +337,7 @@ Shared resources (0):
   -
 
 Generated bundles:
-  design / model / runtime plugins + features (6 projects per activity, 12 total)
+  design plugin + feature per activity, one model and one runtime plugin + feature (8 Eclipse projects)
 
 Per activity:
   GetOrder: signature, palette entry, SCR component, SyncActivity
@@ -350,8 +350,9 @@ Read the counts: `GetOrder` has `in=5` (`orderId`, `customer`, `items`,
 declares no `faultSchema`. The plan says `schema=inline` even though no
 fields are written inline: the import happens at load time and produces
 exactly the inline field model, so from here on nothing distinguishes the
-two spellings. Twelve Eclipse projects will be generated (design, model and
-runtime bundles plus features, per activity).
+two spellings. Eight Eclipse projects will be generated: a design bundle and
+feature per activity, plus one model and one runtime bundle with their
+features.
 
 ## Step 3 - Generate
 
@@ -387,8 +388,10 @@ same shape):
   object holding an array, exactly like the inline spelling.
   `LookupOrderSchema.xsd` has only input and output elements — no fault
   element, because no `faultSchema` was declared.
-- `...model.getorder` — the EMF model bundle for the activity.
-- `...runtime.getorder` — the runtime bundle with the generated plumbing:
+- `...model` - the palette's one EMF model bundle. This activity's ecore
+  package and generated classes live in `...model.getorder.schemaimport`.
+- `...runtime` - the palette's one runtime bundle, with this activity's
+  generated plumbing in `...runtime.getorder`:
   `GetOrderActivityBase` (decodes input, calls your `execute`, encodes the
   output), the typed beans `GetOrderInput` / `GetOrderOutput` /
   `GetOrderFault` + `GetOrderFaultException`, and a copy of your
@@ -543,11 +546,11 @@ Real output, trimmed (jar timestamps differ per build):
 [palettekit] rendering Schema Import 1.0.0
 [palettekit] generated Studio help bundle com.example.schemaimport.palette.schemaimport.help
 [palettekit] workspace verification passed
-[palettekit] EMF codegen com.example.schemaimport.palette.schemaimport.model.getorder (cached a3a45fc780598dc3)
-[palettekit] javac com.example.schemaimport.palette.schemaimport.model.getorder (11 files)
+[palettekit] EMF codegen com.example.schemaimport.palette.schemaimport.model (schemaimport.activity.getorder.genmodel, cached ...)
+[palettekit] EMF codegen com.example.schemaimport.palette.schemaimport.model (schemaimport.activity.lookuporder.genmodel, cached ...)
+[palettekit] javac com.example.schemaimport.palette.schemaimport.model (22 files)
 [palettekit] javac com.example.schemaimport.palette.schemaimport.design.getorder (5 files)
-[palettekit] javac com.example.schemaimport.palette.schemaimport.runtime.getorder (15 files)
-[palettekit] javac com.example.schemaimport.palette.schemaimport.runtime.lookuporder (13 files)
+[palettekit] javac com.example.schemaimport.palette.schemaimport.runtime (28 files)
 [palettekit] publishing p2 repository
   Generating metadata for ..
   Generation completed with success [1 seconds].

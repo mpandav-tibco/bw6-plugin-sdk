@@ -254,13 +254,14 @@ Shared resources (2):
   ListenerConnection Listener Connection (4 fields)
 
 Generated bundles:
-  design / model / runtime plugins + features (6 projects per activity, 12 total)
+  design plugin + feature per activity, one model and one runtime plugin + feature (8 Eclipse projects)
 ```
 
-Count the projects: 6 per activity (design/model/runtime plug-ins, each with
-its feature) and the same 6 per shared resource, so this one small palette
-assembles 24 Eclipse projects. `plan` is the fastest way to confirm a
-descriptor change did what you expected before generating anything.
+Count the projects: 8 for the palette (a design plug-in and feature per
+activity, plus one model and one runtime plug-in with their features) and 6
+per shared resource, so this one small palette assembles 20 Eclipse
+projects. `plan` is the fastest way to confirm a descriptor change did what
+you expected before generating anything.
 
 ## Step 3 - Generate
 
@@ -278,13 +279,14 @@ Real output, trimmed:
 
 `generate` renders the Eclipse projects under `build/workspace/` — one
 `...sharedresource.clientconnection.{model,design,runtime}` set,
-one `...sharedresource.listenerconnection.*` set, one
-`...palette.messagingdemo.*.sendmessage` set and one `...receivemessage` set,
-each with feature projects. It also copies your two `logic/` files into the
-runtime projects (fixing their `package` lines for the per-activity
-sub-packages) and writes the activity XSDs. If a `logic/` file were missing,
-`generate` would create a stub there and say so; it never overwrites a file
-you own.
+one `...sharedresource.listenerconnection.*` set, and for the palette one
+`...palette.messagingdemo.design.{sendmessage,receivemessage}` bundle per
+activity plus one shared `...palette.messagingdemo.model` and one
+`...palette.messagingdemo.runtime` bundle, each with feature projects. It
+also copies your two `logic/` files into the runtime project (fixing their
+`package` lines for the per-activity Java packages) and writes the activity
+XSDs. If a `logic/` file were missing, `generate` would create a stub there
+and say so; it never overwrites a file you own.
 
 ## Step 4 - Write the activity logic
 
@@ -386,10 +388,10 @@ and feature):
 [palettekit] generated 2 shared resource(s) (12 projects)
 [palettekit] workspace verification passed
 [palettekit] EMF codegen com.example.bw.messaging.sharedresource.clientconnection.model (a24c31ed476fbf51)
-[palettekit] EMF codegen com.example.bw.messaging.palette.messagingdemo.model.sendmessage (810ac99b1aa80d18)
+[palettekit] EMF codegen com.example.bw.messaging.palette.messagingdemo.model (messagingdemo.activity.sendmessage.genmodel, 810ac99b1aa80d18)
 [palettekit] javac com.example.bw.messaging.sharedresource.listenerconnection.runtime (3 files)
-[palettekit] javac com.example.bw.messaging.palette.messagingdemo.runtime.receivemessage (12 files)
-[palettekit] javac com.example.bw.messaging.palette.messagingdemo.runtime.sendmessage (13 files)
+[palettekit] javac com.example.bw.messaging.palette.messagingdemo.model (22 files)
+[palettekit] javac com.example.bw.messaging.palette.messagingdemo.runtime (25 files)
 [palettekit] publishing p2 repository
   Generation completed with success [5 seconds].
 [palettekit] demo archive <workdir>/build/dist/MessagingDemo-1.0.0.zip
@@ -397,8 +399,8 @@ and feature):
 [palettekit] palette assembled at <workdir>/build/dist/palette/1.0.0
 ```
 
-`build` renders again, runs EMF code generation for the model bundles,
-compiles everything — including your two `logic/` files — jars the bundles,
+`build` renders again, runs EMF code generation for the palette's model
+bundle, compiles everything — including your two `logic/` files — jars the bundles,
 publishes a p2 repository, writes the generated HTML documentation, and
 assembles the installable palette under `build/dist/palette/1.0.0/` plus a
 shareable `MessagingDemo-1.0.0.zip`. `--no-install` stops there: nothing is
@@ -508,7 +510,7 @@ Expect it to create the module, `.application` project and main process under
 | Palette drawer or shared-resource types do not appear after install | Studio was open during install, or not restarted | Close Studio, install, restart Studio |
 | Run reports `Missing Constraint: Require-Capability com.tibco.bw.palette` | Stale BWApplication run configuration from before the new palette install | **Run > Run Configurations**: delete the old BWApplication configuration, then run again |
 | `getClientConnection()` returns empty/garbage | It returns the picked instance's *name* (a string property), not the resource object | Use the injected `clientConnection` field for host/port/credentials |
-| `javac` errors in `logic/` during build | The copied build file's package/sub-package differs from the flat `logic/` package | Leave the `package` line as generated stubs write it; the build rewrites it for the per-activity bundle |
+| `javac` errors in `logic/` during build | The copied build file's package/sub-package differs from the flat `logic/` package | Leave the `package` line as generated stubs write it; the build rewrites it for the activity's Java package |
 | `BW_HOME` not found / build "needs BW" | `BW_HOME` unset in this terminal, or `--bw-home` omitted | Set `BW_HOME` (Step "Before you start") or pass `--bw-home "$BW_HOME"` |
 
 ## Next steps

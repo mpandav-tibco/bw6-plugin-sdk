@@ -5,6 +5,7 @@ from pathlib import Path
 from palettekit.build import finalize_versions
 from palettekit.descriptor import load
 from palettekit.generator import render
+from palettekit.sdk_generator import generate as generate_sdk
 from palettekit.sharedresource_generator import generate_shared_resources
 from palettekit.verify import verify_workspace
 
@@ -26,7 +27,7 @@ class IntegrationGenerateTest(unittest.TestCase):
         desc = load(root / "examples" / "sdk-palette" / "palette.yaml")
         with tempfile.TemporaryDirectory() as td:
             out = Path(td) / "ws"
-            render(desc, out)
+            generate_sdk(desc, out, Path(td) / "staging")
             if desc.shared_resources:
                 generate_shared_resources(desc, out)
             finalize_versions(out, "202601010000")

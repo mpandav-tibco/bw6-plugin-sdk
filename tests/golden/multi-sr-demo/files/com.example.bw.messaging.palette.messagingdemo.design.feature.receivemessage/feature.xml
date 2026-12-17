@@ -19,7 +19,7 @@
    </license>
 
    <includes
-         id="com.example.bw.messaging.palette.messagingdemo.model.feature.receivemessage"
+         id="com.example.bw.messaging.palette.messagingdemo.model.feature"
          version="1.0.0.qualifier"/>
 
    <plugin
@@ -29,6 +29,12 @@
          version="1.0.0.qualifier"
          unpack="false"/>
 
+   <plugin
+         id="com.example.bw.messaging.palette.messagingdemo.model"
+         download-size="0"
+         install-size="0"
+         version="1.0.0.qualifier"
+         unpack="false"/>
    <plugin
          id="com.example.bw.messaging.palette.messagingdemo.help"
          download-size="0"

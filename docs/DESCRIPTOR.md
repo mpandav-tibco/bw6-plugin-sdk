@@ -374,7 +374,7 @@ activities:
 
 ## `activities[]`
 
-Each activity in the list is generated as its own bundle set and merged into the palette.
+Each activity in the list gets its own design bundle and Java package; all activities share the palette's one model bundle and one runtime bundle.
 
 | Key | Required | Used for |
 |---|---|---|

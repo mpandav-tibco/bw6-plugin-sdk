@@ -165,8 +165,9 @@ activities:
       - { name: message, type: string }
 ```
 
-A palette can contain several activities and shared resources; each activity
-becomes an independent set of bundles merged into one palette.
+A palette can contain several activities and shared resources. It ships one
+model bundle and one runtime bundle; each activity gets its own design bundle
+and Java package inside them.
 
 ## Working in Business Studio
 

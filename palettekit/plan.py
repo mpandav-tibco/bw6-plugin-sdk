@@ -75,12 +75,13 @@ def format_plan(d: Descriptor) -> str:
         lines.append("  -")
     lines.append("")
     lines.append("Generated bundles:")
-    per_activity = 6
-    total = per_activity * len(d.activities)
     if len(d.activities) == 1:
         lines.append("  design / model / runtime plugins + features (6 Eclipse projects)")
     else:
-        lines.append(f"  design / model / runtime plugins + features ({per_activity} projects per activity, {total} total)")
+        total = 2 * len(d.activities) + 4
+        lines.append(
+            "  design plugin + feature per activity, one model and one runtime "
+            f"plugin + feature ({total} Eclipse projects)")
     lines.append("")
     lines.append("Per activity:")
     for a in d.activities:

@@ -424,15 +424,24 @@ def fake_descriptor(root, activities=1, shared=0):
 
 
 class WiringTest(TempDescriptorTest):
-    def test_generate_multi_activity_uses_sdk_generator(self):
-        descriptor = fake_descriptor(self.root, activities=2)
-        with mock.patch.object(cli, "load", return_value=descriptor), \
-                mock.patch("palettekit.sdk_generator.generate") as gen, \
-                mock.patch.object(cli, "warn_orphan_logic"):
-            rc, out, _err = run_cli(["generate", "-d", "x.yaml", "-o", str(self.root / "b")])
-        self.assertEqual(rc, 0)
-        gen.assert_called_once()
-        self.assertEqual(gen.call_args.args[0], descriptor)
+    def test_generate_dispatches_by_activity_count(self):
+        for count, expected in ((1, "render"), (2, "sdk")):
+            with self.subTest(activities=count):
+                descriptor = fake_descriptor(self.root, activities=count)
+                with mock.patch.object(cli, "load", return_value=descriptor), \
+                        mock.patch.object(cli, "render") as render_mock, \
+                        mock.patch("palettekit.sdk_generator.generate") as gen, \
+                        mock.patch.object(cli, "warn_orphan_logic"):
+                    rc, _out, _err = run_cli(
+                        ["generate", "-d", "x.yaml", "-o", str(self.root / f"b{count}")])
+                self.assertEqual(rc, 0)
+                if expected == "render":
+                    render_mock.assert_called_once()
+                    gen.assert_not_called()
+                else:
+                    gen.assert_called_once()
+                    self.assertEqual(gen.call_args.args[0], descriptor)
+                    render_mock.assert_not_called()
 
     def test_generate_with_shared_resources_reports_count(self):
         descriptor = fake_descriptor(self.root, activities=1, shared=2)

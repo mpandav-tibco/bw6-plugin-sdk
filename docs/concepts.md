@@ -33,10 +33,10 @@ composition.
 
 A palette is the installable plugin Studio shows as a drawer of activities and
 shared resources. One palette is one descriptor, but it can hold many
-activities and shared resources; each is generated as its own bundle set and
-merged into the palette. The palette `name` drives activity IDs
-(`bw.<name>.<activity>`), the `package` drives Eclipse bundle and Java package
-names, and `displayName` is the drawer label.
+activities and shared resources. A palette ships exactly one model bundle and
+one runtime bundle; design bundles are generated per activity. The palette
+`name` drives activity IDs (`bw.<name>.<activity>`), the `package` drives
+Eclipse bundle and Java package names, and `displayName` is the drawer label.
 
 A built palette contains design, model and runtime bundles plus feature
 projects and a p2 repository. The [support matrix](support-matrix.md) lists what
@@ -49,9 +49,9 @@ kind (`sync`, `async` or `starter`), a schema mode (`inline` or `dynamic`),
 optional properties rendered in the General and Advanced tabs, and
 input/output/fault schemas.
 
-Every activity gets its own design/model/runtime bundle set, its own palette
-entry, SCR runtime component and Input/Output Editor tabs. Activities are the
-`activities:` list in the descriptor; see the
+Every activity gets its own design bundle, Java package and palette entry, and
+its own SCR runtime component inside the palette's runtime bundle. Activities
+are the `activities:` list in the descriptor; see the
 [Descriptor reference](DESCRIPTOR.md#activities).
 
 ![MainProcess with a Timer feeding a GraphQLQuery activity](assets/studio-process.png)

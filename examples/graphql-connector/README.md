@@ -248,11 +248,12 @@ Real output, trimmed:
 [palettekit] projects rendered at <workdir>/build/workspace
 ```
 
-`generate` renders the model/design/runtime bundles plus features for the
-palette's four activities and for the `GraphQLClient` shared resource, copies
-your `logic/` files into each activity's runtime bundle (fixing `package`
-lines), and writes the activity XSDs. Nothing under `logic/` is ever
-overwritten — those files are yours.
+`generate` renders the design bundle and feature per activity plus one model
+and one runtime bundle for the palette (and their features), and the
+`GraphQLClient` shared resource's own bundles, copies your `logic/` files
+into each activity's Java package (fixing `package` lines), and writes the
+activity XSDs. Nothing under `logic/` is ever overwritten — those files are
+yours.
 
 ## Step 4 - Write the activity logic
 
@@ -310,7 +311,8 @@ with `errorsJson`.
 - One JDK `HttpClient` (connection pool) per connection settings, shared via
   the resource's `getSharedState()` — all activities using one resource
   instance share the pool and the OAuth token. Only JDK types go in shared
-  state, because each activity runs in its own bundle/class loader.
+  state: each activity has its own model package, and the resource's class
+  loader is not the activities'.
 - Retries: queries retry connection failures and HTTP 429/502/503/504 with
   exponential backoff, jitter and `Retry-After` (capped). A mutation is
   retried **only** when the connection was never established — once the
@@ -356,8 +358,8 @@ python -m palettekit.cli build -d examples/graphql-connector/palette.yaml -o bui
 Real output, trimmed (43 jar/feature lines omitted):
 
 ```console
-[palettekit] javac com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlquery (26 files)
-[palettekit] javac com.tibco.bw.palette.graphql.palette.graphql.runtime.graphqlasync... (27 files)
+[palettekit] javac com.tibco.bw.palette.graphql.palette.graphql.model (44 files)
+[palettekit] javac com.tibco.bw.palette.graphql.palette.graphql.runtime (102 files)
 [palettekit] publishing p2 repository
   Generation completed with success [11 seconds].
 [palettekit] demo archive <workdir>/build/dist/GraphQL-1.0.0.zip

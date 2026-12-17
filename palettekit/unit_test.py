@@ -4,8 +4,8 @@ For every activity with a built-in runtime variant this module renders a
 JUnit 5 test once under ``logic/test/<Activity>LogicTest.java`` next to the
 descriptor (user-owned, like the ``logic/`` activity stubs: created once,
 never overwritten).  The test lives in the activity's runtime package of the
-*final* palette (multi-activity palettes suffix the package per activity),
-so it can call the ``protected`` typed logic entry point and use the typed
+*final* palette (every activity gets its own Java package), so it can call
+the ``protected`` typed logic entry point and use the typed
 ``<Activity>Input`` / ``<Activity>Output`` beans directly.
 
 No BW engine is started: the sync test calls ``execute(input)``, the async

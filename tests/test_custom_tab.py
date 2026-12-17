@@ -324,8 +324,8 @@ class CustomTabGenerationTest(unittest.TestCase):
             shutil.copytree(ROOT / "examples" / "demo-tools", work)
             workspace = tmp / "ws"
             render(load(work / "palette.yaml"), workspace)
-            built = next(p for p in workspace.rglob("plugin.xml")
-                         if ".design" in p.as_posix()).read_bytes().replace(b"\r\n", b"\n")
+            built = (workspace / "com.acme.bw.demotools.palette.demotools.design"
+                     / "plugin.xml").read_bytes().replace(b"\r\n", b"\n")
             golden = (ROOT / "tests" / "golden" / "demo-tools" / "files"
                       / "com.acme.bw.demotools.palette.demotools.design"
                       / "plugin.xml").read_bytes()

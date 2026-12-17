@@ -208,7 +208,7 @@ class SdkPostprocessBranchesTest(unittest.TestCase):
                             package="com.example.bw.mytools",
                             namespace="http://ns.example.com/bw/palette/mytools",
                             version="1.0.0", provider="P"),
-            activities=[Activity(name="Query")],
+            activities=[Activity(name="Query"), Activity(name="Other")],
         )
         base = "com.example.bw.mytools.palette.mytools"
         with tempfile.TemporaryDirectory() as td:

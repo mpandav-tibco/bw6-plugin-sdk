@@ -19,7 +19,7 @@
    </license>
 
    <includes
-         id="com.acme.bw.connect.palette.acmeconnect.model.feature.invokeasync"
+         id="com.acme.bw.connect.palette.acmeconnect.model.feature"
          version="1.0.0.qualifier"/>
 
    <plugin
@@ -29,6 +29,12 @@
          version="1.0.0.qualifier"
          unpack="false"/>
 
+   <plugin
+         id="com.acme.bw.connect.palette.acmeconnect.model"
+         download-size="0"
+         install-size="0"
+         version="1.0.0.qualifier"
+         unpack="false"/>
    <plugin
          id="com.acme.bw.connect.palette.acmeconnect.help"
          download-size="0"

@@ -91,15 +91,21 @@ def fold(name: str, value: str) -> str:
     """Fold a header to the 72-byte manifest limit."""
     lines = []
     current = f"{name}: {value}"
+    first = True
     while len(current.encode("utf-8")) > 72:
         raw = current.encode("utf-8")
         cut = 72
-        while cut > 0 and raw[cut - 1:cut] not in (b",", b" "):
+        # Never break right after "name: " (that would leave the value on a
+        # continuation line with an empty first line). Continuation lines
+        # start with the mandatory space, so a break at 1 makes no progress.
+        floor = len(name) + 2 if first else 1
+        while cut > floor and raw[cut - 1:cut] not in (b",", b" "):
             cut -= 1
-        if cut == 0:
+        if cut <= floor:
             cut = 72
         lines.append(raw[:cut].decode("utf-8", "ignore"))
         current = " " + raw[cut:].decode("utf-8", "ignore")
+        first = False
     lines.append(current)
     return "\n".join(lines)
 

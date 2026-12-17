@@ -386,6 +386,29 @@ class EmfCodegenTest(unittest.TestCase):
         key = buildmod._codegen_cache_key(project)
         self.assertTrue((self.cache / "emf" / key / "src").is_dir())
 
+    def test_every_genmodel_is_generated_and_merged(self):
+        project = self.make_model_project()
+        (project / "model" / "b.genmodel").write_text("<x/>")
+        seen = []
+
+        def fake_run(cmd, **kwargs):
+            genmodel = Path(cmd[cmd.index("-model") + 1])
+            seen.append(genmodel)
+            target = Path(cmd[cmd.index("-model") + 2])
+            (target / "src" / genmodel.stem).mkdir(parents=True)
+            (target / "src" / genmodel.stem / "G.java").write_text("class G {}")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        with mock.patch.object(buildmod, "_bw_paths", lambda home: self.paths), \
+                mock.patch.object(buildmod, "_p2_launcher", lambda p: Path("launcher.jar")), \
+                mock.patch.object(buildmod.subprocess, "run", fake_run), \
+                redirect_stdout(io.StringIO()):
+            buildmod.run_emf_codegen(self.workspace, Path("bw"), self.work)
+        self.assertEqual({p.stem for p in seen}, {"a", "b"})
+        cached = self.cache / "emf" / buildmod._codegen_cache_key(project) / "src"
+        self.assertEqual({p.name for p in cached.iterdir()}, {"a", "b"})
+        self.assertEqual({p.name for p in (project / "src").iterdir()}, {"a", "b"})
+
     def test_codegen_without_output_raises_with_tail_of_output(self):
         self.make_model_project()
         noisy = "\n".join([f"line {i}" for i in range(60)] + ["final boom"])
@@ -879,9 +902,16 @@ class BuildOrchestrationTest(unittest.TestCase):
     def run_build(self, descriptor, out, **kwargs):
         calls = {}
 
+        def fake_generate(desc, workspace, staging):
+            calls["generate"] = (desc, workspace)
+            _seed_workspace(workspace)
+
         def fake_render(desc, workspace):
             calls["render"] = (desc, workspace)
-            (workspace / "p.runtime").mkdir(parents=True)
+            _seed_workspace(workspace)
+
+        def _seed_workspace(workspace):
+            (workspace / "p.runtime").mkdir(parents=True, exist_ok=True)
             (workspace / "p.runtime" / "f.txt").write_text("1.0.0.qualifier")
 
         def fake_assemble(dist, workspace, version, desc, include_docs=True):
@@ -893,6 +923,7 @@ class BuildOrchestrationTest(unittest.TestCase):
         patches = [
             mock.patch.object(buildmod, "_preflight_build", return_value={}),
             mock.patch.object(buildmod, "render", fake_render),
+            mock.patch("palettekit.sdk_generator.generate", fake_generate),
             mock.patch.object(buildmod, "warn_orphan_logic"),
             mock.patch.object(buildmod, "verify_workspace", lambda ws: calls.update(verify=ws)),
             mock.patch.object(buildmod, "run_emf_codegen",
@@ -920,6 +951,7 @@ class BuildOrchestrationTest(unittest.TestCase):
             palette, calls = self.run_build(descriptor, out, emf_codegen=False, jobs=3)
             self.assertEqual(palette, out / "dist" / "palette" / "1.0.0")
             self.assertIn("render", calls)
+            self.assertNotIn("generate", calls)
             self.assertNotIn("codegen", calls)  # emf_codegen=False
             self.assertEqual(calls["compile"][0], 3)
             self.assertEqual(calls["compile"][1],
@@ -943,10 +975,8 @@ class BuildOrchestrationTest(unittest.TestCase):
             desc_path = root / "palette.yaml"
             desc_path.write_text(MULTI_DESCRIPTOR, encoding="utf-8")
             descriptor = load(desc_path)
-            with mock.patch("palettekit.sdk_generator.generate") as gen:
-                gen.side_effect = lambda d, ws, staging: (ws / "proj").mkdir(parents=True)
-                palette, calls = self.run_build(descriptor, root / "out", emf_codegen=True)
-            gen.assert_called_once()
+            _palette, calls = self.run_build(descriptor, root / "out", emf_codegen=True)
+            self.assertIn("generate", calls)
             self.assertIn("codegen", calls)
             self.assertEqual(calls["codegen"][1], min(4, os.cpu_count() or 2))
 
