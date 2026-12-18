@@ -13,6 +13,7 @@ from palettekit.bwdesign import (
     BwDesignResult,
     DemoActivity,
     DemoApp,
+    DemoInput,
     activity_type_id,
     configure_demo_process,
     configure_process_text,
@@ -32,6 +33,8 @@ from palettekit.bwdesign import (
 )
 from palettekit.descriptor import Activity, Descriptor, Field, Palette, Property
 
+ROOT = Path(__file__).resolve().parents[1]
+
 
 def _descriptor(activities: list[Activity]) -> Descriptor:
     return Descriptor(
@@ -45,6 +48,10 @@ def _descriptor(activities: list[Activity]) -> Descriptor:
         ),
         activities=activities,
     )
+
+
+def _leaf(name: str, value: str) -> DemoInput:
+    return DemoInput(name, value=value)
 
 
 def _encode_attr(text: str) -> str:
@@ -325,9 +332,13 @@ class DescriptorMetadataTest(unittest.TestCase):
         self.assertEqual([a.type_id for a in app.activities],
                          ["bw.acmeconnect.receiveevent", "bw.acmeconnect.transformorder"])
         self.assertEqual(app.activities[0].properties, (("topic", "demo"),))
-        # composite inputs are skipped: the console cannot fill them from one value
-        self.assertEqual(app.activities[1].inputs,
-                         (("orderId", "value"), ("note", "hello")))
+        # every field is populated: scalars as leaves, arrays as their
+        # repeated itemName element (the itemType sample)
+        self.assertEqual(app.activities[1].inputs, (
+            _leaf("orderId", "value"),
+            DemoInput("items", children=(_leaf("item", "value"),)),
+            _leaf("note", "hello"),
+        ))
         self.assertEqual(app.activities[1].outputs, ("orderId",))
 
     def test_samples_by_control_and_table_excluded(self):
@@ -355,7 +366,7 @@ class DescriptorMetadataTest(unittest.TestCase):
             ("target", "Timer"),
             ("mode", "Fast"),
         ))
-        self.assertEqual(app.activities[0].inputs, (("state", "On"),))
+        self.assertEqual(app.activities[0].inputs, (_leaf("state", "On"),))
 
 
 class ConfigureProcessTextTest(unittest.TestCase):
@@ -381,21 +392,101 @@ class ConfigureProcessTextTest(unittest.TestCase):
         self.assertIn('TraceFile="trace.log"', text)
 
     def test_simple_input_becomes_value_of(self):
-        app = self._app(self._fetch(inputs=(("reportId", "R-1"),)))
+        app = self._app(self._fetch(inputs=(_leaf("reportId", "R-1"),)))
         text = configure_process_text(_bwp_text(), app)
         self.assertIn("<tns:FetchReportInput><reportId>"
                       "<xsl:value-of select=\"'R-1'\"/></reportId>"
                       "</tns:FetchReportInput>", self._xslt(text))
 
     def test_input_value_with_apostrophe(self):
-        app = self._app(self._fetch(inputs=(("reportId", "it's"),)))
+        app = self._app(self._fetch(inputs=(_leaf("reportId", "it's"),)))
         text = configure_process_text(_bwp_text(), app)
         self.assertIn('select="&quot;it\'s&quot;"', self._xslt(text))
 
     def test_input_value_with_both_quotes_uses_concat(self):
-        app = self._app(self._fetch(inputs=(("reportId", "a'b\"c"),)))
+        app = self._app(self._fetch(inputs=(_leaf("reportId", "a'b\"c"),)))
         text = configure_process_text(_bwp_text(), app)
         self.assertIn("concat(", self._xslt(text))
+
+    def _app_with_inputs(self, *fields: Field) -> DemoApp:
+        return demo_app_from_descriptor(_descriptor([
+            Activity(name="FetchReport", kind="sync", input=list(fields)),
+        ]))
+
+    def _input_xslt(self, *fields: Field) -> str:
+        app = self._app_with_inputs(*fields)
+        return self._xslt(configure_process_text(
+            _bwp_text("FetchReport", "bw.acmeconnect.fetchreport"), app))
+
+    def test_object_input_nests_its_children(self):
+        xslt = self._input_xslt(Field(name="customer", type="object", fields=[
+            Field(name="customerId", type="string"),
+            Field(name="segment", type="string", enum=["GOLD", "SILVER"]),
+        ]))
+        self.assertIn("<customer><customerId>"
+                      "<xsl:value-of select=\"'value'\"/></customerId>"
+                      "<segment><xsl:value-of select=\"'GOLD'\"/></segment>"
+                      "</customer>", xslt)
+
+    def test_array_input_repeats_its_item_name(self):
+        xslt = self._input_xslt(
+            Field(name="tags", type="array", item_name="tag", item_type="string"))
+        self.assertIn("<tags><tag><xsl:value-of select=\"'value'\"/>"
+                      "</tag></tags>", xslt)
+
+    def test_array_of_objects_nests_item_fields(self):
+        xslt = self._input_xslt(Field(
+            name="items", type="array", item_name="item", fields=[
+                Field(name="sku", type="string"),
+                Field(name="quantity", type="int"),
+            ]))
+        self.assertIn("<items><item><sku>"
+                      "<xsl:value-of select=\"'value'\"/></sku>", xslt)
+        # a typed leaf uses the XSD constructor, not an untyped string
+        self.assertIn("<quantity><xsl:value-of "
+                      "xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" "
+                      "select=\"xs:int('1')\"/></quantity>", xslt)
+
+    def test_nested_composites_recurse(self):
+        xslt = self._input_xslt(Field(name="order", type="object", fields=[
+            Field(name="lines", type="array", item_name="line", fields=[
+                Field(name="product", type="object", fields=[
+                    Field(name="sku", type="string"),
+                ]),
+            ]),
+        ]))
+        self.assertIn("<order><lines><line><product><sku>"
+                      "<xsl:value-of select=\"'value'\"/></sku>"
+                      "</product></line></lines></order>", xslt)
+
+    def test_optional_fields_are_populated_too(self):
+        xslt = self._input_xslt(Field(name="note", type="string", optional=True))
+        self.assertIn("<note><xsl:value-of select=\"'value'\"/></note>", xslt)
+
+    def test_invalid_nested_node_name_is_rejected(self):
+        app = self._app(self._fetch(inputs=(
+            DemoInput("items", children=(DemoInput("bad name", value="x"),)),)))
+        with self.assertRaises(ValueError):
+            configure_process_text(_bwp_text(), app)
+
+    def test_demo_tools_descriptor_inputs_end_to_end(self):
+        from palettekit import descriptor as descmod
+        descriptor = descmod.load(ROOT / "examples" / "demo-tools" / "palette.yaml")
+        app = demo_app_from_descriptor(descriptor)
+        activity = next(a for a in app.activities if a.name == "PriceOrder")
+        xslt = self._xslt(configure_process_text(
+            _bwp_text("PriceOrder", activity.type_id), app))
+        # required composites are present with their nested shape
+        self.assertIn("<customer><customerId>", xslt)
+        self.assertIn("<items><item><sku>", xslt)
+        self.assertIn("<shipping><country>", xslt)
+        # optional fields are populated too, so the demo exercises more
+        self.assertIn("<discountCode>", xslt)
+        self.assertIn("<express>", xslt)
+        # typed leaves are constructed, or bwdesign rejects the mapping
+        self.assertIn("xs:int('1')", xslt)
+        self.assertIn("xs:decimal('1.0')", xslt)
+        self.assertIn("xs:boolean('true')", xslt)
 
     def test_unknown_activity_type_is_an_error(self):
         app = self._app(DemoActivity(name="Nope", type_id="bw.x.nope",
@@ -404,7 +495,7 @@ class ConfigureProcessTextTest(unittest.TestCase):
             configure_process_text(_bwp_text(), app)
 
     def test_newline_input_value_is_rejected(self):
-        app = self._app(self._fetch(inputs=(("reportId", "a\nb"),)))
+        app = self._app(self._fetch(inputs=(_leaf("reportId", "a\nb"),)))
         with self.assertRaises(ValueError):
             configure_process_text(_bwp_text(), app)
 
@@ -549,7 +640,7 @@ class ConfigureProcessTextTest(unittest.TestCase):
             module = Path(tmp) / "DemoApp"
             bwp = module / "Processes" / "demoapp" / "MainProcess.bwp"
             bwp.parent.mkdir(parents=True)
-            app = self._app(self._fetch(inputs=(("reportId", "R-9"),)))
+            app = self._app(self._fetch(inputs=(_leaf("reportId", "R-9"),)))
             raw = _bwp_text().replace("><", ">\r\n<")
             bwp.write_bytes(raw.encode("utf-8"))
             result = configure_demo_process(app, module)
@@ -570,7 +661,7 @@ class MaterializeTwoPhaseTest(unittest.TestCase):
     def test_materialize_configures_between_create_and_validate(self):
         app = DemoApp(name="DemoApp", activities=(DemoActivity(
             name="FetchReport", type_id="bw.tabtools.fetchreport",
-            inputs=(("reportId", "R-7"),)),))
+            inputs=(_leaf("reportId", "R-7"),)),))
         calls: list[list[str]] = []
         seen_at_validate: list[str] = []
 
@@ -603,7 +694,7 @@ class MaterializeTwoPhaseTest(unittest.TestCase):
     def test_materialize_clears_stale_projects_and_retries_validation(self):
         app = DemoApp(name="DemoApp", activities=(DemoActivity(
             name="FetchReport", type_id="bw.tabtools.fetchreport",
-            inputs=(("reportId", "R-7"),)),))
+            inputs=(_leaf("reportId", "R-7"),)),))
         calls: list[list[str]] = []
         stale_seen: list[bool] = []
 
@@ -649,7 +740,7 @@ class ConsoleCommandsTest(unittest.TestCase):
         app = self._app(DemoActivity(
             name="TransformOrder", type_id="bw.acmeconnect.transformorder",
             properties=(("strictMode", "false"),),
-            inputs=(("orderId", "ORD 1"),),
+            inputs=(_leaf("orderId", "ORD 1"),),
         ))
         commands = console_commands(app)
         self.assertEqual(commands[0],
