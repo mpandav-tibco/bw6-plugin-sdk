@@ -1,0 +1,5 @@
+ReceiveEvent	API Connection	Topic
+TransformOrder	API Connection	Strict mode
+LookupCustomer	API Connection
+SendRequest	API Connection
+InvokeAsync	API Connection
