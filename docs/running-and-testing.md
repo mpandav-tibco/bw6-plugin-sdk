@@ -307,3 +307,11 @@ java -cp "<junit jars>:out:out-test" \
 `build.sh` finds the JUnit 5 jars and `javac` in the BW installation, so no
 network access is needed. The extension source is in the repository at
 [`extensions/junit5`](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/extensions/junit5).
+
+## Studio UI tests (SWTBot)
+
+The opt-in SWTBot suite drives a cached copy of Business Studio against the
+validation kit apps to check generated editors end to end. It needs an
+interactive Windows desktop and never modifies the real BW installation. See
+[Studio UI testing](studio-ui-testing.md) for provisioning, commands and the
+`PALETTEKIT_STUDIO_UI=1` opt-in.
