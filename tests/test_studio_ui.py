@@ -350,17 +350,25 @@ class JunitParseTest(unittest.TestCase):
 
 
 class ProcessDetectionTest(unittest.TestCase):
-    def test_running_studio_processes_filters_known_images(self):
-        listing = (
-            '"TIBCOBusinessStudio.exe","4242","Console","1","100 K"\n'
-            '"java.exe","111","Console","1","10 K"\n'
-            '"bwdesign.exe","77","Console","1","20 K"\n'
+    LISTING = (
+        '"TIBCOBusinessStudio.exe","4242","Console","1","100 K"\n'
+        '"java.exe","111","Console","1","10 K"\n'
+        '"bwdesign.exe","77","Console","1","20 K"\n'
+    )
+
+    def test_parse_tasklist_filters_known_images(self):
+        self.assertEqual(
+            [("TIBCOBusinessStudio.exe", "4242"), ("bwdesign.exe", "77")],
+            studio_ui.parse_tasklist(self.LISTING),
         )
-        with mock.patch.object(studio_ui.subprocess, "run") as run:
-            run.return_value = subprocess.CompletedProcess([], 0, stdout=listing, stderr="")
-            processes = studio_ui.running_studio_processes()
-        self.assertEqual(processes, [("TIBCOBusinessStudio.exe", "4242"),
-                                     ("bwdesign.exe", "77")])
+
+    def test_parse_tasklist_handles_empty_and_malformed_rows(self):
+        self.assertEqual([], studio_ui.parse_tasklist(""))
+        self.assertEqual([], studio_ui.parse_tasklist("not,enough\n\n"))
+
+    def test_running_studio_processes_returns_empty_off_windows(self):
+        with mock.patch.object(studio_ui.os, "name", "posix"):
+            self.assertEqual([], studio_ui.running_studio_processes())
 
     def test_ensure_no_studio_running_refuses_when_one_is_running(self):
         with mock.patch.object(studio_ui, "running_studio_processes",
@@ -376,7 +384,7 @@ class ProcessDetectionTest(unittest.TestCase):
 
 class OptInStudioUiTest(unittest.TestCase):
     @unittest.skipUnless(
-        os.environ.get("PALETTEKIT_STUDIO_UI") == "1",
+        os.environ.get("PALETTEKIT_STUDIO_UI") == "1" and os.name == "nt",
         "Studio UI SWTBot tests need an interactive Windows desktop and a real "
         "Business Studio install; set PALETTEKIT_STUDIO_UI=1 "
         "(plus BW_HOME / --bw-home and PALETTEKIT_KIT_DIR) to run them, "

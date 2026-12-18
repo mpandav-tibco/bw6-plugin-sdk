@@ -523,18 +523,15 @@ def prepare_workspace(run_dir: Path, kit_app_dir: Path,
     return workspace, projects_dir
 
 
-def running_studio_processes() -> list[tuple[str, str]]:
-    """Return running Studio/BW processes as ``(image_name, pid)`` pairs."""
-    if os.name != "nt":
-        return []
-    try:
-        proc = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True,
-                              text=True, check=False)
-    except OSError:
-        return []
+def parse_tasklist(stdout: str) -> list[tuple[str, str]]:
+    """Filter ``tasklist /FO CSV /NH`` output to Studio/BW processes.
+
+    Pure helper (no subprocess) so the parsing is testable on every platform:
+    returns ``(image_name, pid)`` pairs for the known Studio/BW images.
+    """
     found: list[tuple[str, str]] = []
     wanted = {name.lower() for name in STUDIO_PROCESS_NAMES}
-    for row in csv.reader(io.StringIO(proc.stdout or "")):
+    for row in csv.reader(io.StringIO(stdout or "")):
         if len(row) < 2:
             continue
         image = row[0].strip()
@@ -544,6 +541,18 @@ def running_studio_processes() -> list[tuple[str, str]]:
         if stem in wanted:
             found.append((image, row[1].strip()))
     return found
+
+
+def running_studio_processes() -> list[tuple[str, str]]:
+    """Return running Studio/BW processes as ``(image_name, pid)`` pairs."""
+    if os.name != "nt":
+        return []
+    try:
+        proc = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True,
+                              text=True, check=False)
+    except OSError:
+        return []
+    return parse_tasklist(proc.stdout or "")
 
 
 def ensure_no_studio_running() -> None:
