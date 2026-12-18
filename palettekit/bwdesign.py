@@ -57,6 +57,28 @@ _ERROR_MARKERS = re.compile(
     r"|^\s*!ENTRY\b.*\s4\s+\d+\s+\d+"     # Eclipse log entry, severity 4 (error)
 )
 
+#: XSD constructor function for descriptor field types that are not strings.
+#: An ``xsl:value-of`` yields an untyped string, which BW's input validator
+#: refuses to convert to a typed element ("Invalid conversion from string to
+#: int. See Constructor Functions."), so typed leaves wrap their literal.
+_XSD_CONSTRUCTORS = {
+    "int": "int",
+    "integer": "int",
+    "long": "long",
+    "short": "short",
+    "boolean": "boolean",
+    "bool": "boolean",
+    "decimal": "decimal",
+    "double": "double",
+    "float": "float",
+    "date": "date",
+    "datetime": "dateTime",
+    "time": "time",
+    "anyuri": "anyURI",
+}
+
+_XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema"
+
 #: Plausible input values for the demo activity, by descriptor field type.
 _SAMPLE_VALUES = {
     "string": "value",
@@ -87,12 +109,36 @@ _CONTROL_SAMPLE_VALUES = {
     "activityreference": "Timer",
 }
 
-_COMPOSITE_TYPES = {"object", "array"}
-
-
 # ---------------------------------------------------------------------------
 # Metadata model
 # ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class DemoInput:
+    """One element of the input-binding XSLT.
+
+    A leaf carries a sample ``value``; a composite node (object or array)
+    carries ``children`` instead.  An array's children are its repeated
+    ``itemName`` element.  ``name`` is the XML element name and ``type_name``
+    the descriptor type of a leaf (a typed literal is emitted for non-strings).
+    """
+
+    name: str
+    value: str | None = None
+    children: tuple[DemoInput, ...] = ()
+    type_name: str = "string"
+
+    def __post_init__(self) -> None:
+        if self.value is not None and self.children:
+            raise ValueError(
+                f"input {self.name!r} cannot carry both a value and children")
+
+    def values(self) -> tuple[str, ...]:
+        """Every leaf value under this node, for console-safety checks."""
+        if self.value is not None:
+            return (self.value,)
+        return tuple(value for child in self.children for value in child.values())
+
 
 @dataclass(frozen=True)
 class DemoActivity:
@@ -108,7 +154,7 @@ class DemoActivity:
     type_id: str
     kind: str = "sync"  # starter | signalin | sync | async
     properties: tuple[tuple[str, str], ...] = ()
-    inputs: tuple[tuple[str, str], ...] = ()
+    inputs: tuple[DemoInput, ...] = ()
     outputs: tuple[str, ...] = ()
 
     @property
@@ -212,20 +258,37 @@ def sample_value(type_name: str, default: str = "", *, control: str | None = Non
     return _SAMPLE_VALUES.get(str(type_name or "string").lower(), "value")
 
 
-def _simple_inputs(fields) -> tuple[tuple[str, str], ...]:
-    """Input nodes the console can set with one ``-nv`` each.
+def _input_nodes(fields) -> tuple[DemoInput, ...]:
+    """Input binding nodes for *fields*, with a sample value on every leaf.
 
-    Repeating/complex nodes are skipped: ``configureActivity`` cannot fill a
-    complex element from one value, and setting sibling leaves of the same
-    repeating parent overwrites each other in the console's mapping model.
+    Scalar fields become one ``xsl:value-of`` cell; objects nest their
+    sub-fields; arrays repeat their ``itemName`` element with the item's
+    leaves.  Optional fields are populated too, so the demo exercises more of
+    the activity's shape.
     """
-    values = []
-    for field in fields or ():
-        if str(field.type or "string").lower() in _COMPOSITE_TYPES:
-            continue
-        values.append((field.name, sample_value(
-            field.type, field.default, options=getattr(field, "enum", ()) or ())))
-    return tuple(values)
+    return tuple(_input_node(field) for field in fields or ())
+
+
+def _input_node(field) -> DemoInput:
+    """One input node for a descriptor field (recursing through composites)."""
+    ftype = str(field.type or "string").lower()
+    if ftype == "object":
+        return DemoInput(field.name, children=_input_nodes(field.fields))
+    if ftype == "array":
+        item_name = field.item_name or "item"
+        if field.fields:
+            return DemoInput(
+                field.name,
+                children=(DemoInput(item_name,
+                                    children=_input_nodes(field.fields)),))
+        return DemoInput(
+            field.name,
+            children=(DemoInput(item_name,
+                                value=sample_value(field.item_type),
+                                type_name=field.item_type),))
+    return DemoInput(field.name, value=sample_value(
+        field.type, field.default, options=field.enum or ()),
+        type_name=field.type)
 
 
 def demo_app_from_descriptor(descriptor, *, name: str | None = None) -> DemoApp:
@@ -251,7 +314,7 @@ def demo_app_from_descriptor(descriptor, *, name: str | None = None) -> DemoApp:
                 for prop in activity.properties
                 if str(prop.control or "").strip().lower() not in ("table", "button")
             ),
-            inputs=_simple_inputs(activity.input),
+            inputs=_input_nodes(activity.input),
             outputs=tuple(field.name for field in activity.output),
         ))
     return DemoApp(
@@ -355,14 +418,35 @@ def _xpath_string_literal(value: str) -> str:
     return "concat(" + ", ".join(quoted) + ")"
 
 
-def _input_child_xml(node: str, value: str) -> str:
-    if not re.fullmatch(r"[A-Za-z_][\w.-]*", node):
+_INPUT_NODE = re.compile(r"[A-Za-z_][\w.-]*")
+
+
+def _input_node_name(node: str) -> str:
+    if not _INPUT_NODE.fullmatch(node):
         raise ValueError(f"invalid input node name: {node!r}")
+    return node
+
+
+def _input_child_xml(node: str, value: str, type_name: str = "string") -> str:
+    node = _input_node_name(node)
     select = _escape_xml_attr(_xpath_string_literal(value))
+    constructor = _XSD_CONSTRUCTORS.get(str(type_name or "string").lower())
+    if constructor:
+        return (f'<{node}><xsl:value-of xmlns:xs="{_XSD_NAMESPACE}" '
+                f'select="xs:{constructor}({select})"/></{node}>')
     return f'<{node}><xsl:value-of select="{select}"/></{node}>'
 
 
-def _xslt_with_inputs(xslt: str, inputs: tuple[tuple[str, str], ...]) -> str:
+def _input_xml(node: DemoInput) -> str:
+    """One input cell: a ``value-of`` leaf or a composite with nested children."""
+    name = _input_node_name(node.name)
+    if node.value is not None:
+        return _input_child_xml(name, node.value, node.type_name)
+    children = "".join(_input_xml(child) for child in node.children)
+    return f"<{name}>{children}</{name}>"
+
+
+def _xslt_with_inputs(xslt: str, inputs: tuple[DemoInput, ...]) -> str:
     """Replace the template's (empty) root element content with input cells."""
     match = re.search(r"(<xsl:template\b[^>]*>)(.*?)(</xsl:template>)", xslt, re.DOTALL)
     if not match:
@@ -373,13 +457,13 @@ def _xslt_with_inputs(xslt: str, inputs: tuple[tuple[str, str], ...]) -> str:
         return xslt
     matched = root.group(0)
     opening = matched[:-2].rstrip() + ">" if matched.endswith("/>") else matched
-    children = "".join(_input_child_xml(node, value) for node, value in inputs)
+    children = "".join(_input_xml(node) for node in inputs)
     return (xslt[:match.start(2)] + opening + children
             + f"</{root.group(1)}>" + xslt[match.end(2):])
 
 
 def _set_input_binding(text: str, activity: DemoActivity) -> str:
-    """Write *activity*'s simple inputs into its ``tibex:inputBinding`` XSLT."""
+    """Write *activity*'s inputs into its ``tibex:inputBinding`` XSLT."""
     tag = re.search(
         rf'<tibex:activityExtension\b[^>]*\bname="{re.escape(activity.name)}"[^>]*>',
         text)
@@ -597,16 +681,20 @@ def configure_process_text(text: str, app: DemoApp) -> str:
     """Configure the generated process in *text* (a ``.bwp`` document).
 
     Sets each demo activity's property attributes on its EMF ``<value>``
-    element and its simple inputs as ``xsl:value-of`` cells in the input
-    binding, and — for Signal-In activities — Single AppNode activation plus
-    the Conversation correlation with its set, Key property definition and
+    element and its inputs as ``xsl:value-of`` cells (nested for composite
+    fields) in the input binding, and — for Signal-In activities — Single
+    AppNode activation plus the Conversation correlation with its set, Key
+    property definition and
     per-activity property alias (all three are required for the process to
     compile and for an emitted event to reach the waiting Signal-In).
     Values with control characters are rejected, as with console values.
     """
     for activity in app.activities:
-        for _name, value in (*activity.properties, *activity.inputs):
+        for _name, value in activity.properties:
             _check_console_safe(value)
+        for node in activity.inputs:
+            for value in node.values():
+                _check_console_safe(value)
     for activity in app.activities:
         if activity.inputs:
             text = _set_input_binding(text, activity)
