@@ -145,6 +145,13 @@ activities:
           - { name: retries, label: Retries, type: int }
           - { name: enabled, label: Enabled, type: boolean, editor: checkbox }
       - { name: targetActivity, label: Target Activity, control: activityReference, activityFilter: [Timer, Invoke], tooltip: "Activity this run signals (name stored)." }
+      - { name: compressed, label: Compressed, type: boolean, control: checkbox, default: "true", tooltip: "Boolean checkbox control." }
+      - name: deliveryMode
+        label: Delivery Mode
+        control: radio
+        enum: [AT_LEAST_ONCE, EXACTLY_ONCE]
+        default: AT_LEAST_ONCE
+        tooltip: "Radio control rendered from enum values."
       - name: testConnection
         label: Test Connection
         control: button

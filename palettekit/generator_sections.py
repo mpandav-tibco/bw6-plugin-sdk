@@ -147,8 +147,16 @@ def _primitive_qname(prop, kind: str) -> str:
     return "STRING_PRIMITIVE"
 
 
-def _populate_method(control: str, camel: str, prop, literal: str, activity_name: str) -> str:
-    """Java helper that fills a combo from a property or shared-resource field."""
+def _populate_method(control: str, camel: str, prop, literal: str, activity_name: str,
+                     resource_property=None) -> str:
+    """Java helper that fills a combo from a property or shared-resource field.
+
+    A shared-resource value source resolves the process property through the
+    activity's resource-reference attribute (a PropertyField stores the *BPEL
+    variable name* there, e.g. ``ClientProperty``), not the shared-resource
+    name. The declared resource name remains as a fallback for models whose
+    attribute already holds it.
+    """
     source = prop.values_from
     lines = [
         f"    private void populate{camel}Values() {{",
@@ -165,9 +173,24 @@ def _populate_method(control: str, camel: str, prop, literal: str, activity_name
     ]
     if source.resource:
         lines += [
-            '        org.eclipse.emf.ecore.EObject _resource = '
-            'com.tibco.bw.design.util.BWResourceUtil.getSharedResourceEObject('
+            "        org.eclipse.emf.ecore.EObject _resource = null;",
+        ]
+        if resource_property is not None:
+            ref_camel = resource_property.name[:1].upper() + resource_property.name[1:]
+            lines += [
+                f"        String _resourceName = _model.get{ref_camel}();",
+                "        if (_resourceName != null && !_resourceName.isEmpty()) {",
+                "            _resource = "
+                "com.tibco.bw.design.util.BWResourceUtil.getSharedResourceEObject("
+                "getInput(), _resourceName);",
+                "        }",
+            ]
+        lines += [
+            "        if (_resource == null) {",
+            "            _resource = "
+            "com.tibco.bw.design.util.BWResourceUtil.getSharedResourceEObject("
             f'getInput(), "{source.resource}");',
+            "        }",
             "        if (_resource != null) {",
             "            org.eclipse.emf.ecore.EStructuralFeature _feature = "
             f'_resource.eClass().getEStructuralFeature("{source.field}");',
@@ -203,6 +226,21 @@ def _populate_method(control: str, camel: str, prop, literal: str, activity_name
         "    }",
     ]
     return "\n".join(lines)
+
+
+def _values_resource_property(rm: RenderModel, prop):
+    """The resource-reference property a shared-resource value source reads.
+
+    The PropertyField of that property stores the BPEL process-property name
+    in the activity model, so the valuesFrom refresh must resolve the shared
+    resource through it.
+    """
+    source = prop.values_from
+    if not source or not source.resource:
+        return None
+    return next((p for p in rm.activity.properties
+                 if _prop_is_resource_ref(rm, p)
+                 and _prop_resource_name(rm, p) == source.resource), None)
 
 
 def _source_features(rm: RenderModel, prop) -> list[str]:
@@ -256,7 +294,17 @@ def _values_watch_lines(condition: str) -> list[str]:
         "            public void notifyChanged(org.eclipse.emf.common.notify.Notification notification) {",
         "                Object _feature = notification.getFeature();",
         f"                if ({condition}) {{",
-        "                    refreshValues();",
+        "                    org.eclipse.swt.widgets.Display _display = org.eclipse.swt.widgets.Display.getDefault();",
+        "                    if (_display != null && _display.getThread() != Thread.currentThread()) {",
+        "                        _display.asyncExec(new Runnable() {",
+        "                            @Override",
+        "                            public void run() {",
+        "                                refreshValues();",
+        "                            }",
+        "                        });",
+        "                    } else {",
+        "                        refreshValues();",
+        "                    }",
         "                }",
         "            }",
         "",
@@ -697,8 +745,9 @@ def _emit_combo(ctx: _SectionContext, pc: _PropContext) -> None:
     if pc.values_from:
         helper = f"populate{pc.camel}Values"
         ctx.creates.append(ctx.statements(CallStmt(Call(None, helper))))
-        ctx.helpers.append(_populate_method(pc.prop.name, pc.camel, pc.prop, pc.literal,
-                                            ctx.rm.activity.name))
+        ctx.helpers.append(_populate_method(
+            pc.prop.name, pc.camel, pc.prop, pc.literal, ctx.rm.activity.name,
+            _values_resource_property(ctx.rm, pc.prop)))
 
 
 def _emit_password(ctx: _SectionContext, pc: _PropContext) -> None:
@@ -947,9 +996,19 @@ def _table_helpers(ctx: _SectionContext, pc: _PropContext) -> list[str]:
         f"        if (!(getInput() instanceof {activity})) {{",
         "            return;",
         "        }",
-        f"        {activity} model = ({activity}) getInput();",
-        f"        {entry_fqn} row = {factory_fqn}.eINSTANCE.create{_entry_type_name(ctx, pc)}();",
-        f"        model.get{camel}().add(row);",
+        f"        final {activity} model = ({activity}) getInput();",
+        f"        final {entry_fqn} row = {factory_fqn}.eINSTANCE.create{_entry_type_name(ctx, pc)}();",
+        "        org.eclipse.emf.transaction.TransactionalEditingDomain domain = getEditingDomain();",
+        "        if (domain != null) {",
+        "            domain.getCommandStack().execute(new org.eclipse.emf.transaction.RecordingCommand(domain) {",
+        "                @Override",
+        "                protected void doExecute() {",
+        f"                    model.get{camel}().add(row);",
+        "                }",
+        "            });",
+        "        } else {",
+        f"            model.get{camel}().add(row);",
+        "        }",
         f"        {name}.getViewer().refresh();",
         "    }",
         "",
@@ -957,10 +1016,20 @@ def _table_helpers(ctx: _SectionContext, pc: _PropContext) -> list[str]:
         f"        if (!(getInput() instanceof {activity})) {{",
         "            return;",
         "        }",
-        f"        {activity} model = ({activity}) getInput();",
-        f"        java.util.List<?> selected = ((org.eclipse.jface.viewers.IStructuredSelection)"
-        f" {name}.getViewer().getSelection()).toList();",
-        f"        model.get{camel}().removeAll(selected);",
+        f"        final {activity} model = ({activity}) getInput();",
+        "        final java.util.List<?> selected = ((org.eclipse.jface.viewers.IStructuredSelection)",
+        f"                {name}.getViewer().getSelection()).toList();",
+        "        org.eclipse.emf.transaction.TransactionalEditingDomain domain = getEditingDomain();",
+        "        if (domain != null) {",
+        "            domain.getCommandStack().execute(new org.eclipse.emf.transaction.RecordingCommand(domain) {",
+        "                @Override",
+        "                protected void doExecute() {",
+        f"                    model.get{camel}().removeAll(selected);",
+        "                }",
+        "            });",
+        "        } else {",
+        f"            model.get{camel}().removeAll(selected);",
+        "        }",
         f"        {name}.getViewer().refresh();",
         "    }",
     ]
@@ -1003,9 +1072,20 @@ def _table_cell_modifier(pc: _PropContext, entry_fqn: str) -> str:
         f"        if (!(target instanceof {entry_fqn})) {{",
         "            return;",
         "        }",
-        f"        {entry_fqn} item = ({entry_fqn}) target;",
-        '        String s = value == null ? "" : String.valueOf(value);',
-        f"        apply{pc.camel}Column(item, {name}ColumnIndex(property), s);",
+        f"        final {entry_fqn} item = ({entry_fqn}) target;",
+        '        final String s = value == null ? "" : String.valueOf(value);',
+        f"        final int columnIndex = {name}ColumnIndex(property);",
+        "        org.eclipse.emf.transaction.TransactionalEditingDomain domain = getEditingDomain();",
+        "        if (domain != null) {",
+        "            domain.getCommandStack().execute(new org.eclipse.emf.transaction.RecordingCommand(domain) {",
+        "                @Override",
+        "                protected void doExecute() {",
+        f"                    apply{pc.camel}Column(item, columnIndex, s);",
+        "                }",
+        "            });",
+        "        } else {",
+        f"            apply{pc.camel}Column(item, columnIndex, s);",
+        "        }",
         f"        {name}.getViewer().refresh(item);",
         "    }",
         "});",

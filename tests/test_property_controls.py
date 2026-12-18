@@ -246,6 +246,10 @@ activities:
         self.assertIn("operationNameField = BWFieldFactory.getInstance().createAttributeBindingField("
                       "parent, AttributeBindingField.getAllModes(), operationName, "
                       "PropertyTypeQnameConstants.STRING_PRIMITIVE, false);", text)
+        # The activity attribute holds the process-property (BPEL variable)
+        # name created by the PropertyField, not the shared-resource name.
+        self.assertIn("String _resourceName = _model.getClient();", text)
+        self.assertIn("getSharedResourceEObject(getInput(), _resourceName)", text)
         self.assertIn('BWResourceUtil.getSharedResourceEObject(getInput(), "Client")', text)
         self.assertIn('getEStructuralFeature("operations")', text)
         self.assertIn("populateOperationNameValues();", text)
@@ -258,6 +262,8 @@ activities:
         self.assertIn("valuesRefreshAdapter = new org.eclipse.emf.common.notify.Adapter()", text)
         self.assertIn("_feature == ControlTestPackage.eINSTANCE.getRun_Client()", text)
         self.assertIn("valuesRefreshInput.eAdapters().add(valuesRefreshAdapter);", text)
+        # model notifications can arrive off the UI thread: dispatch safely
+        self.assertIn("_display.asyncExec(new Runnable()", text)
         # refresh() covers shared-resource edits and cross-tab changes
         self.assertIn("public void refresh() {", text)
         self.assertIn("refreshValues();", text)
