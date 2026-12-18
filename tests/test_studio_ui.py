@@ -388,11 +388,11 @@ class OptInStudioUiTest(unittest.TestCase):
         "Studio UI SWTBot tests need an interactive Windows desktop and a real "
         "Business Studio install; set PALETTEKIT_STUDIO_UI=1 "
         "(plus BW_HOME / --bw-home and PALETTEKIT_KIT_DIR) to run them, "
-        "or run tests/studio_ui/run.py directly",
+        "or run tools/qa-studio-ui-windows/run.py directly",
     )
     def test_studio_ui_suite(self):
         result = subprocess.run(
-            [sys.executable, str(ROOT / "tests" / "studio_ui" / "run.py")],
+            [sys.executable, str(ROOT / "tools" / "qa-studio-ui-windows" / "run.py")],
             cwd=str(ROOT), check=False,
         )
         self.assertEqual(0, result.returncode)
