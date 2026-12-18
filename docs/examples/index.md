@@ -4,6 +4,10 @@ Runnable palettes, from a single starter to a full connector. Start with the
 first group; each page is a short guide, and the full walkthrough lives in each
 example's GitHub folder. Most pages show the palette as it renders in real Studio.
 
+![The Palette drawer in Business Studio: installed example palettes, one expanded to its activities](../assets/palette-drawer.png)
+
+*Installed example palettes in the Studio Palette drawer; expanding one reveals its activities.*
+
 ## Start here
 
 | Example | What it shows | Level |

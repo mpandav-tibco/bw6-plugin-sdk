@@ -65,6 +65,10 @@ palette first (`palettekit install`, then restart Studio), then:
    Application** (or **Debug As**). Watch the Console for
    `Started BW Application`.
 
+![The Studio Palette drawer: installed palettes, one expanded to its activities](assets/palette-drawer.png)
+
+*Step 2's check: the palette drawer after install - installed palettes at a glance, one expanded to its activities.*
+
 !!! note "Windows"
     The CLI pipeline and the headless engine both run on Windows 11; see the
     [support matrix](support-matrix.md#platforms) for the BW versions verified

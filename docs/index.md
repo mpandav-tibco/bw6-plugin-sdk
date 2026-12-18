@@ -7,6 +7,10 @@ resources, schemas and Studio UI - and PaletteKit generates the complete
 Eclipse/BW6 project set: design, model and runtime bundles, feature projects
 and an installable p2 repository. No Eclipse plugin project is written by hand.
 
+![The Palette drawer in Business Studio: installed palettes at a glance, one expanded to its activities](assets/palette-drawer.png)
+
+*Your palettes in Studio's Palette drawer after install - expanding one reveals its activities.*
+
 ## Install
 
 PaletteKit is a command-line tool. It is not on PyPI yet, so install it from
