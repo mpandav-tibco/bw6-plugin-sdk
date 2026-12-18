@@ -11,3 +11,8 @@ The full example is in the repository:
 [examples/sr-packs](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/examples/sr-packs).
 
 [Back to examples](index.md)
+
+![KafkaConnection fragment editor in real Studio.](../assets/example-sr-packs-editor.png)
+
+*The KafkaConnection fragment rendered in real Studio: Bootstrap Servers,
+Security Protocol and the SASL fields.*

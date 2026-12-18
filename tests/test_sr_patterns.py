@@ -134,7 +134,7 @@ activities:
 
     def test_regex_validation_emits_modify_listener_with_message(self):
         text = self.section("ValClientConnectionSection")
-        self.assertIn('_v.matches("^https?://")', text)
+        self.assertIn('java.util.regex.Pattern.compile("^https?://").matcher(_v).find()', text)
         self.assertIn("Must start with http", text)
         self.assertIn("org.eclipse.swt.SWT.Modify", text)
         # the listener must be attached in the text branch, guarded by instanceof Text

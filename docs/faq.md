@@ -104,12 +104,6 @@ See [UI Showcase](examples/ui-showcase.md) for every field key.
 
 ## Windows path issues
 
-Windows 11 is validated against BW 6.12 HF05 for the CLI pipeline (`validate`,
-`plan`, `generate`, `build`, `install`, `repair`, `uninstall`, `dev`), Studio
-and a real local AppNode, and against BW 6.13 for the headless engine; see the
-[support matrix](support-matrix.md#platforms) for what is verified where. macOS
-is not verified. If you are on Windows:
-
 - Quote paths with spaces: `--bw-home "C:\Program Files\tibco\..."`.
 - Use `$env:BW_HOME = "..."` in PowerShell, `set BW_HOME=...` in cmd.
 - Prefer forward slashes in descriptor `ref:` paths - YAML treats backslashes

@@ -79,13 +79,20 @@ the structure with the actual SWT rendering.
 
 ![GraphQL Client shared-resource editor in Studio](assets/studio-sr-editor.png)
 
-*The real Studio shared-resource editor for a GraphQL Client: the same sections,
-fields and rules the preview sketches, with native SWT controls.*
+*The real Studio shared-resource editor for a GraphQL Client, with native SWT
+controls. This is the graphql-connector example; the section/field structure
+comes from the same descriptor vocabulary the preview sketches.*
+
+![Resource viewers in the shared-resource editor](assets/ui-resource-viewer.png)
+
+*Resource viewers in real Studio: the SSL Client and Identity Provider rows
+reference other resources (`SslViewerTarget`, `IdentityViewerTarget`) and open
+their editors from the row's `…` button.*
 
 ![GraphQLQuery Input Editor in Studio](assets/studio-activity-input.png)
 
-*The real Studio Input Editor for GraphQLQuery - the preview shows the same tab
-structure approximately.*
+*The real Studio Input Editor for GraphQLQuery - the preview shows a subset of
+the editor's tabs (General / Advanced / Input / Output).*
 
 ![GraphQLQuery General tab in Studio](assets/studio-activity-general.png)
 

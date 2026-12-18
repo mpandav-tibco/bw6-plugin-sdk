@@ -14,6 +14,9 @@ from palettekit.bwdesign import (
     DemoActivity,
     DemoApp,
     DemoInput,
+    DemoResource,
+    DemoResourceBinding,
+    DemoResourceField,
     activity_type_id,
     configure_demo_process,
     configure_process_text,
@@ -27,11 +30,19 @@ from palettekit.bwdesign import (
     materialize_demo_app,
     micro_version,
     palette_link_for,
+    resource_text,
     run_console,
     sample_value,
     strip_ansi,
 )
-from palettekit.descriptor import Activity, Descriptor, Field, Palette, Property
+from palettekit.descriptor import (
+    Activity,
+    Descriptor,
+    Field,
+    Palette,
+    Property,
+    SharedResource,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -111,6 +122,18 @@ def _bwp_text(activity: str = "FetchReport", type_id: str = "bw.tabtools.fetchre
             'targetNamespace="http://xmlns.example.com/1">'
             f'<tibex:ProcessInfo scalable="{scalable}" singleton="true"/>'
             f'{body}</bpws:process>')
+
+
+def _well_formed_bwp(text: str) -> str:
+    """Add the root namespace declarations the minimal fixture omits."""
+    return text.replace(
+        "<bpws:process ",
+        '<bpws:process '
+        'xmlns:bpws="http://docs.oasis-open.org/wsbpel/2.0/process/executable" '
+        'xmlns:tibex="http://www.tibco.com/bpel/2007/extensions" '
+        'xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext" '
+        'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
+        'xmlns:x="http://example.com/x" ', 1)
 
 
 def _write_executable(path: Path, body: str) -> Path:
@@ -368,6 +391,62 @@ class DescriptorMetadataTest(unittest.TestCase):
         ))
         self.assertEqual(app.activities[0].inputs, (_leaf("state", "On"),))
 
+    def test_resource_picker_gets_sample_shared_resource(self):
+        descriptor = _descriptor([Activity(
+            name="LookupCustomer", kind="sync",
+            properties=[Property(name="apiConnection", label="API Connection",
+                                 resource="ApiConnection")],
+        )])
+        descriptor.shared_resources = [SharedResource(
+            name="ApiConnection", display_name="API Connection",
+            fields=[Field(name="host", type="string", default="localhost"),
+                    Field(name="port", type="int", default="8080")])]
+        app = demo_app_from_descriptor(descriptor)
+        qname = ("{http://ns.acme.com/bw/palette/connect"
+                 "/sharedresource/apiconnection}ApiConnection")
+        self.assertEqual(app.resources, (DemoResource(
+            name="ApiConnection", type_qname=qname,
+            file_extension="apiconnectionResource",
+            fields=(DemoResourceField(name="host", value="localhost"),
+                    DemoResourceField(name="port", value="8080",
+                                      type_name="int")),),))
+        activity = app.activities[0]
+        self.assertEqual(activity.properties,
+                         (("apiConnection", "apiConnectionProperty"),))
+        self.assertEqual(activity.resource_bindings, (
+            DemoResourceBinding(variable="apiConnectionProperty",
+                                resource="ApiConnection", type_qname=qname),))
+
+    def test_resource_property_variable_is_shared_across_activities(self):
+        descriptor = _descriptor([
+            Activity(name="First", properties=[
+                Property(name="connection", label="Connection",
+                         resource="ApiConnection")]),
+            Activity(name="Second", properties=[
+                Property(name="connection", label="Connection",
+                         resource="ApiConnection")]),
+        ])
+        descriptor.shared_resources = [SharedResource(
+            name="ApiConnection", display_name="API Connection")]
+        app = demo_app_from_descriptor(descriptor)
+        self.assertEqual(len(app.resources), 1)
+        variables = [activity.resource_bindings[0].variable
+                     for activity in app.activities]
+        self.assertEqual(variables, ["connectionProperty", "connectionProperty"])
+
+    def test_external_resource_type_gets_minimal_instance(self):
+        qname = ("{http://xsd.tns.tibco.com/bw/sharedresource/trinity/models"
+                 "/sslclient}SSLClientConfiguration")
+        descriptor = _descriptor([Activity(
+            name="SecureCall",
+            properties=[Property(name="sslClient", label="SSL Client",
+                                 resource_type=qname)],
+        )])
+        app = demo_app_from_descriptor(descriptor)
+        self.assertEqual(app.resources, (DemoResource(
+            name="SSLClientConfiguration", type_qname=qname,
+            file_extension="sslClientResource"),))
+
 
 class ConfigureProcessTextTest(unittest.TestCase):
     def _app(self, activity: DemoActivity) -> DemoApp:
@@ -462,6 +541,55 @@ class ConfigureProcessTextTest(unittest.TestCase):
     def test_optional_fields_are_populated_too(self):
         xslt = self._input_xslt(Field(name="note", type="string", optional=True))
         self.assertIn("<note><xsl:value-of select=\"'value'\"/></note>", xslt)
+
+    def test_xsd_required_inputs_fill_empty_binding(self):
+        # A dynamic schema has no descriptor input fields, but the process's
+        # own XSD declares required elements: an empty binding fails bwdesign
+        # validation (TIBCO-BW-DT-VALIDATION-500006).
+        types = (
+            '<tibex:Types>'
+            '<xsd:schema targetNamespace="http://example.com/palette/FetchReport" '
+            'xmlns:xsd="http://www.w3.org/2001/XMLSchema" '
+            'xmlns:tns="http://example.com/palette/FetchReport">'
+            '<xsd:simpleType name="SegmentType"><xsd:restriction base="xsd:string">'
+            '<xsd:enumeration value="GOLD"/></xsd:restriction></xsd:simpleType>'
+            '<xsd:complexType name="CustomerType"><xsd:sequence>'
+            '<xsd:element name="customerId" type="xsd:string"/>'
+            '<xsd:element name="segment" type="tns:SegmentType"/>'
+            '<xsd:element name="count" type="xsd:int"/>'
+            '</xsd:sequence></xsd:complexType>'
+            '<xsd:element name="FetchReportInput"><xsd:complexType><xsd:sequence>'
+            '<xsd:element name="orderId" type="xsd:string"/>'
+            '<xsd:element name="customer" type="tns:CustomerType"/>'
+            '<xsd:element name="note" type="xsd:string" minOccurs="0"/>'
+            '</xsd:sequence></xsd:complexType></xsd:element>'
+            '</xsd:schema></tibex:Types>')
+        text = _well_formed_bwp(
+            _bwp_text().replace("</bpws:process>", types + "</bpws:process>"))
+        xslt = self._xslt(configure_process_text(text, self._app(self._fetch())))
+        self.assertIn("<orderId><xsl:value-of select=\"'value'\"/></orderId>", xslt)
+        self.assertIn("<customer><customerId>", xslt)
+        self.assertIn("<segment><xsl:value-of select=\"'GOLD'\"/></segment>", xslt)
+        self.assertIn("xs:int('1')", xslt)
+        self.assertNotIn("<note>", xslt)  # optional elements stay out
+
+    def test_xsd_inputs_merge_with_descriptor_fields(self):
+        types = (
+            '<tibex:Types>'
+            '<xsd:schema targetNamespace="http://example.com/palette/FetchReport" '
+            'xmlns:xsd="http://www.w3.org/2001/XMLSchema">'
+            '<xsd:element name="FetchReportInput"><xsd:complexType><xsd:sequence>'
+            '<xsd:element name="reportId" type="xsd:string"/>'
+            '<xsd:element name="count" type="xsd:int"/>'
+            '</xsd:sequence></xsd:complexType></xsd:element>'
+            '</xsd:schema></tibex:Types>')
+        text = _well_formed_bwp(
+            _bwp_text().replace("</bpws:process>", types + "</bpws:process>"))
+        app = self._app(self._fetch(inputs=(_leaf("reportId", "R-1"),)))
+        xslt = self._xslt(configure_process_text(text, app))
+        # the descriptor's value wins; the missing required element is added
+        self.assertIn("<reportId><xsl:value-of select=\"'R-1'\"/></reportId>", xslt)
+        self.assertIn("xs:int('1')", xslt)
 
     def test_invalid_nested_node_name_is_rejected(self):
         app = self._app(self._fetch(inputs=(
@@ -648,6 +776,67 @@ class ConfigureProcessTextTest(unittest.TestCase):
             data = bwp.read_bytes()
             self.assertIn(b"R-9", data)
             self.assertIn(b"\r\n", data)  # original line endings preserved
+
+    def test_resource_property_adds_process_variable(self):
+        qname = ("{http://ns.acme.com/bw/palette/connect"
+                 "/sharedresource/apiconnection}ApiConnection")
+        activity = self._fetch(
+            properties=(("apiConnection", "apiConnectionProperty"),),
+            resource_bindings=(DemoResourceBinding(
+                variable="apiConnectionProperty", resource="ApiConnection",
+                type_qname=qname),))
+        app = DemoApp(name="DemoApp", package="demo", activities=(activity,))
+        text = configure_process_text(_bwp_text(), app)
+        self.assertIn('<bpws:variable name="apiConnectionProperty"', text)
+        self.assertIn(f'sca-bpel:sharedResourceType="{qname}"', text)
+        self.assertIn("<bpws:literal>demo.ApiConnection</bpws:literal>", text)
+        self.assertIn('ApiConnection="apiConnectionProperty"', text)
+        # idempotent: a second pass does not declare the variable twice
+        again = configure_process_text(text, app)
+        self.assertEqual(again.count('name="apiConnectionProperty"'), 1)
+
+    def test_configure_demo_process_writes_shared_resource(self):
+        qname = ("{http://ns.acme.com/bw/palette/connect"
+                 "/sharedresource/apiconnection}ApiConnection")
+        resource = DemoResource(
+            name="ApiConnection", type_qname=qname,
+            file_extension="apiconnectionResource",
+            fields=(DemoResourceField(name="host", value="localhost"),
+                    DemoResourceField(name="credentials", children=(
+                        DemoResourceField(name="user", value="admin"),))))
+        activity = self._fetch(
+            properties=(("apiConnection", "apiConnectionProperty"),),
+            resource_bindings=(DemoResourceBinding(
+                variable="apiConnectionProperty", resource="ApiConnection",
+                type_qname=qname),))
+        app = DemoApp(name="DemoApp", package="demo", activities=(activity,),
+                      resources=(resource,))
+        with tempfile.TemporaryDirectory() as tmp:
+            module = Path(tmp) / "DemoApp"
+            bwp = module / "Processes" / "demoapp" / "MainProcess.bwp"
+            bwp.parent.mkdir(parents=True)
+            bwp.write_text(_bwp_text(), encoding="utf-8")
+            configure_demo_process(app, module)
+            resource_file = (module / "Resources" / "demo"
+                             / "ApiConnection.apiconnectionResource")
+            self.assertTrue(resource_file.is_file())
+            text = resource_file.read_text(encoding="utf-8")
+            self.assertIn('name="demo.ApiConnection"', text)
+            self.assertIn('type="apiconnection:ApiConnection"', text)
+            self.assertIn('host="localhost"', text)
+            self.assertIn('user="admin"', text)
+            self.assertIn("sharedResourceType=", bwp.read_text(encoding="utf-8"))
+
+    def test_resource_text_nests_composite_fields(self):
+        text = resource_text(DemoResource(
+            name="Client", type_qname="{http://example.com/client}Client",
+            file_extension="clientResource",
+            fields=(DemoResourceField(name="tags", value="one", many=True),
+                    DemoResourceField(name="identity", children=(
+                        DemoResourceField(name="user", value="admin"),)))), "demo")
+        self.assertIn("<tags>one</tags>", text)
+        self.assertIn('xmi:id="_Client_identity_1"', text)
+        self.assertIn('user="admin"', text)
 
     def test_configure_demo_process_without_bwp_is_noop(self):
         with tempfile.TemporaryDirectory() as tmp:

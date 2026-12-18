@@ -108,7 +108,6 @@ nav:
       - Writing activity logic: ACTIVITY-LOGIC.md
   - Tools:
       - Running and testing: running-and-testing.md
-      - Studio UI testing: studio-ui-testing.md
       - CLI reference: CLI.md
       - MCP server: MCP.md
   - Help:

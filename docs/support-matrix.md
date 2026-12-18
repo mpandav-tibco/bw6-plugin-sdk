@@ -8,8 +8,8 @@ a simplification of the PDK.
 
 | Platform | What is verified |
 |---|---|
-| Windows 11 | BW 6.12 HF05: build, install, headless `bwdesign` validation, Studio and a real local AppNode (the seven validation kit apps); the CLI pipeline (`validate`, `plan`, `generate`, `build`, `install`, `repair`, `uninstall`, `dev` - rebuild/reinstall only); the headless engine against BW 6.13 (see Limitations) |
-| macOS aarch64 | Verified with BW 6.12 / Business Studio 4.0 before the one-bundle layout; not re-tested since |
+| macOS (aarch64) | BW 6.12 / Business Studio 4.0 end to end: build, install, Studio and the headless engine |
+| Windows 11 | CLI pipeline against BW 6.12 hotfix 4 (`validate`, `plan`, `generate`, `build`, `install`, `repair`, `uninstall`, `dev`); headless engine against BW 6.13 |
 | Linux | Not validated with BW or Business Studio |
 
 BW6 is auto-detected from the TIBCO/BW home. Generated code compiles against
@@ -19,8 +19,6 @@ BW 6.12 and 6.13; 6.13 console differences are listed below.
 
 | Area | Support |
 |---|---|
-| BW6 | 6.x, version auto-detected from the TIBCO/BW home; validated on BW 6.12 HF05 on Windows (CLI pipeline, Studio and a real local AppNode); BW 6.13 is the headless engine target (console differences are listed under Limitations) |
-| OS | Windows 11 (BW 6.12 HF05: CLI pipeline, Studio and a real local AppNode; BW 6.13 headless engine); Linux is not validated with BW or Studio; macOS was verified before the current layout and not re-tested - see Platforms |
 | Activity kinds | `sync`, `async`, `starter` (event source), `signalin` (Signal-In; aliases `signal-in`, `signal_in`) |
 | Schema modes | `inline` and `dynamic` (Input/Output Editor tabs) |
 | Imported schemas | `inputSchema`/`outputSchema`/`faultSchema` from a local XSD element or WSDL message/element, converted to the inline field model at load time; see Limitations for supported constructs |
@@ -42,9 +40,9 @@ BW 6.12 and 6.13; 6.13 console differences are listed below.
 
 **Studio and property UI**
 
-- The SWTBot Studio UI sweep (opt-in; see
-  [Studio UI testing](studio-ui-testing.md)) exercises every example palette in a
-  real TIBCO Business Studio session. It asserts real
+- The SWTBot Studio UI sweep (`palettekit/tools/studio-ui-tests/`) exercises every
+  example palette in a real TIBCO Business Studio 6.12 session (one-command run per
+  case via `run.sh`; see `tools/studio-ui-tests/AGENT-BRIEF.md`). It asserts real
   widgets/sections/behavior for the covered cases: property-rules, custom-tab,
   demo-tools, inheritance, multi-sr-demo, graphql-connector, sdk-palette,
   multi-tools, multifile-descriptor, schema-import, dynamic-schema, starter-only,
@@ -61,6 +59,9 @@ BW 6.12 and 6.13; 6.13 console differences are listed below.
   signal-in activity page structure, property `priority` order, the
   `resourceViewer` link (opens the referenced resource editor), `valuesFrom`
   combo refresh, SR inheritance and multi-SR palettes.
+- The per-item evidence matrix lives in the repository at
+  `tools/studio-ui-tests/COVERAGE.md` (one row per UI item, with the test that
+  asserts it).
 - Remaining limits: conditional rules work per section/tab; they cannot cross
   sections or tabs. `valuesFrom` lists scalars or collections of scalars and
   does not live-refresh while the shared resource's own editor is open.

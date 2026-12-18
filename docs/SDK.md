@@ -102,14 +102,14 @@ The core is in **Python** because it is a build-time code generator: YAML/XML/zi
 | 4 | activity kinds in the generator (`starter`/`sync`/`async`) | done |
 | 4b | multi-activity codegen (one design, one model and one runtime bundle; two features) | done |
 | 5 | shared resource codegen + injection | done: multiple SRs, native references, custom SR palette example |
-| 6 | starter/async multi-activity Studio run matrix | engine run verified; Studio verified for 01/03/04 (sync + shared resources, BW 6.12 HF05); starter/Signal-In Studio runs to confirm |
+| 6 | starter/async multi-activity Studio run matrix | engine run verified; Studio run matrix pending |
 | 7 | Advanced-tab codegen | done |
 | 7b | EMF model Java from ecore/genmodel | done |
 | 8 | JUnit 5 design-time and engine test extension | done |
 | 9 | `palettekit dev` | partial: watch/rebuild loop done, engine-backed run/hot reload not wired |
 | 10 | browser designer UI (`palettekit ui`) | done |
 | 11 | typed async/starter logic, activity-property conditional rules | done |
-| 12 | PDK parity: Signal-In kind, file/directory/datetime/table/activity-reference controls, custom property tabs, generated docs, distribution packaging, per-activity unit tests | done (Studio verified for spinner/checkbox, tabs, button and shared-resource editor/Test Connection; file/directory/datetime/table/activity-reference rendering still unverified) |
+| 12 | PDK parity: Signal-In kind, file/directory/datetime/table/activity-reference controls, custom property tabs, generated docs, distribution packaging, per-activity unit tests | done (Studio rendering of the new design-time widgets not verified) |
 | 13 | descriptor inheritance: `abstract` templates + single-parent `extends` for activities and shared resources, resolved at load time | done |
 
 The authoritative capability and platform limits are in
@@ -121,10 +121,8 @@ The authoritative capability and platform limits are in
 Open work, not yet scheduled:
 
 - Studio run matrix for multi-activity starter/async/Signal-In palettes and for
-  the remaining design-time controls (file/directory/datetime/table/
-  activity-reference; the headless engine and BW compilation already cover
-  them). Sync activities, shared resources, spinner/checkbox, tabs and the
-  button control are verified in Studio on Windows (BW 6.12 HF05).
+  the new design-time controls and custom tabs (the headless engine and BW
+  compilation already cover them; Studio rendering is unverified).
 - Engine-backed `palettekit dev` (hot reload).
 - Cross-section rules for shared-resource fields.
 - Honouring dynamic schema selections at runtime.

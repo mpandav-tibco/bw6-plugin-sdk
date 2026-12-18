@@ -301,7 +301,7 @@ def render_descriptor_reference(schema: dict | None = None) -> str:
         sections.append(("ref", ref_entry))
 
     lines = [
-        "# Descriptor reference",
+        "# Descriptor key reference",
         "",
         "Generated from the descriptor JSON Schema - the vocabulary used to "
         "validate `palette.yaml`.",

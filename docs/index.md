@@ -30,14 +30,6 @@ palettekit --help
     `python bin/palettekit` on Windows. The rest of this site uses
     `palettekit`; substitute that command.
 
-!!! note "Windows"
-    Windows 11 is verified with BW 6.12 HF05 (CLI, Studio and a real local
-    AppNode) and with BW 6.13 for the headless engine; macOS is not verified
-    (see the [support matrix](support-matrix.md#platforms)). Examples use bash syntax;
-    set `BW_HOME` with `$env:BW_HOME = "C:\tibco\bw6\6.12"` in PowerShell or
-    `set BW_HOME=C:\tibco\bw6\6.12` in cmd. Put multi-line commands on one
-    line.
-
 ## Quick start
 
 ```bash

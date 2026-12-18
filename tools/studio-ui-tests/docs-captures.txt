@@ -1,0 +1,67 @@
+# Docs capture manifest for capture-docs.sh.
+#
+# run|<TestClass>|<Workspace>|<ConfigFile>  execute a Studio UI test with PNG
+#   capture enabled; every captured image is staged in doc-shots/.
+# asset|<staged file>|<docs/assets name>     publish a staged PNG into the site.
+#
+# Runs are executed serially under the shared Studio lock.
+
+# --- P1: one activity-page shot per example (generic label sweep) ----------
+run|com.acme.bw.uishowcase.uitest.ExampleUiTest|examples/property-rules/build/bwdesign-workspace|tools/studio-ui-tests/configs/property-rules.txt
+run|com.acme.bw.uishowcase.uitest.ExampleUiTest|examples/custom-tab/build/bwdesign-workspace|tools/studio-ui-tests/configs/custom-tab.txt
+run|com.acme.bw.uishowcase.uitest.ExampleUiTest|examples/demo-tools/build/bwdesign-workspace|tools/studio-ui-tests/configs/demo-tools.txt
+run|com.acme.bw.uishowcase.uitest.ExampleUiTest|examples/inheritance/build/bwdesign-workspace|tools/studio-ui-tests/configs/inheritance.txt
+run|com.acme.bw.uishowcase.uitest.ExampleUiTest|examples/multi-sr-demo/build/bwdesign-workspace|tools/studio-ui-tests/configs/multi-sr-demo.txt
+run|com.acme.bw.uishowcase.uitest.ExampleUiTest|examples/graphql-connector/build/bwdesign-workspace|tools/studio-ui-tests/configs/graphql-connector.txt
+run|com.acme.bw.uishowcase.uitest.ExampleUiTest|examples/sdk-palette/build/bwdesign-workspace|tools/studio-ui-tests/configs/sdk-palette.txt
+run|com.acme.bw.uishowcase.uitest.ExampleUiTest|examples/multi-tools/build/bwdesign-workspace|tools/studio-ui-tests/configs/multi-tools.txt
+run|com.acme.bw.uishowcase.uitest.ExampleUiTest|examples/multifile-descriptor/build/bwdesign-workspace|tools/studio-ui-tests/configs/multifile-descriptor.txt
+run|com.acme.bw.uishowcase.uitest.ExampleUiTest|examples/dynamic-schema/build/bwdesign-workspace|tools/studio-ui-tests/configs/dynamic-schema.txt
+run|com.acme.bw.uishowcase.uitest.ExampleUiTest|examples/starter-only/build/bwdesign-workspace|tools/studio-ui-tests/configs/starter-only.txt
+run|com.acme.bw.uishowcase.uitest.ExampleUiTest|examples/async-activity/build/bwdesign-workspace|tools/studio-ui-tests/configs/async-activity.txt
+run|com.acme.bw.uishowcase.uitest.ExampleUiTest|examples/signalin-activity/build/bwdesign-workspace|tools/studio-ui-tests/configs/signalin-activity.txt
+
+# --- P1/P2: dedicated tests (SR editors, special tabs, verified behaviours) ---
+run|com.acme.bw.uishowcase.uitest.ShowcaseClientUiTest|examples/ui-showcase/build/ui-demo-ws|
+run|com.acme.bw.uishowcase.uitest.RunShowcaseUiTest|examples/ui-showcase/build/ui-demo-ws|
+run|com.acme.bw.uishowcase.uitest.DynamicSchemaUiTest|examples/dynamic-schema/build/bwdesign-workspace|
+run|com.acme.bw.uishowcase.uitest.MultiSrDemoUiTest|examples/multi-sr-demo/build/bwdesign-workspace|
+run|com.acme.bw.uishowcase.uitest.MultiFileDescriptorUiTest|examples/multifile-descriptor/build/bwdesign-workspace|
+run|com.acme.bw.uishowcase.uitest.InheritanceUiTest|examples/inheritance/build/bwdesign-workspace|
+run|com.acme.bw.uishowcase.uitest.SdkPaletteUiTest|examples/sdk-palette/build/bwdesign-workspace|
+run|com.acme.bw.uishowcase.uitest.SrPacksUiTest|tools/studio-ui-tests/fixtures/sr-packs-all/build/bwdesign-workspace|
+run|com.acme.bw.uishowcase.uitest.ResourceViewerUiTest|examples/ui-showcase/build/ui-demo-ws|
+run|com.acme.bw.uishowcase.uitest.PropertyRulesUiTest|examples/property-rules/build/bwdesign-workspace|
+run|com.acme.bw.uishowcase.uitest.GraphQLConnectorUiTest|examples/graphql-connector/build/bwdesign-workspace|
+
+# --- publish: staged capture -> docs/assets --------------------------------
+# P1: one Studio shot per example page.
+asset|WatchEvents-general.png|example-starter-only.png
+asset|PriceOrder-general.png|example-demo-tools.png
+asset|Alpha-general.png|example-multi-tools.png
+asset|FetchOrder-general.png|example-inheritance.png
+asset|SendMessage-general.png|example-multi-sr-demo.png
+asset|GraphQLQuery-general.png|example-graphql-connector.png
+asset|ReceiveEvent-general.png|example-sdk-palette.png
+asset|CallApi-general.png|example-multifile-descriptor.png
+asset|RouteMessage-general.png|example-dynamic-schema.png
+asset|FetchReport-general.png|example-custom-tab.png
+asset|SubmitJob-general.png|example-async-activity.png
+asset|SignalReceived-general.png|example-signalin-activity.png
+asset|FetchData-general.png|example-property-rules.png
+# P1/P2: dedicated-test captures.
+asset|property-rules.png|example-property-rules.png
+asset|ui-showcase-sr-editor.png|example-ui-showcase-sr-editor.png
+asset|ui-showcase-activity.png|example-ui-showcase-activity.png
+asset|dynamic-schema-input-editor.png|example-dynamic-schema-input-editor.png
+asset|inheritance-sr-editor.png|example-inheritance-sr-editor.png
+asset|graphql-valuesfrom.png|ui-valuesfrom.png
+asset|studio-ui-test-harness.png|ui-studio-test-harness.png
+asset|studio-sr-editor.png|studio-sr-editor.png
+asset|studio-activity-general.png|studio-activity-general.png
+asset|studio-activity-input.png|studio-activity-input.png
+asset|multi-sr-demo-sr-editor.png|example-multi-sr-demo-sr-editor.png
+asset|multifile-descriptor-sr-editor.png|example-multifile-descriptor-sr-editor.png
+asset|sdk-palette-sr-editor.png|example-sdk-palette-sr-editor.png
+asset|sr-packs-kafka-editor.png|example-sr-packs-editor.png
+asset|resource-viewer.png|ui-resource-viewer.png

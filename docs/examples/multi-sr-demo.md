@@ -15,3 +15,8 @@ The full walkthrough is in the repository:
 ![SendMessage in real Studio.](../assets/example-multi-sr-demo.png)
 
 *SendMessage in real Studio.*
+
+![ListenerConnection shared-resource editor in real Studio.](../assets/example-multi-sr-demo-sr-editor.png)
+
+*The ListenerConnection shared-resource editor in real Studio: Connection and
+SSL/TLS sections, with Use SSL checked so the SSL Client picker is visible.*

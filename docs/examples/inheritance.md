@@ -10,7 +10,8 @@ but never generated; only the concrete children reach Studio.
 
 ![The API Connection shared-resource editor with inherited and overridden fields.](../assets/example-inheritance-sr-editor.png)
 
-*The API Connection shared-resource editor with inherited and overridden fields.*
+*The API Connection shared-resource editor: Port `8443` overrides the inherited
+`8080`; Host and Timeout (ms) come from the abstract base.*
 
 ## What it shows
 
@@ -45,6 +46,7 @@ sharedResources:
     fields:
       - { name: host, type: string, label: Host, default: localhost }
       - { name: port, type: int, label: Port, default: "8080" }
+      - { name: timeout, type: int, label: Timeout (ms), default: "30000", optional: true }
 
   - name: ApiConnection
     extends: BaseConnection

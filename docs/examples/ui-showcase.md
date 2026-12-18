@@ -11,9 +11,9 @@ button properties.
 
 *The UI Showcase Client shared-resource editor in real Studio.*
 
-![The RunShowcase activity editor after reopening a saved table edit.](../assets/example-ui-showcase-activity.png)
+![The RunShowcase activity editor in real Studio.](../assets/example-ui-showcase-activity.png)
 
-*The RunShowcase activity editor after reopening a saved table edit.*
+*The RunShowcase activity editor in real Studio.*
 
 ## What it shows
 

@@ -10,9 +10,14 @@ and which parts of the shipped logic are user-owned.
 The full walkthrough is in the repository:
 [examples/sdk-palette](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/examples/sdk-palette).
 
-[Back to examples](index.md)
-
 ![ReceiveEvent in real Studio.](../assets/example-sdk-palette.png)
 
 *ReceiveEvent in real Studio.*
+
+![ApiConnection shared-resource editor in real Studio.](../assets/example-sdk-palette-sr-editor.png)
+
+*The shared ApiConnection resource in real Studio: Base Url, Api Key and
+Timeout fields bound to every activity.*
+
+[Back to examples](index.md)
 

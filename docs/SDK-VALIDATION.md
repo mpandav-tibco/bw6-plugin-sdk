@@ -103,9 +103,18 @@ Still needs a BW 6.13 engine test (not available on the 6.12-only machine):
 
 ## Real-Studio UI sweep
 
-An opt-in SWTBot sweep drives a real TIBCO Business Studio workbench and asserts
-actual controls, sections and behavior for every example palette. See
-[Studio UI testing](studio-ui-testing.md) for how to run it.
+`palettekit/tools/studio-ui-tests/` contains an SWTBot harness that runs each
+example in a real TIBCO Business Studio 6.12 session (headless `-clean` launch,
+JUnit XML report, auto-exit) and asserts actual controls/sections/behavior. The
+queue (`QUEUE.md`) covers all example palettes plus the ui-showcase and an
+sr-packs fixture. Run one case with:
+
+```bash
+tools/studio-ui-tests/run.sh <TestClass> <WorkspaceTemplate> [ConfigFile]
+```
+
+Build/deploy the harness with `tools/studio-ui-tests/build.sh`. The run/build
+scripts serialize on a shared lock so only one Studio instance runs at a time.
 
 Verified by this sweep: property controls (text/password/spinner/checkbox/radio/
 combo/valueMap/file/directory/datetime/key-value/typed table/activity reference/
@@ -116,7 +125,8 @@ editor tabs, imported XSD/WSDL field rendering, starter/async/signal-in page
 structure, SR inheritance and multi-SR palettes. Also verified: typed-table
 cell edit + save/reopen persistence, `priority` render order, the
 `resourceViewer` link (opens the referenced resource editor for Identity
-Provider and SSL Client) and `valuesFrom` combo refresh.
+Provider and SSL Client) and `valuesFrom` combo refresh (see
+`tools/studio-ui-tests/COVERAGE.md` and `FINDINGS.md`).
 
 ## Conclusion
 

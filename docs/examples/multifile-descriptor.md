@@ -15,3 +15,8 @@ The full walkthrough is in the repository:
 ![CallApi in real Studio.](../assets/example-multifile-descriptor.png)
 
 *CallApi in real Studio.*
+
+![HTTPConnection shared-resource editor in real Studio.](../assets/example-multifile-descriptor-sr-editor.png)
+
+*The HTTPConnection fragment rendered in real Studio: Connection and Advanced
+sections with the fragment's defaults applied.*

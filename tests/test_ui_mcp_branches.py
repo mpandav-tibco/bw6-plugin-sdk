@@ -434,8 +434,12 @@ class ScalarRuleBranchesTest(unittest.TestCase):
     def test_required_mode_marks_label(self):
         rendered, _c, _v = self._update(
             self.group[6], "required", VisibilityRule(field="mode", equals="a"))
-        self.assertIn('plainBindingField.getFieldLabel().setText(_v ? "Plain *" : "Plain")',
-                      rendered)
+        # Password fields have no getFieldLabel(); a null label falls back to the
+        # row label, so the marker must be applied through that guard.
+        self.assertIn('org.eclipse.swt.widgets.Label _plainLabel = '
+                      'plainBindingField.getFieldLabel();', rendered)
+        self.assertIn('_plainLabel = rowLabel(plainRow);', rendered)
+        self.assertIn('_plainLabel.setText(_v ? "Plain *" : "Plain")', rendered)
 
     def test_boolean_controller_uses_selection_condition(self):
         rendered, controllers, _v = self._update(

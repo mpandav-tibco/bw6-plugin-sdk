@@ -136,5 +136,10 @@ neither is a second source of truth.
   validate, preview, plan, generate, build, install and run tests. See the
   [MCP server](MCP.md).
 
+![The designer's approximate Studio preview](assets/designer-preview-modal.png)
+
+*The designer's Preview pane renders the descriptor's Studio layout
+approximately.*
+
 Both talk to the same parser, schema and planner, so a descriptor edited in the
 designer behaves identically in the CLI, Studio and an MCP client.
