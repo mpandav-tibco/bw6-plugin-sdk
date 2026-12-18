@@ -1,0 +1,34 @@
+# Test fixture - NOT an example.
+#
+# examples/sr-packs is a pack of shared-resource fragments, not a palette, so it
+# cannot be built or installed on its own. This fixture assembles ALL eight
+# fragments into one real palette so Studio can render every fragment as a
+# Shared Resource editor. See README.md next to this file.
+schemaVersion: 1
+
+palette:
+  name: SrPacksAll
+  displayName: SR Packs All
+  package: com.acme.bw.srpackstest
+  namespace: http://ns.acme.com/bw/palette/srpackstest
+  version: 1.0.0
+  provider: ACME Corp
+
+sharedResources:
+  - ref: ../../../../examples/sr-packs/sharedresources/basic-auth.yaml
+  - ref: ../../../../examples/sr-packs/sharedresources/http-connection.yaml
+  - ref: ../../../../examples/sr-packs/sharedresources/jdbc-connection.yaml
+  - ref: ../../../../examples/sr-packs/sharedresources/jms-connection.yaml
+  - ref: ../../../../examples/sr-packs/sharedresources/kafka-connection.yaml
+  - ref: ../../../../examples/sr-packs/sharedresources/oauth2-client.yaml
+  - ref: ../../../../examples/sr-packs/sharedresources/smtp-connection.yaml
+  - ref: ../../../../examples/sr-packs/sharedresources/ssl-truststore.yaml
+
+activities:
+  - name: Ping
+    kind: sync
+    description: Trivial activity so the palette has one and can be built.
+    input:
+      - { name: message, type: string }
+    output:
+      - { name: echo, type: string }
