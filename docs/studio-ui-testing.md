@@ -156,3 +156,9 @@ edit-part model for the selected activity. No coordinates are hard-coded.
 - **Failure screenshots**: `screenshots/` is captured with AWT `Robot`, which
   needs an unlocked desktop. On a locked session the PNG shows the lock screen
   (the JUnit failure and logs are still accurate).
+
+## macOS sweep harness
+
+A separate macOS harness that sweeps every example palette in a real Studio 6.12
+session lives in `tools/qa-studio-ui-macos/` (see its `README.md`). It is for
+manual QA, not CI, and needs `BW_HOME` set.
