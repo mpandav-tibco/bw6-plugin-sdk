@@ -1,0 +1,2 @@
+$ palettekit build -d examples/starter-only/palette.yaml -o build
+pass --bw-home (or set BW_HOME) to the BW6 installation

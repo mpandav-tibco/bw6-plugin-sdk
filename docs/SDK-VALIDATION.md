@@ -101,6 +101,23 @@ Still needs a BW 6.13 engine test (not available on the 6.12-only machine):
 - each BW type's own `getResource()` API (SSL Client is verified end to end; Identity, OAuth Configuration, HTTP Proxy and HTTP Client are not);
 - behavior of the BW-internal shared-resource classes across 6.12 and 6.13.
 
+## Real-Studio UI sweep
+
+An opt-in SWTBot sweep drives a real TIBCO Business Studio workbench and asserts
+actual controls, sections and behavior for every example palette. See
+[Studio UI testing](studio-ui-testing.md) for how to run it.
+
+Verified by this sweep: property controls (text/password/spinner/checkbox/radio/
+combo/valueMap/file/directory/datetime/key-value/typed table/activity reference/
+button), rules (`visibleWhen`/`enabledWhen`/`requiredWhen`/validation/tooltip/
+read-only/hidden/placeholder), tabs/groups/custom tab/custom SR section/test
+connection, SR/identity pickers and module-property markers, dynamic-schema
+editor tabs, imported XSD/WSDL field rendering, starter/async/signal-in page
+structure, SR inheritance and multi-SR palettes. Also verified: typed-table
+cell edit + save/reopen persistence, `priority` render order, the
+`resourceViewer` link (opens the referenced resource editor for Identity
+Provider and SSL Client) and `valuesFrom` combo refresh.
+
 ## Conclusion
 
 The SDK pipeline is validated end to end through the connector:

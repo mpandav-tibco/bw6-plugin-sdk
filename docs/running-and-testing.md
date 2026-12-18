@@ -58,7 +58,7 @@ palette first (`palettekit install`, then restart Studio), then:
    `PriceOrderDemo.application` (*File > Import > General > Existing Projects
    into Workspace*). A palette without `demo.appDir` has no `bw-app/`; create
    your own application and process instead, as in the
-   [tutorial](tutorial.md#7-install-it-and-see-it-in-studio).
+   [tutorial](tutorial.md#5-see-it-in-studio).
 2. Open the process (for the demo, `Processes/.../MainProcess.bwp`) and check the
    activity is in the **<Palette name>** drawer.
 3. Right-click the **`.application`** project and choose **Run As > BW
@@ -310,8 +310,25 @@ network access is needed. The extension source is in the repository at
 
 ## Studio UI tests (SWTBot)
 
-The opt-in SWTBot suite drives a cached copy of Business Studio against the
-validation kit apps to check generated editors end to end. It needs an
-interactive Windows desktop and never modifies the real BW installation. See
+PaletteKit can drive the real Business Studio workbench with SWTBot to verify
+that generated activity and shared-resource editors render and behave as the
+descriptor declares. The suite is opt-in; see
 [Studio UI testing](studio-ui-testing.md) for provisioning, commands and the
-`PALETTEKIT_STUDIO_UI=1` opt-in.
+cached Studio copy.
+
+![The Studio UI test harness running in a headless Studio session](assets/ui-studio-test-harness.png)
+
+*The full-screen Studio workbench during a harness run.*
+
+The sweep runs one test per example palette and asserts real widgets, sections
+and behavior: text, password, integer/decimal, spinner, checkbox, radio, combo
+and value-map controls; file, directory and datetime pickers; key/value and
+typed tables (row add, cell edit, save/reopen persistence); tooltips,
+read-only, hidden and placeholder fields; regex validation;
+`visibleWhen`/`enabledWhen`/`requiredWhen`; tab switching, collapsible groups,
+custom activity tabs, custom shared-resource sections and the test-connection
+button; shared-resource and identity reference pickers, module-property
+markers, filtered activity references and button handlers; dynamic-schema
+Input/Output editors; imported XSD/WSDL fields; starter, async and signal-in
+property pages; property `priority` order; `valuesFrom` refresh; and
+shared-resource inheritance and multi-SR palettes.

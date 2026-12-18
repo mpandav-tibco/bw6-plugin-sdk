@@ -1,0 +1,2 @@
+$ palettekit init my-tools --name MyTools --package com.acme.bw.mytools
+[palettekit] created my-tools/palette.yaml

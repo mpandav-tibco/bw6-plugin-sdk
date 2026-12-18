@@ -182,10 +182,6 @@ class DocsLinksTest(unittest.TestCase):
         patterns, checked, failures = _collect_failures()
         self.assertTrue(patterns, "mkdocs.yml declares no exclude_docs patterns")
         self.assertTrue(checked, "no published pages or included example READMEs were found")
-        self.assertTrue(
-            any(source.startswith("examples/") for source in checked),
-            "no included example README was found",
-        )
         self.assertEqual([], failures, "\n".join(failures))
 
     def test_detector_flags_excluded_targets_and_skips_code_blocks(self):

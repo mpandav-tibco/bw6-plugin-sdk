@@ -92,6 +92,12 @@ structure approximately.*
 *The real Studio General tab for GraphQLQuery - compare field order and controls
 with the approximate preview.*
 
+![Operation Name combo refreshed from the selected GraphQL Client](assets/ui-valuesfrom.png)
+
+*`valuesFrom` in real Studio: after picking the GraphQL Client, the Operation
+Name combo repopulates with the client's `Operations` values (`opAlpha`,
+`opBeta`) and selects the current one.*
+
 ## Round-trip rules
 
 - Editing YAML text directly preserves the file byte-for-byte until you save

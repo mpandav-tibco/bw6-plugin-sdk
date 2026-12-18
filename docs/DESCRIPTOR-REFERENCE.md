@@ -1,4 +1,4 @@
-# Descriptor reference
+# Descriptor key reference
 
 Generated from the descriptor JSON Schema - the vocabulary used to validate `palette.yaml`.
 
