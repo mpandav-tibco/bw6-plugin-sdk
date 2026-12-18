@@ -8,7 +8,7 @@ How a descriptor becomes an installed palette, and which module owns each step.
 palette.yaml
    │
    ▼
-descriptor.py  ──►  generator.py  ──►  build/workspace/
+descriptor/     ──►  generator.py  ──►  build/workspace/
                        │                  design / model / runtime
                        │                  plugins + features
                        │                  (+ palettekit/sharedresource/
@@ -45,7 +45,7 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 
 | Module | Responsibility |
 |---|---|
-| `palettekit/descriptor.py` | parse and validate `palette.yaml` into dataclasses |
+| `palettekit/descriptor/` | parse and validate `palette.yaml` into dataclasses |
 | `palettekit/descriptor_schema.py` | JSON Schema and semantic validation for descriptors |
 | `palettekit/inheritance.py` | resolve `abstract`/`extends` activity and shared-resource templates on the raw descriptor mappings, before validation |
 | `palettekit/schema.py` | generate the activity XSD from field definitions |
@@ -130,7 +130,7 @@ The model bundle is installed both at design time and at runtime; it provides `c
 
 ## Where to extend
 
-- new descriptor features -> `descriptor.py`, `descriptor_schema.py` + `docs/DESCRIPTOR.md`
+- new descriptor features -> `descriptor/`, `descriptor_schema.py` + `docs/DESCRIPTOR.md`
 - new generated schema shapes -> `schema.py` + `tests/test_schema.py`
 - new integration checks -> `verify.py`
 - install/Studio behaviour -> `install.py` / `build.py`

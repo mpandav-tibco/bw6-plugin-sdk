@@ -14,7 +14,7 @@ dependencies = ["PyYAML>=6", "jsonschema>=4"]
 palettekit = "palettekit.cli:main"
 
 [tool.setuptools]
-packages = ["palettekit", "palettekit.ui", "palettekit.sharedresource"]
+packages = ["palettekit", "palettekit.descriptor", "palettekit.ui", "palettekit.sharedresource"]
 include-package-data = true
 
 [tool.setuptools.package-data]
