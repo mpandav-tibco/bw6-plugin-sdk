@@ -5,14 +5,14 @@ PaletteKit can drive the real TIBCO Business Studio workbench with
 shared-resource editors look and behave as described by the palette. These
 tests are **opt-in** and need an interactive Windows desktop.
 
-The kit-specific tests live under `tests/studio_ui/`:
+The kit-specific tests live under `tools/qa-studio-ui-windows/`:
 
 | Path | Purpose |
 |---|---|
-| `tests/studio_ui/run.py` | Orchestrates provisioning, the workspace, the Studio session and the JUnit summary |
-| `tests/studio_ui/swtbot/` | OSGi test bundle (`META-INF/MANIFEST.MF` + Java sources) |
+| `tools/qa-studio-ui-windows/run.py` | Orchestrates provisioning, the workspace, the Studio session and the JUnit summary |
+| `tools/qa-studio-ui-windows/swtbot/` | OSGi test bundle (`META-INF/MANIFEST.MF` + Java sources) |
 | `palettekit/studio_ui.py` | Generic copy/provision/SWTBot/JUnit helpers used by the runner |
-| `tests/studio_ui/results/` | Default run output (ignored by git) |
+| `tools/qa-studio-ui-windows/results/` | Default run output (ignored by git) |
 
 ## Isolation: the cached Studio copy
 
@@ -76,7 +76,7 @@ Requirements:
 Run the full suite:
 
 ```powershell
-python tests/studio_ui/run.py --bw-home C:/tibco/bw6/6.12
+python tools/qa-studio-ui-windows/run.py --bw-home C:/tibco/bw6/6.12
 ```
 
 Useful options:
@@ -84,7 +84,7 @@ Useful options:
 | Option | Meaning |
 |---|---|
 | `--kit-dir <dir>` | Validation kit directory (`PALETTEKIT_KIT_DIR`) |
-| `--output <dir>` | Output directory (default `tests/studio_ui/results`) |
+| `--output <dir>` | Output directory (default `tools/qa-studio-ui-windows/results`) |
 | `--run-dir <dir>` | Base directory for the fresh workspace/copies (default new temp dir) |
 | `--timeout <seconds>` | Studio session timeout (default 1200) |
 | `--skip-palettes` | Reuse palettes already installed in the cached copy |
@@ -101,7 +101,7 @@ Output files written by a run:
 ### Opt-in unittest hook
 
 `tests/test_studio_ui.py` exercises the Python helpers without launching
-Studio. It also contains an opt-in test that runs `tests/studio_ui/run.py` as a
+Studio. It also contains an opt-in test that runs `tools/qa-studio-ui-windows/run.py` as a
 single unittest case:
 
 ```powershell

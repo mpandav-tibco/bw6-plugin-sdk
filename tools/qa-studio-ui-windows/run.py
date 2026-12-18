@@ -33,12 +33,12 @@ PALETTES: list[tuple[str, str]] = [
     ("_src/ui-showcase/palette.yaml", "_src/ui-showcase/build"),
     ("_src/inheritance/palette.yaml", "_src/inheritance/build"),
 ]
-TEST_BUNDLE_SOURCE = REPO_ROOT / "tests" / "studio_ui" / "swtbot"
+TEST_BUNDLE_SOURCE = REPO_ROOT / "tools" / "qa-studio-ui-windows" / "swtbot"
 DEFAULT_TEST_CLASS = "com.palettekit.swtbot.studio.tests.PaletteKitStudioTest"
 
 
 def _default_output() -> Path:
-    return REPO_ROOT / "tests" / "studio_ui" / "results"
+    return REPO_ROOT / "tools" / "qa-studio-ui-windows" / "results"
 
 
 def _resolve_bw_home(explicit: str | None) -> Path | None:

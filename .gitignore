@@ -10,4 +10,4 @@ build/
 *.egg-info/
 site/
 bin/examples/
-tests/studio_ui/results/
+tools/qa-studio-ui-windows/results/

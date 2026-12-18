@@ -8,7 +8,7 @@ a fresh workspace; the JUnit XML written by the SWTBot headless application is
 the pass/fail signal.
 
 The module itself is generic (no connector or kit names); the kit-specific
-orchestration lives under ``tests/studio_ui/``.
+orchestration lives under ``tools/qa-studio-ui-windows/``.
 """
 
 from __future__ import annotations
