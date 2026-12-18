@@ -62,6 +62,9 @@ public class PropertyRulesUiTest extends ActivityEditorUiTest {
         new SWTBotCheckBox(useProxy).click();
         sleep(500);
         assertTrue("Proxy Host enabled with proxy", enabledOf(proxyText));
+        if (captureEnabled()) {
+            saveScreenshot((org.eclipse.swt.widgets.Control) root, "property-rules.png");
+        }
     }
 
     /** Sets a combo found after a label, whatever combo flavour it is. */

@@ -148,6 +148,9 @@ public class InheritanceUiTest extends ActivityEditorUiTest {
         assertTrue("API Key must be masked (echo=" + (int) echo
                         + ", style=0x" + Integer.toHexString(style) + ")",
                 echo != 0 || (style & org.eclipse.swt.SWT.PASSWORD) != 0);
+        if (captureEnabled()) {
+            saveScreenshot((org.eclipse.swt.widgets.Control) root, "inheritance-sr-editor.png");
+        }
     }
 
     // --- shared resource creation ---------------------------------------

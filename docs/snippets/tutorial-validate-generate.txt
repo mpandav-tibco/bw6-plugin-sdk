@@ -1,0 +1,6 @@
+$ palettekit validate -d palette.yaml
+[palettekit] VALID: MyTools 1.0.0 (1 activities, 0 shared resources)
+$ palettekit generate -d palette.yaml -o build
+[palettekit] created logic/GreetSynchronousActivity.java - this file is yours; it is never overwritten
+[palettekit] generated Studio help bundle com.acme.bw.mytools.palette.mytools.help
+[palettekit] projects rendered at build/workspace

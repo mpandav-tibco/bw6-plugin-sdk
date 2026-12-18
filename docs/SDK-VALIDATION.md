@@ -101,6 +101,33 @@ Still needs a BW 6.13 engine test (not available on the 6.12-only machine):
 - each BW type's own `getResource()` API (SSL Client is verified end to end; Identity, OAuth Configuration, HTTP Proxy and HTTP Client are not);
 - behavior of the BW-internal shared-resource classes across 6.12 and 6.13.
 
+## Real-Studio UI sweep
+
+`tools/qa-studio-ui-macos/` contains an SWTBot harness that runs each
+example in a real TIBCO Business Studio 6.12 session (headless `-clean` launch,
+JUnit XML report, auto-exit) and asserts actual controls/sections/behavior. The
+queue (`QUEUE.md`) covers all example palettes plus the ui-showcase and an
+sr-packs fixture. Run one case with:
+
+```bash
+tools/qa-studio-ui-macos/run.sh <TestClass> <WorkspaceTemplate> [ConfigFile]
+```
+
+Build/deploy the harness with `tools/qa-studio-ui-macos/build.sh`. The run/build
+scripts serialize on a shared lock so only one Studio instance runs at a time.
+
+Verified by this sweep: property controls (text/password/spinner/checkbox/radio/
+combo/valueMap/file/directory/datetime/key-value/typed table/activity reference/
+button), rules (`visibleWhen`/`enabledWhen`/`requiredWhen`/validation/tooltip/
+read-only/hidden/placeholder), tabs/groups/custom tab/custom SR section/test
+connection, SR/identity pickers and module-property markers, dynamic-schema
+editor tabs, imported XSD/WSDL field rendering, starter/async/signal-in page
+structure, SR inheritance and multi-SR palettes. Also verified: typed-table
+cell edit + save/reopen persistence, `priority` render order, the
+`resourceViewer` link (opens the referenced resource editor for Identity
+Provider and SSL Client) and `valuesFrom` combo refresh (see
+`tools/qa-studio-ui-macos/COVERAGE.md` and `FINDINGS.md`).
+
 ## Conclusion
 
 The SDK pipeline is validated end to end through the connector:

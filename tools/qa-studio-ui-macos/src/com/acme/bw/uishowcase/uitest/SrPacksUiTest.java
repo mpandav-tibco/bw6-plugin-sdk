@@ -180,6 +180,9 @@ public class SrPacksUiTest extends ActivityEditorUiTest {
                 findAfterLabel(root, Text.class, "Username"));
         assertNotNull("KafkaConnection Password text missing",
                 findAfterLabel(root, Text.class, "Password"));
+        if (captureEnabled()) {
+            saveScreenshot((org.eclipse.swt.widgets.Control) root, "sr-packs-kafka-editor.png");
+        }
     }
 
     private void verifyOAuth2Client(SWTWorkbenchBot bot) {

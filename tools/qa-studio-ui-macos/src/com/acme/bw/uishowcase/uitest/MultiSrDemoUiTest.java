@@ -88,6 +88,10 @@ public class MultiSrDemoUiTest extends ActivityEditorUiTest {
         assertTrue("Use SSL must be checked after click", selectionOf(useSsl));
         assertTrue("SSL Client must be visible while Use SSL is on",
                 visibleOf(sslClient));
+        if (captureEnabled()) {
+            saveScreenshot((org.eclipse.swt.widgets.Control) listenerRoot,
+                    "multi-sr-demo-sr-editor.png");
+        }
 
         new SWTBotCheckBox(useSsl).click();
         sleep(1000);

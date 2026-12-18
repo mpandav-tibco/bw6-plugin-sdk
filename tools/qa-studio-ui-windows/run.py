@@ -24,7 +24,6 @@ if str(REPO_ROOT) not in sys.path:
 from palettekit import manifest as manifestmod  # noqa: E402
 from palettekit import studio_ui  # noqa: E402
 
-DEFAULT_KIT_DIR = Path("C:/Users/mpandav/Documents/palettekit-studio-validation")
 KIT_APPS: list[tuple[str, list[str]]] = [
     ("01-ui-showcase", ["UIShowcaseDemo", "UIShowcaseDemo.application"]),
     ("04-inheritance", ["InheritToolsDemo", "InheritToolsDemo.application"]),
@@ -46,8 +45,9 @@ def _resolve_bw_home(explicit: str | None) -> Path | None:
     return Path(value).expanduser() if value else None
 
 
-def _kit_dir(value: str | None) -> Path:
-    return Path(value or os.environ.get("PALETTEKIT_KIT_DIR") or DEFAULT_KIT_DIR).expanduser()
+def _kit_dir(value: str | None) -> Path | None:
+    value = value or os.environ.get("PALETTEKIT_KIT_DIR")
+    return Path(value).expanduser() if value else None
 
 
 def _prepare_kit_projects(run_dir: Path, kit_dir: Path) -> tuple[Path, Path]:
@@ -115,6 +115,9 @@ def main(argv: list[str] | None = None) -> int:
     version = studio_ui.bw_version(bw_home)
     print(f"[studio-ui] provisioning from BW home {bw_home} (BW {version})")
     kit_dir = _kit_dir(args.kit_dir)
+    if kit_dir is None:
+        print("[studio-ui] set --kit-dir or PALETTEKIT_KIT_DIR to the validation kit directory")
+        return 2
     output_dir = Path(args.output).expanduser().resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     print(f"[studio-ui] run info: {studio_ui.write_run_info(output_dir, bw_home)}")

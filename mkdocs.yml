@@ -80,44 +80,37 @@ exclude_docs: |
   bw6-native-integration.md
   BW-SR-REFERENCES-PLAN.md
   HELP-INTEGRATION.md
+  USER_GUIDE.md
+  COOKBOOK.md
+  install-repair-runbook.md
+
+# Pages that are intentionally reachable by link but not listed in the nav.
+not_in_nav: |
+  /examples/*.md
+  /DESCRIPTOR-REFERENCE.md
 
 nav:
   - Home: index.md
   - Get started:
-      - Concepts: concepts.md
       - Tutorial: tutorial.md
+      - Concepts: concepts.md
       - Examples:
           - Overview: examples/index.md
           - Starter Only: examples/starter-only.md
           - Demo Tools: examples/demo-tools.md
           - Multi Tools: examples/multi-tools.md
-          - Multi-file Descriptor: examples/multifile-descriptor.md
-          - Dynamic Schema: examples/dynamic-schema.md
-          - Property Rules: examples/property-rules.md
-          - Schema Import: examples/schema-import.md
           - Inheritance: examples/inheritance.md
-          - Custom Tab: examples/custom-tab.md
-          - Async Activity: examples/async-activity.md
-          - Signal-In Activity: examples/signalin-activity.md
-          - SDK Palette: examples/sdk-palette.md
-          - UI Showcase: examples/ui-showcase.md
           - GraphQL Connector: examples/graphql-connector.md
-          - Multi Shared Resource Demo: examples/multi-sr-demo.md
-          - API Connection Shared Resource: examples/sharedresource-apiconnection.md
-          - SR Template Packs: examples/sr-packs.md
-      - User guide: USER_GUIDE.md
+          - UI Showcase: examples/ui-showcase.md
   - Guide:
       - Descriptor guide: DESCRIPTOR.md
-      - Descriptor reference (keys): DESCRIPTOR-REFERENCE.md
+      - Descriptor key reference: DESCRIPTOR-REFERENCE.md
       - Designer UI: UI.md
-      - Descriptor cookbook: COOKBOOK.md
       - Writing activity logic: ACTIVITY-LOGIC.md
   - Tools:
       - Running and testing: running-and-testing.md
-      - Studio UI testing: studio-ui-testing.md
       - CLI reference: CLI.md
       - MCP server: MCP.md
   - Help:
-      - FAQ: faq.md
-      - Troubleshooting: install-repair-runbook.md
-      - Support matrix: support-matrix.md
+      - Troubleshooting: faq.md
+      - Platforms and limits: support-matrix.md

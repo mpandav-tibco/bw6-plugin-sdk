@@ -73,6 +73,13 @@ public class ShowcaseClientUiTest extends AbstractUiTest {
         CCombo mode = waitForComboAfterLabel(root, "Mode", "NONE", 30000);
         assertEquals("Mode items", "[NONE, TOKEN]", itemsOf(mode));
 
+        // Declared priority order in the Connection section (palette.yaml):
+        // Scheme 100, Endpoint 90, Port 80, Region 70, Mode 60, Token 50,
+        // Manual Hint 45, Default Headers 40, Notes 30, Retries 20,
+        // Certificate File 10. Token and Manual Hint are hidden in NONE mode.
+        assertVerticalOrder(root, "Scheme", "Endpoint", "Port", "Region", "Mode",
+                "Default Headers", "Notes", "Retries", "Certificate File");
+
         // Conditional rules in NONE mode.
         assertNull("Token must be hidden in NONE mode", findAfterLabel(root, Text.class, "Token"));
         assertNull("Manual Hint must be hidden in NONE mode",
@@ -91,6 +98,10 @@ public class ShowcaseClientUiTest extends AbstractUiTest {
         assertNotNull("Manual Hint must be visible in TOKEN mode",
                 findAfterLabel(root, Text.class, "Manual Hint"));
         assertTrue("Notes must be enabled in TOKEN mode", enabledOf(notes));
+
+        // The newly visible fields keep their declared priority slots:
+        // Mode 60 > Token 50 > Manual Hint 45 > Default Headers 40.
+        assertVerticalOrder(root, "Mode", "Token", "Manual Hint", "Default Headers");
 
         Table headers = findTable(root, "Name", "Value");
         assertNotNull("Default Headers table missing", headers);
@@ -154,6 +165,9 @@ public class ShowcaseClientUiTest extends AbstractUiTest {
         waitForText(result, "Endpoint configuration is valid", 15000);
         assertTrue("Test Connection result: " + textOf(result),
                 textOf(result).startsWith("OK: Endpoint configuration is valid: api.example.com:443"));
+        if (captureEnabled()) {
+            saveScreenshot((org.eclipse.swt.widgets.Control) root, "ui-showcase-sr-editor.png");
+        }
     }
 
     // --- navigation -------------------------------------------------------
@@ -447,6 +461,78 @@ public class ShowcaseClientUiTest extends AbstractUiTest {
                 return null;
             }
         });
+    }
+
+    /**
+     * Asserts the visible labels starting with the given prefixes are laid out
+     * in the same order (top-to-bottom, left-to-right within a row). Positions
+     * are read on the UI thread as display coordinates, so the assertion is
+     * independent of the surrounding layout's nesting.
+     */
+    private void assertVerticalOrder(final Widget root, final String... labelPrefixes) {
+        final java.util.Map<String, int[]> positions =
+                inUi(new UiCall<java.util.Map<String, int[]>>() {
+            @Override
+            public java.util.Map<String, int[]> call() {
+                java.util.Map<String, int[]> found =
+                        new java.util.LinkedHashMap<String, int[]>();
+                // Scope to the Connection section (the parent of the first
+                // label) so same-named labels elsewhere cannot match.
+                Composite scope = null;
+                for (Control control : collectControls(root)) {
+                    if (control instanceof Label
+                            && stripMnemonic(((Label) control).getText())
+                                    .startsWith(labelPrefixes[0])
+                            && effectivelyVisible(control)) {
+                        scope = control.getParent();
+                        break;
+                    }
+                }
+                if (scope == null) {
+                    return found;
+                }
+                for (String prefix : labelPrefixes) {
+                    for (Control control : collectControls(scope)) {
+                        if (control instanceof Label
+                                && stripMnemonic(((Label) control).getText())
+                                        .startsWith(prefix)
+                                && effectivelyVisible(control)) {
+                            org.eclipse.swt.graphics.Rectangle bounds = control.getBounds();
+                            org.eclipse.swt.graphics.Point where = control.toDisplay(0, 0);
+                            found.put(prefix, new int[] {
+                                    where.x + bounds.width / 2,
+                                    where.y + bounds.height / 2 });
+                            break;
+                        }
+                    }
+                }
+                return found;
+            }
+        });
+
+        StringBuilder observed = new StringBuilder();
+        for (String prefix : labelPrefixes) {
+            int[] at = positions.get(prefix);
+            observed.append('\n').append(prefix).append(": ")
+                    .append(at == null ? "<not visible>"
+                            : "x=" + at[0] + " y=" + at[1]);
+        }
+        System.out.println("[ui-test] priority order positions:" + observed);
+
+        for (int i = 0; i + 1 < labelPrefixes.length; i++) {
+            String upper = labelPrefixes[i];
+            String lower = labelPrefixes[i + 1];
+            int[] a = positions.get(upper);
+            int[] b = positions.get(lower);
+            assertNotNull("Priority-ordered label not visible: " + upper
+                    + " (expected above " + lower + ")" + observed, a);
+            assertNotNull("Priority-ordered label not visible: " + lower
+                    + " (expected below " + upper + ")" + observed, b);
+            boolean inOrder = a[1] < b[1] || (a[1] == b[1] && a[0] < b[0]);
+            assertTrue("Expected \"" + upper + "\" before \"" + lower
+                    + "\" by declared priority, but rendered positions are"
+                    + observed, inOrder);
+        }
     }
 
     private Widget findShellWithLabel(SWTWorkbenchBot bot, String prefix, long timeoutMillis) {
