@@ -40,8 +40,11 @@ public class MultiToolsUiTest extends ActivityEditorUiTest {
         assertTextDefault(bot, "Alpha", "Mode", "a");
 
         // Beta: dynamic schema, Factor is a text field with default "2".
+        // Re-resolve the node: tree items can go stale after the Alpha step,
+        // and a stale select() silently leaves the Alpha page active.
+        betaNode = outlineItem(bot, "Beta");
         betaNode.select();
-        sleep(2000);
+        sleep(4000);
         assertTextDefault(bot, "Beta", "Factor", "2");
     }
 
