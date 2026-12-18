@@ -24,7 +24,7 @@ Every issue found while building palettes, and where it is handled now. Engine-s
 - SCR factory PID matches the BW ActivityManager filter
 - `ActivityTypeConfigEMF` namespace/class exist in the ecore
 - runtime palette has model + runtime bundles
-- `lib/bwextension.ini` and the p2 design and model features exist
+- `lib/bwextension.ini`, p2 features and design/runtime features exist
 
 ## Automated by `palettekit install`
 

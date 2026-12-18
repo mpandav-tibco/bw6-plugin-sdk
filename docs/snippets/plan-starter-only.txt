@@ -1,0 +1,17 @@
+$ palettekit plan -d examples/starter-only/palette.yaml
+Event Watcher 1.0.0
+  package   com.acme.bw.eventwatcher
+  namespace http://ns.acme.com/bw/palette/eventwatcher
+  provider  ACME Corp
+
+Activities (1):
+  WatchEvents        starter  schema=inline   in=0  out=3  fault=2 advanced=1
+
+Shared resources (0):
+  -
+
+Generated bundles:
+  one design, one model and one runtime plugin, plus one design and one model feature (5 Eclipse projects)
+
+Per activity:
+  WatchEvents: signature, palette entry, SCR component, EventSource

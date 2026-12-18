@@ -1,0 +1,2 @@
+$ palettekit validate -d bad.yaml
+[palettekit] INVALID: ValueError: activity X: kind must be one of ['async', 'signalin', 'starter', 'sync']

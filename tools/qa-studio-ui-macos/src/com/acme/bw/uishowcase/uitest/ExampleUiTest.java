@@ -40,6 +40,10 @@ public class ExampleUiTest extends ActivityEditorUiTest {
                                 + "; labels: " + labelTexts(root),
                         findLabelStartingWith(root, label));
             }
+            if (captureEnabled()) {
+                saveScreenshot((org.eclipse.swt.widgets.Control) root,
+                        activity + "-general.png");
+            }
         }
     }
 

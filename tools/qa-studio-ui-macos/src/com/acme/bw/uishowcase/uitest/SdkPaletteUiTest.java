@@ -77,6 +77,10 @@ public class SdkPaletteUiTest extends ActivityEditorUiTest {
         // The SR fields are module-property capable: each binding field has
         // the module-property toolbar.
         assertModulePropertyMarkers(srRoot, 3);
+        if (captureEnabled()) {
+            saveScreenshot((org.eclipse.swt.widgets.Control) srRoot,
+                    "sdk-palette-sr-editor.png");
+        }
 
         // --- activity editors -------------------------------------------
         openProcessEditor(bot);

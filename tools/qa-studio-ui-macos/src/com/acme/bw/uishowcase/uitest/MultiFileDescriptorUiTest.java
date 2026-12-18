@@ -65,6 +65,10 @@ public class MultiFileDescriptorUiTest extends ActivityEditorUiTest {
         assertNotNull("HTTPConnection Timeout (ms) spinner missing", timeout);
         assertEquals("HTTPConnection Timeout (ms) default", 30000,
                 spinnerValueOf(timeout));
+        if (captureEnabled()) {
+            saveScreenshot((org.eclipse.swt.widgets.Control) httpRoot,
+                    "multifile-descriptor-sr-editor.png");
+        }
 
         // --- OAuth2Client shared-resource editor (borrowed fragment) ------
         createSharedResource(bot, "OAuth2 Client");

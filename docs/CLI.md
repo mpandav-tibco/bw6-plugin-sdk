@@ -38,6 +38,12 @@ palettekit plan [-h] [-d DESCRIPTOR] [-o OUT] [--json]
 | `-o, --out OUT` | output directory |
 | `--json` | emit machine-readable JSON |
 
+Real output for the starter-only example:
+
+```console
+--8<-- "docs/snippets/plan-starter-only.txt"
+```
+
 ### `palettekit validate`
 
 ```

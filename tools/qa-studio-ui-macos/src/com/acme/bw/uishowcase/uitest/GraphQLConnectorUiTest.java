@@ -1,9 +1,14 @@
 package com.acme.bw.uishowcase.uitest;
 
+import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+
+import javax.xml.namespace.QName;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CCombo;
@@ -66,13 +71,63 @@ public class GraphQLConnectorUiTest extends ActivityEditorUiTest {
         checkSslSection(sr);
         checkAuthenticationSection(sr);
         checkAdvancedSection(sr);
+        if (captureEnabled()) {
+            saveScreenshot(fullEditorContent(bot), "studio-sr-editor.png");
+        }
         saveActiveEditor(bot);
 
         openProcessEditor(bot);
+        if (captureEnabled()) {
+            saveScreen("studio-ui-test-harness.png");
+            saveScreenshot((org.eclipse.swt.widgets.Control) bot.activeEditor().getWidget(),
+                    "studio-process.png");
+        }
         checkQueryActivity(bot);
         checkAsyncRequestActivity(bot);
         checkSubscriptionActivity(bot);
         checkValuesFromRefresh(bot);
+        if (captureEnabled()) {
+            capturePalette();
+        }
+    }
+
+    /**
+     * The scrolled content of the active editor, so a widget capture includes
+     * sections that are below the visible viewport.
+     */
+    private org.eclipse.swt.widgets.Control fullEditorContent(SWTWorkbenchBot bot) {
+        final org.eclipse.swt.widgets.Control editor =
+                (org.eclipse.swt.widgets.Control) bot.activeEditor().getWidget();
+        return inUi(new UiCall<org.eclipse.swt.widgets.Control>() {
+            @Override
+            public org.eclipse.swt.widgets.Control call() {
+                org.eclipse.swt.custom.ScrolledComposite scrolled =
+                        findDescendant(editor, org.eclipse.swt.custom.ScrolledComposite.class);
+                if (scrolled != null
+                        && scrolled.getContent() instanceof org.eclipse.swt.widgets.Control) {
+                    return (org.eclipse.swt.widgets.Control) scrolled.getContent();
+                }
+                return editor;
+            }
+        });
+    }
+
+    /**
+     * Resets the perspective to its default layout and captures the window, so
+     * the docs palette image comes from the product's default view sizes.
+     */
+    private void capturePalette() {
+        inUi(new UiCall<Object>() {
+            @Override
+            public Object call() {
+                org.eclipse.ui.IWorkbenchPage page = org.eclipse.ui.PlatformUI.getWorkbench()
+                        .getWorkbenchWindows()[0].getActivePage();
+                page.resetPerspective();
+                return null;
+            }
+        });
+        sleep(4000);
+        saveScreen("palette-library.png");
     }
 
     // --- activities -------------------------------------------------------
@@ -116,6 +171,9 @@ public class GraphQLConnectorUiTest extends ActivityEditorUiTest {
                 tooltipOf(timeout).contains("Override request timeout"));
 
         assertModulePropertyMarkers(root, 2);
+        if (captureEnabled()) {
+            saveScreenshot((org.eclipse.swt.widgets.Control) root, "studio-activity-general.png");
+        }
 
         selectTab(root, "Advanced");
         root = propertiesRoot(bot, "GraphQLQuery");
@@ -129,6 +187,14 @@ public class GraphQLConnectorUiTest extends ActivityEditorUiTest {
         assertNotNull("Log Payload checkbox missing", logPayload);
         assertFalse("Log Payload default", selectionOf(logPayload));
         assertModulePropertyMarkers(root, 2);
+
+        selectTab(root, "Input");
+        root = propertiesRoot(bot, "GraphQLQuery");
+        sleep(3000);
+        if (captureEnabled()) {
+            saveScreenshot((org.eclipse.swt.widgets.Control) root, "studio-activity-input.png");
+        }
+        selectTab(root, "General");
     }
 
     private void checkAsyncRequestActivity(SWTWorkbenchBot bot) {
@@ -378,23 +444,158 @@ public class GraphQLConnectorUiTest extends ActivityEditorUiTest {
 
     /**
      * The Operation Name combo of an activity is filled from the selected
-     * GraphQL Client's Operations field by generated refresh code. Driving the
-     * refresh in Studio needs a process property named exactly after the
-     * shared resource (GraphQLClient): the resource picker creates it as
-     * "GraphqlClientProperty" and the in-place rename does not stick, so the
-     * refresh itself is reported as not verified while the combo's current
-     * state is asserted.
+     * GraphQL Client's Operations field by generated refresh code. The
+     * GraphQL Client PropertyField stores the <em>process-property</em> name
+     * (a BPEL variable such as {@code GraphqlClientProperty}) in the activity
+     * model, so this creates the same property through BW's own ModelHelper
+     * (inside an editing-domain command) and checks that the combo repopulates
+     * from its Operations field.
      */
     private void checkValuesFromRefresh(SWTWorkbenchBot bot) {
         System.out.println("[ui-test] === valuesFrom ===");
         Widget root = openActivityPage(bot, "GraphQLQuery");
         waitForLabel(root, "GraphQL Client", 60000);
+        Control client = findAfterLabel(root, Control.class, "GraphQL Client");
+        assertNotNull("GraphQL Client picker missing", client);
         CCombo operation = findAfterLabel(root, CCombo.class, "Operation Name");
         assertNotNull("Operation Name combo missing", operation);
-        assertTrue("Operation Name must show the current model value; items: "
-                + itemsOf(operation), itemsOf(operation).contains("value"));
-        System.out.println("[ui-test] valuesFrom refresh NOT verified in Studio; "
-                + "Operation Name items: " + itemsOf(operation));
+        System.out.println("[ui-test] Operation Name before client selection: "
+                + itemsOf(operation));
+
+        selectGraphQLClientProperty(client);
+
+        long deadline = System.currentTimeMillis() + 60000;
+        List<String> items = itemsOf(operation);
+        while (!Arrays.asList("opAlpha", "opBeta").equals(items)
+                && System.currentTimeMillis() < deadline) {
+            sleep(500);
+            items = itemsOf(operation);
+        }
+        assertEquals("Operation Name items after selecting the GraphQL Client",
+                Arrays.asList("opAlpha", "opBeta"), items);
+        assertEquals("Operation Name selection", "opAlpha", selectionOf(operation));
+        System.out.println("[ui-test] Operation Name after client selection: "
+                + items + " selected=" + selectionOf(operation));
+        if (captureEnabled()) {
+            saveScreenshot((org.eclipse.swt.widgets.Control) root, "graphql-valuesfrom.png");
+        }
+    }
+
+    // --- process property setup (BW design API via reflection) -----------
+
+    private static final String GRAPHQLCLIENT_NS =
+            "http://ns.tibco.com/bw/palette/graphql/sharedresource/graphqlclient";
+    private static final String GRAPHQLCLIENT_RESOURCE = "graphqldemo.GraphQLClient";
+
+    /**
+     * Creates the process property the GraphQL Client picker would create
+     * ({@code GraphqlClientProperty}, pointing at the shared resource) and
+     * assigns it to the activity, then selects {@code opAlpha} as the
+     * operation. Both model writes run in a transactional command so the
+     * generated valuesFrom adapter receives real EMF notifications.
+     */
+    private void selectGraphQLClientProperty(final Control propertyField) {
+        try {
+            final Object activity = propertyField.getClass().getMethod("getInput")
+                    .invoke(propertyField);
+            assertNotNull("GraphQL Client field has no activity input", activity);
+            runInEditingDomain(activity, new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Object modelHelper = Class
+                                .forName("com.tibco.bw.design.util.ModelHelper")
+                                .getField("INSTANCE").get(null);
+                        Object property = modelHelper.getClass()
+                                .getMethod("createProperty", Object.class, String.class,
+                                        QName.class, String.class)
+                                .invoke(modelHelper, activity, "GraphqlClientProperty",
+                                        new QName(GRAPHQLCLIENT_NS, "GraphQLClient"),
+                                        GRAPHQLCLIENT_RESOURCE);
+                        String propertyName = (String) property.getClass()
+                                .getMethod("getName").invoke(property);
+                        System.out.println("[ui-test] created process property: "
+                                + propertyName + " -> " + GRAPHQLCLIENT_RESOURCE);
+                        setFeature(activity, "OperationName", "opAlpha");
+                        setFeature(activity, "GraphqlClient", propertyName);
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                }
+            });
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private void setFeature(final Object eObject, final String featureName,
+            final String value) throws Exception {
+        Class<?> eObjectClass = Class.forName("org.eclipse.emf.ecore.EObject");
+        Object eClass = eObjectClass.getMethod("eClass").invoke(eObject);
+        Object feature = Class.forName("org.eclipse.emf.ecore.EClass")
+                .getMethod("getEStructuralFeature", String.class)
+                .invoke(eClass, featureName);
+        assertNotNull("EMF feature not found: " + featureName, feature);
+        eObjectClass.getMethod("eSet",
+                        Class.forName("org.eclipse.emf.ecore.EStructuralFeature"), Object.class)
+                .invoke(eObject, feature, value);
+    }
+
+    /**
+     * Runs *body* inside a write command of the object's transactional editing
+     * domain. The command is a dynamic proxy so this test bundle needs no BW or
+     * EMF compile-time dependency.
+     */
+    private void runInEditingDomain(final Object eObject, final Runnable body)
+            throws Exception {
+        Class<?> eObjectClass = Class.forName("org.eclipse.emf.ecore.EObject");
+        Object domain = Class.forName("com.tibco.xpd.resources.util.WorkingCopyUtil")
+                .getMethod("getEditingDomain", eObjectClass).invoke(null, eObject);
+        assertNotNull("No editing domain for activity", domain);
+        Object stack = Class.forName("org.eclipse.emf.transaction.TransactionalEditingDomain")
+                .getMethod("getCommandStack").invoke(domain);
+        Class<?> commandClass = Class.forName("org.eclipse.emf.common.command.Command");
+        Object command = Proxy.newProxyInstance(commandClass.getClassLoader(),
+                new Class<?>[] {commandClass}, new InvocationHandler() {
+                    @Override
+                    public Object invoke(Object proxy, Method method, Object[] args)
+                            throws Throwable {
+                        String name = method.getName();
+                        if ("execute".equals(name)) {
+                            body.run();
+                            return null;
+                        }
+                        if ("canExecute".equals(name)) {
+                            return Boolean.TRUE;
+                        }
+                        if ("getResult".equals(name) || "getAffectedObjects".equals(name)) {
+                            return Collections.emptyList();
+                        }
+                        if ("getLabel".equals(name)) {
+                            return "Studio UI test setup";
+                        }
+                        if ("getDescription".equals(name) || "getToolTipText".equals(name)) {
+                            return "";
+                        }
+                        if ("chain".equals(name)) {
+                            return args == null || args.length == 0 ? null : args[0];
+                        }
+                        if ("equals".equals(name)) {
+                            return proxy == args[0];
+                        }
+                        if ("hashCode".equals(name)) {
+                            return System.identityHashCode(proxy);
+                        }
+                        if ("toString".equals(name)) {
+                            return "StudioUiTestCommand";
+                        }
+                        return null;
+                    }
+                });
+        Class.forName("org.eclipse.emf.common.command.CommandStack")
+                .getMethod("execute", commandClass).invoke(stack, command);
     }
 
     // --- activity page handling ------------------------------------------

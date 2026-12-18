@@ -74,6 +74,10 @@ public class DynamicSchemaUiTest extends ActivityEditorUiTest {
                 treeRootText(inputTree).contains("InputElementQName: null"));
         assertEquals("Input Editor has schema children without a pick",
                 0, childCountOf(inputTree));
+        if (captureEnabled()) {
+            saveScreenshot((org.eclipse.swt.widgets.Control) root,
+                    "dynamic-schema-input-editor.png");
+        }
 
         // --- Output Editor: same tree, output side. ------------------------
         selectTab(root, "Output Editor");

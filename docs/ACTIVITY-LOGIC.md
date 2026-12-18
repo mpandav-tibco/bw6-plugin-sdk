@@ -215,20 +215,10 @@ after the call returns. In particular a `ThreadLocal` does not propagate:
 after `job.setPending(...)` returns, `processContext()` is `null` on the
 thread that later completes the job.
 
-Useful `ProcessContext` accessors (verified against the BW 6.13 runtime
-API) include:
-
-- identity: `getJobId()`, `getProcessInstanceId()`, `getProcessId()`,
-  `getActivityExecutionId()`, `getProcessName()`, `getApplicationName()`,
-  `getApplicationVersion()`, `getGroupType()`;
-- process/job/loop/group resources: `getProcessResource(String)`,
-  `getProcessSerializableResource(String)`, `getJobResource(String)`,
-  `getJobSerializableResource(String)`, `getLoopResource(String)`,
-  `getGroupResource(String)` (and the matching setters/removers);
-- XML and events: `getXMLProcessingContext()`, `getXMLTypedContext()`,
-  `getEventContext(String)`;
-- tracking: `getTrackingInfo()` / `updateTrackingInfo(String[])`,
-  `getOtlpActivitySpan()`.
+Useful `ProcessContext` accessors: `getJobId()`, `getProcessInstanceId()`,
+`getProcessId()`, `getActivityExecutionId()` and `getProcessResource(String)`;
+the full list (resource setters/removers, XML and event contexts, tracking) is
+in the BW runtime API `com.tibco.bw.runtime.ProcessContext`.
 
 Module and process properties are not on `ProcessContext`: they are on the
 `activityContext` every activity already inherits
@@ -292,28 +282,11 @@ palettekit test --unit -d palette.yaml --bw-home "$BW_HOME" -o build
 
 What the generated tests exercise, per kind:
 
-- `sync`: the activity is instantiated, `activityConfig` is built through
-  the generated model Factory with the descriptor's property defaults, a
-  typed `<Activity>Input` is populated with sample values (every field set;
-  objects and arrays get one element) and `execute(input)` is called
-  directly - the test is in the same package, so the `protected` method is
-  reachable. It asserts `processContext()` is `null` (only the
-  engine-driven base sets it), asserts a non-null output and leaves
-  commented assertion hints per output field for you to enable. A second
-  test checks that an exception thrown by your logic propagates; it aborts
-  (skips) until your logic actually throws for the sample input.
-- `async`: `start(input, job)` is called with a test `<Activity>Job` built
-  over a `java.lang.reflect.Proxy` `AsyncActivityController` that captures
-  `setDone`/`setPending`/`setReady`; the test asserts `processContext()` is
-  `null` (only the engine-driven base sets it) and that the job completed or
-  was parked.
-- `starter` / `signalin`: the typed `<Activity>Output` bean is populated
-  with sample values, its getters are asserted, and `writeFields` is run
-  against a genxdm `FragmentBuilder` created without an engine (the TxDM
-  bridge `ProcessingContext` when present on the BW classpath, otherwise a
-  recording `FragmentBuilder` proxy - `writeFields` only calls
-  `startElement`/`text`/`endElement`). The event source is also instantiated
-  with its config.
+| Kind | What the test does |
+|---|---|
+| `sync` | calls `execute(input)` with sample values, in the same package; asserts a non-null output and a null `processContext()`; the exception-propagation test aborts until your logic actually throws |
+| `async` | calls `start(input, job)` with a recording job handle; asserts the job completed or was parked and that `processContext()` is null |
+| `starter` / `signalin` | populates the output bean, asserts its getters, and runs `writeFields` against a recording fragment builder; instantiates the event source |
 
 What these tests cannot exercise without the engine (use `palettekit test`
 or `palettekit engine` for those): XML node decoding/encoding through a
@@ -329,15 +302,14 @@ raw-API class (`extends AsyncActivity<N>` / `SyncActivity<N>` directly, not
 the generated `<Activity>ActivityBase`) gets a matching raw/bean test instead
 of a typed call that would not compile.
 
-## Migrating a raw-API async/starter class
-
-The generated base class is additive and its name never collides with yours.
-A class written earlier against the BW runtime API (`extends AsyncActivity` /
-`extends EventSource`, calling `controller.setDone` / `newEvent` itself) keeps
-compiling untouched — it simply does not extend the base, and the generated
-beans/base sit unused beside it. To adopt the typed contract, delete the file
-under `logic/` and rebuild: PaletteKit creates the new stub, and you move your
-work into `start(input, job)` / `onStart()` + `emit(...)`.
+???+ note "Migrating a raw-API async/starter class"
+    The generated base class is additive and its name never collides with yours.
+    A class written earlier against the BW runtime API (`extends AsyncActivity` /
+    `extends EventSource`, calling `controller.setDone` / `newEvent` itself) keeps
+    compiling untouched — it simply does not extend the base, and the generated
+    beans/base sit unused beside it. To adopt the typed contract, delete the file
+    under `logic/` and rebuild: PaletteKit creates the new stub, and you move your
+    work into `start(input, job)` / `onStart()` + `emit(...)`.
 
 ## Helper classes
 
@@ -373,3 +345,5 @@ one). Rules:
   folder, as `examples/graphql-connector` does.
 - Descriptors that are not loaded from a file (embedded use of the Python API)
   have no `logic/` folder; the stub is rendered into the build only.
+
+[Descriptor guide](DESCRIPTOR.md) · Next: [Running and testing](running-and-testing.md)

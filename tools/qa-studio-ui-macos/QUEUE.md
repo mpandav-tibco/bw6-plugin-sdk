@@ -13,7 +13,7 @@ Status values: `pending`, `in-progress`, `pass`, `blocked`, `skipped`.
 | 3 | demo-tools | ExampleUiTest + DemoToolsUiTest | examples/demo-tools/build/bwdesign-workspace | configs/demo-tools.txt | pass |
 | 4 | inheritance | ExampleUiTest + InheritanceUiTest | examples/inheritance/build/bwdesign-workspace | configs/inheritance.txt | pass |
 | 5 | multi-sr-demo | ExampleUiTest + MultiSrDemoUiTest | examples/multi-sr-demo/build/bwdesign-workspace | configs/multi-sr-demo.txt | pass |
-| 6 | graphql-connector | ExampleUiTest + GraphQLConnectorUiTest | examples/graphql-connector/build/bwdesign-workspace | configs/graphql-connector.txt | pass |
+| 6 | graphql-connector | ExampleUiTest + GraphQLConnectorUiTest (valuesFrom refresh verified) | examples/graphql-connector/build/bwdesign-workspace | configs/graphql-connector.txt | pass |
 | 7 | sdk-palette | ExampleUiTest + SdkPaletteUiTest | examples/sdk-palette/build/bwdesign-workspace | configs/sdk-palette.txt | pass |
 | 8 | multi-tools | ExampleUiTest + MultiToolsUiTest | examples/multi-tools/build/bwdesign-workspace | configs/multi-tools.txt | pass |
 | 9 | multifile-descriptor | ExampleUiTest + MultiFileDescriptorUiTest | examples/multifile-descriptor/build/bwdesign-workspace | configs/multifile-descriptor.txt | pass |

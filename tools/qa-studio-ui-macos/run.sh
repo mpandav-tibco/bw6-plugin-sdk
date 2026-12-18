@@ -49,6 +49,9 @@ WS="$WORK/ws"
 OUT="$WORK/report"
 LOG="$WORK/studio.log"
 mkdir -p "$WS" "$OUT"
+# Docs screenshot captures (UITEST_CAPTURE=true) land here, next to the
+# periodic screen shots, so each run's artifacts stay together.
+export UITEST_SHOTS_DIR="${UITEST_SHOTS_DIR:-$OUT/doc-shots}"
 
 if [[ -n "$TEMPLATE" ]]; then
   [[ -d "$TEMPLATE" ]] || { echo "Workspace template not found: $TEMPLATE" >&2; exit 2; }

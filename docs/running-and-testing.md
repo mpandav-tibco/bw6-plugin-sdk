@@ -58,7 +58,7 @@ palette first (`palettekit install`, then restart Studio), then:
    `PriceOrderDemo.application` (*File > Import > General > Existing Projects
    into Workspace*). A palette without `demo.appDir` has no `bw-app/`; create
    your own application and process instead, as in the
-   [tutorial](tutorial.md#7-install-it-and-see-it-in-studio).
+   [tutorial](tutorial.md#5-see-it-in-studio).
 2. Open the process (for the demo, `Processes/.../MainProcess.bwp`) and check the
    activity is in the **<Palette name>** drawer.
 3. Right-click the **`.application`** project and choose **Run As > BW
@@ -66,10 +66,9 @@ palette first (`palettekit install`, then restart Studio), then:
    `Started BW Application`.
 
 !!! note "Windows"
-    The CLI pipeline (BW 6.12 HF05), Studio and the headless engine (BW 6.13)
-    run on Windows 11; see the [support matrix](support-matrix.md#platforms)
-    for the BW versions verified there. Run the demo from Studio if the engine
-    cannot start.
+    The CLI pipeline and the headless engine both run on Windows 11; see the
+    [support matrix](support-matrix.md#platforms) for the BW versions verified
+    there. Run the demo from Studio if the engine cannot start.
 
 ## `palettekit test`
 
@@ -90,95 +89,29 @@ palettekit test -d palette.yaml -o build --bw-home "$BW_HOME" \
   --workspace /path/to/studio-workspace
 ```
 
-| Option | Meaning |
-|---|---|
-| `-d, --descriptor` | the palette descriptor |
-| `-o, --out` | where the suite XML and report are written |
-| `--bw-home` / `BW_HOME` | TIBCO home; without it, instructions are printed instead of running |
-| `-w, --workspace` | Studio workspace with a BW Application launch configuration |
-| `--port` | engine HTTP port (default 8090) |
-| `--timeout` | seconds to wait for the application (default 300) |
-| `--suite-xml` | use this suite instead of generating one from `.bwt` files |
-| `--report-out` | write the engine test report here |
-| `--dry-run` | prepare the suite and print the command without starting the engine |
-| `--generate-demo` | create the demo BW application with `bwdesign` before testing |
-| `--demo-dir` | demo application directory: read from here, or with `--generate-demo` write the generated projects here (default: `demo.appDir` when testing, `<out>/demo-bwapp` when generating) |
-| `--force` | with `--generate-demo`, replace an existing demo application directory |
-| `--demo-export` | validate and export the generated application as an EAR |
-| `--bwdesign-timeout` | seconds to wait for `bwdesign` (default 900) |
+The full option list is `palettekit test --help`. The defaults worth knowing:
+`--port` 8090, `--timeout` 300 s; without `--bw-home` the command prints the
+Maven/Studio instructions instead of running.
 
 ### Generate the demo application with bwdesign
 
 When BW is installed but no demo application exists yet, `--generate-demo`
-creates it with BW's own headless designer console instead of hand-written
-`.bwp` XML:
+creates it with BW's own headless designer console:
 
 ```bash
 palettekit test -d palette.yaml -o build --bw-home "$BW_HOME" --generate-demo
 ```
 
-The console script calls `system:createBWApplicationModule`,
-`system:createActivity` and `system:linkActivity` in a first session; the
-workspace and console log are kept under `<out>/bwdesign-workspace/`. The
-headless profile has no `configureActivity` or `createTest*` commands (BW
-6.13 reports `Command not found` for them), so PaletteKit writes the sample
-property values and simple input mappings into the generated `.bwp` itself
-and runs `system:validate` (and optionally `system:export`) in a second
-session on the same workspace; no `.bwt` test is created. The activity
-metadata comes from the descriptor: the type ID is
-`bw.<palette.name>.<activity.name>` (lower-cased), `kind: starter` decides
-whether the activity is the process starter (otherwise a Timer starter is
-inserted; a `signalin` activity also gets the Timer, because a Signal-In is
-not a process starter, and the process is configured for Single AppNode
-activation with a Conversation correlation), and `demo.appDir` is not
-required.
-
-Generation writes to `<out>/demo-bwapp` by default; the descriptor's
-`demo.appDir` is only a read location and is never overwritten unless it is
-passed explicitly as `--demo-dir`. Projects are built in a temporary
-directory and swapped into place only after a successful run, so a failed or
-partial run leaves an existing demo application untouched. An existing
-non-empty target is refused unless `--force` is given. Descriptor values with
-control characters (newlines, tabs, ...) are rejected instead of being written
-into the generated process.
-
-`--dry-run` prints the console script without starting BW. Without
-`--generate-demo` (or without a BW installation) `test` keeps its previous
-behaviour: it uses `demo.appDir` and prints Maven/Studio instructions when the
-headless engine cannot run. The palette must already be installed in Studio so
-`bwdesign` can resolve the activity type; complex/repeating input fields and
-table properties are skipped (a table holds typed rows, not a scalar sample
-value, and no validator requires a row). Sample values come from the
-descriptor default when present, otherwise per control: a plausible path for
-file/directory properties, ISO-8601 for `datetime`, the first enum value for
-combo properties, and the Timer activity name for `activityReference`.
-
-Real output for an example without `.bwt` files:
-
-```console
-$ palettekit test -d examples/demo-tools/palette.yaml -o build --dry-run
-[palettekit] demo module: <repo>/examples/demo-tools/bwapp/PriceOrderDemo
-[palettekit] demo application: <repo>/examples/demo-tools/bwapp/PriceOrderDemo.application
-[palettekit] headless engine is not available (no BW installation detected).
-The demo test suite was still prepared:
-  suite: (no .bwt tests found)
-
-Run it with one of:
-  palettekit engine --bw-home <BW_HOME> --workspace <studio-workspace> --studio-launch \
-      --app <demo-app-dir>/<Module> --app <demo-app-dir>/<Application> --suite-xml (no .bwt tests found)
-
-  Maven (from the demo application parent project):
-    mvn bw:bwtest
-
-  Business Studio: import the demo projects, right-click the .bwt test,
-  'Run As > BW Unit Test'.
-  descriptor: <repo>/examples/demo-tools/palette.yaml
-```
-
-`--dry-run` always prints the instructions, even when BW is installed. A
-descriptor without `demo.appDir`, or a demo folder without a module and
-`.application` project, exits with code `2` and a message saying what is
-missing.
+- Writes to `<out>/demo-bwapp` by default; the descriptor's `demo.appDir` is a
+  read location unless you pass `--demo-dir`, and an existing target is refused
+  unless `--force`. A failed or partial run leaves an existing demo application
+  untouched.
+- Sample values come from the descriptor default, otherwise per control: a
+  plausible path for file/directory properties, ISO-8601 for `datetime`, the
+  first enum value for combos, the Timer activity name for `activityReference`.
+  Complex/repeating input fields and table properties are skipped.
+- The palette must already be installed in Studio so `bwdesign` can resolve the
+  activity type. `--dry-run` prints the console script without starting BW.
 
 ### `palettekit test --unit` (engine-free logic tests)
 
@@ -223,23 +156,9 @@ palettekit engine --bw-home "$BW_HOME" \
   --suite-xml Tests/MyTestSuite.xml --report-out build/report.xml
 ```
 
-| Option | Meaning |
-|---|---|
-| `--bw-home` / `BW_HOME` | TIBCO home containing the BW installation (required) |
-| `-w, --workspace` | Studio workspace with the BW projects (and, in Studio mode, the launch configuration) |
-| `--app` | BW module or `.application` project directory (repeatable) |
-| `--studio-launch` | reuse the launch configuration Studio generated for this workspace |
-| `--port` | HTTP/OSGi console port (default 8090) |
-| `--timeout` | seconds to wait for the application (default 300) |
-| `--osgi-command` | OSGi command to run after startup (repeatable) |
-| `--suite-xml` / `--report-out` | suite posted to `/bwut/tests/runtest` and where the report is written |
-| `--keep` | leave the engine running |
-| `--test-mode` | run in BW test mode (implied by `--suite-xml`); timers and listeners do not fire |
-| `--config-dir`, `--custom-args-file`, `--keep-config` | where config/logs go, extra JVM arguments, keep them after exit |
-
-Exit codes: `0` started (and tests passed), `1` application did not start,
-`2` configuration error or test execution failed, `130` interrupted with
-Ctrl+C.
+The full option list is `palettekit engine --help`. Exit codes: `0` started
+(and tests passed), `1` application did not start, `2` configuration error or
+test execution failed, `130` interrupted with Ctrl+C.
 
 Notes:
 
@@ -279,18 +198,8 @@ For each test class the extension starts `palettekit engine ... --keep` in
 `@AfterAll` (SIGINT, force-kill after 15 s).
 
 Annotation attributes fall back to system properties so one compiled test works
-on any machine:
-
-| Attribute | System property | Meaning |
-|---|---|---|
-| `bwHome` | `bw.home` | TIBCO home (required) |
-| `workspace` | `bw.workspace` | Studio workspace (enables `--studio-launch`) |
-| `apps` | `bw.apps` | comma-separated module and `.application` directories |
-| `suite` | `bw.suite` | default suite XML |
-| `reportOut` | `bw.report` | default report file |
-| `palettekit` | `palettekit.bin` | PaletteKit executable (default `palettekit` on PATH) |
-| `port` | `bw.port` | engine HTTP port (default 8090) |
-| `timeout` | - | seconds to wait for the application (default 300) |
+on any machine (`bw.home`, `bw.workspace`, `bw.apps`, `bw.suite`, `bw.report`,
+`palettekit.bin`, `bw.port`) - see the extension's README for the mapping.
 
 Build and run it with:
 
@@ -308,10 +217,8 @@ java -cp "<junit jars>:out:out-test" \
 network access is needed. The extension source is in the repository at
 [`extensions/junit5`](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/extensions/junit5).
 
-## Studio UI tests (SWTBot)
-
-The opt-in SWTBot suite drives a cached copy of Business Studio against the
-validation kit apps to check generated editors end to end. It needs an
-interactive Windows desktop and never modifies the real BW installation. See
-[Studio UI testing](studio-ui-testing.md) for provisioning, commands and the
-`PALETTEKIT_STUDIO_UI=1` opt-in.
+The real-Studio UI test harnesses live in
+[`tools/qa-studio-ui-windows/`](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/tools/qa-studio-ui-windows)
+and [`tools/qa-studio-ui-macos/`](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/tools/qa-studio-ui-macos)
+(the macOS one also produces the docs screenshots). They are QA tooling, not
+part of the user workflow.

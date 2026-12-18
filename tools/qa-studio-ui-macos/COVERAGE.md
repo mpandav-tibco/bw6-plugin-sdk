@@ -22,7 +22,7 @@ Status: `verified` = asserted by a passing SWTBot test in this repo.
 | date/time picker | `type: datetime` | ui-showcase | RunShowcaseUiTest | verified |
 | key/value table | `control: keyvalue` | ui-showcase (SR) | ShowcaseClientUiTest | verified |
 | typed table with add row | `control: table` + `columns` | ui-showcase | RunShowcaseUiTest | verified |
-| table cell edit + persistence | `columns[].editor` | ui-showcase | RunShowcaseUiTest (add row) | partial - add row verified, edit/persist not asserted |
+| table cell edit + persistence | `columns[].editor` | ui-showcase | RunShowcaseUiTest (add row, edit text/int cells, toggle checkbox cell, save + reopen) | verified |
 | tooltip | `tooltip` | ui-showcase, graphql-connector | ShowcaseClientUiTest, GraphQLConnectorUiTest | verified |
 | read-only field | `readOnly` | ui-showcase | ShowcaseClientUiTest | verified |
 | hidden field | `hidden` | ui-showcase | ShowcaseClientUiTest | verified |
@@ -31,11 +31,11 @@ Status: `verified` = asserted by a passing SWTBot test in this repo.
 | required marker | `requiredWhen` | ui-showcase, property-rules | ShowcaseClientUiTest, PropertyRulesUiTest | verified |
 | visibility rule | `visibleWhen` | ui-showcase, property-rules, multi-sr-demo, graphql-connector | ShowcaseClientUiTest, PropertyRulesUiTest | verified |
 | enablement rule | `enabledWhen` | ui-showcase, property-rules | ShowcaseClientUiTest, PropertyRulesUiTest | verified |
-| property ordering | `priority` | ui-showcase | - | pending (declared; render order not asserted) |
+| property ordering | `priority` | ui-showcase | ShowcaseClientUiTest (Connection section Y order) | verified |
 | module property marker | `moduleProperty` | graphql-connector, inheritance, multi-sr-demo, sdk-palette, ui-showcase | GraphQLConnectorUiTest, SdkPaletteUiTest, InheritanceUiTest, MultiSrDemoUiTest | verified |
 | resource reference picker | `resource`, `resourceType` | graphql-connector, inheritance, multi-sr-demo, sdk-palette | GraphQLConnectorUiTest, InheritanceUiTest, MultiSrDemoUiTest, SdkPaletteUiTest | verified |
-| resource viewer link | `resourceViewer` | graphql-connector, ui-showcase | - | pending (field renders; viewer action not asserted) |
-| values from another field | `valuesFrom` | graphql-connector | GraphQLConnectorUiTest (combo+tooltip only) | partial - refresh NOT verified |
+| resource viewer link | `resourceViewer` | graphql-connector, ui-showcase | ResourceViewerUiTest | verified |
+| values from another field | `valuesFrom` | graphql-connector | GraphQLConnectorUiTest (combo repopulates `[opAlpha, opBeta]`) | verified |
 | property button handler | `control: button` | ui-showcase | RunShowcaseUiTest | verified |
 | filtered activity reference | `control: activityReference` + `activityFilter` | ui-showcase | RunShowcaseUiTest | verified |
 

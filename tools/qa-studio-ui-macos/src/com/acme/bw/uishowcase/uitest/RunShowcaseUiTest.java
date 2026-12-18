@@ -14,6 +14,7 @@ import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableColumn;
 import org.eclipse.swt.widgets.Text;
 import org.eclipse.swt.widgets.Widget;
+import org.eclipse.jface.viewers.TableViewer;
 import org.eclipse.swtbot.eclipse.finder.SWTWorkbenchBot;
 import org.eclipse.swtbot.eclipse.finder.widgets.SWTBotView;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotShell;
@@ -95,6 +96,45 @@ public class RunShowcaseUiTest extends AbstractUiTest {
         Label message = findLabelContaining(dialog.widget, "was clicked");
         assertNotNull("Button handler message missing", message);
         dialog.bot().button("OK").click();
+
+        // --- table cell editing + save/reopen persistence -----------------
+        TableViewer headersViewer = headersViewer(add);
+        assertNotNull("Headers viewer missing", headersViewer);
+        int rowIndex = after - 1;
+        editTextCell(headersViewer, rowIndex, 0, "X-Test");
+        editTextCell(headersViewer, rowIndex, 1, "token-123");
+        editTextCell(headersViewer, rowIndex, 2, "7");
+        assertEquals("Name cell after edit", "X-Test", cellText(viewerTable, rowIndex, 0));
+        assertEquals("Value cell after edit", "token-123", cellText(viewerTable, rowIndex, 1));
+        assertEquals("Retries cell after edit", "7", cellText(viewerTable, rowIndex, 2));
+        toggleCheckboxCell(headersViewer, rowIndex, 3);
+        assertEquals("Enabled cell after toggle", "true", cellText(viewerTable, rowIndex, 3));
+
+        bot.activeEditor().save();
+        sleep(2000);
+        assertSavedProcessContains("X-Test", "token-123");
+
+        bot.activeEditor().close();
+        sleep(3000);
+
+        openMainProcess(bot);
+        selectInOutline(bot, "RunShowcase");
+        sleep(3000);
+        properties = bot.viewById("org.eclipse.ui.views.PropertySheet");
+        properties.show();
+        Widget reopenedRoot = activityPropertiesRoot(properties.getWidget());
+        waitForLabel(reopenedRoot, "Headers", 60000);
+        Table reopenedTable = findTable(reopenedRoot, "Name", "Value", "Retries", "Enabled");
+        assertNotNull("Headers table missing after reopen", reopenedTable);
+        assertEquals("Header row count after reopen", 1, rowCountOf(reopenedTable));
+        assertEquals("Name persisted", "X-Test", cellText(reopenedTable, 0, 0));
+        assertEquals("Value persisted", "token-123", cellText(reopenedTable, 0, 1));
+        assertEquals("Retries persisted", "7", cellText(reopenedTable, 0, 2));
+        assertEquals("Enabled persisted", "true", cellText(reopenedTable, 0, 3));
+        if (captureEnabled()) {
+            saveScreenshot((org.eclipse.swt.widgets.Control) reopenedRoot,
+                    "ui-showcase-activity.png");
+        }
     }
 
     // --- navigation -------------------------------------------------------
@@ -418,9 +458,23 @@ public class RunShowcaseUiTest extends AbstractUiTest {
 
     /** The Table behind the section's TableViewer (paired with the button). */
     private Table viewerTable(final Button add) {
+        final TableViewer viewer = headersViewer(add);
+        if (viewer == null) {
+            return null;
+        }
         return inUi(new UiCall<Table>() {
             @Override
             public Table call() {
+                return viewer.getTable();
+            }
+        });
+    }
+
+    /** The TableViewer wired to the section's Headers TableField. */
+    private TableViewer headersViewer(final Button add) {
+        return inUi(new UiCall<TableViewer>() {
+            @Override
+            public TableViewer call() {
                 try {
                     for (org.eclipse.swt.widgets.Listener listener
                             : add.getListeners(org.eclipse.swt.SWT.Selection)) {
@@ -440,10 +494,8 @@ public class RunShowcaseUiTest extends AbstractUiTest {
                                 .getDeclaredField("headers");
                         headersField.setAccessible(true);
                         Object tableField = headersField.get(owner);
-                        Object viewer = tableField.getClass().getMethod("getViewer")
+                        return (TableViewer) tableField.getClass().getMethod("getViewer")
                                 .invoke(tableField);
-                        return (Table) viewer.getClass().getMethod("getControl")
-                                .invoke(viewer);
                     }
                 } catch (Exception e) {
                     throw new RuntimeException(e);
@@ -451,6 +503,120 @@ public class RunShowcaseUiTest extends AbstractUiTest {
                 return null;
             }
         });
+    }
+
+    /**
+     * Opens the real cell editor for a text column, types the value and
+     * applies it through the viewer (same path as Enter in the editor).
+     */
+    private void editTextCell(final TableViewer viewer, final int rowIndex,
+            final int columnIndex, final String value) {
+        inUi(new UiCall<Void>() {
+            @Override
+            public Void call() {
+                Object element = viewer.getElementAt(rowIndex);
+                assertNotNull("No table row " + rowIndex, element);
+                viewer.editElement(element, columnIndex);
+                return null;
+            }
+        });
+        sleep(750);
+        final Text editor = visibleCellEditorText(viewer);
+        assertNotNull("Cell editor Text missing for row " + rowIndex
+                + " column " + columnIndex, editor);
+        inUi(new UiCall<Void>() {
+            @Override
+            public Void call() {
+                editor.setText(value);
+                return null;
+            }
+        });
+        inUi(new UiCall<Void>() {
+            @Override
+            public Void call() {
+                viewer.applyEditorValue();
+                return null;
+            }
+        });
+        sleep(750);
+    }
+
+    /**
+     * Activates the checkbox cell editor; CheckboxCellEditor toggles its value
+     * and applies it on activation (it has no SWT control).
+     */
+    private void toggleCheckboxCell(final TableViewer viewer, final int rowIndex,
+            final int columnIndex) {
+        inUi(new UiCall<Void>() {
+            @Override
+            public Void call() {
+                Object element = viewer.getElementAt(rowIndex);
+                assertNotNull("No table row " + rowIndex, element);
+                viewer.editElement(element, columnIndex);
+                return null;
+            }
+        });
+        sleep(750);
+    }
+
+    /** The visible cell editor Text inside the Headers TableField. */
+    private Text visibleCellEditorText(final TableViewer viewer) {
+        return inUi(new UiCall<Text>() {
+            @Override
+            public Text call() {
+                Control current = viewer.getTable();
+                while (current != null
+                        && !current.getClass().getName().endsWith("TableField")) {
+                    current = current.getParent();
+                }
+                Widget root = current == null ? viewer.getTable() : current;
+                for (Control control : collectControls(root)) {
+                    if (control instanceof Text && control.getVisible()) {
+                        return (Text) control;
+                    }
+                }
+                return null;
+            }
+        });
+    }
+
+    private String cellText(final Table table, final int rowIndex, final int columnIndex) {
+        return inUi(new UiCall<String>() {
+            @Override
+            public String call() {
+                if (rowIndex >= table.getItemCount()) {
+                    return "<no row " + rowIndex + ">";
+                }
+                return table.getItem(rowIndex).getText(columnIndex);
+            }
+        });
+    }
+
+    /** Asserts the saved process file on disk contains the edited values. */
+    private void assertSavedProcessContains(String... needles) {
+        org.eclipse.core.resources.IFile file = org.eclipse.core.resources.ResourcesPlugin
+                .getWorkspace().getRoot().getProject("UIShowcaseDemo")
+                .getFile("Processes/uishowcasedemo/MainProcess.bwp");
+        String saved;
+        try {
+            saved = new String(java.nio.file.Files.readAllBytes(
+                    java.nio.file.Paths.get(file.getLocation().toOSString())),
+                    java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            throw new AssertionError("Could not read saved process file: " + e);
+        }
+        for (String needle : needles) {
+            assertTrue("Saved process file should contain \"" + needle + "\"; headers snippet: "
+                    + headersSnippet(saved), saved.contains(needle));
+        }
+    }
+
+    private String headersSnippet(String process) {
+        int start = process.indexOf("<headers");
+        if (start < 0) {
+            return "(no <headers> element)";
+        }
+        return process.substring(start, Math.min(process.length(), start + 400));
     }
 
     private String describeAddButton(final Button add) {
