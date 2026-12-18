@@ -205,16 +205,9 @@ def _section_imports(rm: RenderModel, resource: SharedResource) -> list[str]:
     ]
 
 
-def _section_java(rm: RenderModel, resource: SharedResource) -> list[str]:
-    """Generated test-connection section: button + read-only result label."""
-    label = java_string(_button_label(resource))
-    tester = tester_class_name(resource.name)
-    thread_name = java_string(f"{resource.name}-test-connection")
+def _section_javadoc(resource: SharedResource, tester: str) -> list[str]:
+    """Class javadoc of the generated test-connection section."""
     return [
-        f"package {design_package(rm, resource)};",
-        "",
-        *_section_imports(rm, resource),
-        "",
         "/**",
         f" * Generated test-connection section of the {resource.name} shared resource.",
         " *",
@@ -224,9 +217,12 @@ def _section_java(rm: RenderModel, resource: SharedResource) -> list[str]:
         " * The tester runs off the UI thread, the button is disabled while it",
         " * runs, and nothing thrown by the tester escapes into the UI.</p>",
         " */",
-        f"public class {test_connection_section_class_name(resource.name)} "
-        "extends AbstractBWSharedResourceSection {",
-        "",
+    ]
+
+
+def _section_ui_methods(label: str) -> list[str]:
+    """Fields, header label and child-control wiring of the section."""
+    return [
         "    private org.eclipse.swt.widgets.Button testConnectionButton;",
         "    private org.eclipse.swt.widgets.Label testConnectionResult;",
         "",
@@ -260,7 +256,13 @@ def _section_java(rm: RenderModel, resource: SharedResource) -> list[str]:
         "    protected void initBindings() {",
         "        // The test-connection button is not a model binding.",
         "    }",
-        "",
+    ]
+
+
+def _section_click_handler(resource: SharedResource, tester: str,
+                           thread_name: str) -> list[str]:
+    """The button click handler that runs the tester off the UI thread."""
+    return [
         "    private void onTestConnectionClicked() {",
         "        if (testConnectionButton == null || testConnectionButton.isDisposed()) {",
         "            return;",
@@ -299,7 +301,12 @@ def _section_java(rm: RenderModel, resource: SharedResource) -> list[str]:
         f"        }}, {thread_name});",
         "        thread.start();",
         "    }",
-        "",
+    ]
+
+
+def _section_show_result(tester: str) -> list[str]:
+    """UI-thread handler that shows a TestResult in the result label."""
+    return [
         "    private void showTestResult(TestResult result) {",
         "        if (testConnectionButton != null && !testConnectionButton.isDisposed()) {",
         "            testConnectionButton.setEnabled(true);",
@@ -319,6 +326,28 @@ def _section_java(rm: RenderModel, resource: SharedResource) -> list[str]:
         '                    : "Failed: " + result.getMessage());',
         "        }",
         "    }",
+    ]
+
+
+def _section_java(rm: RenderModel, resource: SharedResource) -> list[str]:
+    """Generated test-connection section: button + read-only result label."""
+    label = java_string(_button_label(resource))
+    tester = tester_class_name(resource.name)
+    thread_name = java_string(f"{resource.name}-test-connection")
+    return [
+        f"package {design_package(rm, resource)};",
+        "",
+        *_section_imports(rm, resource),
+        "",
+        *_section_javadoc(resource, tester),
+        f"public class {test_connection_section_class_name(resource.name)} "
+        "extends AbstractBWSharedResourceSection {",
+        "",
+        *_section_ui_methods(label),
+        "",
+        *_section_click_handler(resource, tester, thread_name),
+        "",
+        *_section_show_result(tester),
         "}",
         "",
     ]
