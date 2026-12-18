@@ -68,7 +68,10 @@ def _humanize(name: str) -> str:
 def _label(field) -> str:
     label = str(getattr(field, "label", "") or "").strip()
     name = str(getattr(field, "name", "") or "").strip()
-    if not label or label.lower() == name.lower():
+    # Only fall back to the humanized field name when the descriptor gives no
+    # label (or repeats the raw name verbatim). A label that merely differs in
+    # case - e.g. STARTTLS for startTls - is a deliberate label and must win.
+    if not label or label == name:
         return _humanize(name)
     return label
 
