@@ -15,8 +15,8 @@ one whose schema the Studio user picks per process instance.
 - `schema: inline` versus `schema: dynamic`
 - what a dynamic selection means at run time: the chosen QName is stored in
   the activity model and your logic must honour it
-- how the generator keeps one design bundle per activity and one model and
-  one runtime bundle for the palette
+- how the generator keeps one design bundle, one model bundle and one runtime
+  bundle per palette (two features: design and model)
 
 ## Run it
 

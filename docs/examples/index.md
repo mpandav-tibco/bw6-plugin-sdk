@@ -1,8 +1,8 @@
 # Examples
 
 Runnable palettes, from a single starter to a full connector. Start with the
-first group; each page is a short guide, and the full walkthrough lives in the
-repository README. Most pages show the palette as it renders in real Studio.
+first group; each page is a short guide, and the full walkthrough lives in each
+example's GitHub folder. Most pages show the palette as it renders in real Studio.
 
 ## Start here
 

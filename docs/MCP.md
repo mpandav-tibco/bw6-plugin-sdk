@@ -147,20 +147,9 @@ accordingly. The server kills a command after `PALETTEKIT_MCP_TIMEOUT` seconds
 (default 3600); for `test` it waits at least the engine `timeout` plus two
 minutes.
 
-## Protocol behavior
-
-- `initialize` returns the requested `protocolVersion` when it is one the
-  server supports (`2024-11-05`, `2025-03-26`, `2025-06-18`), otherwise the
-  latest supported version, plus `capabilities: {"tools": {}}` and
-  `serverInfo: {"name": "palettekit", "version": ...}`.
-- Notifications (`notifications/initialized`, `notifications/cancelled`) get no response.
-- `ping` returns `{}`; `tools/list` returns every tool with a JSON Schema.
-- `tools/call` returns `{"content": [{"type": "text", "text": ...}], "isError"?: true}`.
-  `isError` is set when the operation failed; the text still contains the
-  parser error, exit code or output.
-- JSON-RPC errors: `-32700` parse error, `-32600` invalid request, `-32601`
-  unknown method, `-32602` unknown tool or malformed params, `-32603`
-  internal error.
+Standard JSON-RPC 2.0 over stdio: `initialize` negotiates the protocol
+version, notifications receive no response, and a failed `tools/call` returns
+`isError: true` with the parser error, exit code or output in its text.
 
 ## Security notes
 

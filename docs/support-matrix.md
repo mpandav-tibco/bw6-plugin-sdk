@@ -1,8 +1,6 @@
-# Support matrix
+# Platforms and limits
 
-What PaletteKit supports today, and where validation stops. The target is a
-descriptor-driven SDK for building BW6 custom palettes and shared resources as
-a simplification of the PDK.
+What PaletteKit supports today, and where validation stops.
 
 ## Platforms
 
@@ -40,46 +38,38 @@ BW 6.12 and 6.13; 6.13 console differences are listed below.
 
 **Studio and property UI**
 
-- The SWTBot Studio UI sweep (`palettekit/tools/studio-ui-tests/`) exercises every
-  example palette in a real TIBCO Business Studio 6.12 session (one-command run per
-  case via `run.sh`; see `tools/studio-ui-tests/AGENT-BRIEF.md`). It asserts real
-  widgets/sections/behavior for the covered cases: property-rules, custom-tab,
-  demo-tools, inheritance, multi-sr-demo, graphql-connector, sdk-palette,
-  multi-tools, multifile-descriptor, schema-import, dynamic-schema, starter-only,
-  async-activity, signalin-activity, the ui-showcase SR/activity editors, and an
-  sr-packs fixture palette that renders all 8 SR fragments.
-- Verified in Studio: text/password/int/decimal/spinner, checkbox, radio, combo +
-  `valueMap`, file/directory/datetime pickers, key/value table, typed table row
-  add and cell edit with save/reopen persistence, tooltip/read-only/hidden/
-  placeholder, regex validation, `requiredWhen` / `visibleWhen` / `enabledWhen`,
-  tab switching, collapsible groups, custom activity tab, custom SR section,
-  test-connection button, SR/identity reference pickers, module-property markers,
-  filtered activity reference, button handler, dynamic schema editor tabs
-  (default tree present), imported XSD/WSDL field rendering, starter/async/
-  signal-in activity page structure, property `priority` order, the
-  `resourceViewer` link (opens the referenced resource editor), `valuesFrom`
-  combo refresh, SR inheritance and multi-SR palettes.
-- The per-item evidence matrix lives in the repository at
-  `tools/studio-ui-tests/COVERAGE.md` (one row per UI item, with the test that
-  asserts it).
-- Remaining limits: conditional rules work per section/tab; they cannot cross
-  sections or tabs. `valuesFrom` lists scalars or collections of scalars and
-  does not live-refresh while the shared resource's own editor is open.
-- Dynamic schema selections are design-time only. The runtime must read
+- A SWTBot sweep in `tools/studio-ui-tests/` exercises every example palette in
+  a real TIBCO Business Studio 6.12 session; the per-item evidence matrix lives
+  in that folder's `COVERAGE.md`.
+- Verified in Studio: property controls (text, password, int, decimal, spinner,
+  checkbox, radio, combo + `valueMap`, file/directory/datetime pickers, key/value
+  table, typed table rows with save/reopen persistence); field states and rules
+  (tooltip, read-only, hidden, placeholder, regex validation,
+  `requiredWhen`/`visibleWhen`/`enabledWhen`, priority order); tabs and sections
+  (tab switching, collapsible groups, custom activity tab, custom SR section,
+  test-connection button and handler); references and pickers (SR/identity
+  reference with viewer link, module-property markers, filtered activity
+  reference, `valuesFrom` combo refresh, dynamic schema editor tabs, imported
+  XSD/WSDL field rendering, starter/async/signal-in activity pages, SR
+  inheritance and multi-SR palettes).
+- **Conditional rules work per section or tab** - they cannot cross sections or
+  tabs.
+- **`valuesFrom` lists scalars** or collections of scalars, and does not
+  live-refresh while the shared resource's own editor is open.
+- **Dynamic schema selections are design-time only**; the runtime must read
   `activityConfig.getInputElementQName()` / `getOutputElementQName()` itself.
 
 **Demo applications and schemas**
 
-- Demo generation needs BW/Studio and an installed palette. The headless
-  console profile lacks `configureActivity`, `createTest*`, `addInput` and
-  `addAssertion`, so PaletteKit writes the `.bwp` itself and validates it in a
-  second console session; no `.bwt` is created.
-- Demo-generator limitations (workspace is still produced/usable for Studio UI):
-  SR-picker properties now get a generated backing shared-resource instance and
-  process-property binding, but an end-to-end engine deploy of the generated demo
-  is not re-verified; dynamic-schema activities can still fail bwdesign validation
-  when the sample input has required elements the demo binding cannot fill;
-  properties without a default get a type sample (for example a string `"value"`).
+- Demo generation needs BW/Studio and an installed palette. The headless console
+  profile lacks `configureActivity` and `createTest*`, so PaletteKit writes the
+  `.bwp` itself and validates it in a second console session; no `.bwt` is
+  created.
+- Demo-generator limits: SR-picker properties get a generated backing
+  shared-resource instance, but an end-to-end engine deploy of the generated demo
+  is not re-verified; dynamic-schema activities can still fail bwdesign
+  validation when the sample input has required elements the demo binding cannot
+  fill; properties without a default get a type sample.
 - Imported XSD/WSDL supports sequences, nested/global elements, optional and
   repeating elements, scalar types, string enums and local includes/imports.
   Attributes, `xs:choice`, `xs:any`, substitution groups, mixed content,
@@ -90,35 +80,23 @@ BW 6.12 and 6.13; 6.13 console differences are listed below.
 **Platforms and the engine**
 
 - Linux is not validated with BW or Studio.
-- On BW 6.13, `.bwt` suites need test mode, which stops process starters and
-  the runner answers `this.system is null`; use `test --unit` or run the demo
-  in Studio. The engine needs a local BW installation and BW's bundled JRE.
+- On BW 6.13, **`.bwt` suites need test mode, which stops process starters** and
+  the runner answers `this.system is null`; use `test --unit` or run the demo in
+  Studio. The engine needs a local BW installation and BW's bundled JRE.
 - Windows engine validation is BW 6.13 only; macOS is BW 6.12.
 
 **Install, packaging and docs**
 
-- Install is not transactional: p2 profile operations are external and
+- **Install is not transactional**: p2 profile operations are external and
   stateful. Install has preflight, filesystem rollback and best-effort restore;
   use `palettekit repair` and the [troubleshooting guide](faq.md#repair-a-partial-install).
-- Universal Installer files are generated and structure-validated only;
-  building and running a real Universal Installer package is unverified. Use
+- Universal Installer files are generated and structure-validated only; building
+  and running a real Universal Installer package is unverified. Use
   `palettekit install --package` or the generated `INSTALL.md`.
-- PaletteKit is installed from the checkout; no wheel/sdist is published.
-  Only `ruamel.yaml` is optional (comment-preserving designer edits);
-  `jsonschema` is required.
+- PaletteKit is installed from the checkout; no wheel/sdist is published. Only
+  `ruamel.yaml` is optional (comment-preserving designer edits); `jsonschema` is
+  required.
 - Generated help and custom icons have not been checked in a running Studio.
 - Native TIBCO shared resources (JMS, JDBC, HTTP, SSL, Identity, ...) are not
-  reimplemented. SSL Client references work end to end on 6.13; Identity
-  storage works on 6.12, and the Studio picker was exercised for Identity
-  Provider and SSL Client (the viewer link opens the referenced resource
-  editor), but binding them into a running application is unverified.
-
-## Compatibility contract
-
-- Descriptor `schemaVersion` is validated (`1`).
-- Generated artifacts follow the BW6/PDK plugin and shared-resource structure
-  (ecore/genmodel/plugin.xml/MANIFEST.MF/features/p2).
-
-For the complete validation evidence, see the engineering docs in the
-repository (`SDK-VALIDATION.md`, `INSTALL-VALIDATION.md`) and
-[troubleshooting](faq.md).
+  reimplemented. SSL Client references work end to end on 6.13; Identity storage
+  works on 6.12; binding them into a running application is unverified.

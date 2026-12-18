@@ -171,53 +171,27 @@ that `Require-Capability` line itself.
 
 ### Shared-resource field keys
 
-Every field needs a `name`; `type` defaults to `string` and accepts `string`,
-`password`, `int`, `long`, `short`, `boolean`, `float`, `double`, `decimal`,
-`object`, `array` and `file`. `label` defaults to the humanized name;
-`tooltip` is hover text; `default` seeds the value; `optional: true` marks it
-non-required.
+Every field needs a `name`; `type` defaults to `string` (also `password`, `int`,
+`long`, `short`, `boolean`, `float`, `double`, `decimal`, `object`, `array` and
+`file`). `label`, `tooltip`, `default` and `optional: true` behave as expected.
 
-- **Layout:** `section` groups fields (default `General`); `priority` renders
-  higher first within a section and declaration order breaks ties; `group`
-  wraps fields in a collapsible group; `columns` customizes the table generated
-  for an `array` with nested `fields` (`name`, `label`, `width`, optional
-  `editor: text|checkbox`).
-- **Controls:** the type normally picks the widget - boolean to checkbox,
-  integers to spinner, `enum` to combo, password to password, text to text.
-  `control` overrides it with `text`, `password`, `combo`, `checkbox`,
-  `spinner`, `keyvalue` (name/value JSON editor) or `file` (browse button).
-  `enum` lists fixed combo values; `placeholder` sets empty-field hint text;
-  `moduleProperty` (default `true`) wraps editable scalar controls with BW's
-  module-property chooser.
-- **Conditional rules:** `visibleWhen` hides the field, `enabledWhen`
-  enables/disables it and `requiredWhen` appends ` *` to its label. Rules
-  re-evaluate when the controller changes, must reference another visible field
-  in the same section, and only a boolean, text or combo/enum field can drive
-  them. `equals`, `notEquals`/`not_equals` and `in`/`inValues`/`values` are the
-  rule forms.
-- **Validation and state:** integer `validation.min`/`max` bound the spinner;
-  text `validation.regex` with `message` checks live and shows the message as a
-  tooltip on mismatch. The regex is a Java pattern matched anywhere in the
-  value (`java.util.regex.Matcher.find`), so anchor with `^`/`$` as needed.
-  `readOnly` disables editing but still saves the value;
-  `hidden` keeps the model attribute without rendering a control.
-- **Value maps:** `valueMap: {field: scheme, values: {HTTP: 8080, HTTPS: 443}}`
-  writes the mapped value into this field and its model when the controller
-  changes.
-- **Native BW resources:** `resourceType` (a QName `{namespace}LocalName`) plus
-  `resourceFileExtension` show BW's native resource picker; `resourceViewer` is
-  `resource` (default) or `identity` for an Identity Provider. At runtime the
-  getter returns BW's `ResourceReference` (or `null` when unbound).
-  `optional: true` makes the BW dependency optional instead of mandatory.
-- **Custom sections:** `customSections` declares `{name, label}` sections whose
-  UI you hand-write in `logic/design/<Resource><Section>Section.java`. Fields
-  naming a custom section are model attributes only (no generated control), so
-  conditional rules around them are rejected at load time.
-- **Test connection:** `testConnection: true` (or `{label: "..."}`) adds a
-  Test Connection button and generates
-  `logic/design/<Resource>ConnectionTester.java`, whose `TestResult test(...)`
-  method runs off the UI thread and is compiled into the design bundle only.
-  The resource must declare at least one field.
+- **Layout and controls:** `section` groups fields, `group` collapses them and
+  `priority` orders them; `enum` renders a combo and `control` overrides the
+  inferred widget (`checkbox`, `spinner`, `combo`, `text`, `password`,
+  `keyvalue`, `file`).
+- **Conditional rules:** `visibleWhen`, `enabledWhen` and `requiredWhen` drive a
+  field from a boolean, text or combo field in the same section - see the
+  snippet below for the rule forms.
+- **Validation and state:** `validation.min`/`max` bound spinners;
+  `validation.regex` checks live (a Java pattern matched anywhere in the value -
+  anchor with `^`/`$` as needed); `readOnly` disables editing, `hidden` removes
+  the control but keeps the model attribute.
+- **Value maps and native resources:** `valueMap` rewrites this field from its
+  controller's value; `resourceType` plus `resourceFileExtension` show BW's
+  native resource picker (`resourceViewer: resource` or `identity`).
+- **Hand-written UI:** `customSections` declares sections whose UI you write in
+  `logic/design/`; `testConnection: true` adds a Test Connection button and
+  generates a design-time tester.
 
 ```yaml
 sharedResources:
@@ -238,12 +212,11 @@ sharedResources:
       - { name: debugLevel, type: string, label: Debug Level, default: INFO, section: Diagnostics }
 ```
 
-Generated custom-section and tester files are created once and never
-overwritten. For every key, allowed values and defaults, see the
+For every key, allowed value and default see the
 [sharedResource](DESCRIPTOR-REFERENCE.md#sharedresource) and
 [field](DESCRIPTOR-REFERENCE.md#field) tables in the key reference. The
-ui-showcase example exercises a custom shared-resource section and the
-test-connection button in real Studio (see the [support matrix](support-matrix.md)).
+ui-showcase example exercises a custom section and the test-connection button in
+real Studio.
 
 ## Inheritance
 
@@ -378,20 +351,17 @@ model-only (see [Custom tabs](#custom-tabs)); any other tab value is rejected.
 (`resourceref`, `resource`, `sharedresource`). `control` may override the
 inferred widget:
 
-| Control | Widget | Type | `moduleProperty` |
-|---|---|---|---|
-| `text` | text box | any scalar | yes (default) |
-| `password` | password field | `password`, `string` | yes |
-| `combo` | read-only combo (`enum`/`valuesFrom`) | `string` | yes |
-| `checkbox` | check box | `boolean` | yes |
-| `radio` | radio group over `enum` | `string` | no; `true` renders a combo instead |
-| `spinner` | spinner (`validation.min`/`max`) | `int`/`integer`/`short` | yes |
-| `file` | file picker | `string` | yes |
-| `directory` | directory picker | `string` | yes |
-| `datetime` | date/time picker | `string` (ISO `yyyy-MM-dd'T'HH:mm:ss`) | no; `true` is rejected |
-| `table` | editable table of typed rows (`columns`) | `string` | no; `true` is rejected |
-| `activityReference` | activity picker (`activityFilter`) | `string` | no; `true` is rejected |
-| `button` | push button calling your handler (see [Button](#button)) | none | any `moduleProperty` key is rejected |
+| Control | Widget | Notes |
+|---|---|---|
+| `combo` | read-only combo | filled from `enum` or `valuesFrom` |
+| `checkbox` | check box | boolean properties |
+| `spinner` | spinner | honours `validation.min`/`max` |
+| `file` | file picker | `fileExtensions`, `fileDialogTitle` |
+
+The full control table - `radio`, `directory`, `datetime`, `table`,
+`activityReference`, `button` - and the `moduleProperty` rules are in the
+[property key reference](DESCRIPTOR-REFERENCE.md#property); `button` has its
+own section below.
 
 - Without `control`, boolean becomes checkbox, integers become spinner,
   `enum`/`valuesFrom` become combo, password becomes password, and other

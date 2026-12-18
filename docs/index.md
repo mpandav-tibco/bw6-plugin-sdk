@@ -63,14 +63,10 @@ the [Windows notes](faq.md#windows-path-issues) for PowerShell/cmd syntax.
 ## Learn more
 
 - [Tutorial](tutorial.md) - build your first activity in 10 minutes
-- [Concepts](concepts.md) - descriptor, palette, activity, starter, shared resource
 - [Examples](examples/index.md) - runnable palettes, from one starter to a full connector
 - [Descriptor guide](DESCRIPTOR.md) - the YAML model and its keys
 - [Writing activity logic](ACTIVITY-LOGIC.md) - the Java boundary
-- [CLI reference](CLI.md) - every command and option
-- [MCP server](MCP.md) - drive the same operations from an AI client
 - [Troubleshooting](faq.md) - common errors and repairs
-- [Support matrix](support-matrix.md) - what is verified where
 
 Stuck? Run `palettekit doctor --bw-home "$BW_HOME"`, then open an issue at
 [github.com/mpandav-tibco/bw6-plugin-sdk/issues](https://github.com/mpandav-tibco/bw6-plugin-sdk/issues)

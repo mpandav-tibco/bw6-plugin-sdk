@@ -36,6 +36,18 @@ starter descriptor and lets you save it.
 | Templates | Sample descriptors from the SDK examples (plus the built-in starter), previewed and loadable into the editor. |
 | Reference | The descriptor reference (`docs/DESCRIPTOR.md`) with the supported keys and constraints, available offline in the UI. |
 
+## Round-trip rules
+
+- Editing YAML text directly preserves the file byte-for-byte until you save
+  (comments included). Apply/Save are authoritative: they reset the round-trip
+  state from the exact text in the pane.
+- Editing the form merges the model onto the last round-trip document, so
+  comments, anchors and quoting on untouched nodes survive. Install the
+  optional `roundtrip` extra (`pip install -e ".[roundtrip]"` from a checkout;
+  see the [install block](index.md#install)) to enable this; without
+  `ruamel.yaml` the designer falls back to PyYAML and comments are dropped.
+- Invalid descriptors are never written: save returns the parser error.
+
 ## Screenshots
 
 Captured from `palettekit ui -d examples/ui-showcase/palette.yaml` at 1440x900.
@@ -83,21 +95,10 @@ the structure with the actual SWT rendering.
 controls. This is the graphql-connector example; the section/field structure
 comes from the same descriptor vocabulary the preview sketches.*
 
-![Resource viewers in the shared-resource editor](assets/ui-resource-viewer.png)
-
-*Resource viewers in real Studio: the SSL Client and Identity Provider rows
-reference other resources (`SslViewerTarget`, `IdentityViewerTarget`) and open
-their editors from the row's `…` button.*
-
 ![GraphQLQuery Input Editor in Studio](assets/studio-activity-input.png)
 
 *The real Studio Input Editor for GraphQLQuery - the preview shows a subset of
 the editor's tabs (General / Advanced / Input / Output).*
-
-![GraphQLQuery General tab in Studio](assets/studio-activity-general.png)
-
-*The real Studio General tab for GraphQLQuery - compare field order and controls
-with the approximate preview.*
 
 ![Operation Name combo refreshed from the selected GraphQL Client](assets/ui-valuesfrom.png)
 
@@ -105,39 +106,12 @@ with the approximate preview.*
 Name combo repopulates with the client's `Operations` values (`opAlpha`,
 `opBeta`) and selects the current one.*
 
-## Round-trip rules
-
-- Editing YAML text directly preserves the file byte-for-byte until you save
-  (comments included). Apply/Save are authoritative: they reset the round-trip
-  state from the exact text in the pane.
-- Editing the form merges the model onto the last round-trip document, so
-  comments, anchors and quoting on untouched nodes survive. Install the
-  optional `roundtrip` extra (`pip install -e ".[roundtrip]"` from a checkout;
-  see the [install block](index.md#install)) to enable this; without
-  `ruamel.yaml` the designer falls back to PyYAML and comments are dropped.
-- Invalid descriptors are never written: save returns the parser error.
-
 ## HTTP API
 
-The server also exposes these endpoints for scripting:
-
-| Endpoint | Body | Result |
-|---|---|---|
-| `GET /api/state` | - | `{path, yaml, model, ok, error}` |
-| `GET /api/config` | - | `{ok, bwHome}` - detected BW home for pipeline runs |
-| `GET /api/schema` | - | `{ok, schema}` - descriptor JSON Schema |
-| `POST /api/parse` | `{yaml}` | `{ok, model}` or `{ok: false, error}` |
-| `POST /api/render` | `{model}` | `{ok, error, yaml, preview}` |
-| `POST /api/validate` | `{yaml}` | `{ok, error}` |
-| `POST /api/save` | `{yaml}` | `{ok, path}` or 422 with the parser error |
-| `GET /api/files` | - | `{ok, root, files: [{path, size}]}` for the palette project directory |
-| `GET /api/file?path=` | - | `{ok, path, content}` for a text file in the project |
-| `POST /api/file` | `{path, content}` | writes/creates a text file under the project root |
-| `POST /api/plan` | `{model}` | `{ok, plan}` - the SDK plan text |
-| `GET /api/templates` | - | `{ok, templates: [{name, path, yaml}]}` |
-| `GET /api/reference` | - | `{ok, markdown}` - descriptor reference |
-| `POST /api/run` | `{action, bwHome, out}` | starts `generate`/`build`/`install`/`test` as a background CLI job |
-| `GET /api/job` | - | `{running, log, ok, action}` - poll job state and output |
+The server also exposes a small HTTP API for scripting - state, parse, validate,
+save, plan, render, templates, reference, the pipeline job endpoints (`/api/run`,
+`/api/job`) and the project file endpoints; the authoritative list is in the
+designer server source (`palettekit/ui/server.py`).
 
 ## Notes
 
