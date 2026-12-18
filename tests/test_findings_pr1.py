@@ -331,7 +331,8 @@ class UnknownKeysTest(unittest.TestCase):
 
         from palettekit.descriptor_schema import ACCEPTED_ALIASES, descriptor_schema
 
-        source = (Path(descmod.__file__)).read_text(encoding="utf-8")
+        package_dir = Path(descmod.__file__).parent
+        source = "\n".join(f.read_text(encoding="utf-8") for f in sorted(package_dir.glob("*.py")))
         read = set(re.findall(r"""\.get\(\s*['"](\w+)['"]""", source))
         read |= set(re.findall(r"""['"](\w+)['"]\s+in\s+(?:raw|item|data)\b""", source))
         read |= set(re.findall(r"""(?:raw|item|data)\[\s*['"](\w+)['"]\s*\]""", source))
