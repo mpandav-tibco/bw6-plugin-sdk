@@ -413,14 +413,14 @@ def _write_design_icons(
                    (48, proj / "icons" / "obj48" / f"{lower}.png")]
         write_icon_variants(Path(icon), targets, label=label)
         return
-    # copy icons from existing template if present? generate simple placeholders by reusing generator icons
-    # Create minimal png icons by copying from the apiconnection example if available at runtime is not possible.
-    # We'll generate via generator._generate_icons-like approach by writing a tiny valid PNG? Easier: copy from example in repo.
+    # No descriptor icon: reuse the canonical shared-resource icons shipped in
+    # the package; fall back to a minimal transparent PNG if they are missing.
     for size in ("16", "48"):
         dest = proj / "icons" / f"obj{size}" / f"{lower}.png"
         dest.parent.mkdir(parents=True, exist_ok=True)
-        # try to reuse example icon if names match-ish else copy any existing
-        src_icon = Path(__file__).resolve().parent.parent / "examples" / "sharedresource-apiconnection" / "design" / "icons" / f"obj{size}" / "apiconnection.png"
+        # Prefer the canonical icons shipped inside the PaletteKit package so a
+        # palette can be built without a source checkout of the examples tree.
+        src_icon = Path(__file__).resolve().parent / "icons" / f"obj{size}" / "apiconnection.png"
         if src_icon.exists():
             shutil.copyfile(src_icon, dest)
         else:

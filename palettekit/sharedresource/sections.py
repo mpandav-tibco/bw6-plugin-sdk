@@ -708,8 +708,10 @@ def _scalar_field_text(f: Field, fname: str, label: str, tooltip: str, literal: 
                                         Call(Ref(f"{fname}Text"), "getText", [])),
                                    Decl("boolean", "_ok", BinOp(
                                        Call(Ref("_v"), "isEmpty", []), "||",
-                                       Call(Ref("_v"), "matches",
-                                            [Lit(str(_val['regex']))]))),
+                                       Call(Call(Call(Ref("java.util.regex.Pattern"),
+                                                     "compile", [Lit(str(_val['regex']))]),
+                                                  "matcher", [Ref("_v")]),
+                                            "find", []))),
                                    CallStmt(Call(Ref(f"{fname}Text"),
                                                  "setToolTipText",
                                                  [Ternary(Ref("_ok"), Lit(""),
@@ -888,6 +890,22 @@ def _scalar_required_block(f: Field, local: str, cond, is_helper: bool) -> Block
     label_expr = (f.name + 'BindingField.getFieldLabel()' if is_helper
                   else f.name + 'Link' if getattr(f, 'resource_type', None)
                   else f.name + 'Label')
+    if is_helper:
+        # BWSRFieldFactory discards the label for some controls (for example
+        # the password field), so getFieldLabel() can be null. Fall back to
+        # the first Label in the field's row so requiredWhen still marks it.
+        label_var = '_' + f.name + 'Label'
+        return Block((
+            Decl("boolean", local, cond),
+            Decl("org.eclipse.swt.widgets.Label", label_var, Ref(label_expr)),
+            If(BinOp(Ref(label_var), "==", Lit(None)),
+               then=(Assign(Ref(label_var),
+                            Call(None, "rowLabel", [Ref(f.name + 'Row')])),)),
+            If(BinOp(Ref(label_var), "!=", Lit(None)),
+               then=(CallStmt(Call(Ref(label_var), "setText",
+                                   [Ternary(Ref(local), Lit(f"{_req_label} *"),
+                                            Lit(_req_label))])),)),
+        ))
     return Block((
         Decl("boolean", local, cond),
         If(BinOp(Ref(label_expr), "!=", Lit(None)),
@@ -998,10 +1016,32 @@ def _scalar_rules(fields_in_group: list[Field]) -> tuple:
             rules_to_apply.append((f, mode, rule, local))
     for f, mode, rule, local in rules_to_apply:
         _scalar_rule_update(f, mode, rule, local, fields_in_group, vis_updates=vis_updates, controller_widgets=controller_widgets)
-    return vis_updates, controller_widgets
+    needs_row_label = any(mode == 'required' and _scalar_is_helper_field(f)
+                          for f, mode, _rule, _local in rules_to_apply)
+    return vis_updates, controller_widgets, needs_row_label
 
 
-def _scalar_visibility(vis_updates: list, controller_widgets: set) -> tuple:
+def _row_label_method() -> Method:
+    """A helper returning the first Label in a row (requiredWhen fallback)."""
+    return Method(
+        "org.eclipse.swt.widgets.Label", "rowLabel",
+        params=(Param("org.eclipse.swt.widgets.Composite", "row"),),
+        body=(
+            For(Decl("org.eclipse.swt.widgets.Control", "_c"),
+                Call(Ref("row"), "getChildren", []),
+                body=(
+                    If(BinOp(Ref("_c"), "instanceof",
+                             Ref("org.eclipse.swt.widgets.Label")),
+                       then=(Return(Cast("org.eclipse.swt.widgets.Label",
+                                         Ref("_c"))),)),
+                )),
+            Return(Lit(None)),
+        ),
+        modifiers=("private", "static"))
+
+
+def _scalar_visibility(vis_updates: list, controller_widgets: set,
+                       needs_row_label: bool = False) -> tuple:
     """Build the visibility methods, hook and controller listeners."""
     vis_methods = []
     vis_hook = None
@@ -1026,6 +1066,8 @@ def _scalar_visibility(vis_updates: list, controller_widgets: set) -> tuple:
                 CallStmt(Call(Ref("_c"), "layout", [Lit(True), Lit(True)])),
             ),
             modifiers=("private",)))
+        if needs_row_label:
+            vis_methods.append(_row_label_method())
         vis_hook = CallStmt(Call(None, "updateVisibility", []))
         for cw, kind in sorted(controller_widgets):
             selection_listener = Method(
@@ -1172,9 +1214,9 @@ def _write_scalar_section(
             declared_groups=declared_groups,
         )
 
-    vis_updates, controller_widgets = _scalar_rules(fields_in_group)
+    vis_updates, controller_widgets, needs_row_label = _scalar_rules(fields_in_group)
 
-    vis_methods, vis_hook, vis_listeners = _scalar_visibility(vis_updates, controller_widgets)
+    vis_methods, vis_hook, vis_listeners = _scalar_visibility(vis_updates, controller_widgets, needs_row_label)
 
     needs_enable_helper = _scalar_enable_helper(fields_in_group, needs_enable_helper, extra_methods)
 

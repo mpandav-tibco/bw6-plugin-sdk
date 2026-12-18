@@ -19,6 +19,7 @@ include-package-data = true
 
 [tool.setuptools.package-data]
 palettekit = ["templates/palette/**/*", "templates/common/*", "ui/static/*", "ui/static/vendor/*"]
+"palettekit.sharedresource" = ["icons/**/*"]
 
 [project.optional-dependencies]
 dev = ["ruff>=0.5", "mypy>=1.8", "types-PyYAML"]
