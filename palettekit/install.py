@@ -321,6 +321,7 @@ def _replace_palette_dst(
     try:
         fsutil.replace_path(tmp_dst, palette_dst)
     except Exception:
+        # Boundary: on replacement failure, restore the palette backup (when present) and re-raise.
         if backup_palette and backup_palette.exists() and not palette_dst.exists():
             fsutil.replace_path(backup_palette, palette_dst)
         raise
