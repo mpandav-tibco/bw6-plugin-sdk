@@ -13,6 +13,7 @@ from pathlib import Path
 from . import build as buildmod
 from . import doctor as doctormod
 from . import engine as engine_module
+from . import output
 from .bwinstall import bw_dir
 from .descriptor import Descriptor, load, resource_picker_warnings
 from .errors import PaletteKitError
@@ -64,7 +65,7 @@ def _dev_loop(descriptor, bw_home: Path, out: Path, interval: float, once: bool,
               emf_codegen: bool = True, jobs: int = 2) -> None:
     root = Path(__file__).resolve().parent.parent
     last = None
-    print("[palettekit] dev mode - watching descriptor and templates (Ctrl+C to stop)")
+    output.info("dev mode - watching descriptor and templates (Ctrl+C to stop)")
     try:
         while True:
             current = _fingerprint(descriptor, root)
@@ -73,16 +74,16 @@ def _dev_loop(descriptor, bw_home: Path, out: Path, interval: float, once: bool,
                     buildmod.build(descriptor, bw_home, out, emf_codegen=emf_codegen, jobs=jobs)
                     buildmod.install(descriptor, bw_home, out)
                     last = _with_created(current, _fingerprint(descriptor, root))
-                    print("[palettekit] dev cycle complete")
+                    output.info("dev cycle complete")
                 except Exception as e:  # noqa: BLE001 - dev watch loop boundary: log the failed cycle and keep watching
-                    print(f"[palettekit] dev cycle failed: {type(e).__name__}: {e}", file=sys.stderr)
+                    output.err(f"[palettekit] dev cycle failed: {type(e).__name__}: {e}")
                     # Keep watching; next change or retry will pick up.
                     last = current
             if once:
                 return
             time.sleep(interval)
     except KeyboardInterrupt:
-        print("\n[palettekit] dev mode stopped")
+        output.plain("\n[palettekit] dev mode stopped")
 
 
 def _add_common_args(p: argparse.ArgumentParser) -> None:
@@ -304,12 +305,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return _main(argv)
     except PaletteKitError as exc:
-        print(f"[palettekit] ERROR: {exc}", file=sys.stderr)
+        output.err(f"[palettekit] ERROR: {exc}")
         return 1
     except subprocess.CalledProcessError as exc:
         command = exc.cmd[0] if isinstance(exc.cmd, (list, tuple)) and exc.cmd else exc.cmd
-        print(f"[palettekit] ERROR: {command} exited with status {exc.returncode}; its output is above",
-              file=sys.stderr)
+        output.err(f"[palettekit] ERROR: {command} exited with status {exc.returncode}; "
+                   "its output is above")
         return 1
 
 
@@ -323,7 +324,7 @@ def _load_descriptor(args: argparse.Namespace) -> Descriptor:
 
 def _cmd_reference(args: argparse.Namespace) -> int:
     from .cliref import render as render_ref
-    print(render_ref(build_parser()))
+    output.plain(render_ref(build_parser()))
     return 0
 
 
@@ -332,32 +333,32 @@ def _cmd_schema(args: argparse.Namespace) -> int:
     text = schema_json()
     if args.out:
         Path(args.out).expanduser().write_text(text, encoding="utf-8")
-        print(f"[palettekit] wrote {args.out}")
+        output.info(f"wrote {args.out}")
     else:
-        print(text, end="")
+        output.plain(text, end="")
     return 0
 
 
 def _cmd_init(args: argparse.Namespace) -> int:
     path = scaffold_init(Path(args.directory).expanduser(), args.name, args.package)
-    print(f"[palettekit] created {path}")
+    output.info(f"created {path}")
     return 0
 
 
 def _cmd_doctor(args: argparse.Namespace) -> int:
     passed, failed = doctormod.run(_bw_home(args.bw_home))
     if getattr(args, "json", False):
-        print(json.dumps({
+        output.plain(json.dumps({
             "ok": len(failed) == 0,
             "passed": [{"name": c.name, "detail": c.detail} for c in passed],
             "failed": [{"name": c.name, "detail": c.detail} for c in failed],
         }, indent=2))
     else:
         for check in passed:
-            print(f"  OK   {check.name}" + (f"  ({check.detail})" if check.detail else ""))
+            output.plain(f"  OK   {check.name}" + (f"  ({check.detail})" if check.detail else ""))
         for check in failed:
-            print(f"  FAIL {check.name}" + (f"  ({check.detail})" if check.detail else ""))
-        print(f"\n{len(passed)} passed, {len(failed)} failed")
+            output.plain(f"  FAIL {check.name}" + (f"  ({check.detail})" if check.detail else ""))
+        output.plain(f"\n{len(passed)} passed, {len(failed)} failed")
     return 1 if failed else 0
 
 
@@ -436,19 +437,19 @@ def _cmd_clean(args: argparse.Namespace) -> int:
 
 def _validate_load_error(args: argparse.Namespace, exc: Exception) -> int:
     if getattr(args, "json", False):
-        print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, indent=2))
+        output.plain(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, indent=2))
     else:
-        print(f"[palettekit] INVALID: {type(exc).__name__}: {exc}")
+        output.info(f"INVALID: {type(exc).__name__}: {exc}")
     return 1
 
 
 def _validate_schema_errors(args: argparse.Namespace, schema_errors: list[str]) -> int:
     if getattr(args, "json", False):
-        print(json.dumps({"ok": False, "errors": schema_errors}, indent=2))
+        output.plain(json.dumps({"ok": False, "errors": schema_errors}, indent=2))
     else:
-        print("[palettekit] INVALID (schema):")
+        output.info("INVALID (schema):")
         for error in schema_errors:
-            print(f"  - {error}")
+            output.plain(f"  - {error}")
     return 1
 
 
@@ -477,7 +478,7 @@ def _validate_success(args: argparse.Namespace, descriptor: Descriptor,
         "warnings": warnings,
     }
     if getattr(args, "json", False):
-        print(json.dumps(result, indent=2))
+        output.plain(json.dumps(result, indent=2))
     else:
         line = (f"[palettekit] VALID: {descriptor.palette.name} {descriptor.palette.version} "
                 f"({len(descriptor.activities)} activities, "
@@ -485,9 +486,9 @@ def _validate_success(args: argparse.Namespace, descriptor: Descriptor,
         if activities_from or shared_from:
             line += (f" ({activities_from} activities, {shared_from} shared resources "
                      "from inheritance)")
-        print(line)
+        output.plain(line)
         for warning in warnings:
-            print(f"  warning: {warning}")
+            output.plain(f"  warning: {warning}")
     return 0
 
 
@@ -532,12 +533,12 @@ def _cmd_generate(args: argparse.Namespace) -> int:
     if descriptor.shared_resources:
         from .sharedresource_generator import generate_shared_resources
         generated = generate_shared_resources(descriptor, out / "workspace")
-        print(f"[palettekit] generated {len(descriptor.shared_resources)} shared resource(s) ({len(generated)} projects)")
+        output.info(f"generated {len(descriptor.shared_resources)} shared resource(s) ({len(generated)} projects)")
     from .help_bundle import generate_help_bundle
     help_project = generate_help_bundle(descriptor, out / "workspace")
-    print(f"[palettekit] generated Studio help bundle {help_project.name}")
+    output.info(f"generated Studio help bundle {help_project.name}")
     warn_orphan_logic(descriptor)
-    print(f"[palettekit] projects rendered at {out / 'workspace'}")
+    output.info(f"projects rendered at {out / 'workspace'}")
     return 0
 
 
@@ -562,13 +563,13 @@ def _plan_shared_resource_json(resource) -> dict:
 def _cmd_plan(args: argparse.Namespace) -> int:
     descriptor = _load_descriptor(args)
     if getattr(args, "json", False):
-        print(json.dumps({
+        output.plain(json.dumps({
             "palette": {"name": descriptor.palette.name, "displayName": descriptor.palette.display_name, "package": descriptor.palette.package, "namespace": descriptor.palette.namespace, "version": descriptor.palette.version, "provider": descriptor.palette.provider},
             "activities": [_plan_activity_json(a) for a in descriptor.activities],
             "sharedResources": [_plan_shared_resource_json(s) for s in descriptor.shared_resources],
         }, indent=2))
     else:
-        print(format_plan(descriptor))
+        output.plain(format_plan(descriptor))
     return 0
 
 
@@ -577,12 +578,11 @@ def _cmd_docs(args: argparse.Namespace) -> int:
     try:
         descriptor = _load_descriptor(args)
     except (OSError, ValueError) as exc:
-        print(f"[palettekit] ERROR: could not load descriptor {args.descriptor}: {exc}",
-              file=sys.stderr)
+        output.err(f"[palettekit] ERROR: could not load descriptor {args.descriptor}: {exc}")
         return 1
     out = Path(args.out).expanduser()
     written = generate_docs(descriptor, out)
-    print(f"[palettekit] wrote {len(written)} documentation file(s) to {out}")
+    output.info(f"wrote {len(written)} documentation file(s) to {out}")
     return 0
 
 
@@ -646,9 +646,9 @@ def _cmd_repair(args: argparse.Namespace) -> int:
     bw_home = _bw_home(args.bw_home)
     result = buildmod.repair(descriptor, bw_home, out, studio=not args.no_studio)
     if getattr(args, "json", False):
-        print(json.dumps(result, indent=2))
+        output.plain(json.dumps(result, indent=2))
     if result.get("status") != "ok":
-        print(f"[palettekit] repair hint: {result.get('hint', 'see install-report.json')}")
+        output.info(f"repair hint: {result.get('hint', 'see install-report.json')}")
         return 2
     return 0
 

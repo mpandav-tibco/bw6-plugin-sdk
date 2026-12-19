@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from .. import output
 from ..descriptor import Field, SharedResource
 from ..java_emitter import java_string
 from ..render_model import RenderModel
@@ -394,7 +395,7 @@ def test_connection_text(rm: RenderModel, resource: SharedResource) -> str:
     text = render_tester_stub(rm, resource)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8", errors="surrogateescape", newline="\n")
-    print(f"[palettekit] created {path} - this file is yours; it is never overwritten")
+    output.info(f"created {path} - this file is yours; it is never overwritten")
     return text
 
 

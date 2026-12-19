@@ -16,13 +16,13 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import output
 from .engine_config import (
     _extend_base_config,
     generate_config,
     stage_app_projects,
 )
 from .engine_control import (
-    eprint,
     fetch_osgi,
     run_osgi_command,
     run_tests_via_rest,
@@ -97,19 +97,19 @@ def _stop_process(proc: subprocess.Popen) -> None:
 
 def _print_application_states(port: int) -> None:
     """Explain a start that timed out by asking the still-running engine."""
-    output = fetch_osgi(port, "la")
-    if output is None:
-        eprint("[palettekit] the engine console is not reachable; it may have exited")
+    console = fetch_osgi(port, "la")
+    if console is None:
+        output.err("[palettekit] the engine console is not reachable; it may have exited")
         return
-    states = summarize_applications(output)
+    states = summarize_applications(console)
     if not states:
-        eprint("[palettekit] the engine reports no deployed applications")
+        output.err("[palettekit] the engine reports no deployed applications")
         return
-    eprint("[palettekit] application state reported by the engine:")
+    output.err("[palettekit] application state reported by the engine:")
     for line in states:
-        eprint(f"  {line}")
+        output.err(f"  {line}")
     if any("Deploying" in line or "Resolved" in line for line in states):
-        eprint("[palettekit] the application was deployed but never started. If a stock BW "
+        output.err("[palettekit] the application was deployed but never started. If a stock BW "
                "application that uses no custom palette stalls the same way, suspect the BW "
                "installation (a fresh install fixed it before). Otherwise retry with "
                "--studio-launch (see docs/support-matrix.md, 'Headless engine on Windows').")
@@ -122,10 +122,10 @@ def _print_failure_tail(config_dir: Path, lines: int = 40) -> None:
     tail = log.read_text(errors="ignore").splitlines()[-lines:]
     if not tail:
         return
-    eprint(f"[palettekit] --- last {len(tail)} engine log lines ({log}) ---")
+    output.err(f"[palettekit] --- last {len(tail)} engine log lines ({log}) ---")
     for line in tail:
-        eprint(line)
-    eprint("[palettekit] --- end engine log ---")
+        output.err(line)
+    output.err("[palettekit] --- end engine log ---")
 
 
 @dataclass(frozen=True)
@@ -149,12 +149,12 @@ def _parse_engine_args(argv: list[str] | None) -> argparse.Namespace:
 def _resolve_homes(args: argparse.Namespace) -> _Homes | int:
     tibco_home = args.tibco_home or auto_detect_tibco_home() or ""
     if not tibco_home:
-        eprint("ERROR: could not determine TIBCO_HOME; pass --tibco-home")
+        output.err("ERROR: could not determine TIBCO_HOME; pass --tibco-home")
         return 2
     tibco_home_p = Path(tibco_home).expanduser().resolve()
     bw_home_rel = auto_detect_bw_home(str(tibco_home_p), args.bw_home or "")
     if not bw_home_rel:
-        eprint("ERROR: could not auto-detect BW home; pass --bw-home (e.g. bw/6.x)")
+        output.err("ERROR: could not auto-detect BW home; pass --bw-home (e.g. bw/6.x)")
         return 2
     args.tibco_home = str(tibco_home_p)
     args.bw_home = bw_home_rel
@@ -173,7 +173,7 @@ def _lookup_studio_source(args: argparse.Namespace,
     """Return ``(source_info, use_studio)`` for studio/auto modes, or an exit code."""
     if args.source == "studio":
         if not ws:
-            eprint("ERROR: --source studio requires --workspace")
+            output.err("ERROR: --source studio requires --workspace")
             return 2
         info = {k: str(v) for k, v in find_studio_sources(ws).items() if v}
         return info, True
@@ -193,10 +193,10 @@ def _select_engine_source(args: argparse.Namespace) -> _SourceSelection | int:
     if not use_studio:
         return _SourceSelection(workspace=ws, source_info=source_info, use_studio=False)
     if not source_info.get("config"):
-        eprint(f"ERROR: no Studio launch config found under {ws} "
+        output.err(f"ERROR: no Studio launch config found under {ws} "
                "(expected .metadata/.plugins/org.eclipse.pde.core/BWApplication/config.ini)")
         return 2
-    eprint(f"[palettekit] using studio config: {source_info['config']}")
+    output.err(f"[palettekit] using studio config: {source_info['config']}")
     return _SourceSelection(workspace=ws, source_info=source_info, use_studio=True)
 
 
@@ -252,7 +252,7 @@ def _build_launch_config_or_error(args: argparse.Namespace,
     try:
         return build_launch_config(args, config_dir)
     except Exception as ex:  # noqa: BLE001 - engine command boundary: report launch-config failures as exit 2
-        eprint(f"ERROR: {type(ex).__name__}: {ex}")
+        output.err(f"ERROR: {type(ex).__name__}: {ex}")
         return 2
 
 
@@ -278,30 +278,30 @@ def _write_engine_description(args: argparse.Namespace, selection: _SourceSelect
 
 
 def _announce_launch(args: argparse.Namespace, config_dir: Path, meta: dict) -> None:
-    eprint(f"[palettekit] starting BW engine (port {args.port})")
-    eprint(f"[palettekit] java: {meta.get('java')}")
-    eprint(f"[palettekit] launcher: {meta.get('launcher')}")
-    eprint(f"[palettekit] engine log: {config_dir / 'engine.log'}")
+    output.err(f"[palettekit] starting BW engine (port {args.port})")
+    output.err(f"[palettekit] java: {meta.get('java')}")
+    output.err(f"[palettekit] launcher: {meta.get('launcher')}")
+    output.err(f"[palettekit] engine log: {config_dir / 'engine.log'}")
 
 
 def _report_not_ready(args: argparse.Namespace, config_dir: Path, ready_line: str) -> None:
-    eprint("[palettekit] engine did not become ready")
+    output.err("[palettekit] engine did not become ready")
     if ready_line:
-        eprint(f"[palettekit] last ready line: {ready_line}")
+        output.err(f"[palettekit] last ready line: {ready_line}")
     _print_application_states(args.port)
     _print_failure_tail(config_dir)
 
 
 def _run_osgi_commands(args: argparse.Namespace) -> None:
     for cmd in (args.osgi_command or []):
-        eprint(f"[palettekit] osgi: {cmd}")
+        output.err(f"[palettekit] osgi: {cmd}")
         run_osgi_command(args.port, cmd)
 
 
 def _emit_suite_report(args: argparse.Namespace, report: str) -> None:
     if args.report_out:
         Path(args.report_out).expanduser().write_text(report, encoding="utf-8")
-        eprint(f"[palettekit] report written: {args.report_out}")
+        output.err(f"[palettekit] report written: {args.report_out}")
     else:
         sys.stdout.write(report)
         if not report.endswith("\n"):
@@ -323,18 +323,18 @@ def _run_engine_session(args: argparse.Namespace, config_dir: Path,
     ready, impaired, ready_line, impaired_line = wait_for_ready_app(
         proc, args.timeout, app_names, log_path=config_dir / "engine.log")
     if impaired:
-        eprint(f"[palettekit] IMPAIRED: {impaired_line}")
+        output.err(f"[palettekit] IMPAIRED: {impaired_line}")
     if not ready:
         _report_not_ready(args, config_dir, ready_line)
         return 1
-    eprint(f"[palettekit] engine ready: {ready_line}")
+    output.err(f"[palettekit] engine ready: {ready_line}")
     _run_osgi_commands(args)
     if args.suite_xml:
         suite_rc = _run_suite(args, config_dir)
         if suite_rc is not None:
             return suite_rc
     if args.keep:
-        eprint(f"[palettekit] --keep set; engine left running (pid {proc.pid}, "
+        output.err(f"[palettekit] --keep set; engine left running (pid {proc.pid}, "
                f"http://localhost:{args.port}); press Ctrl-C to stop")
         proc.wait()
         return 0
@@ -372,7 +372,7 @@ def main(argv: list[str] | None = None) -> int:
     desc = _write_engine_description(args, selection, homes, config_dir, module_dirs, argv_cmd)
 
     if args.dry_run:
-        print(json.dumps(desc, indent=2))
+        output.plain(json.dumps(desc, indent=2))
         return 0
 
     _announce_launch(args, config_dir, meta)
@@ -383,7 +383,7 @@ def main(argv: list[str] | None = None) -> int:
         return _run_engine_session(args, config_dir, proc, app_names)
     except KeyboardInterrupt:
         interrupted = True
-        eprint("\n[palettekit] stopping engine")
+        output.err("\n[palettekit] stopping engine")
         return 130
     finally:
         _cleanup_engine(args, config_dir, auto_config_dir, proc, interrupted)

@@ -26,7 +26,7 @@ from typing import Any, TextIO, cast
 
 import yaml
 
-from . import __version__
+from . import __version__, output
 from .cli_process import run_cli_process
 from .descriptor import load
 from .descriptor_schema import descriptor_schema, semantic_errors
@@ -547,8 +547,8 @@ class McpServer:
             return _error_response(request_id, e.code, e.message)
         except Exception as e:  # noqa: BLE001 - stdio dispatch boundary: answer requests, log notifications, never crash the loop
             if notification:
-                print(f"[palettekit] warning: could not handle notification {method}: {type(e).__name__}: {e}",
-                      file=sys.stderr)
+                output.err(f"[palettekit] warning: could not handle notification {method}: "
+                           f"{type(e).__name__}: {e}")
                 return None
             return _error_response(request_id, -32603, f"Internal error: {type(e).__name__}: {e}")
         if notification:
@@ -790,8 +790,8 @@ def _handle_notification(server: McpServer, message: dict,
         with redirect_stdout(sys.stderr):
             response = server.handle(message)
     except Exception as exc:  # noqa: BLE001 - notification worker boundary: log to stderr and continue; notifications never answer
-        print(f"[palettekit] warning: could not handle notification {method}: {type(exc).__name__}: {exc}",
-              file=sys.stderr)
+        output.err(f"[palettekit] warning: could not handle notification {method}: "
+                   f"{type(exc).__name__}: {exc}")
         return
     # A malformed "notification" (e.g. {}) still deserves the
     # JSON-RPC error response with a null id; real notifications

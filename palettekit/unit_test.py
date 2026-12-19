@@ -36,6 +36,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import build as buildmod
+from . import output
 from .descriptor import Activity, Descriptor, Field, load
 from .errors import BuildError, PaletteKitError
 from .generator import warn_orphan_logic
@@ -731,7 +732,7 @@ def ensure_unit_tests(descriptor: Descriptor) -> list[Path]:
         text = render_unit_test(descriptor, activity)
         test_dir.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8", newline="\n")
-        print(f"[palettekit] created {path} - this file is yours; it is never overwritten")
+        output.info(f"created {path} - this file is yours; it is never overwritten")
     return paths
 
 
@@ -962,9 +963,9 @@ def _compile_tests(*, javac: Path, unit_dir: Path, classes: Path, runner_src: Pa
     proc = _run_with_argfile(javac, unit_dir / "javac.args", javac_lines, capture=True)
     if proc.returncode == 0:
         return True
-    print(proc.stdout or "", end="")
-    print(proc.stderr or "", end="")
-    print("[palettekit] ERROR: compiling the unit tests failed (errors above)")
+    output.plain(proc.stdout or "", end="")
+    output.plain(proc.stderr or "", end="")
+    output.info("ERROR: compiling the unit tests failed (errors above)")
     return False
 
 
@@ -1000,14 +1001,14 @@ def _find_tests_or_report(model: Descriptor,
     ensure_unit_tests(model)
     test_files = find_unit_tests(model)
     if not test_files:
-        print(f"[palettekit] ERROR: no unit tests found under {logic_test_dir(model)} for "
+        output.info(f"ERROR: no unit tests found under {logic_test_dir(model)} for "
               f"{descriptor_path.name}. Activities with a custom runtimeTemplate have no "
               "generated test; add a <Activity>LogicTest.java there or remove the "
               "custom template to get the generated one.")
         return None
     class_names = _test_class_names(test_files)
     if not class_names:
-        print(f"[palettekit] ERROR: no @Test methods found under {logic_test_dir(model)}; "
+        output.info(f"ERROR: no @Test methods found under {logic_test_dir(model)}; "
               "the generated <Activity>LogicTest.java files declare them - "
               "delete a broken file and re-run to regenerate it.")
         return None
@@ -1017,7 +1018,7 @@ def _find_tests_or_report(model: Descriptor,
 def _resolve_bw_home(bw_home: Path | None) -> Path | None:
     """Validate the BW home; print actionable guidance and return None."""
     if bw_home is None:
-        print("[palettekit] ERROR: palettekit test --unit needs a BusinessWorks "
+        output.info("ERROR: palettekit test --unit needs a BusinessWorks "
               "installation: pass --bw-home <BW_HOME> (or set BW_HOME) - the JUnit 5 "
               "jars and the BW runtime classpath come from there.")
         return None
@@ -1026,7 +1027,7 @@ def _resolve_bw_home(bw_home: Path | None) -> Path | None:
     usable = (bw_paths["bw"].is_dir() and bw_paths["javac"].is_file()
               and bw_paths["java"].is_file())
     if not usable:
-        print(f"[palettekit] ERROR: no usable BusinessWorks installation at {resolved} "
+        output.info(f"ERROR: no usable BusinessWorks installation at {resolved} "
               f"(expected {bw_paths['bw']} and the bundled JDK under tibcojre64). "
               "Pass --bw-home pointing at a BW 6 installation (or set BW_HOME).")
         return None
@@ -1037,7 +1038,7 @@ def _junit_jars_or_report(bw_home: Path) -> list[Path] | None:
     try:
         return find_junit_jars(bw_home)
     except PaletteKitError as exc:
-        print(f"[palettekit] ERROR: {exc}")
+        output.info(f"ERROR: {exc}")
         return None
 
 
@@ -1047,17 +1048,17 @@ def _ensure_workspace_or_report(model: Descriptor, bw_home: Path, out: Path) -> 
     fingerprint = _workspace_fingerprint(model)
     try:
         if _workspace_ready(workspace, marker, fingerprint):
-            print(f"[palettekit] reusing built workspace at {workspace}")
+            output.info(f"reusing built workspace at {workspace}")
         else:
-            print(f"[palettekit] building runtime workspace at {workspace}")
+            output.info(f"building runtime workspace at {workspace}")
             _build_workspace(model, bw_home, out)
             marker.parent.mkdir(parents=True, exist_ok=True)
             marker.write_text(fingerprint + "\n", encoding="utf-8")
     except SystemExit as exc:
-        print(f"[palettekit] ERROR: building the runtime workspace failed: {exc.code}")
+        output.info(f"ERROR: building the runtime workspace failed: {exc.code}")
         return None
     except (PaletteKitError, BuildError, OSError) as exc:
-        print(f"[palettekit] ERROR: building the runtime workspace failed: {exc}")
+        output.info(f"ERROR: building the runtime workspace failed: {exc}")
         return None
     return workspace
 
@@ -1069,7 +1070,7 @@ def run_unit_tests(*, descriptor: Path, bw_home: Path | None, out: Path) -> int:
     try:
         model = load(descriptor)
     except Exception as exc:  # noqa: BLE001 - CLI boundary: any load failure is one line
-        print(f"[palettekit] ERROR: could not load descriptor {descriptor}: {exc}")
+        output.info(f"ERROR: could not load descriptor {descriptor}: {exc}")
         return 1
     found = _find_tests_or_report(model, descriptor)
     resolved_bw = _resolve_bw_home(bw_home) if found is not None else None

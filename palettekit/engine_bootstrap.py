@@ -8,7 +8,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from .engine_control import eprint
+from . import output
 
 ACTIVATOR_SOURCE = r"""
 package com.palettekit.engine.bootstrap;
@@ -274,7 +274,7 @@ def compile_activator(java_path: Path, cp_parts: list[str], classes_dir: Path) -
     cmd2 = [javac, "-classpath", classpath, "-d", str(classes_dir), str(java_path)]
     r = subprocess.run(cmd2, capture_output=True, text=True, check=False)
     if r.returncode != 0:
-        eprint("[palettekit] WARN: EMF bootstrap compile failed: " + (r.stderr or r.stdout)[-800:])
+        output.err("[palettekit] WARN: EMF bootstrap compile failed: " + (r.stderr or r.stdout)[-800:])
         return False
     return True
 
@@ -287,7 +287,7 @@ def build_jar(config_dir: Path, classes_dir: Path) -> Path | None:
     jar_cmd = ["jar", "cfm", str(jar_path), str(manifest), "-C", str(classes_dir), "."]
     r = subprocess.run(jar_cmd, capture_output=True, text=True, check=False)
     if r.returncode != 0:
-        eprint("[palettekit] WARN: EMF bootstrap jar failed: " + (r.stderr or r.stdout)[-400:])
+        output.err("[palettekit] WARN: EMF bootstrap jar failed: " + (r.stderr or r.stdout)[-400:])
         return None
     shutil.rmtree(config_dir / "_bootstrap_src", ignore_errors=True)
     shutil.rmtree(classes_dir, ignore_errors=True)

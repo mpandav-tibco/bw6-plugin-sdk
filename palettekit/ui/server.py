@@ -9,7 +9,6 @@ from __future__ import annotations
 import contextlib
 import json
 import os
-import sys
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -19,6 +18,7 @@ from urllib.parse import parse_qs, urlparse
 
 import yaml
 
+from .. import output
 from ..cli_process import spawn_cli
 from ..descriptor import alias_value, load
 
@@ -139,8 +139,8 @@ def template_catalog() -> list[dict]:
                 load(path)  # only offer valid examples
                 text = path.read_text(encoding="utf-8")
             except Exception as exc:  # noqa: BLE001 - catalog scan boundary: log and skip broken examples
-                print(f"[palettekit] warning: skipping broken example {path}: {type(exc).__name__}: {exc}",
-                      file=sys.stderr)
+                output.err(f"[palettekit] warning: skipping broken example {path}: "
+                           f"{type(exc).__name__}: {exc}")
                 continue
             items.append({"name": path.parent.name, "path": str(path), "yaml": text})
     return items
@@ -287,8 +287,8 @@ def _remember_document(root: Path, text: str) -> dict:
             try:
                 doc = rt.load(text)
             except Exception as exc:  # noqa: BLE001 - round-trip parse boundary: log it and fall back to the PyYAML path (doc=None)
-                print(f"[palettekit] warning: could not round-trip parse descriptor text: {type(exc).__name__}: {exc}",
-                      file=sys.stderr)
+                output.err(f"[palettekit] warning: could not round-trip parse descriptor text: "
+                           f"{type(exc).__name__}: {exc}")
                 doc = None
         entry = {"source": text, "doc": doc}
         _RT_DOCS[key] = entry
@@ -1070,12 +1070,12 @@ def serve(descriptor: str | Path, host: str = "127.0.0.1", port: int = 8765,
     root = Path(descriptor).expanduser().resolve()
     httpd = ThreadingHTTPServer((host, port), make_handler(root))
     url = f"http://{host}:{httpd.server_address[1]}/"
-    print(f"[palettekit] designer: {url}  (editing {root})")
+    output.info(f"designer: {url}  (editing {root})")
     if open_browser:
         threading.Timer(0.3, lambda: webbrowser.open(url)).start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        print("\n[palettekit] designer stopped")
+        output.plain("\n[palettekit] designer stopped")
     finally:
         httpd.server_close()

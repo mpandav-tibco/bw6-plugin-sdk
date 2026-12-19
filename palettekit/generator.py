@@ -7,7 +7,7 @@ import re
 import shutil
 from pathlib import Path
 
-from . import fsutil
+from . import fsutil, output
 from .descriptor import Descriptor
 from .icons import write_icon_variants
 from .java_emitter import (
@@ -452,7 +452,7 @@ def orphan_logic_files(descriptor) -> list[Path]:
 
 def warn_orphan_logic(descriptor) -> None:
     for path in orphan_logic_files(descriptor):
-        print(f"[palettekit] WARNING: {path} belongs to no activity in palette.yaml; it is ignored "
+        output.info(f"WARNING: {path} belongs to no activity in palette.yaml; it is ignored "
               "(delete it if the activity was renamed or removed)")
 
 
@@ -525,7 +525,7 @@ def _user_owned_text(source, rm: RenderModel, runtime_pkg: str) -> str:
     text = source.render()
     logic.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8", errors="surrogateescape", newline="\n")
-    print(f"[palettekit] created {path} - this file is yours; it is never overwritten")
+    output.info(f"created {path} - this file is yours; it is never overwritten")
     return text
 
 
@@ -555,7 +555,7 @@ def _design_stub_text(rm: RenderModel, tab) -> str:
     text = render_custom_section_stub(rm, tab)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8", errors="surrogateescape", newline="\n")
-    print(f"[palettekit] created {path} - this file is yours; it is never overwritten")
+    output.info(f"created {path} - this file is yours; it is never overwritten")
     return text
 
 
@@ -581,7 +581,7 @@ def _button_handler_stub_text(rm: RenderModel, prop) -> str:
     text = render_button_handler_stub(rm, prop)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8", errors="surrogateescape", newline="\n")
-    print(f"[palettekit] created {path} - this file is yours; it is never overwritten")
+    output.info(f"created {path} - this file is yours; it is never overwritten")
     return text
 
 
