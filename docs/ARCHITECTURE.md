@@ -50,7 +50,7 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 | `palettekit/inheritance.py` | resolve `abstract`/`extends` activity and shared-resource templates on the raw descriptor mappings, before validation |
 | `palettekit/schema.py` | generate the activity XSD from field definitions |
 | `palettekit/generator.py` | render the Eclipse project tree from templates, relocate Java sources by package, generate icons and the XSD |
-| `palettekit/generator_sections.py` | generate General/Advanced/editor property sections (the Advanced section and its `plugin.xml` registration only when the activity declares `tab: advanced` properties) |
+| `palettekit/generator_sections/` (package) | generate General/Advanced/editor property sections (the Advanced section and its `plugin.xml` registration only when the activity declares `tab: advanced` properties) |
 | `palettekit/icons.py` | validate descriptor `icon` PNGs at load time and derive the palette/activity/shared-resource bundle icon variants at generation (Pillow when installed, stdlib fallback) |
 | `palettekit/custom_tabs.py` | hand-written custom property tabs: the `logic/design/` section skeleton (user-owned, created once) and the `plugin.xml`/`plugin.properties` fragments registering each custom tab |
 | `palettekit/sharedresource/custom_sections.py` | hand-written custom shared-resource sections: the `logic/design/` section skeleton (user-owned, created once) copied into the SR design bundle and registered by the generated form page |
@@ -69,7 +69,7 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 | `palettekit/verify.py` | fail-fast checks for known BW integration traps |
 | `palettekit/output.py` | user-facing output (info/plain/err) so library code never calls print directly |
 | `palettekit/plan.py` | human-readable generation plan for a descriptor |
-| `palettekit/docgen.py` | render the static HTML user guide (`palettekit docs`; `build` writes it into the palette distribution's `doc/` folder) |
+| `palettekit/docgen/` (package) | render the static HTML user guide (`palettekit docs`; `build` writes it into the palette distribution's `doc/` folder) |
 | `palettekit/help_bundle.py` | generate the palette-level Studio help bundle (`<package>.palette.<name>.help`: Eclipse TOC/contexts over the docgen pages, `BWContextHelp` registration for the BW Help view, design-feature membership); `build` substitutes the palette-doc URL token once `--bw-home` is known |
 | `palettekit/doctor.py` | BW/Studio installation preflight checks |
 | `palettekit/bwinstall.py` | locate BW/Studio directories inside a TIBCO home |
@@ -82,10 +82,10 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 | `palettekit/engine_control.py` | readiness detection, OSGi console and `/bwut` HTTP control |
 | `palettekit/engine_suite.py` | turn `.bwt` files into the engine's `TestSuiteDTO` XML |
 | `palettekit/engine_test.py` | `palettekit test` command |
-| `palettekit/unit_test.py` | generated per-activity JUnit tests under `logic/test/` (created once) and the engine-free `palettekit test --unit` runner (workspace build reuse, JUnit jars from BW, Platform Launcher runner) |
+| `palettekit/unit_test/` (package) | generated per-activity JUnit tests under `logic/test/` (created once) and the engine-free `palettekit test --unit` runner (workspace build reuse, JUnit jars from BW, Platform Launcher runner) |
 | `palettekit/cliref.py` | render the CLI reference from argparse |
 | `palettekit/cli.py` | CLI entrypoint (`init`, `validate`, `plan`, `generate`, `docs`, `build`, `install`, `uninstall`, `repair`, `dev`, `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference`) |
-| `palettekit/ui/` | local designer server and frontend |
+| `palettekit/ui/` | local designer server and frontend (`server.py` is a facade over `http_server.py`, `documents.py`, `roundtrip.py`, `preview.py`, `files.py`, `catalog.py`, `jobs.py`) |
 
 ## Generated projects
 
