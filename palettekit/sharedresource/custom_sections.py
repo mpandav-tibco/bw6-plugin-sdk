@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from .. import output
 from ..descriptor import CustomSection, Field, SharedResource
 from ..java_emitter import java_string
 from ..render_model import RenderModel
@@ -187,7 +188,7 @@ def custom_section_text(rm: RenderModel, resource: SharedResource,
     text = render_custom_section_stub(rm, resource, section)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8", errors="surrogateescape", newline="\n")
-    print(f"[palettekit] created {path} - this file is yours; it is never overwritten")
+    output.info(f"created {path} - this file is yours; it is never overwritten")
     return text
 
 

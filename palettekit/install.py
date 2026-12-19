@@ -8,14 +8,13 @@ import json
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import fsutil
+from . import fsutil, output
 from .bwinstall import studio_profile_name
 from .descriptor import Descriptor
 
@@ -65,16 +64,14 @@ def _write_install_report(descriptor: Descriptor, bw_home: Path, palette_dst: Pa
         stable.parent.mkdir(parents=True, exist_ok=True)
         stable.write_text(payload)
     except OSError as exc:
-        print(f"[palettekit] warning: could not write install report {stable}: {exc}",
-              file=sys.stderr)
+        output.err(f"[palettekit] warning: could not write install report {stable}: {exc}")
     # Also copy into palette dst when present
     try:
         if palette_dst.exists():
             (palette_dst / "install-report.json").write_text(payload)
     except OSError as exc:
         report_path = palette_dst / "install-report.json"
-        print(f"[palettekit] warning: could not write install report {report_path}: {exc}",
-              file=sys.stderr)
+        output.err(f"[palettekit] warning: could not write install report {report_path}: {exc}")
 
 
 def _p2_content_path(
@@ -153,10 +150,10 @@ def _p2_uninstall(descriptor: Descriptor, bw_home: Path, strict: bool = False) -
     installed = _installed_iu_ids(bw_home)
     targets = sorted(iu for iu in installed if iu.startswith(prefix))
     if not targets:
-        print("[palettekit] no previous palette version installed")
+        output.info("no previous palette version installed")
         return
     cmd[cmd.index("-uninstallIU") + 1] = ",".join(targets)
-    print("[palettekit] removing previous palette version from Studio")
+    output.info("removing previous palette version from Studio")
     try:
         _run_p2(cmd, "uninstall")
     except subprocess.CalledProcessError:
@@ -193,10 +190,10 @@ def uninstall(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = T
 
     if link.exists():
         link.unlink()
-        print(f"[palettekit] removed {link}")
+        output.info(f"removed {link}")
     if purge and palette_dst.exists():
         fsutil.rmtree(palette_dst)
-        print(f"[palettekit] removed {palette_dst}")
+        output.info(f"removed {palette_dst}")
         _remove_palette_folder_if_empty(palette_dst.parent)
 
 
@@ -208,7 +205,7 @@ def _refresh_studio_launch(bw_home: Path) -> None:
     build_xml = paths["bw"] / "scripts" / "build.xml"
     if not ant.exists() or not build_xml.exists():
         return
-    print("[palettekit] refreshing Studio runtime target from palette inventory")
+    output.info("refreshing Studio runtime target from palette inventory")
     subprocess.run(
         [
             str(paths["java"]),
@@ -338,7 +335,7 @@ def _copy_palette(palette_src: Path, palette_dst: Path) -> Path | None:
     shutil.copytree(palette_src, tmp_dst)
     backup_palette = _make_palette_backup(palette_dst)
     _replace_palette_dst(tmp_dst, palette_dst, backup_palette)
-    print(f"[palettekit] palette copied to {palette_dst}")
+    output.info(f"palette copied to {palette_dst}")
     return backup_palette
 
 
@@ -360,7 +357,7 @@ def _write_install_link(
     link_tmp = link.with_suffix(".link.tmp")
     link_tmp.write_text(_palette_link_content(descriptor, palette_dst))
     fsutil.replace_path(link_tmp, link)
-    print(f"[palettekit] link file {link}")
+    output.info(f"link file {link}")
     return link, backup_link
 
 
@@ -471,7 +468,7 @@ def _report_already_installed_if_present(
     installed_target = {u for u in state.pre_versioned if u in target_ius}
     if not target_ius or installed_target != target_ius:
         return False
-    print("[palettekit] target palette IUs already installed; skipping p2 install")
+    output.info("target palette IUs already installed; skipping p2 install")
     report["status"] = "already_installed"
     report["post_ius_count"] = len(state.pre_ius)
     report["installed_ius_detected"] = state.pre_palette_ius
@@ -503,7 +500,7 @@ def _run_p2_install(
         profile=studio_profile_name(bw_home),
         tag=f"{descriptor.palette.display_name} Features Installation",
     )
-    print("[palettekit] installing design features into Studio via p2")
+    output.info("installing design features into Studio via p2")
     report["installed_ius"] = ius
     _run_p2(cmd, "install")
     _refresh_studio_launch(bw_home)
@@ -542,14 +539,14 @@ def _attempt_p2_restore(
             profile=studio_profile_name(bw_home),
             tag=f"{descriptor.palette.display_name} Features Restore",
         )
-        print("[palettekit] attempting to restore previous Studio features")
+        output.info("attempting to restore previous Studio features")
         _run_p2(restore_cmd, "restore")
         report["restore"] = "attempted_success"
     except Exception as rex:  # noqa: BLE001 - best-effort Studio restore in install rollback: report it, then re-raise the original failure
         report["restore"] = f"failed: {type(rex).__name__}: {rex}"
-        print(f"[palettekit] WARNING: could not restore previous Studio features ({type(rex).__name__}: {rex}); "
+        output.info(f"WARNING: could not restore previous Studio features ({type(rex).__name__}: {rex}); "
               "Studio may need manual repair")
-        print(f"[palettekit] repair hint: reinstall previous palette version or run p2 director with previous IUs: {previous_ius}")
+        output.info(f"repair hint: reinstall previous palette version or run p2 director with previous IUs: {previous_ius}")
 
 
 def install(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = True,
@@ -573,7 +570,7 @@ def install(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = Tru
         _discard_backups(backup_palette, backup_link)
         report["status"] = "installed_no_studio"
         _write_install_report(descriptor, bw_home, palette_dst, report)
-        print("[palettekit] skipped Studio p2 installation (--no-studio)")
+        output.info("skipped Studio p2 installation (--no-studio)")
         return
 
     # Use the installed copy for p2.
@@ -597,7 +594,7 @@ def install(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = Tru
     except Exception as ex:
         report["status"] = "failed"
         report["error"] = str(ex)
-        print("[palettekit] install failed; rolling back palette files/link")
+        output.info("install failed; rolling back palette files/link")
         _rollback_filesystem(link, backup_link, palette_dst, backup_palette)
         _attempt_p2_restore(
             descriptor, bw_home, paths, launcher, dest, previous_repo, previous_ius, report)
@@ -605,8 +602,8 @@ def install(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = Tru
         raise
 
     _discard_backups(backup_palette, backup_link)
-    print("[palettekit] restart Business Studio to see the palette")
-    print("[palettekit] to run/debug an application with this palette, delete any existing "
+    output.info("restart Business Studio to see the palette")
+    output.info("to run/debug an application with this palette, delete any existing "
           "Studio BWApplication run configuration (Run > Run Configurations) before the next "
           "run: it keeps the bundle list from when it was created and would miss the new "
           "runtime bundles ('Missing Constraint: Require-Capability com.tibco.bw.palette')")
@@ -739,7 +736,7 @@ def _repair_filesystem(
         return files_ok, link_ok
     if not palette_src.exists():
         return files_ok, link_ok
-    print("[palettekit] repairing palette files/link")
+    output.info("repairing palette files/link")
     palette_dst.parent.mkdir(parents=True, exist_ok=True)
     if not files_ok:
         _copy_source_palette(palette_src, palette_dst)
@@ -764,7 +761,7 @@ def _reinstall_repair_p2(
     result: dict[str, Any],
 ) -> None:
     from .build import _p2_launcher, _require_path, _run_p2
-    print("[palettekit] repairing Studio p2 installation")
+    output.info("repairing Studio p2 installation")
     launcher = _p2_launcher(paths)
     dest = paths["studio"]
     _require_path(paths["java"], "bundled JRE java")
@@ -875,5 +872,5 @@ def repair(descriptor: Descriptor, bw_home: Path, out: Path, studio: bool = True
     report_out = dict(report)
     report_out["last_repair"] = result
     _write_install_report(descriptor, bw_home, palette_dst, report_out)
-    print(f"[palettekit] repair status: {result['status']}")
+    output.info(f"repair status: {result['status']}")
     return result

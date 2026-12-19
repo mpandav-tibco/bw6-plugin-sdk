@@ -6,10 +6,9 @@ import os
 import shutil
 from pathlib import Path
 
-from . import engine_bootstrap
+from . import engine_bootstrap, output
 from . import manifest as manifestlib
 from .bwinstall import link_location
-from .engine_control import eprint
 from .engine_discovery import (
     _is_java_project,
     collect_module_dirs,
@@ -64,7 +63,7 @@ def _get_plugin_platform_dirs(palettes_path: Path):
             if p.is_dir() and p.name == 'runtime':
                 result.append(p)
     except OSError as exc:
-        eprint(f"[palettekit] WARN: could not scan palette dirs under {palettes_path}: {exc}")
+        output.err(f"[palettekit] WARN: could not scan palette dirs under {palettes_path}: {exc}")
     return result
 
 def _has_db_jar(lib_folder: Path) -> bool:
@@ -167,7 +166,7 @@ def _add_palette_link_bundles(tibco_home: Path, bw_home: str, builder: list, bun
                 add_plugins_from_dir(plugins, builder, bundle_names)
                 added += len(bundle_names) - before
         except (OSError, ValueError) as exc:  # ValueError covers undecodable link text
-            eprint(f"[palettekit] WARN: could not read palette link {link}: {exc}")
+            output.err(f"[palettekit] WARN: could not read palette link {link}: {exc}")
     return added
 
 def ensure_emf_bootstrap_bundle(config_dir: Path, tibco_home: Path, bw_home: str) -> Path | None:
@@ -178,7 +177,7 @@ def ensure_emf_bootstrap_bundle(config_dir: Path, tibco_home: Path, bw_home: str
     bw = Path(str(tibco_home) + os.sep + bw_home.lstrip('/'))
     cp_parts = engine_bootstrap.compiler_classpath(bw)
     if cp_parts is None:
-        eprint("[palettekit] WARN: cannot build EMF bootstrap bundle (missing osgi/emf jars)")
+        output.err("[palettekit] WARN: cannot build EMF bootstrap bundle (missing osgi/emf jars)")
         return None
     classes_dir = config_dir / "_bootstrap_classes"
     classes_dir.mkdir(parents=True, exist_ok=True)

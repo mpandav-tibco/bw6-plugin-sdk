@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from . import manifest as manifestlib
+from . import output
 from .engine_discovery import discover_bw_projects
 from .engine_suite import write_suite_xml
 
@@ -151,41 +152,41 @@ def _generate_demo(*, model, out: Path, bw_home: Path | None,
     try:
         commands = console_commands(app, validate=True, export_to=export_to)
     except ValueError as ex:
-        print(f"[palettekit] cannot generate the demo application: {ex}")
+        output.info(f"cannot generate the demo application: {ex}")
         return 2, None
     if dry_run:
-        print("[palettekit] bwdesign console commands:")
+        output.info("bwdesign console commands:")
         for command in commands:
-            print(f"  {command}")
-        print("[palettekit] activity properties and inputs are configured "
+            output.plain(f"  {command}")
+        output.info("activity properties and inputs are configured "
               "in the generated .bwp before validation")
         return 0, target
 
     if bw_home is None:
-        print("[palettekit] --generate-demo needs a BW installation (--bw-home or BW_HOME)")
+        output.info("--generate-demo needs a BW installation (--bw-home or BW_HOME)")
         return 2, None
     bwdesign = find_bwdesign(bw_home)
     if bwdesign is None:
-        print(f"[palettekit] bwdesign not found under {bw_home}")
+        output.info(f"bwdesign not found under {bw_home}")
         return 2, None
     if palette_link_for(bw_home, model.palette.name) is None:
-        print(f"[palettekit] palette {model.palette.name!r} is not installed in "
+        output.info(f"palette {model.palette.name!r} is not installed in "
               f"Business Studio under {bw_home}")
-        print("[palettekit] install it first with `palettekit install` "
+        output.info("install it first with `palettekit install` "
               "(bwdesign cannot resolve the activity type otherwise)")
         return 2, None
 
     if _has_content(target) and not force:
-        print(f"[palettekit] refusing to replace existing demo application: {target}")
-        print("[palettekit] pass --force to overwrite it")
+        output.info(f"refusing to replace existing demo application: {target}")
+        output.info("pass --force to overwrite it")
         return 1, None
 
     if export_to is not None:
         export_to.mkdir(parents=True, exist_ok=True)
 
     workspace = Path(out) / "bwdesign-workspace"
-    print(f"[palettekit] creating demo BW application with bwdesign: {bwdesign}")
-    print(f"[palettekit] bwdesign workspace: {workspace}")
+    output.info(f"creating demo BW application with bwdesign: {bwdesign}")
+    output.info(f"bwdesign workspace: {workspace}")
     target.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=f".{target.name}.", dir=str(target.parent)))
     try:
@@ -193,20 +194,20 @@ def _generate_demo(*, model, out: Path, bw_home: Path | None,
             app, workspace, bwdesign, destination=staging,
             timeout=bwdesign_timeout, validate=True, export_to=export_to)
         if not build.ok:
-            print("[palettekit] bwdesign did not create a usable demo application")
+            output.info("bwdesign did not create a usable demo application")
             if build.console.timed_out:
-                print(f"[palettekit] bwdesign timed out after {bwdesign_timeout}s")
+                output.info(f"bwdesign timed out after {bwdesign_timeout}s")
             for error in build.console.errors[:20]:
-                print(f"  {error}")
-            print(tail(build.console.output))
+                output.plain(f"  {error}")
+            output.plain(tail(build.console.output))
             return 1, None
         _swap_directory(staging, target, force=force)
     finally:
         if staging.exists():
             shutil.rmtree(staging)
-    print(f"[palettekit] demo BW application: {target}")
+    output.info(f"demo BW application: {target}")
     if build.ear is not None:
-        print(f"[palettekit] exported EAR: {build.ear}")
+        output.info(f"exported EAR: {build.ear}")
     return 0, target
 
 
@@ -251,12 +252,12 @@ def _resolve_demo(*, model: Any, out: Path, bw_home: Path | None, demo_dir: Path
 def _load_demo_projects(demo: Path | None, descriptor: Path) -> _DemoProjects | int:
     """Validate *demo* and find its projects, or return an exit code to stop with."""
     if not demo or not Path(demo).is_dir():
-        print(f"[palettekit] {descriptor} has no demo.appDir (or it does not exist)")
+        output.info(f"{descriptor} has no demo.appDir (or it does not exist)")
         return 2
     demo_dir = Path(demo)
     module, application = find_demo_projects(demo_dir)
     if module is None or application is None:
-        print(f"[palettekit] could not find a BW module + application under {demo_dir}")
+        output.info(f"could not find a BW module + application under {demo_dir}")
         return 2
     return _DemoProjects(demo_dir=demo_dir, module=module, application=application)
 
@@ -267,12 +268,12 @@ def _select_suite(*, module: Path, application: Path, out: Path,
     suite = Path(suite_xml).expanduser() if suite_xml else build_demo_suite(
         module, application, Path(out) / "test-suite.xml")
     if suite and not suite.exists():
-        print(f"[palettekit] suite XML not found: {suite}")
+        output.info(f"suite XML not found: {suite}")
         return 2, None
-    print(f"[palettekit] demo module: {module}")
-    print(f"[palettekit] demo application: {application}")
+    output.info(f"demo module: {module}")
+    output.info(f"demo application: {application}")
     if suite:
-        print(f"[palettekit] test suite: {suite}")
+        output.info(f"test suite: {suite}")
     return None, suite
 
 
@@ -284,8 +285,8 @@ def _bw_relative_home(bw_home: Path, descriptor: Path,
     try:
         bw = bw_dir(bw_home)
     except SystemExit as ex:
-        print(f"[palettekit] {ex}")
-        print(instructions(descriptor, suite, bw_home))
+        output.info(f"{ex}")
+        output.plain(instructions(descriptor, suite, bw_home))
         return 0, ""
     try:
         return None, str(bw.relative_to(bw_home))
@@ -339,7 +340,7 @@ def run_test_command(*, descriptor: Path, out: Path, bw_home: Path | None,
         return early
 
     if bw_home is None or dry_run:
-        print(instructions(descriptor, suite, bw_home))
+        output.plain(instructions(descriptor, suite, bw_home))
         return 0
 
     bw_home_path = Path(bw_home).expanduser().resolve()

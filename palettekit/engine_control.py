@@ -14,13 +14,15 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from . import output
+
 READY_TOKEN = "TIBCO-THOR-FRWK-300006"
 READY_TEXT = "Started BW Application"
 IMPAIRED_TOKEN = "TIBCO-THOR-FRWK-300019"
 
 
 def eprint(*a):
-    print(*a, file=sys.stderr)
+    output.err(" ".join(str(x) for x in a))
 
 
 def classify_engine_line(line: str, app_names: list[str] | None = None) -> str | None:
@@ -56,7 +58,7 @@ def _pump_output(proc: subprocess.Popen, lines: queue.Queue[str | None],
                     log_f.flush()
                 lines.put(line)
         except Exception as exc:  # noqa: BLE001 - engine output pump thread boundary: log and signal EOF in finally
-            eprint(f"[palettekit] warning: could not read engine output: {type(exc).__name__}: {exc}")
+            output.err(f"[palettekit] warning: could not read engine output: {type(exc).__name__}: {exc}")
         finally:
             if log_f:
                 log_f.close()
@@ -107,10 +109,10 @@ def run_osgi_command(port: int, command: str):
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
             body = resp.read().decode("utf-8", errors="ignore")
-            print(body)
+            output.plain(body)
             return 0, body
     except (OSError, ValueError, http.client.HTTPException) as e:
-        eprint(f"OSGi command '{command}' failed: {type(e).__name__}: {e}")
+        output.err(f"OSGi command '{command}' failed: {type(e).__name__}: {e}")
         return 1, f"{type(e).__name__}: {e}"
 
 
@@ -153,10 +155,10 @@ def run_tests_via_rest(port: int, suite_file: str | None):
     try:
         urllib.request.urlopen(base + "/tests/enabledebug", timeout=30).read()
     except (OSError, ValueError, http.client.HTTPException) as e:
-        eprint(f"enabledebug failed: {type(e).__name__}: {e}")
+        output.err(f"enabledebug failed: {type(e).__name__}: {e}")
 
     if not suite_file:
-        print("No --suite-xml provided; skipping /tests/runtest call (engine is up).")
+        output.plain("No --suite-xml provided; skipping /tests/runtest call (engine is up).")
         return 0, None
     payload = Path(suite_file).read_bytes()
     req = urllib.request.Request(base + "/tests/runtest", data=payload,
@@ -167,8 +169,8 @@ def run_tests_via_rest(port: int, suite_file: str | None):
             return 0, body
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", errors="ignore")
-        eprint(f"runtest failed: HTTP {e.code}: {body[:4000]}")
+        output.err(f"runtest failed: HTTP {e.code}: {body[:4000]}")
         return 2, body
     except (OSError, ValueError, http.client.HTTPException) as e:
-        eprint(f"runtest failed: {type(e).__name__}: {e}")
+        output.err(f"runtest failed: {type(e).__name__}: {e}")
         return 2, f"{type(e).__name__}: {e}"
