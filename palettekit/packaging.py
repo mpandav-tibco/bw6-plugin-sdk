@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from . import __version__
+from . import __version__, output
 from .descriptor import Activity, Descriptor, Palette
 
 _FIXED_DATE = (1980, 1, 1, 0, 0, 0)
@@ -667,7 +667,7 @@ def create_package(
     zip_path = out / "dist" / "package" / f"{top}.zip"
     zip_path.parent.mkdir(parents=True, exist_ok=True)
     _write_zip(zip_path, entries)
-    print(f"[palettekit] package written to {zip_path} "
+    output.info(f"package written to {zip_path} "
           f"({palette.name.lower()} {palette.version})")
     return zip_path
 

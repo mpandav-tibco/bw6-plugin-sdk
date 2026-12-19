@@ -21,6 +21,7 @@ import json
 import shutil
 from pathlib import Path
 
+from . import output
 from .descriptor import Descriptor
 from .docgen import activity_page_name, render_docs, resource_page_name
 from .render_model import RenderModel
@@ -335,7 +336,7 @@ def _add_to_design_feature(workspace: Path, bundle_id: str, version: str) -> Non
     """
     features = _design_features(workspace)
     if not features:
-        print(f"[palettekit] WARNING: no palette design feature found; help bundle "
+        output.info(f"WARNING: no palette design feature found; help bundle "
               f"{bundle_id} is not included in any feature")
         return
     feature_xml = features[0] / "feature.xml"
@@ -351,7 +352,7 @@ def _add_to_design_feature(workspace: Path, bundle_id: str, version: str) -> Non
         '         unpack="false"/>\n'
     )
     if "</feature>" not in text:
-        print(f"[palettekit] WARNING: design feature {feature_xml} has no </feature> "
+        output.info(f"WARNING: design feature {feature_xml} has no </feature> "
               f"element; help bundle {bundle_id} was not added to it")
         return
     feature_xml.write_text(text.replace("</feature>", entry + "</feature>", 1),

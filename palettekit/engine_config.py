@@ -9,8 +9,8 @@ import subprocess
 from pathlib import Path
 
 from . import manifest as manifestlib
+from . import output
 from .bwinstall import link_location
-from .engine_control import eprint
 from .engine_discovery import (
     _is_java_project,
     collect_module_dirs,
@@ -65,7 +65,7 @@ def _get_plugin_platform_dirs(palettes_path: Path):
             if p.is_dir() and p.name == 'runtime':
                 result.append(p)
     except OSError as exc:
-        eprint(f"[palettekit] WARN: could not scan palette dirs under {palettes_path}: {exc}")
+        output.err(f"[palettekit] WARN: could not scan palette dirs under {palettes_path}: {exc}")
     return result
 
 def _has_db_jar(lib_folder: Path) -> bool:
@@ -168,7 +168,7 @@ def _add_palette_link_bundles(tibco_home: Path, bw_home: str, builder: list, bun
                 add_plugins_from_dir(plugins, builder, bundle_names)
                 added += len(bundle_names) - before
         except (OSError, ValueError) as exc:  # ValueError covers undecodable link text
-            eprint(f"[palettekit] WARN: could not read palette link {link}: {exc}")
+            output.err(f"[palettekit] WARN: could not read palette link {link}: {exc}")
     return added
 
 def ensure_emf_bootstrap_bundle(config_dir: Path, tibco_home: Path, bw_home: str) -> Path | None:
@@ -401,7 +401,7 @@ public class Activator implements BundleActivator, SynchronousBundleListener {
     emf_common = list((bw / "system" / "shared").glob("com.tibco.tpcl.org.eclipse.emf_*/org.eclipse.emf.common_*.jar"))
     cp_parts = [str(p) for p in ([osgi_jar] if osgi_jar else []) + emf_jars + emf_common]
     if not osgi_jar or not emf_jars:
-        eprint("[palettekit] WARN: cannot build EMF bootstrap bundle (missing osgi/emf jars)")
+        output.err("[palettekit] WARN: cannot build EMF bootstrap bundle (missing osgi/emf jars)")
         return None
     classes_dir = config_dir / "_bootstrap_classes"
     classes_dir.mkdir(parents=True, exist_ok=True)
@@ -414,7 +414,7 @@ public class Activator implements BundleActivator, SynchronousBundleListener {
         cmd2 = [javac, "-classpath", os.pathsep.join(cp_parts), "-d", str(classes_dir), str(src_dir / "Activator.java")]
         r = subprocess.run(cmd2, capture_output=True, text=True, check=False)
         if r.returncode != 0:
-            eprint("[palettekit] WARN: EMF bootstrap compile failed: " + (r.stderr or r.stdout)[-800:])
+            output.err("[palettekit] WARN: EMF bootstrap compile failed: " + (r.stderr or r.stdout)[-800:])
             return None
 
     manifest = config_dir / "_bootstrap_MANIFEST.MF"
@@ -433,7 +433,7 @@ public class Activator implements BundleActivator, SynchronousBundleListener {
     jar_cmd = ["jar", "cfm", str(jar_path), str(manifest), "-C", str(classes_dir), "."]
     r = subprocess.run(jar_cmd, capture_output=True, text=True, check=False)
     if r.returncode != 0:
-        eprint("[palettekit] WARN: EMF bootstrap jar failed: " + (r.stderr or r.stdout)[-400:])
+        output.err("[palettekit] WARN: EMF bootstrap jar failed: " + (r.stderr or r.stdout)[-400:])
         return None
     # cleanup src/classes
     import shutil

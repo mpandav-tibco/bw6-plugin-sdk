@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import fsutil, javac_classpath
+from . import fsutil, javac_classpath, output
 from .bwinstall import bw_dir, studio_dir
 from .descriptor import Descriptor
 from .errors import BuildError
@@ -293,7 +293,7 @@ def run_emf_codegen(workspace: Path, bw_home: Path, work: Path, jobs: int = 2) -
     def generate(task) -> None:
         project, genmodels, key, cache = task
         if (cache / "src").is_dir():
-            print(f"[palettekit] EMF codegen {project.name} (cached {key})")
+            output.info(f"EMF codegen {project.name} (cached {key})")
             if (project / "src").exists():
                 shutil.rmtree(project / "src")
             shutil.copytree(cache / "src", project / "src")
@@ -326,7 +326,7 @@ def run_emf_codegen(workspace: Path, bw_home: Path, work: Path, jobs: int = 2) -
             private.mkdir(parents=True, exist_ok=True)
             private = _native_path(private)
 
-            print(f"[palettekit] EMF codegen {project.name} ({genmodel.name}, {key})")
+            output.info(f"EMF codegen {project.name} ({genmodel.name}, {key})")
             proc = subprocess.run(
                 [
                     str(paths["java"]),
@@ -471,7 +471,7 @@ def _compile_narrowed(ctx: _CompileContext, project: Path, sources: list[str], k
 def _compile_one_project(ctx: _CompileContext, project: Path, sources: list[str],
                          kind: str, upstream: list[str]) -> list[str]:
     """Compile one project; returns packages that had to be added to its classpath."""
-    print(f"[palettekit] javac {project.name} ({len(sources)} files)")
+    output.info(f"javac {project.name} ({len(sources)} files)")
     found: list[str] = []
     proc: subprocess.CompletedProcess | None = None
     if ctx.selector is not None:
@@ -623,7 +623,7 @@ def jar_plugins(workspace: Path, dist: Path, version: str) -> None:
                 zf.write(manifest, "META-INF/MANIFEST.MF")
                 for path, arcname in _jar_entries(project):
                     zf.write(path, arcname)
-            print(f"[palettekit] jar {target.name}")
+            output.info(f"jar {target.name}")
 
 
 def copy_features(workspace: Path, dist: Path, version: str) -> None:
@@ -647,24 +647,24 @@ def copy_features(workspace: Path, dist: Path, version: str) -> None:
                     shutil.rmtree(p)
                 elif p.exists():
                     p.unlink()
-        print(f"[palettekit] feature {project.name}")
+        output.info(f"feature {project.name}")
 
 
 def _run_p2(cmd: list[str], label: str) -> None:
     """Run a p2 application and print only the meaningful progress lines."""
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
-    output = (proc.stdout or "") + (proc.stderr or "")
+    combined = (proc.stdout or "") + (proc.stderr or "")
     if proc.returncode != 0:
         log = Path(os.environ.get("PALETTEKIT_LOG_DIR", tempfile.gettempdir())) / f"palettekit-p2-{label}.log"
         try:
             log.parent.mkdir(parents=True, exist_ok=True)
-            log.write_text(output)
-            print(f"[palettekit] p2 {label} failed (full log: {log})")
+            log.write_text(combined)
+            output.info(f"p2 {label} failed (full log: {log})")
         except OSError:
-            print(f"[palettekit] p2 {label} failed")
-        print(output[-4000:] if len(output) > 4000 else output)
+            output.info(f"p2 {label} failed")
+        output.plain(combined[-4000:] if len(combined) > 4000 else combined)
         raise subprocess.CalledProcessError(proc.returncode, cmd)
-    for line in output.splitlines():
+    for line in combined.splitlines():
         if line.startswith(
             (
                 "Installing ",
@@ -674,15 +674,15 @@ def _run_p2(cmd: list[str], label: str) -> None:
                 "Generation completed",
             )
         ):
-            print("  " + line)
-    if "There were errors" in output:
+            output.plain("  " + line)
+    if "There were errors" in combined:
         log = Path(os.environ.get("PALETTEKIT_LOG_DIR", tempfile.gettempdir())) / f"palettekit-p2-{label}.log"
         try:
             log.parent.mkdir(parents=True, exist_ok=True)
-            log.write_text(output)
-            print(f"  (p2 reported errors/warnings; operation completed - see {log})")
+            log.write_text(combined)
+            output.plain(f"  (p2 reported errors/warnings; operation completed - see {log})")
         except OSError:
-            print("  (p2 reported unrelated OSGi startup warnings; the operation completed)")
+            output.plain("  (p2 reported unrelated OSGi startup warnings; the operation completed)")
 
 
 def publish_p2(dist: Path, bw_home: Path) -> Path:
@@ -708,7 +708,7 @@ def publish_p2(dist: Path, bw_home: Path) -> Path:
         "-publishArtifacts",
         "-append",
     ]
-    print("[palettekit] publishing p2 repository")
+    output.info("publishing p2 repository")
     _run_p2(cmd, "publish")
     return repo
 
@@ -808,7 +808,7 @@ def write_palette_docs(descriptor: Descriptor, palette_dir: Path) -> list[Path]:
         text = index.read_text(encoding="utf-8")
         index.write_text(inject_cshid_redirect(text, descriptor),
                          encoding="utf-8", newline="\n")
-    print(f"[palettekit] wrote {len(written)} documentation file(s) to {palette_dir / 'doc'}")
+    output.info(f"wrote {len(written)} documentation file(s) to {palette_dir / 'doc'}")
     return written
 
 
@@ -859,7 +859,7 @@ def assemble(dist: Path, workspace: Path, version: str, descriptor: Descriptor,
     (staging / "README.md").write_text(_demo_readme(descriptor))
     archive = dist / f"{descriptor.palette.name}-{version}"
     shutil.make_archive(str(archive), "zip", root_dir=staging)
-    print(f"[palettekit] demo archive {archive}.zip")
+    output.info(f"demo archive {archive}.zip")
     return palette
 
 
@@ -904,7 +904,7 @@ def build(descriptor: Descriptor, bw_home: Path, out: Path, emf_codegen: bool = 
     work.mkdir(parents=True)
     dist.mkdir(parents=True)
 
-    print(f"[palettekit] rendering {descriptor.palette.display_name} {version}")
+    output.info(f"rendering {descriptor.palette.display_name} {version}")
     if len(descriptor.activities) > 1:
         from .sdk_generator import generate as generate_sdk
         generate_sdk(descriptor, workspace, work / "staging")
@@ -913,10 +913,10 @@ def build(descriptor: Descriptor, bw_home: Path, out: Path, emf_codegen: bool = 
     if descriptor.shared_resources:
         from .sharedresource_generator import generate_shared_resources
         generated = generate_shared_resources(descriptor, workspace)
-        print(f"[palettekit] generated {len(descriptor.shared_resources)} shared resource(s) ({len(generated)} projects)")
+        output.info(f"generated {len(descriptor.shared_resources)} shared resource(s) ({len(generated)} projects)")
     from .help_bundle import generate_help_bundle
     help_project = generate_help_bundle(descriptor, workspace)
-    print(f"[palettekit] generated Studio help bundle {help_project.name}")
+    output.info(f"generated Studio help bundle {help_project.name}")
     warn_orphan_logic(descriptor)
     qualifier = __import__("datetime").datetime.now().strftime("%Y%m%d%H%M")
     finalize_versions(workspace, qualifier)
@@ -942,7 +942,7 @@ def build(descriptor: Descriptor, bw_home: Path, out: Path, emf_codegen: bool = 
         "palette": str(palette),
     }
     (dist / "build-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    print(f"[palettekit] palette assembled at {palette}")
+    output.info(f"palette assembled at {palette}")
     return palette
 
 

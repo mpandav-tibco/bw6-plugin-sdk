@@ -8,6 +8,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import output
+
 BINARY_SUFFIXES = {".png", ".gif", ".jpg", ".jpeg", ".jar", ".class", ".zip", ".ico"}
 
 
@@ -273,7 +275,7 @@ def verify_workspace(workspace: Path) -> None:
         problems.extend(check(ctx))
     if problems:
         raise SystemExit("[palettekit] verification failed:\n - " + "\n - ".join(problems))
-    print("[palettekit] workspace verification passed")
+    output.info("workspace verification passed")
 
 
 def verify_palette(palette: Path) -> None:
@@ -289,4 +291,4 @@ def verify_palette(palette: Path) -> None:
         problems.append("p2repos/features is empty")
     if problems:
         raise SystemExit("[palettekit] palette verification failed:\n - " + "\n - ".join(problems))
-    print("[palettekit] palette verification passed")
+    output.info("palette verification passed")
