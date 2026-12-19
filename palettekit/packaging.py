@@ -391,14 +391,9 @@ def _release_build_xml(descriptor: Descriptor, palette_dir: Path) -> str:
     return "\n".join(lines)
 
 
-def _install_md(descriptor: Descriptor, palette_dir: Path) -> str:
-    palette = descriptor.palette
-    lower = palette.name.lower()
-    version = palette.version
-    ius = _palette_ius(descriptor, palette_dir, True) or _palette_ius(
-        descriptor, palette_dir, False)
-    palette_home = f"<TIBCO_HOME>/bw/palettes/{lower}/{version}"
-    lines = [
+def _install_md_intro(palette, version: str) -> list[str]:
+    """Opening install instructions and the PaletteKit install commands."""
+    return [
         f"# Installing {palette.display_name} {version}",
         "",
         "This package was created by `palettekit package`. Its payload is the",
@@ -422,6 +417,13 @@ def _install_md(descriptor: Descriptor, palette_dir: Path) -> str:
         "the manifest carries the palette identity. `--no-studio` skips the",
         "Studio p2 steps described below.",
         "",
+    ]
+
+
+def _install_md_manual_copy(palette, palette_home: str) -> list[str]:
+    """Manual install: verification, payload copy and palette link file."""
+    lower = palette.name.lower()
+    return [
         "## Option 2: install manually",
         "",
         "Verify the download first (from inside the extracted top folder):",
@@ -454,6 +456,12 @@ def _install_md(descriptor: Descriptor, palette_dir: Path) -> str:
         f"   location=file:{palette_home}/",
         "   ```",
         "",
+    ]
+
+
+def _install_md_manual_studio(palette, palette_home: str, ius: str) -> list[str]:
+    """Manual install: Studio p2 design-feature installation steps."""
+    return [
         "3. Studio only (skip with `--no-studio`): install the design",
         "   features into Business Studio with the p2 director. If an older",
         "   version of this palette is already installed, uninstall its",
@@ -489,6 +497,12 @@ def _install_md(descriptor: Descriptor, palette_dir: Path) -> str:
         "   versioned design feature groups published in",
         "   `p2repos/content.xml`.",
         "",
+    ]
+
+
+def _install_md_manual_refresh() -> list[str]:
+    """Manual install: target refresh, restart, uninstall and Universal Installer notes."""
+    return [
         "4. Refresh Studio's runtime target (what `palettekit install`",
         "   runs automatically when the tooling is present):",
         "",
@@ -514,6 +528,21 @@ def _install_md(descriptor: Descriptor, palette_dir: Path) -> str:
         "`install/bom/` holds the matching component descriptors. Adapt",
         "the installation roots to your environment before use.",
         "",
+    ]
+
+
+def _install_md(descriptor: Descriptor, palette_dir: Path) -> str:
+    palette = descriptor.palette
+    lower = palette.name.lower()
+    version = palette.version
+    ius = _palette_ius(descriptor, palette_dir, True) or _palette_ius(
+        descriptor, palette_dir, False)
+    palette_home = f"<TIBCO_HOME>/bw/palettes/{lower}/{version}"
+    lines = [
+        *_install_md_intro(palette, version),
+        *_install_md_manual_copy(palette, palette_home),
+        *_install_md_manual_studio(palette, palette_home, ius),
+        *_install_md_manual_refresh(),
     ]
     return "\n".join(lines)
 

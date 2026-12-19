@@ -4,7 +4,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from ..descriptor import Field, SharedResource
+from ..descriptor import Descriptor, Field, SharedResource
 from ..icons import write_icon_variants
 from ..java_emitter import (
     Access,
@@ -436,6 +436,124 @@ def _write_design_icons(
             dest.write_bytes(_png(int(size), int(size)))
 
 
+def _generated_fields(r: SharedResource) -> tuple[list[Field], list[Field]]:
+    """Return (array-of-object table fields, scalar fields) outside custom sections."""
+    custom_names = {s.name for s in r.custom_sections}
+    array_fields = [f for f in r.fields
+                    if f.type == "array" and f.fields and f.section not in custom_names]
+    scalar_fields = [f for f in r.fields
+                     if not (f.type == "array" and f.fields)
+                     and f.section not in custom_names]
+    return array_fields, scalar_fields
+
+
+def _group_scalar_fields(scalar_fields: list[Field]) -> list[tuple[str, list[Field]]]:
+    """Group scalar fields by section name, highest priority first."""
+    groups: list[tuple[str, list[Field]]] = []
+    seen_groups: dict[str, list[Field]] = {}
+    for f in scalar_fields:
+        sec = str(getattr(f, 'section', 'General') or 'General')
+        if sec not in seen_groups:
+            seen_groups[sec] = []
+            groups.append((sec, seen_groups[sec]))
+        seen_groups[sec].append(f)
+    # priority: higher first, declaration order breaks ties (stable sort)
+    for _sec_name, group_fields in groups:
+        group_fields.sort(key=lambda f: -int(getattr(f, 'priority', 0) or 0))
+    return groups
+
+
+def _write_scalar_sections(
+    groups: list[tuple[str, list[Field]]],
+    *,
+    name: str,
+    lower: str,
+    pkg: str,
+    section_pkg: str,
+    section_dir: Path,
+) -> list[str]:
+    """Write one section per scalar field group; return the class names."""
+    scalar_section_classes = []
+    for sec_name, fields_in_group in groups:
+        class_name = _write_scalar_section(
+            sec_name,
+            fields_in_group,
+            name=name,
+            lower=lower,
+            pkg=pkg,
+            section_pkg=section_pkg,
+            section_dir=section_dir,
+        )
+        if class_name is not None:
+            scalar_section_classes.append(class_name)
+    return scalar_section_classes
+
+
+def _write_table_sections(
+    array_fields: list[Field],
+    *,
+    name: str,
+    lower: str,
+    pkg: str,
+    section_pkg: str,
+    section_dir: Path,
+) -> list[str]:
+    """Write one table section per array-of-objects field; return the class names."""
+    table_section_classes = []
+    for af in array_fields:
+        table_section_classes.append(_write_table_section(
+            af,
+            name=name,
+            lower=lower,
+            pkg=pkg,
+            section_pkg=section_pkg,
+            section_dir=section_dir,
+        ))
+    return table_section_classes
+
+
+def _write_design_manifest(
+    proj: Path,
+    d: Descriptor,
+    r: SharedResource,
+    *,
+    pkg: str,
+    lower: str,
+) -> None:
+    """Write the design bundle MANIFEST.MF."""
+    _manifest(proj / "META-INF" / "MANIFEST.MF", [
+        "Manifest-Version: 1.0",
+        "Bundle-ManifestVersion: 2",
+        f"Bundle-Name: {r.display_name} Shared Resource Design",
+        f"Bundle-SymbolicName: {pkg}.design;singleton:=true",
+        f"Bundle-Version: {qualified_version(d.palette.version)}",
+        f"Bundle-Vendor: {d.palette.provider}",
+        "Bundle-RequiredExecutionEnvironment: JavaSE-17",
+        "Bundle-ActivationPolicy: lazy",
+        "Require-Bundle: com.tibco.bw.design;bundle-version=\"[6.3.0,7.0.0)\",",
+        " com.tibco.bw.sharedresource.common.design;bundle-version=\"[6.3.0,7.0.0)\",",
+        " com.tibco.amf.design.sr.core;bundle-version=\"[1.5.0,2.0.0)\",",
+        " com.tibco.xpd.ui.properties,",
+        " org.eclipse.ui,",
+        " org.eclipse.ui.forms,",
+        " org.eclipse.ui.editors,",
+        " org.eclipse.ui.navigator,",
+        " org.eclipse.emf.edit,",
+        " org.eclipse.jface,",
+        " org.eclipse.jface.databinding,",
+        " org.eclipse.core.databinding,",
+        " org.eclipse.core.databinding.property,",
+        " org.eclipse.core.resources,",
+        " org.eclipse.emf.ecore,",
+        " org.eclipse.emf.transaction",
+        f"Import-Package: {pkg}.{lower};version=\"[{d.palette.version},2.0.0)\",",
+        " com.tibco.amf.model.sharedresource.jndi;version=\"[1.0.0,3.0.0)\",",
+        " org.eclipse.emf.common.command;version=\"[2.0.0,3.0.0)\",",
+        " org.eclipse.emf.common.util;version=\"[2.0.0,3.0.0)\",",
+        " org.eclipse.xsd;version=\"[2.0.0,3.0.0)\"",
+    ])
+
+
 def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
     d = rm.descriptor
     pkg = _pkg(d.palette.package, r)
@@ -464,55 +582,15 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
     )
 
     # --- sections / editor generation (auto-registered) ---
-    custom_names = {s.name for s in r.custom_sections}
-    array_fields = [f for f in r.fields
-                    if f.type == "array" and f.fields and f.section not in custom_names]
-    scalar_fields = [f for f in r.fields
-                     if not (f.type == "array" and f.fields)
-                     and f.section not in custom_names]
-
-    # group scalar fields by section name (preserve order)
-    groups = []
-    seen_groups: dict[str, list[Field]] = {}
-    for f in scalar_fields:
-        sec = str(getattr(f, 'section', 'General') or 'General')
-        if sec not in seen_groups:
-            seen_groups[sec] = []
-            groups.append((sec, seen_groups[sec]))
-        seen_groups[sec].append(f)
-
-    # priority: higher first, declaration order breaks ties (stable sort)
-    for _sec_name, _group_fields in groups:
-        _group_fields.sort(key=lambda f: -int(getattr(f, 'priority', 0) or 0))
-
-    scalar_section_classes = []
-    for sec_name, fields_in_group in groups:
-        class_name = _write_scalar_section(
-            sec_name,
-            fields_in_group,
-            name=name,
-            lower=lower,
-            pkg=pkg,
-            section_pkg=section_pkg,
-            section_dir=section_dir,
-        )
-        if class_name is not None:
-            scalar_section_classes.append(class_name)
-
-    # table sections for array-of-objects
-    table_section_classes = []
-    for af in array_fields:
-        table_section_classes.append(_write_table_section(
-            af,
-            name=name,
-            lower=lower,
-            pkg=pkg,
-            section_pkg=section_pkg,
-            section_dir=section_dir,
-        ))
-
+    array_fields, scalar_fields = _generated_fields(r)
+    groups = _group_scalar_fields(scalar_fields)
+    scalar_section_classes = _write_scalar_sections(
+        groups, name=name, lower=lower, pkg=pkg,
+        section_pkg=section_pkg, section_dir=section_dir)
+    table_section_classes = _write_table_sections(
+        array_fields, name=name, lower=lower, pkg=pkg,
+        section_pkg=section_pkg, section_dir=section_dir)
     custom_section_classes = write_custom_sections(rm, r, section_dir=section_dir)
-
     # The test-connection section goes last, under the resource's fields.
     test_connection_class = write_test_connection(rm, r, section_dir=section_dir)
 
@@ -547,37 +625,7 @@ def _design_project(ws: Path, rm: RenderModel, r: SharedResource) -> None:
         editor_class=editor_class,
         editor_pkg=editor_pkg,
     ))
-    _manifest(proj / "META-INF" / "MANIFEST.MF", [
-        "Manifest-Version: 1.0",
-        "Bundle-ManifestVersion: 2",
-        f"Bundle-Name: {r.display_name} Shared Resource Design",
-        f"Bundle-SymbolicName: {pkg}.design;singleton:=true",
-        f"Bundle-Version: {qualified_version(d.palette.version)}",
-        f"Bundle-Vendor: {d.palette.provider}",
-        "Bundle-RequiredExecutionEnvironment: JavaSE-17",
-        "Bundle-ActivationPolicy: lazy",
-        "Require-Bundle: com.tibco.bw.design;bundle-version=\"[6.3.0,7.0.0)\",",
-        " com.tibco.bw.sharedresource.common.design;bundle-version=\"[6.3.0,7.0.0)\",",
-        " com.tibco.amf.design.sr.core;bundle-version=\"[1.5.0,2.0.0)\",",
-        " com.tibco.xpd.ui.properties,",
-        " org.eclipse.ui,",
-        " org.eclipse.ui.forms,",
-        " org.eclipse.ui.editors,",
-        " org.eclipse.ui.navigator,",
-        " org.eclipse.emf.edit,",
-        " org.eclipse.jface,",
-        " org.eclipse.jface.databinding,",
-        " org.eclipse.core.databinding,",
-        " org.eclipse.core.databinding.property,",
-        " org.eclipse.core.resources,",
-        " org.eclipse.emf.ecore,",
-        " org.eclipse.emf.transaction",
-        f"Import-Package: {pkg}.{lower};version=\"[{d.palette.version},2.0.0)\",",
-        " com.tibco.amf.model.sharedresource.jndi;version=\"[1.0.0,3.0.0)\",",
-        " org.eclipse.emf.common.command;version=\"[2.0.0,3.0.0)\",",
-        " org.eclipse.emf.common.util;version=\"[2.0.0,3.0.0)\",",
-        " org.eclipse.xsd;version=\"[2.0.0,3.0.0)\"",
-    ])
+    _write_design_manifest(proj, d, r, pkg=pkg, lower=lower)
     _write_design_templates(
         r=r,
         proj=proj,
