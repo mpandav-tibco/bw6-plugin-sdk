@@ -26,8 +26,11 @@ class CliReferenceTest(unittest.TestCase):
     def test_docs_cli_md_matches_the_renderer(self):
         with mock.patch.dict(os.environ, {"COLUMNS": RENDER_WIDTH}):
             expected = render(build_parser())
+        # argparse's usage wrapping differs between Python patch releases, so
+        # compare with whitespace collapsed: drift in content still fails.
         self.assertEqual(
-            DOCS_CLI.read_text(encoding="utf-8"), expected,
+            " ".join(DOCS_CLI.read_text(encoding="utf-8").split()),
+            " ".join(expected.split()),
             f"docs/CLI.md is stale; regenerate it from the renderer with COLUMNS={RENDER_WIDTH}")
 
 
