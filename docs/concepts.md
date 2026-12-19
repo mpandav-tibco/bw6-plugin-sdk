@@ -25,19 +25,8 @@ its activities and their properties, input/output/fault schemas, shared
 resources and an optional demo application. Everything PaletteKit generates -
 Eclipse projects, XSDs, Java scaffolds, the p2 repository - is derived from it.
 
-A descriptor can be one file or several: entries can be loaded from another
-file with `ref: ./activities/my-activity.yaml`. `schemaVersion: 1` is the only
-supported version.
-
-```bash
-palettekit validate -d palette.yaml    # parse + check
-palettekit schema                     # print the JSON Schema
-```
-
-See the [descriptor guide](DESCRIPTOR.md) for the model and the
-[descriptor key reference](DESCRIPTOR-REFERENCE.md) for every key. The
-[multi-file example](examples/multifile-descriptor.md) shows `ref:`
-composition.
+A descriptor can be one file or several (`ref:` entries), and `schemaVersion: 1`
+is the only supported version - see [Descriptor](DESCRIPTOR.md#schemaversion-and-ref-entries), the [key reference](DESCRIPTOR-REFERENCE.md) and the [multi-file example](examples/index.md#gallery).
 
 ## Palette
 
@@ -83,10 +72,10 @@ bound to activities. In the descriptor each shared resource declares `fields`
 with types, defaults and UI hints; PaletteKit generates its EMF model, Studio
 design UI, runtime factory and feature projects.
 
-Activities bind to one by name with `resource: <ResourceName>` and get a
-property to select the configured instance. Fields can also reference native
-BW resources (SSL Client, Identity Provider) through `resourceType` and
-`resourceViewer`.
+Activities bind to one by name with `resource: <ResourceName>`, but a picker
+exists only on a property with an explicit `resource`/`resourceType` or on the
+first plain General-tab property (implicit); otherwise `validate` warns. Fields
+can also reference native BW resources through `resourceType`/`resourceViewer`.
 
 See [UI Showcase](examples/ui-showcase.md) for every field key and
 [GraphQL Connector](examples/graphql-connector.md) for a realistic resource.
@@ -103,24 +92,15 @@ Every activity has up to three schemas, generated as XSD global elements:
 
 Fields have a type (`string`, `int`, `decimal`, `boolean`, `object`, `array`,
 ...), can be nested, repeating (`array` with `itemName`), enumerated or
-optional - all from the descriptor. With `schema: inline` the schema is fixed in
-the descriptor; with `schema: dynamic` the Input/Output Editor lets the user
-pick the root element per activity instance (stored as a QName in the model).
-
-See [Schema fields](DESCRIPTOR.md#schema-fields).
+optional - all from the descriptor. See [Schema fields](DESCRIPTOR.md#schema-fields)
+and [Schema mode](DESCRIPTOR.md#schema-mode) for `inline` vs `dynamic`.
 
 ## Build vs install
 
-| | `generate` | `build` | `install` |
-|---|---|---|---|
-| What it does | render Eclipse projects | generate, EMF codegen, compile, jar, publish p2, assemble the palette | copy the palette into BW6, write the link file, p2-install into Studio |
-| Needs BW/Studio | no | yes (`--bw-home` supplies the JDK and p2 tooling) | yes |
-| Writes | `build/workspace/` | `build/dist/` | `$BW_HOME` and the Studio p2 profile |
-
-`build --no-install` stops after assembling `build/dist/`; `install --no-studio`
-stops before the Studio p2 step. Install is not fully transactional - p2 state
-is external - so `palettekit repair` exists. See
-[Running and testing](running-and-testing.md#pipeline-stages).
+`generate` renders Eclipse projects, `build` compiles and assembles the palette,
+`install` copies it into BW6 and Studio. See [Running and testing](running-and-testing.md#pipeline-stages)
+for stages, outputs and flags (`--no-install`, `--no-studio`); install is not
+transactional, so `palettekit repair` exists.
 
 ## Designer and MCP client
 

@@ -74,20 +74,17 @@ exclude_docs: |
   ARCHITECTURE.md
   LESSONS.md
   SDK-VALIDATION.md
-  INSTALL-VALIDATION.md
   DEMO.md
   ENGINE.md
   bw6-native-integration.md
   BW-SR-REFERENCES-PLAN.md
   HELP-INTEGRATION.md
-  USER_GUIDE.md
   COOKBOOK.md
   install-repair-runbook.md
 
 # Pages that are intentionally reachable by link but not listed in the nav.
 not_in_nav: |
   /examples/*.md
-  /DESCRIPTOR-REFERENCE.md
 
 nav:
   - Home: index.md

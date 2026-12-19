@@ -64,7 +64,7 @@ class ImplicitResourcePickerTest(unittest.TestCase):
         picker = implicit_resource_picker(activity)
         self.assertEqual(picker.name if picker else None, expected)
         rm = build_render_model(descriptor, activity=activity)
-        # descriptor.py and generator_sections.py must agree on every property.
+        # the descriptor and generator_sections packages must agree on every property.
         for prop in activity.properties:
             self.assertEqual(
                 _prop_is_resource_ref(rm, prop),

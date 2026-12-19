@@ -36,7 +36,7 @@ properties so one compiled test can run on any machine:
 
 | Attribute | System property | Meaning |
 |---|---|---|
-| `bwHome` | `bw.home` | TIBCO home (required by the engine) |
+| `bwHome` | `bw.home` | BW installation home, the folder containing `bw/`, `studio/` and `tibcojre64/` (required by the engine) |
 | `workspace` | `bw.workspace` | Studio workspace with a BW Application launch config (enables `--studio-launch`) |
 | `apps` | `bw.apps` | Comma-separated BW module and `.application` project directories |
 | `suite` | `bw.suite` | Default suite (the example test reads it directly) |
@@ -54,7 +54,7 @@ On Windows the interpreter must have PyYAML. `bin\palettekit.cmd` reads
 ## Build and run
 
 ```bash
-BW_HOME=<TIBCO_HOME> ./build.sh        # macOS, Linux, or Git Bash on Windows
+BW_HOME=/path/to/tibco/bw6/6.13 ./build.sh   # macOS, Linux, or Git Bash on Windows
 ```
 
 `build.sh` finds the JUnit 5 jars and `javac` in the BW installation, so no
@@ -69,6 +69,6 @@ java -cp "<jars>:out:out-test" com.acme.palettekit.junit.RunTests \
 
 # an engine test
 java -cp "<jars>:out:out-test" -Dpalettekit.bin=<repo>/bin/palettekit \
-  -Dbw.home=<TIBCO_HOME> -Dbw.apps=<module>,<application> \
+  -Dbw.home=<BW_HOME> -Dbw.apps=<module>,<application> \
   com.acme.palettekit.junit.RunTests <test class>
 ```

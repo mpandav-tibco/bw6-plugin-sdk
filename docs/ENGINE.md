@@ -1,26 +1,21 @@
 # Headless engine
 
-`palettekit engine` starts a real TIBCO BusinessWorks 6 engine, deploys a BW application and lets you drive it from the command line - no Business Studio GUI, no Maven, no domain database. PaletteKit does not ship an engine: it assembles a runtime, launches TIBCO's Equinox/BW bundles and manages the process lifecycle.
+`palettekit engine` starts a real TIBCO BusinessWorks 6 engine, deploys a BW application and lets you drive it from the command line - no Business Studio GUI, no Maven, no domain database. PaletteKit does not ship an engine: it assembles a runtime from an installed BW, launches TIBCO's Equinox/BW bundles and manages the process lifecycle.
 
-**Status: working end to end.** All eight acceptance criteria in this document are demonstrated, including deterministic application start, sync/starter/async activities, `.bwt` suites, OSGi console commands, clean exit and the JUnit 5 extension. `.bwt` suites on BW 6.13 are the known exception (see [Known risks](#known-risks) and [support-matrix.md](support-matrix.md)).
+Status: the eight acceptance criteria below were demonstrated during development. [support-matrix.md](support-matrix.md) is the authoritative list of what is validated on which platform and BW version.
 
 ## Architecture
 
-```
-EngineSource        where the runtime bundle set and VM arguments come from
-      |
-BundleResolver      dedupe by symbolic name, version + start-level selection
-      |
-ConfigWriter        config.ini, dev.properties, data area
-      |
-LaunchSpec          java executable + VM args + launcher + program args
-      |
-EngineProcess       start, wait for ready, OSGi/HTTP control, stop
-      |
-TestRunner          .bwt suite -> /bwut -> report
-```
+`palettekit/engine.py` is the facade and CLI entrypoint; the implementation is split into:
 
-The implementation is split across `palettekit/engine.py` (facade), `engine_discovery.py`, `engine_config.py`, `engine_launch.py`, `engine_control.py` and `engine_suite.py`.
+| Module | Responsibility |
+|---|---|
+| `engine_discovery.py` | find the BW runtime, launcher and JRE |
+| `engine_config.py` | assemble `config.ini` / `dev.properties`, bundle list and EMF bootstrap |
+| `engine_launch.py` | build the java command line and spawn the JVM |
+| `engine_control.py` | wait for readiness, OSGi/HTTP control, stop the process |
+| `engine_suite.py` | turn `.bwt` files into the BWUT `TestSuiteDTO` XML |
+| `engine_test.py` | the `palettekit test` command on top of the engine |
 
 ### Runtime sources
 
@@ -32,15 +27,6 @@ The implementation is split across `palettekit/engine.py` (facade), `engine_disc
 
 Reusing Studio's resolved configuration is an implementation convenience, not part of the user contract. A smaller AppNode-derived bundle set remains a design goal rather than the default.
 
-## Usage
-
-The engine is driven through the CLI: `palettekit engine` for a BW application,
-`palettekit test` for a descriptor's demo application and the JUnit 5 extension
-for tests. The command options, exit codes and platform notes are documented for
-users in
-[running-and-testing.md](running-and-testing.md#running-the-engine-directly);
-[Test mode](#test-mode) below explains what `--test-mode` does to the engine.
-
 ## Runtime assembly
 
 ### Local Equinox mode
@@ -49,7 +35,7 @@ The engine runs a plain Equinox JVM in local mode: no Domain database, no `bwage
 
 ### Application selection
 
-`--app` projects are staged and substituted into the runtime configuration. Without `--app`, the workspace projects are used. The application name used for readiness matching is the `.application` project name (for example `MyApp.application`).
+`--app` projects are staged and substituted into the runtime configuration. Without `--app`, the workspace projects are used. Readiness matching compares against the basename of every `--app` project directory, module and `.application` alike (see [Readiness detection](#readiness-detection)).
 
 ### Test mode
 
@@ -62,7 +48,7 @@ what registers `/bwut`. On BW 6.13 the runner cannot execute suites yet (see
 
 ### Palette discovery
 
-Installed palettes are read from `<BW_HOME>/bw/<version>/ext/palettes/*.link`; every bundle under `<palette>/runtime/plugins` is included, de-duplicated by `Bundle-SymbolicName` (first occurrence wins), and the palette's `lib/bwextension.ini` layout is left untouched.
+Installed palettes are read from `<BW_HOME>/bw/<version>/ext/palettes/*.link`; every bundle under `<palette>/runtime/plugins` is included, de-duplicated by the bundle file-name base (`name_version...` -> `name`, first occurrence wins), and the palette's `lib/bwextension.ini` layout is left untouched.
 
 ### EMF package registry bootstrap
 
@@ -76,24 +62,18 @@ Caused by: NullPointerException: Cannot invoke WSDLPackage.getExtensibilityEleme
     at BwbpelPackageImpl.initializePackageContents(...)
 ```
 
-Once `BwbpelPackage` fails static initialization it is permanently broken for
-that JVM, so every later attempt fails with `NoClassDefFoundError`. Three things
-had to be right: this bootstrap, the module bundle wiring described below, and
-Java 17 module access in [Required VM arguments](#required-vm-arguments).
-Earlier approaches that did not fix it (the full Studio bundle pool, the AppNode
-bundle set, an import-closure resolver, scanning `plugin.xml` for packages,
-registering only a few known packages) are in git history.
+Once `BwbpelPackage` fails static initialization it is permanently broken for that JVM, so every later attempt fails with `NoClassDefFoundError`. Three things had to be right: this bootstrap, the module bundle wiring described below, and Java 17 module access in [Required VM arguments](#required-vm-arguments).
 
 BW's BPEL process deserialization needs every generated EMF package in `EPackage.Registry`; Studio normally provides this, a bare Equinox runtime does not. The bootstrap:
 
-- runs synchronously at start level 1 (a background thread races with BPEL deserialization, and a failed EMF class init cannot be retried),
+- is appended to the bundle list with `@4:start` (start level 4), so its activator runs before the application bundles - a background thread races with BPEL deserialization, and a failed EMF class init cannot be retried,
 - registers `org.eclipse.wst.wsdl.WSDLPackage` first, then BW core packages (`bwext`, `bwproperty`, `activityconfig`, ...),
 - does **not** eagerly initialize `BwbpelPackage` (it depends on the others and is initialized lazily by BW),
 - logs unresolved package URIs instead of failing silently.
 
 The engine points the EMF registry at `OSGiEnabledPackageRegistry` (see [Required VM arguments](#required-vm-arguments)). That registry resolves through an OSGi bundle thread-local when available and otherwise falls back to a plain singleton registry; the bootstrap populates both the singleton and the per-bundle registry map. The application module bundle is staged with `Import-Package: org.eclipse.wst.wsdl` and `Require-Bundle: com.tibco.bw.core.model`, so its own EMF registry closure contains the BPEL/WSDL packages.
 
-TIBCO bundles involved: `com.tibco.bw.thor.equinox.env` provides `org.eclipse.core.runtime`, `com.tibco.tpcl.org.eclipse.wst.subset` provides `org.eclipse.wst.wsdl`, and `com.tibco.bw.core.model` contains `BwbpelPackageImpl`.
+TIBCO bundles involved, as seen in the BW installations used so far: `com.tibco.bw.thor.equinox.env` provides `org.eclipse.core.runtime`, `com.tibco.tpcl.org.eclipse.wst.subset` provides `org.eclipse.wst.wsdl`, and `com.tibco.bw.core.model` contains `BwbpelPackageImpl`. Bundle names can differ between BW versions; see [support-matrix.md](support-matrix.md).
 
 ### Start levels
 
@@ -116,16 +96,7 @@ Once ready, the engine exposes the BW HTTP endpoints used by the Maven plugin:
 
 ## Acceptance criteria
 
-| # | Criterion | Status |
-|---|---|---|
-| 1 | `palettekit engine --bw-home "$BW_HOME" --app <module> --app <module>.application` prints `Started BW Application [<module>...]` | done, deterministic over repeated runs |
-| 2 | An activity executes against a mock endpoint and the output is as expected | done (GraphQL example: `POST /graphql 200`) |
-| 3 | `--osgi-command "ss com.acme.bw.graphql"` returns bundle state | done |
-| 4 | A `.bwt` suite runs through `/bwut/tests/runtest` and produces a report | done (`TestSuiteResultDTO`) |
-| 5 | Engine exits within 10 seconds of Ctrl+C or completion | done |
-| 6 | Same command works for starter and async activities | done (`TimerEventSource`, async activity with a shared resource) |
-| 7 | No Maven and no Business Studio GUI required at run time | done |
-| 8 | JUnit 5 extension can start and stop the engine | done (`extensions/junit5`) |
+The criteria were demonstrated during development: deterministic application start, an activity against a mock endpoint, an OSGi command, a `.bwt` suite through `/bwut` producing a `TestSuiteResultDTO` report, exit within 10 s of Ctrl+C or completion, starter and async activities, no Maven or Studio GUI at run time, and the JUnit 5 extension (`extensions/junit5`). `.bwt` suites on BW 6.13 are the known exception; current platform status is in [support-matrix.md](support-matrix.md).
 
 ## Known risks
 
@@ -136,13 +107,9 @@ Once ready, the engine exposes the BW HTTP endpoints used by the Maven plugin:
 
 ## Implementation notes
 
-### Bundle resolution rules
+### Bundle resolution
 
-- de-duplicate by `Bundle-SymbolicName` (strip `;singleton:=true`)
-- prefer the highest version, except that `system/hotfix` wins over `system`
-- keep platform fragments (`org.eclipse.swt.cocoa.macosx.*`) matching the host
-- read start levels from `provisioning.properties` (`osgi.bundle.startlevel.<n>`), otherwise use the defaults above
-- reject bundles with `Bundle-NativeCode` for another OS
+`engine_config.add_plugins_from_dir` mirrors BW's `ConfigFileGenerator`: each plugin directory is read in sorted order, the bundle name is the file-name base before the first `_` (`com.acme.foo_1.2.3.jar` -> `com.acme.foo`), and the first occurrence wins. There is no version comparison, no platform-fragment filtering and no `Bundle-NativeCode` check, and start levels come from a fixed map of known TIBCO bundles (`_start_values_map`) rather than `provisioning.properties`; everything else gets `@start`. Palette bundles from `ext/palettes/*.link` follow the same rule when the engine assembles its own config; the Studio-launch path de-dupes by `Bundle-SymbolicName` instead.
 
 ### `config.ini` minimum
 
@@ -177,14 +144,14 @@ The `--add-opens`/`--add-exports` flags must match the BW launch template. Witho
 
 ### Readiness detection
 
-Wait for both a `TIBCO-THOR-FRWK-300006: Started BW Application [<app name>` line and the absence of `TIBCO-THOR-FRWK-300019 ... impaired` (print the reason on impairment). Another application's start line is not success.
+`engine_control.wait_for_ready_app` returns as soon as a `TIBCO-THOR-FRWK-300006: Started BW Application` line appears, even when a `TIBCO-THOR-FRWK-300019 ... impaired` line came first. An impaired line is printed as `IMPAIRED: ...` but is not fatal by itself. Application names are matched against the basename of every `--app` project directory (module and `.application`), not only `.application` project names; another application's start line is not success.
 
 ### Operational notes
 
 - Temporary configuration directories are isolated per run; re-runs use fresh `org.eclipse.osgi` storage and concurrent runs need different ports/config dirs.
 - The JVM is terminated on timeout, Ctrl+C, test completion or error; `--keep` prints the PID and console URL.
 - Bind to localhost only, do not persist credentials and log no passwords.
-- BW 6.8+ with Business Studio 4.x; the launcher/JRE discovery has macOS, Linux and Windows branches. Current BW versions and validated platforms are tracked in [support-matrix.md](support-matrix.md).
+- The launcher/JRE discovery has macOS, Linux and Windows branches; validated BW versions and platforms are tracked in [support-matrix.md](support-matrix.md).
 - Cold start is in the same order of magnitude as Studio's own launch (tens of seconds).
 
 Unit tests cover config generation, bundle de-duplication, start-level maps, readiness parsing and application-name matching (`tests/test_engine*.py`).

@@ -22,12 +22,12 @@ BW 6.12 and 6.13; 6.13 console differences are listed below.
 | Imported schemas | `inputSchema`/`outputSchema`/`faultSchema` from a local XSD element or WSDL message/element, converted to the inline field model at load time; see Limitations for supported constructs |
 | Activities per palette | multiple; one design, one model and one runtime bundle per palette, with a design feature and a model feature |
 | Shared resources | multiple per palette; model/design/runtime bundles and design/model features generated; activities can bind them by name, and fields can reference native BW resources |
-| Shared-resource field types | string, password, int, long, short, boolean, float, double, decimal, object, array, file |
+| Shared-resource field types | string, password, int/integer, long, short, boolean/bool, float, double, decimal, object, array; a `file` field type is rejected at generate (the file picker is the `file` control on a string field) |
 | Shared-resource features | labels, sections, groups, defaults, required/optional, module properties, enums, controls, hidden/read-only, placeholders, priority, columns, value maps, resource references, `visibleWhen`/`enabledWhen`/`requiredWhen`, validation, custom sections, design-time test connection |
 | Activity properties | General tab always; Advanced tab when declared. Text, password, combo, checkbox, radio, spinner, file picker, directory picker, datetime, table, activity reference and button controls; custom tabs with a user-owned section class |
 | Descriptors | single-file and multi-file (`ref`), `schemaVersion: 1`, inheritance with `abstract: true` and `extends` |
-| Icons | optional PNG `icon` on the palette, activities and shared resources; derived 16/32/48 variants |
-| Commands | `init`, `validate`, `plan`, `generate`, `docs`, `build`, `install` (including `--package`), `package`, `uninstall`, `repair`, `dev`, `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference` |
+| Icons | optional PNG `icon` on the palette, activities and shared resources; derived variants per bundle kind: palette 16/32, activity 16/32/48, shared resource 16/48 |
+| Commands | `init`, `validate`, `plan`, `generate`, `docs`, `build`, `install` (including `--package`), `package`, `uninstall`, `repair`, `dev`, `engine`, `test`, `ui`, `mcp`, `doctor`, `clean`, `schema`, `reference` |
 | Generated documentation | self-contained HTML user guide from the descriptor; Eclipse help bundle with TOC, contexts and `BWContextHelp` registration |
 | Headless engine | sync/starter/async activities, shared resources, `.bwt` suites, OSGi console, clean exit, JUnit 5 extension |
 | Demo app generation | `palettekit test --generate-demo` creates the BW application and process `.bwp`, writes sample values and optionally exports an EAR |
@@ -38,20 +38,13 @@ BW 6.12 and 6.13; 6.13 console differences are listed below.
 
 **Studio and property UI**
 
-- A SWTBot sweep in `tools/qa-studio-ui-macos/` exercises every example palette in
-  a real TIBCO Business Studio 6.12 session; the per-item evidence matrix lives
+- A SWTBot sweep in `tools/qa-studio-ui-macos/` exercises every PaletteKit example palette
+  in a real TIBCO Business Studio 6.12 session; the per-item evidence matrix lives
   in that folder's `COVERAGE.md`.
-- Verified in Studio: property controls (text, password, int, decimal, spinner,
-  checkbox, radio, combo + `valueMap`, file/directory/datetime pickers, key/value
-  table, typed table rows with save/reopen persistence); field states and rules
-  (tooltip, read-only, hidden, placeholder, regex validation,
-  `requiredWhen`/`visibleWhen`/`enabledWhen`, priority order); tabs and sections
-  (tab switching, collapsible groups, custom activity tab, custom SR section,
-  test-connection button and handler); references and pickers (SR/identity
-  reference with viewer link, module-property markers, filtered activity
-  reference, `valuesFrom` combo refresh, dynamic schema editor tabs, imported
-  XSD/WSDL field rendering, starter/async/signal-in activity pages, SR
-  inheritance and multi-SR palettes).
+- Verified in Studio: property controls, field states and rules, tabs and
+  sections, references and pickers, dynamic schema editor tabs, imported
+  XSD/WSDL field rendering, starter/async/signal-in pages, SR inheritance and
+  multi-SR palettes; the per-item list is in that folder's `COVERAGE.md`.
 - **Conditional rules work per section or tab** - they cannot cross sections or
   tabs.
 - **`valuesFrom` lists scalars** or collections of scalars, and does not
@@ -98,5 +91,7 @@ BW 6.12 and 6.13; 6.13 console differences are listed below.
   required.
 - Generated help and custom icons have not been checked in a running Studio.
 - Native TIBCO shared resources (JMS, JDBC, HTTP, SSL, Identity, ...) are not
-  reimplemented. SSL Client references work end to end on 6.13; Identity storage
-  works on 6.12; binding them into a running application is unverified.
+  reimplemented. References from generated resources: SSL Client is verified
+  end to end on 6.13; Identity storage is verified on 6.12; binding Identity,
+  OAuth Configuration, HTTP Proxy and HTTP Client into a running application
+  is unverified.

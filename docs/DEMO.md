@@ -4,7 +4,7 @@
 
 Today a BW6 custom plugin means: install the PDK into Studio, run a wizard, generate six Eclipse bundles, manage a target platform, launch a child Studio, import design/model there, import runtime/model again, and only then test.
 
-PaletteKit turns that into:
+PaletteKit turns that into one descriptor and two commands:
 
 ```bash
 palettekit build   -d palette.yaml --bw-home "$BW_HOME"
@@ -13,41 +13,20 @@ palettekit install -d palette.yaml --bw-home "$BW_HOME"
 
 One descriptor, one command, one installable palette.
 
-## What to show
+## Cue card
 
-### 1. The descriptor (`examples/demo-tools/palette.yaml`)
+### 1. Descriptor (`examples/demo-tools/palette.yaml`)
 
-Everything that used to be spread across `plugin.xml`, `MANIFEST.MF`, `feature.xml`, ecore/genmodel and three Java projects is declared once. The vocabulary is in [DESCRIPTOR.md](DESCRIPTOR.md).
+`plugin.xml`, `MANIFEST.MF`, `feature.xml`, ecore/genmodel and three Java projects collapse into one file. The vocabulary is in [DESCRIPTOR.md](DESCRIPTOR.md).
 
-### 2. Generation
+### 2-4. Build and install
 
-```bash
-./bin/palettekit generate -d examples/demo-tools/palette.yaml -o examples/demo-tools/build
-```
-
-Point out the generated projects: design/model/runtime plugins and features, all named, wired and versioned consistently.
-
-### 3. Build
-
-```bash
-./bin/palettekit build -d examples/demo-tools/palette.yaml \
-  -o examples/demo-tools/build --bw-home "$BW_HOME" --no-install
-```
-
-Highlight:
-
-- compilation happens against the JDK and bundles already in BW6
-- the p2 repository is produced by Eclipse's own publisher (same as TIBCO's installer), not a custom format
-- `dist/DemoTools-1.0.0.zip` contains the palette, the p2 repo and the sample application
-
-### 4. Install
-
-```bash
-./bin/palettekit install -d examples/demo-tools/palette.yaml \
-  -o examples/demo-tools/build --bw-home "$BW_HOME"
-```
-
-This is the same p2 director operation the TIBCO installer performs for an external palette (`install-ext-palette-design` in `bwpostinstall.xml`).
+`palettekit build` compiles against the JDK and bundles already in BW6 and
+produces the p2 repository with Eclipse's own publisher; `palettekit install`
+runs the same p2 director operation as TIBCO's external-palette install
+(PaletteKit's generated Universal Installer templates use the
+`install-ext-palette-design` target, `palettekit/packaging.py`). Commands and
+stage details are in [running-and-testing.md](running-and-testing.md).
 
 ### 5. Studio
 
@@ -67,11 +46,14 @@ This is the same p2 director operation the TIBCO installer performs for an exter
 | `shipping` | `25.00` (express) |
 | `total` | `324.71` |
 
-The same path was exercised headlessly with Studio's design-time console (`bwdesign`): import, `system:listActivityTypes`, `system:validate`, and `system:export -e PriceOrderDemo.application` all succeed, and the exported EAR contains the PriceOrderDemo module jar.
+The demo README generated into the zip also carries a headless `bwdesign`
+console recipe (`system:import`, `system:validate`, `system:export -e
+PriceOrderDemo.application`); `palettekit test --generate-demo --demo-export`
+runs the validate/export steps. Whether the exported EAR contains the
+PriceOrderDemo module jar has not been checked in-repo - verify it on a real BW
+install.
 
 ### 6. Headless engine
-
-Show the same application running without Studio:
 
 ```bash
 ./bin/palettekit engine --bw-home "$BW_HOME" \
@@ -79,4 +61,5 @@ Show the same application running without Studio:
   --app "$STUDIO_WS/PriceOrderDemo" --app "$STUDIO_WS/PriceOrderDemo.application"
 ```
 
-The engine prints `Started BW Application [...]`; [ENGINE.md](ENGINE.md) covers the options and acceptance status.
+The engine prints `Started BW Application [...]`; [ENGINE.md](ENGINE.md) covers
+the options and acceptance status.
