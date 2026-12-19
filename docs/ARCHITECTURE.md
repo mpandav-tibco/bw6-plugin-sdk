@@ -63,13 +63,14 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 | `palettekit/logic_codegen.py` / `palettekit/logic_codegen_async.py` | generated `<Activity>Input`/`<Activity>Output` beans, `<Activity>ActivityBase` plumbing and user-owned stubs for sync, resp. async (`<Activity>Job`) and starter (`emit`) activities |
 | `palettekit/sdk_generator.py` | render each activity of a palette, merge the renders into one design bundle, one model bundle and one runtime bundle, and keep two features (design, model) |
 | `palettekit/sharedresource/` (package) | generate shared-resource model/design/runtime bundles and features |
+| `palettekit/sharedresource/sections/` (package) | design-time shared-resource section Java: table sections, scalar field builders, visibility/enablement rules and section page assembly |
 | `palettekit/build.py` | javac, jar, p2 publish, palette assembly, EMF codegen orchestration |
 | `palettekit/install.py` | p2 install/uninstall, target refresh, install report, repair; `install --package` verifies a package zip and reuses this flow |
 | `palettekit/packaging.py` | deterministic single-file distribution zip (`palettekit package`) from a finished build: palette payload, generated `install/` installer templates, `MANIFEST.json`/`SHA256SUMS`; zip verification/extraction |
 | `palettekit/verify.py` | fail-fast checks for known BW integration traps |
 | `palettekit/output.py` | user-facing output (info/plain/err) so library code never calls print directly |
 | `palettekit/plan.py` | human-readable generation plan for a descriptor |
-| `palettekit/docgen.py` | render the static HTML user guide (`palettekit docs`; `build` writes it into the palette distribution's `doc/` folder) |
+| `palettekit/docgen/` | render the static HTML user guide (`palettekit docs`; `build` writes it into the palette distribution's `doc/` folder): rendering primitives, descriptor metadata helpers, per-page builders and orchestration |
 | `palettekit/help_bundle.py` | generate the palette-level Studio help bundle (`<package>.palette.<name>.help`: Eclipse TOC/contexts over the docgen pages, `BWContextHelp` registration for the BW Help view, design-feature membership); `build` substitutes the palette-doc URL token once `--bw-home` is known |
 | `palettekit/doctor.py` | BW/Studio installation preflight checks |
 | `palettekit/bwinstall.py` | locate BW/Studio directories inside a TIBCO home |
