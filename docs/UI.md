@@ -108,10 +108,11 @@ Name combo repopulates with the client's `Operations` values (`opAlpha`,
 
 ## HTTP API
 
-The server also exposes a small HTTP API for scripting - state, parse, validate,
+The server also exposes a small HTTP API for scripting - state and config
+(`/api/state`, `/api/config`), the schema (`/api/schema`), parse, validate,
 save, plan, render, templates, reference, the pipeline job endpoints (`/api/run`,
-`/api/job`) and the project file endpoints; the authoritative list is in the
-designer server source (`palettekit/ui/server.py`).
+`/api/job`) and the project file endpoints; the authoritative route list is in
+`palettekit/ui/http_server.py`.
 
 ## Notes
 

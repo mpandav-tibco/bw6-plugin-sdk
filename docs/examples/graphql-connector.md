@@ -19,40 +19,11 @@ generates the Studio palette around it.
 - `valuesFrom` filling an activity combo from a shared-resource field
 - typed faults, plus sync, async and starter activities in one palette
 
-## Run it
+## Try it
 
-From the repository root:
-
-```bash
-cd examples/graphql-connector
-palettekit validate -d palette.yaml
-palettekit generate -d palette.yaml -o build
-palettekit build -d palette.yaml -o build --bw-home "$BW_HOME"
-palettekit install -d palette.yaml -o build --bw-home "$BW_HOME"
-```
-
+Build and install it with the [shared run commands](index.md#run-any-example).
 After install, create a **GraphQL Client** shared resource in a BW project and
 configure host, TLS and authentication. A running GraphQL server is needed for
 a meaningful Studio run; the build itself does not need one.
-
-## Key descriptor
-
-```yaml
-sharedResources:
-  - name: GraphQLClient
-    displayName: GraphQL Client
-    fields:
-      - { name: host, type: string, label: Host, default: "localhost", section: "Connection" }
-      - { name: port, type: int, label: Port, default: "443", section: "Connection" }
-      - { name: endpointPath, type: string, label: GraphQL Path, default: "/graphql", section: "Connection" }
-      - { name: useTls, type: boolean, label: Enable SSL/TLS, default: "true", section: "SSL/TLS" }
-      - { name: authType, type: string, label: Authentication Type, default: "NONE",
-          enum: [NONE, BASIC, BEARER_TOKEN, API_KEY, OAUTH2_CLIENT_CREDENTIALS], section: "Authentication" }
-
-activities:
-  - name: GraphQLQuery
-    kind: sync
-    resource: GraphQLClient
-```
 
 [Full walkthrough on GitHub](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/examples/graphql-connector) · [Shared resources](../DESCRIPTOR.md#sharedresources) · Next: [UI Showcase](ui-showcase.md)

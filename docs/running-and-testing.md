@@ -11,8 +11,10 @@ installing).
 
 ## Pipeline stages
 
-Every command works on the same descriptor and writes to the same output
-directory (`-o`, default `build`):
+The pipeline commands (`plan`, `generate`, `build`, `install`, `package`,
+`test`, `dev`, `uninstall`, `repair`) work on the same descriptor and write
+under the same output directory (`-o`, default `build`); `engine`, `validate`,
+`ui`, `mcp`, `doctor` and `clean` take their own options instead:
 
 ```mermaid
 flowchart LR
@@ -38,41 +40,42 @@ Useful flags: `build --no-install` stops after assembling `build/dist/`;
 `install --no-studio` stops before the Studio p2 step; `dev --once` runs a
 single rebuild/reinstall cycle instead of watching.
 
+`palettekit plan` prints what a descriptor would generate before anything is
+written. Real output for the starter-only example:
+
+```console
+--8<-- "docs/snippets/plan-starter-only.txt"
+```
+
 Where the artifacts land:
 
 ```
-build/workspace/                 generated Eclipse projects
-build/dist/palette/<version>/    installable palette (design, runtime, p2 repo)
-build/dist/demo/studio-projects/ the generated palette projects (design, model, runtime)
-build/dist/demo/bw-app/          the sample BW application (only if the descriptor sets demo.appDir)
-build/dist/<Name>-<version>.zip shareable package (palette/ + demo/)
+build/workspace/                  generated Eclipse projects
+build/dist/palette/<version>/     installable palette (design, runtime, p2 repo)
+build/dist/demo/studio-projects/  the generated Studio workspace, copied wholesale
+build/dist/demo/bw-app/           the sample BW application (only if the descriptor sets demo.appDir)
+build/dist/<Name>-<version>.zip   shareable package (palette/, demo/ and README.md at the root)
+build/dist/package/<Name>-<version>.zip  verified single-file package (palettekit package)
 ```
 
 ## Run the demo application in Studio
 
 The most direct way to see your activity run is in Business Studio. Install the
-palette first (`palettekit install`, then restart Studio), then:
-
-1. **Import the BW application.** From the built zip (or `build/dist/demo/bw-app/`)
-   import the two application projects, for example `PriceOrderDemo` and
-   `PriceOrderDemo.application` (*File > Import > General > Existing Projects
-   into Workspace*). A palette without `demo.appDir` has no `bw-app/`; create
-   your own application and process instead, as in the
-   [tutorial](tutorial.md#5-see-it-in-studio).
-2. Open the process (for the demo, `Processes/.../MainProcess.bwp`) and check the
-   activity is in the **<Palette name>** drawer.
-3. Right-click the **`.application`** project and choose **Run As > BW
-   Application** (or **Debug As**). Watch the Console for
-   `Started BW Application`.
+palette first (`palettekit install`, then restart Studio), import the demo
+application projects from the built zip (`demo/bw-app/`, or
+`build/dist/demo/bw-app/`), open the process and use **Run As > BW Application**
+on the `.application` project. The step-by-step walkthrough is in the
+[tutorial](tutorial.md#5-see-it-in-studio); a palette without `demo.appDir` has
+no `bw-app/`, so create your own application and process as the tutorial shows.
 
 ![The Studio Palette drawer: installed palettes, one expanded to its activities](assets/palette-drawer.png)
 
-*Step 2's check: the palette drawer after install - installed palettes at a glance, one expanded to its activities.*
+*The palette drawer after install - installed palettes at a glance, one expanded to its activities.*
 
 !!! note "Windows"
     The CLI pipeline and the headless engine both run on Windows 11; see the
     [support matrix](support-matrix.md#platforms) for the BW versions verified
-    there. Run the demo from Studio if the engine cannot start.
+    there.
 
 ## `palettekit test`
 
@@ -182,44 +185,16 @@ If the engine cannot start, see [Engine problems](faq.md#engine-does-not-start).
 ## JUnit 5 extension
 
 `extensions/junit5` wraps the engine for JUnit 5 so a CI job can start BW, run a
-`.bwt` suite and shut it down. Annotate a test class with `@BWEngineTest`:
+`.bwt` suite and shut it down. Annotate a test class with `@BWEngineTest` and
+call `BWEngineExtension.runSuite(suite, reportOut)` from the test body. Annotation
+attributes fall back to system properties so one compiled test works on any
+machine; on Windows the extension ends the whole process tree the launcher
+started, not just the launcher, because the BW JVM would otherwise keep running.
 
-```java
-@BWEngineTest
-class DemoAppEngineTest {
-    @Test
-    void suiteRuns() throws Exception {
-        String xml = BWEngineExtension.runSuite(Path.of("Tests/MyTestSuite.xml"),
-                                                Path.of("target/bw-report.xml"));
-        assertTrue(xml.contains("testSuiteResultDTO"));
-    }
-}
-```
-
-For each test class the extension starts `palettekit engine ... --keep` in
-`@BeforeAll`, lets the test body post a suite through `/bwut/tests/runtest` with
-`BWEngineExtension.runSuite(suite, reportOut)`, and stops the engine in
-`@AfterAll` (SIGINT, force-kill after 15 s).
-
-Annotation attributes fall back to system properties so one compiled test works
-on any machine (`bw.home`, `bw.workspace`, `bw.apps`, `bw.suite`, `bw.report`,
-`palettekit.bin`, `bw.port`) - see the extension's README for the mapping.
-
-Build and run it with:
-
-```bash
-cd extensions/junit5
-./build.sh
-java -cp "<junit jars>:out:out-test" \
-  -Dpalettekit.bin=<repo>/bin/palettekit \
-  -Dbw.home=<TIBCO_HOME> -Dbw.workspace=<studio workspace> \
-  -Dbw.apps=<module>,<application> -Dbw.suite=<suite XML> \
-  com.acme.palettekit.junit.RunTests
-```
-
-`build.sh` finds the JUnit 5 jars and `javac` in the BW installation, so no
-network access is needed. The extension source is in the repository at
-[`extensions/junit5`](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/extensions/junit5).
+See the [extension README](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/extensions/junit5)
+for the example test, the attribute/property mapping and the build and run
+commands (`build.sh` finds the JUnit 5 jars and `javac` in the BW installation,
+so no network access is needed).
 
 The real-Studio UI test harnesses live in
 [`tools/qa-studio-ui-windows/`](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/tools/qa-studio-ui-windows)

@@ -92,7 +92,7 @@ runtime bundles (it is generated at palette level, not per activity):
   and redirects there; the help bundle's copy of `index.html` gets the
   same script. The standalone `palettekit docs` output is unchanged.
 - **Pages**: the HTML pages are exactly the `palettekit docs` rendering
-  (`palettekit/docgen.py`: overview, installation, getting started, one
+  (`palettekit/docgen/` package: overview, installation, getting started, one
   page per activity and shared resource, error codes, log levels,
   troubleshooting, plus `style.css`), with relative links only.
 - **Feature membership**: the help bundle is a `<plugin>` of the design

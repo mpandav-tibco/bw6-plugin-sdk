@@ -8,8 +8,7 @@ Descriptor-driven BusinessWorks 6 extension SDK
 
 ```
 palettekit [-h]
-                  {generate,plan,validate,ui,mcp,build,install,package,engine,test,dev,uninstall,repair,init,doctor,clean,reference,schema,docs}
-                  ...
+                  {generate,plan,validate,ui,mcp,build,install,package,engine,test,dev,uninstall,repair,init,doctor,clean,reference,schema,docs} ...
 ```
 
 Commands: `generate`, `plan`, `validate`, `ui`, `mcp`, `build`, `install`, `package`, `engine`, `test`, `dev`, `uninstall`, `repair`, `init`, `doctor`, `clean`, `reference`, `schema`, `docs`
@@ -24,7 +23,7 @@ palettekit generate [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
 |---|---|
 | `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
 | `-o, --out OUT` | output directory |
-| `--bw-home BW_HOME` |  |
+| `--bw-home BW_HOME` | TIBCO/BW installation home (default: auto-detected) |
 
 ### `palettekit plan`
 
@@ -37,12 +36,6 @@ palettekit plan [-h] [-d DESCRIPTOR] [-o OUT] [--json]
 | `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
 | `-o, --out OUT` | output directory |
 | `--json` | emit machine-readable JSON |
-
-Real output for the starter-only example:
-
-```console
---8<-- "docs/snippets/plan-starter-only.txt"
-```
 
 ### `palettekit validate`
 
@@ -65,8 +58,8 @@ palettekit ui [-h] [-d DESCRIPTOR] [--host HOST] [--port PORT]
 | Argument | Description |
 |---|---|
 | `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
-| `--host HOST` |  |
-| `--port PORT` |  |
+| `--host HOST` | bind address (default: 127.0.0.1) |
+| `--port PORT` | HTTP port (default: 8765) |
 | `--no-browser` | do not open a browser window |
 
 ### `palettekit mcp`
@@ -92,7 +85,7 @@ palettekit build [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
 |---|---|
 | `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
 | `-o, --out OUT` | output directory |
-| `--bw-home BW_HOME` |  |
+| `--bw-home BW_HOME` | TIBCO/BW installation home (default: auto-detected) |
 | `--no-install` |  |
 | `--no-docs` | skip writing the HTML user guide into the palette |
 | `--no-emf-codegen` | reuse the template model Java instead of running EMF codegen |
@@ -109,7 +102,7 @@ palettekit install [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
 |---|---|
 | `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
 | `-o, --out OUT` | output directory |
-| `--bw-home BW_HOME` |  |
+| `--bw-home BW_HOME` | TIBCO/BW installation home (default: auto-detected) |
 | `--no-studio` | skip p2 installation into Studio |
 | `--package PACKAGE` | install from a package zip created by 'palettekit package' |
 
@@ -138,12 +131,12 @@ palettekit engine [-h] [--bw-home BW_HOME] [-w WORKSPACE] [--app APP]
 
 | Argument | Description |
 |---|---|
-| `--bw-home BW_HOME` |  |
+| `--bw-home BW_HOME` | TIBCO/BW installation home (default: auto-detected) |
 | `-w, --workspace WORKSPACE` | Studio workspace containing .com.tibco.bw.rad/runtime.target |
 | `--app APP` | BW project directory (repeatable) |
 | `--studio-launch` | reuse the launch configuration Studio generated for this workspace |
-| `--port PORT` |  |
-| `--timeout TIMEOUT` |  |
+| `--port PORT` | HTTP port (default: 8090) |
+| `--timeout TIMEOUT` | seconds to wait for the application to be ready (default: 300) |
 | `--osgi-command OSGI_COMMAND` | OSGi command to run after startup (repeatable) |
 | `--suite-xml SUITE_XML` | BW test suite XML posted to /bwut/tests/runtest |
 | `--report-out REPORT_OUT` | write the test report to this file |
@@ -168,10 +161,10 @@ palettekit test [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
 |---|---|
 | `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
 | `-o, --out OUT` | output directory |
-| `--bw-home BW_HOME` |  |
+| `--bw-home BW_HOME` | TIBCO/BW installation home (default: auto-detected) |
 | `--unit` | run the generated per-activity JUnit 5 logic tests (logic/test) without starting the BW engine |
 | `--workspace, -w WORKSPACE` | Studio workspace with a BWApplication launch configuration |
-| `--port PORT` |  |
+| `--port PORT` | HTTP port (default: 8090) |
 | `--timeout TIMEOUT` | seconds to wait for the application to be ready |
 | `--suite-xml SUITE_XML` | use this suite XML instead of generating one |
 | `--report-out REPORT_OUT` | write the engine test report here |
@@ -194,8 +187,8 @@ palettekit dev [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
 |---|---|
 | `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
 | `-o, --out OUT` | output directory |
-| `--bw-home BW_HOME` |  |
-| `--interval INTERVAL` |  |
+| `--bw-home BW_HOME` | TIBCO/BW installation home (default: auto-detected) |
+| `--interval INTERVAL` | seconds between rebuild checks (default: 2.0) |
 | `--once` | run one build/install cycle and exit |
 | `--no-emf-codegen` |  |
 | `--jobs JOBS` | parallel EMF codegen jobs |
@@ -211,7 +204,7 @@ palettekit uninstall [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
 |---|---|
 | `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
 | `-o, --out OUT` | output directory |
-| `--bw-home BW_HOME` |  |
+| `--bw-home BW_HOME` | TIBCO/BW installation home (default: auto-detected) |
 | `--no-studio` | skip p2 removal from Studio |
 | `--purge` | also delete the palette files |
 
@@ -226,7 +219,7 @@ palettekit repair [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
 |---|---|
 | `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
 | `-o, --out OUT` | output directory |
-| `--bw-home BW_HOME` |  |
+| `--bw-home BW_HOME` | TIBCO/BW installation home (default: auto-detected) |
 | `--no-studio` | skip Studio p2 repair |
 | `--json` | emit machine-readable JSON |
 
@@ -253,7 +246,7 @@ palettekit doctor [-h] [--bw-home BW_HOME] [--json]
 
 | Argument | Description |
 |---|---|
-| `--bw-home BW_HOME` |  |
+| `--bw-home BW_HOME` | TIBCO/BW installation home (default: auto-detected) |
 | `--json` | emit machine-readable JSON |
 
 ### `palettekit clean`

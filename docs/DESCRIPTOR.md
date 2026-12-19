@@ -59,16 +59,7 @@ the key reference lists every alias next to its key.
 
 ## `palette`
 
-| Key | Used for |
-|---|---|
-| `name` | required; palette identifier, activity IDs (`bw.<name>.<activity>`), bundle and Java names |
-| `package` | required; Java package and Eclipse bundle prefix |
-| `displayName` | Studio drawer label (defaults to `name`) |
-| `namespace` | EMF package URI and base of each activity schema namespace |
-| `version` | base bundle version; a build timestamp qualifier is appended |
-| `provider` | vendor in bundle/feature metadata and Studio |
-| `icon` | optional PNG shown in the Studio drawer (see [Icons](#icons)) |
-| `documentation` | overview text and links for the generated user guide |
+`name` and `package` are required; every other key is optional - see the [palette key reference](DESCRIPTOR-REFERENCE.md#palette), [Icons](#icons) and [Palette documentation](#palette-documentation).
 
 ```yaml
 palette:
@@ -115,17 +106,16 @@ sharedResources:
 ```
 
 The file is checked at load: it must exist, be a non-empty PNG of at most
-1 MiB (SVG is rejected). Any size is scaled to the 16/32/48 variants, keeping
-the aspect ratio on a transparent square; a 32x32 PNG with transparency is
-recommended. Scaling uses Pillow when installed; without it, a built-in scaler
-handles common non-interlaced PNGs. Omit `icon` for the generated placeholder
-initial-letter icons.
+1 MiB (SVG is rejected). Generation derives each bundle's fixed sizes from it -
+palette 16/32, activity 16/32/48, shared resource 16/48 - keeping the aspect
+ratio on a transparent square; a 32x32 PNG with transparency is recommended.
+Scaling uses Pillow when installed; without it, a built-in scaler handles common
+non-interlaced PNGs; omit `icon` for placeholder initial-letter icons.
 
 ## `demo`
 
-| Key | Used for |
-|---|---|
-| `appDir` | folder with the sample BW application and `.application` project; `build` copies it to `demo/bw-app/` and `palettekit test` reads its `.bwt` tests |
+`appDir` names the folder with the sample BW application and `.application`
+project (see the [demo key reference](DESCRIPTOR-REFERENCE.md#demo)):
 
 ```yaml
 demo:
@@ -172,8 +162,10 @@ that `Require-Capability` line itself.
 ### Shared-resource field keys
 
 Every field needs a `name`; `type` defaults to `string` (also `password`, `int`,
-`long`, `short`, `boolean`, `float`, `double`, `decimal`, `object`, `array` and
-`file`). `label`, `tooltip`, `default` and `optional: true` behave as expected.
+`long`, `short`, `boolean`, `float`, `double`, `decimal`, `object` and `array`).
+`file` is not a field type - for a file picker use a string field with
+`control: file`. `label`, `tooltip`, `default` and `optional: true` behave as
+expected.
 
 - **Layout and controls:** `section` groups fields, `group` collapses them and
   `priority` orders them; `enum` renders a combo and `control` overrides the
@@ -272,23 +264,7 @@ activities:
 
 ## `activities[]`
 
-Each activity in the list is registered in the palette's one design bundle, with its own Java package; all activities share the palette's one model bundle and one runtime bundle.
-
-| Key | Used for |
-|---|---|
-| `name` | required; activity type name, class names and schema element names |
-| `abstract` / `extends` | template flag / single parent name (see [Inheritance](#inheritance)) |
-| `description` | palette tooltip |
-| `documentation` | longer description on the activity's generated-docs page |
-| `icon` | PNG shown on the process canvas and palette (see [Icons](#icons)) |
-| `kind` | `sync` (default), `async`, `starter` or `signalin` |
-| `schema` | `inline` (default) or `dynamic` |
-| `resource` | shared resource name declared in `sharedResources` |
-| `runtimeTemplate` | override the generated runtime class: a template directory or `sync`/`async`/`starter`/`signalin` |
-| `property` / `properties` | General and Advanced tab properties |
-| `customTabs` | hand-written extra property tabs: `{name, label}` entries |
-| `input` / `output` / `fault` | inline schema field lists |
-| `inputSchema` / `outputSchema` / `faultSchema` | import fields from an XSD/WSDL file |
+Each activity in the list is registered in the palette's one design bundle, with its own Java package; all activities share the palette's one model bundle and one runtime bundle. For every key - type, required, allowed values and default - see the [activity key reference](DESCRIPTOR-REFERENCE.md#activity).
 
 ```yaml
 activities:
@@ -309,7 +285,7 @@ generated HTML user guide.
 |---|---|---|
 | `sync` | typed base + user-owned `<Activity>SynchronousActivity` with `execute(input)` | receives input, returns output; exceptions become faults |
 | `async` | user-owned `<Activity>AsynchronousActivity` skeleton | starts work and resumes the process through a callback |
-| `starter` | user-owned `<Activity>EventSource` with `emit(...)` | starts a process for every event; no input and no fault channel |
+| `starter` | user-owned `<Activity>EventSource` with `emit(...)` | starts a process for every event; `input` and `fault` are not part of the event-source contract but are accepted and emitted when declared |
 | `signalin` | event-source runtime with `emit(...)` | a running process pauses at the activity and resumes on a matching signal; aliases `signal-in` and `signal_in` |
 
 `sync` and `async` bases expose `processContext()` inside engine execution.
@@ -348,18 +324,9 @@ model-only (see [Custom tabs](#custom-tabs)); any other tab value is rejected.
 
 `type` is `string` (default), `password`, `int`/`integer`, `long`, `short`,
 `boolean`/`bool`, `double`, `float`, `decimal`, or a shared-resource reference
-(`resourceref`, `resource`, `sharedresource`). `control` may override the
-inferred widget:
-
-| Control | Widget | Notes |
-|---|---|---|
-| `combo` | read-only combo | filled from `enum` or `valuesFrom` |
-| `checkbox` | check box | boolean properties |
-| `spinner` | spinner | honours `validation.min`/`max` |
-| `file` | file picker | `fileExtensions`, `fileDialogTitle` |
-
-The full control table - `radio`, `directory`, `datetime`, `table`,
-`activityReference`, `button` - and the `moduleProperty` rules are in the
+(`resourceref`, `resource`, `sharedresource`). `control` may override the inferred widget - the full control table (`combo`,
+`checkbox`, `spinner`, `file`, `radio`, `directory`, `datetime`, `table`,
+`activityReference`, `button`) and the `moduleProperty` rules are in the
 [property key reference](DESCRIPTOR-REFERENCE.md#property); `button` has its
 own section below.
 
@@ -466,15 +433,6 @@ activities:
       - { name: reason, type: string }
 ```
 
-| Field key | Used for |
-|---|---|
-| `name` | element name (required) |
-| `type` | `string` (default), `password`, `int`/`integer`, `long`, `short`, `boolean`/`bool`, `decimal`, `double`, `float`, `date`, `datetime`, `time`, `anyuri`, `object`, `array` or `file` |
-| `optional` | `minOccurs="0"` |
-| `enum` | inline string enumeration (`string` fields only) |
-| `itemName` / `itemType` | array item element name / scalar item type |
-| `fields` | child fields for `object` or `array` |
-
 Each non-empty list generates a `PriceOrderInput`, `PriceOrderOutput` or
 `PriceOrderFault` global element in `<namespace>/PriceOrder`: `object` becomes
 an inline `complexType/sequence`, `array` a container with a repeating
@@ -482,6 +440,7 @@ an inline `complexType/sequence`, `array` a container with a repeating
 `minOccurs="0"`. `password` and `file` render as `xsd:string`. For `sync`
 activities the same fields become the typed `Input`/`Output` Java classes used
 by `execute()`; an exception you throw becomes a fault carrying its message.
+See the [field key reference](DESCRIPTOR-REFERENCE.md#field) for every key.
 
 ### Importing XSD / WSDL
 
@@ -505,28 +464,9 @@ activities:
 - The schema converts to the inline field model at load time, so validation,
   planning, generation and typed beans behave as if written inline. The designer
   keeps the `*Schema` key untouched on save; edit the schema file to change it.
-- Supported constructs include sequences/all, nested and global elements,
-  optional/repeating elements, scalar types, string enumerations and local
-  includes/imports. Attributes, `xs:choice`, `xs:any`, substitution groups,
-  mixed content, recursion, derivation, groups, repeating particles and
-  non-string enums fail loading with a named error. Remote schemas are not
-  fetched. See the [support matrix](support-matrix.md#key-limitations) for the
-  full list.
+- The [support matrix](support-matrix.md#key-limitations) lists the supported
+  XSD/WSDL constructs and those that fail loading. Remote schemas are not fetched.
 
 ## Current limits
 
-- Conditional rules work only within one section or tab; a `datetime` rule
-  target always shows a concrete date/time even when its model value is empty.
-- Dynamic schema selections are design-time only; the runtime must read them.
-- File/directory picker, datetime, table, activity-reference and button widgets,
-  custom tabs, custom sections and the test-connection button are generated and
-  verified rendering in Studio; typed-table cell edits persist across save and
-  reopen. Runtime table-row persistence in the engine is not verified.
-- `valuesFrom` lists scalars or collections of scalars (objects render as
-  `toString`) and refreshes when the watched property or the selected shared
-  resource changes; it does not live-refresh while the shared resource's own
-  editor is open.
-
-The [support matrix](support-matrix.md) is the authoritative list of platform,
-engine, packaging, schema-import and Studio validation limits; anything not
-listed there as supported is not supported.
+The [support matrix](support-matrix.md#key-limitations) is the authoritative list of limits; anything not listed there as supported is not supported.

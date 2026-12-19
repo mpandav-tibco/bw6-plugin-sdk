@@ -28,48 +28,9 @@ The descriptor vocabulary is documented in [DESCRIPTOR.md](DESCRIPTOR.md). A ful
 | `async` | `inline` | `AsyncActivity<N>` | palette entry, signature, input/output/fault XSD, general section, SCR component | `execute`, `postExecute`, `cancel` |
 | `async` | `dynamic` | `AsyncActivity<N>` | + input/output editor tabs, QName features | |
 
-Shared resources are supported by **every activity kind** (`starter`, `sync`, `async`). They add design/model/runtime bundles and an SCR component that the activity can inject with `@Property`. Multiple shared resources per palette are supported.
+Shared resources are supported by **every activity kind** (`starter`, `signalin`, `sync`, `async`). They add design/model/runtime bundles and an SCR component that the activity can inject with `@Property`. Multiple shared resources per palette are supported.
 
-## Generated artifacts
-
-Per palette (once):
-
-```
-<base>.palette.<name>.design                       one, every activity
-<base>.palette.<name>.design.feature
-<base>.palette.<name>.model
-<base>.palette.<name>.runtime
-<base>.palette.<name>.model.feature                model + runtime bundles
-lib/bwextension.ini
-p2 repository
-```
-
-Per activity (inside the palette bundles):
-
-```
-design/schema/<Activity>Schema.xsd          (inline mode)
-design/src/.../<activity>/<Activity>Signature.java
-design/src/.../<activity>/<Activity>GeneralSection.java
-design/src/.../<activity>/<Activity>AdvancedSection.java   (only when the activity declares advanced properties)
-design/src/.../<activity>/<Activity>{Input,Output}EditorSection.java   (dynamic)
-design/src/.../<activity>/<Activity>SchemaEditorTree.java               (dynamic)
-runtime/src/.../<activity>/<Activity>{Sync,Async,EventSource}.java
-runtime/OSGI-INF/<activity>.xml
-plugin.xml entries: ActivityType, Signature, ActivityTypeConfigEMF, property sections
-model: one EClass per activity (own package and nsURI inside the one model bundle)
-```
-
-Per shared resource:
-
-```
-model EClass + package entry
-design general section + palette entry
-runtime resource class + SCR component
-```
-
-## Model strategy
-
-PaletteKit generates one EClass per activity, each with its own Java package and ecore nsURI, and merges them into ONE model bundle and ONE runtime bundle per palette. BW resolves a palette by a single capability name and Studio/AppNode loads only its own model bundle, so per-activity model/runtime bundles cannot work. The design bundle is one bundle too: it registers every activity, with the palette drawer declared once.
+The generated artifact layout (bundles, features, per-activity classes, XSDs, SCR descriptors) and the one-model/one-runtime-bundle strategy are in [ARCHITECTURE.md](ARCHITECTURE.md#generated-projects). The user-owned runtime class per activity is `<Activity>SynchronousActivity`, `<Activity>AsynchronousActivity` or `<Activity>EventSource` (starter/signalin).
 
 ## Dynamic schema mode
 
@@ -81,7 +42,7 @@ Dynamic activities add Input/Output Editor tabs backed by QName `EAttribute`s an
 |---|---|---|
 | sync | `SyncActivity<N>` | `execute(N, ProcessContext<N>)` |
 | async | `AsyncActivity<N>` | `execute(N, ProcessContext<N>, AsyncActivityController)`, `postExecute(Serializable, ProcessContext<N>)`, `cancel(ProcessContext<N>)` |
-| starter | `EventSource<N>` | `init(EventSourceKind)`, `start`, `stop`, `destroy`, `isStarted` |
+| starter / signalin | `EventSource<N>` | `init(EventSourceKind)`, `start`, `stop`, `destroy`, `isStarted` |
 
 Shared resource fields are injected with `@Property` on the activity class.
 
@@ -89,50 +50,26 @@ Shared resource fields are injected with `@Property` on the activity class.
 
 **Decision: a standalone, headless core first, with an optional thin Eclipse integration later.** The SDK must run in CI, on runtime-only hosts and in containers without Studio; codegen, compilation and packaging do not need Eclipse. A future Eclipse plugin would be a UX layer (hot reload, palette preview, launch-config refresh) over the same core.
 
-The core is in **Python** because it is a build-time code generator: YAML/XML/zip/path libraries are readily available, there is no compile step and the generator is easy to review. Java is used only where BW provides the tooling (javac, the p2 publisher/director and Ant launch-target refresh). Alternatives if deeper Eclipse integration is ever needed: Java/Kotlin with Tycho/Maven (one language for SDK and generated code), TypeScript/Node (good CLI ergonomics) or Go (single static binary, weaker templating).
+The core is in **Python** because it is a build-time code generator: YAML/XML/zip/path libraries are readily available, there is no compile step and the generator is easy to review. Java is used only where BW provides the tooling (javac, the p2 publisher/director and Ant launch-target refresh).
 
 ## Phases
 
 | Phase | Scope | Status |
 |---|---|---|
-| 0 | one sync inline activity, install pipeline | done |
-| 1 | structured schema from descriptor, verification, repo structure | done |
-| 2 | dynamic Input/Output Editors | done |
-| 3 | SDK descriptor (multi-activity, kinds, shared resources) + plan | done |
-| 4 | activity kinds in the generator (`starter`/`sync`/`async`) | done |
-| 4b | multi-activity codegen (one design, one model and one runtime bundle; two features) | done |
-| 5 | shared resource codegen + injection | done: multiple SRs, native references, custom SR palette example |
-| 6 | starter/async multi-activity Studio run matrix | engine run verified; Studio run matrix pending |
-| 7 | Advanced-tab codegen | done |
-| 7b | EMF model Java from ecore/genmodel | done |
-| 8 | JUnit 5 design-time and engine test extension | done |
+| 0-5 | sync activity and install pipeline -> descriptor-driven SDK: structured schema, dynamic editors, multi-activity codegen, shared-resource codegen and injection | done |
+| 6 | starter/async multi-activity Studio run matrix | engine run verified; in-Studio process-execution matrix pending |
+| 7-8 | Advanced tab, EMF model Java, JUnit 5 design-time and engine test extension | done |
 | 9 | `palettekit dev` | partial: watch/rebuild loop done, engine-backed run/hot reload not wired |
-| 10 | browser designer UI (`palettekit ui`) | done |
-| 11 | typed async/starter logic, activity-property conditional rules | done |
-| 12 | PDK parity: Signal-In kind, file/directory/datetime/table/activity-reference controls, custom property tabs, generated docs, distribution packaging, per-activity unit tests | done (Studio rendering of the new design-time widgets not verified) |
-| 13 | descriptor inheritance: `abstract` templates + single-parent `extends` for activities and shared resources, resolved at load time | done |
+| 10-13 | browser designer UI, typed async/starter logic, PDK parity (Signal-In, controls, custom tabs, docs, packaging, unit tests), descriptor inheritance | done |
 
-The authoritative capability and platform limits are in
-[support-matrix.md](support-matrix.md); engine-specific risks are in
-[ENGINE.md](ENGINE.md#known-risks). Open work is in the roadmap below.
+The authoritative capability and platform limits are in [support-matrix.md](support-matrix.md); engine-specific risks are in [ENGINE.md](ENGINE.md#known-risks). Open work is in the roadmap below.
 
 ## Roadmap
 
 Open work, not yet scheduled:
 
-- Studio run matrix for multi-activity starter/async/Signal-In palettes and for
-  the new design-time controls and custom tabs (the headless engine and BW
-  compilation already cover them; Studio rendering is unverified).
+- In-Studio process-execution matrix for multi-activity starter/async/Signal-In palettes (the headless engine and BW compilation already cover them; activity pages and widgets are covered by the SWTBot sweep, see [support-matrix.md](support-matrix.md)).
 - Engine-backed `palettekit dev` (hot reload).
-- Cross-section rules for shared-resource fields.
-- Honouring dynamic schema selections at runtime.
-- Verify the generated Universal Installer files (BOM, silent installer,
-  `release_build.xml`) with TIBCO's packaging tools.
 - Signing, marketplace and a contribution registry.
 - Legacy PDK project import.
-- Fuller schema-import parity: attributes as fields, `xs:choice`, remote
-  (http) schema imports, and a headless-engine run over a palette whose
-  schemas are imported (basic XSD/WSDL import via
-  `inputSchema`/`outputSchema`/`faultSchema` is done; see DESCRIPTOR.md).
-- Wire the existing AppNode/Maven engine discovery hooks into the CLI; a
-  smaller AppNode-derived bundle set remains a design goal.
+- Wire the existing AppNode/Maven engine discovery hooks into the CLI; a smaller AppNode-derived bundle set remains a design goal.

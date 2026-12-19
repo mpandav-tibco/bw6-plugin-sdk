@@ -49,6 +49,7 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 | `palettekit/descriptor_schema.py` | JSON Schema and semantic validation for descriptors |
 | `palettekit/inheritance.py` | resolve `abstract`/`extends` activity and shared-resource templates on the raw descriptor mappings, before validation |
 | `palettekit/schema.py` | generate the activity XSD from field definitions |
+| `palettekit/schema_import.py` | import `inputSchema`/`outputSchema`/`faultSchema` fields from a local XSD element or WSDL message/element into the inline field model |
 | `palettekit/generator.py` | render the Eclipse project tree from templates, relocate Java sources by package, generate icons and the XSD |
 | `palettekit/generator_sections/` (package) | generate General/Advanced/editor property sections (the Advanced section and its `plugin.xml` registration only when the activity declares `tab: advanced` properties) |
 | `palettekit/icons.py` | validate descriptor `icon` PNGs at load time and derive the palette/activity/shared-resource bundle icon variants at generation (Pillow when installed, stdlib fallback) |
@@ -63,6 +64,8 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 | `palettekit/logic_codegen.py` / `palettekit/logic_codegen_async.py` | generated `<Activity>Input`/`<Activity>Output` beans, `<Activity>ActivityBase` plumbing and user-owned stubs for sync, resp. async (`<Activity>Job`) and starter (`emit`) activities |
 | `palettekit/sdk_generator.py` | render each activity of a palette, merge the renders into one design bundle, one model bundle and one runtime bundle, and keep two features (design, model) |
 | `palettekit/sharedresource/` (package) | generate shared-resource model/design/runtime bundles and features |
+| `palettekit/sharedresource/sections/` (package) | shared-resource design-time editor sections (fields, pages, tables, conditional rules) |
+| `palettekit/sharedresource_generator.py` | compatibility shim re-exporting `generate_shared_resources` from `palettekit.sharedresource` |
 | `palettekit/build.py` | javac, jar, p2 publish, palette assembly, EMF codegen orchestration |
 | `palettekit/install.py` | p2 install/uninstall, target refresh, install report, repair; `install --package` verifies a package zip and reuses this flow |
 | `palettekit/packaging.py` | deterministic single-file distribution zip (`palettekit package`) from a finished build: palette payload, generated `install/` installer templates, `MANIFEST.json`/`SHA256SUMS`; zip verification/extraction |
@@ -82,10 +85,13 @@ Business Studio (design time)  +  BW app node / headless engine (runtime)
 | `palettekit/engine_control.py` | readiness detection, OSGi console and `/bwut` HTTP control |
 | `palettekit/engine_suite.py` | turn `.bwt` files into the engine's `TestSuiteDTO` XML |
 | `palettekit/engine_test.py` | `palettekit test` command |
+| `palettekit/bwdesign/` (package) | drive BW's headless design-time console (`bwdesign`) to create, configure, validate and export the demo BW application |
 | `palettekit/unit_test/` (package) | generated per-activity JUnit tests under `logic/test/` (created once) and the engine-free `palettekit test --unit` runner (workspace build reuse, JUnit jars from BW, Platform Launcher runner) |
 | `palettekit/cliref.py` | render the CLI reference from argparse |
-| `palettekit/cli.py` | CLI entrypoint (`init`, `validate`, `plan`, `generate`, `docs`, `build`, `install`, `uninstall`, `repair`, `dev`, `engine`, `test`, `ui`, `doctor`, `clean`, `schema`, `reference`) |
+| `palettekit/cli.py` | CLI entrypoint (`init`, `validate`, `plan`, `generate`, `docs`, `build`, `install`, `package`, `uninstall`, `repair`, `dev`, `engine`, `test`, `ui`, `mcp`, `doctor`, `clean`, `schema`, `reference`) |
+| `palettekit/studio_ui.py` | provision an isolated Business Studio copy and run SWTBot UI tests in it |
 | `palettekit/ui/` | local designer server and frontend (`server.py` is a facade over `http_server.py`, `documents.py`, `roundtrip.py`, `preview.py`, `files.py`, `catalog.py`, `jobs.py`) |
+| `palettekit/mcp_server.py` | MCP server over stdio for AI clients (`palettekit mcp`): descriptor read/write/validate, designer preview, plan, generate, build, install, test |
 
 ## Generated projects
 

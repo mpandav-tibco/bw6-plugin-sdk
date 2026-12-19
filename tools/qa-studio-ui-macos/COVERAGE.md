@@ -54,6 +54,7 @@ Status: `verified` = asserted by a passing SWTBot test in this repo.
 | multi-file descriptor | `ref` | multifile-descriptor | MultiFileDescriptorUiTest | verified |
 | imported input XSD | `inputSchema` | schema-import | SchemaImportUiTest | verified |
 | imported output/fault XSD/WSDL | `outputSchema`, `faultSchema` | schema-import | SchemaImportUiTest | verified |
+| dynamic-schema editor tabs | `schema: dynamic` | dynamic-schema | DynamicSchemaUiTest (Input/Output Editor trees, default typed shapes) | verified |
 
 ## Shared resource editor
 
@@ -66,10 +67,3 @@ Status: `verified` = asserted by a passing SWTBot test in this repo.
 | SR packs (all 8 fragments) | `ref:` to examples/sr-packs fragments | fixture tools/qa-studio-ui-macos/fixtures/sr-packs-all (examples/sr-packs is not a palette) | SrPacksUiTest | verified |
 | multiple SRs in one palette | several `sharedResources` | multi-sr-demo | MultiSrDemoUiTest | verified |
 | SR inheritance | `extends` | inheritance | InheritanceUiTest | verified |
-
-## Examples without a dedicated UI surface
-
-`sdk-palette` (toolbar/palette entry points), `multi-tools` (multiple tools in one
-plugin), `demo-tools` (demo app packaging), `dynamic-schema` (runtime schema),
-`graphql-connector` (real-world connector: uses most property features at once).
-These are covered by the generic `ExampleUiTest` label sweep.

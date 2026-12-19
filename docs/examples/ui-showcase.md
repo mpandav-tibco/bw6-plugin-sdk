@@ -25,36 +25,11 @@ button properties.
   click handler
 - activity property controls, including typed table rows
 
-## Run it
+## Try it
 
-From the repository root:
-
-```bash
-cd examples/ui-showcase
-palettekit validate -d palette.yaml
-palettekit generate -d palette.yaml -o build
-palettekit build -d palette.yaml -o build --bw-home "$BW_HOME"
-palettekit install -d palette.yaml -o build --bw-home "$BW_HOME"
-```
-
+Build and install it with the [shared run commands](index.md#run-any-example).
 After install, create a **UI Showcase Client** shared resource in a BW project
 and try the fields. The design-time handler for the test button lives under
 `logic/design/`; the activity logic is under `logic/`.
-
-## Key descriptor
-
-```yaml
-sharedResources:
-  - name: ShowcaseClient
-    displayName: UI Showcase Client
-    testConnection: true
-    customSections:
-      - { name: Diagnostics, label: Diagnostics }
-    fields:
-      - { name: scheme, type: string, label: Scheme, default: HTTPS,
-          enum: [HTTP, HTTPS], section: Connection, priority: 100 }
-      - { name: port, type: int, label: Port, default: "443",
-          section: Connection, validation: { min: 1, max: 65535 } }
-```
 
 [Full walkthrough on GitHub](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/examples/ui-showcase) · [Descriptor properties](../DESCRIPTOR.md#properties) · [Back to examples](index.md)
