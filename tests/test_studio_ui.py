@@ -74,7 +74,9 @@ def fake_bw_tree(root: Path, version: str = "6.13") -> Path:
 class RewritePathsTest(unittest.TestCase):
     def test_rewrite_copy_paths_rewrites_ini_config_data_and_profiles(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            # Resolve once: the fixture writes paths into files, and the
+            # product resolves roots before rewriting (macOS /var is a symlink).
+            root = Path(tmp).resolve()
             home = fake_bw_tree(root)
             copy_root = root / "cache" / "studio-copy"
             copy_root.mkdir(parents=True)
@@ -166,7 +168,9 @@ class CopyStateTest(unittest.TestCase):
 
     def test_source_stamp_and_marker_detects_up_to_date_copy(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            # Resolve once so the stale-reference text below uses the same
+            # path form as source_stamp()/is_copy_up_to_date() (macOS /var symlink).
+            root = Path(tmp).resolve()
             home = fake_bw_tree(root)
             copy_root = root / "cache" / "studio-copy"
             import shutil

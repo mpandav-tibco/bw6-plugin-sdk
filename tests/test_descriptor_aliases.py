@@ -146,7 +146,10 @@ class DisplayNameAliasTest(unittest.TestCase):
 class DemoAppDirAliasTest(unittest.TestCase):
     @staticmethod
     def _relative(descriptor):
-        return descriptor.demo_app_dir.relative_to(descriptor.source.parent).as_posix()
+        # demo_app_dir is resolved by the loader; resolve the source parent too
+        # so macOS /var -> /private/var temp dirs compare equal.
+        return descriptor.demo_app_dir.relative_to(
+            descriptor.source.parent.resolve()).as_posix()
 
     def test_app_dir_matches_appDir(self):
         canonical = _load_one(_data())

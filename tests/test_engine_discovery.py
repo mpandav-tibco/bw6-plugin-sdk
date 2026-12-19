@@ -333,7 +333,7 @@ class SelectSourceTest(unittest.TestCase):
         config = self.add_studio_config()
         kind, sources = ed.select_source(self.args(source="studio", workspace=str(self.ws)), self.bw_home)
         self.assertEqual(kind, "studio")
-        self.assertEqual(sources["config"], config)
+        self.assertEqual(sources["config"], config.resolve())
 
     def test_explicit_studio_without_workspace_raises(self):
         with self.assertRaises(EngineConfigurationError) as ctx:
@@ -401,7 +401,7 @@ class SelectSourceTest(unittest.TestCase):
         runtime = _write(self.ws / ".com.tibco.bw.rad/runtime.target", "<target/>")
         kind, sources = ed.select_source(self.args(workspace=str(self.ws)), self.bw_home)
         self.assertEqual(kind, "scan")
-        self.assertEqual(sources["runtime_target"], runtime)
+        self.assertEqual(sources["runtime_target"], runtime.resolve())
         self.assertIsNone(sources["config"])
 
     def test_auto_with_nothing_is_plain_scan(self):
