@@ -30,167 +30,24 @@ from .logic_codegen import (
     _build_class,
     _Class,
     _header,
-    _render_class,
+    _pojo,
 )
+from .logic_codegen import _render_class as _render_class
+from .logic_codegen_common import (
+    _fault_exception,
+    _fault_to_activity,
+    _hint_block,
+    _property_doc,
+    _stub_class_head,
+    _stub_header,
+    _xml_text,
+)
+from .logic_codegen_common import _resource_field as _resource_field
 
 
-def _xml_text(package: str, xml_class: str) -> str:
-    """The per-activity XML helper (same shape as the sync path's)."""
-    return "\n".join(
-        _header(package, ["org.genxdm.Model", "org.genxdm.io.FragmentBuilder"]) + _BANNER + [
-            f"final class {xml_class} {{",
-            f"    private {xml_class}() {{ }}",
-            "",
-            "    /** Text of the first child element called {@code name}, or null when absent. */",
-            "    static <N> String text(final Model<N> model, final N parent, final String name) {",
-            "        if (parent == null) {",
-            "            return null;",
-            "        }",
-            "        final N child = model.getFirstChildElementByName(parent, null, name);",
-            "        return child == null ? null : model.getStringValue(child);",
-            "    }",
-            "",
-            "    static void element(final FragmentBuilder<?> b, final String name, final String value) {",
-            '        b.startElement("", name, "");',
-            '        b.text(value == null ? "" : value);',
-            "        b.endElement();",
-            "    }",
-            "}",
-            "",
-        ])
-
-
-def _pojo(package: str, cls: _Class, xml_class: str, *, read: bool, write: bool) -> str:
-    imports = ["java.util.ArrayList", "java.util.List", "java.math.BigDecimal"]
-    if read:
-        imports.append("org.genxdm.Model")
-    if write:
-        imports.append("org.genxdm.io.FragmentBuilder")
-    body = _render_class(cls, read=read, write=write, outer=True, x=xml_class)
-    return "\n".join(_header(package, imports) + _BANNER + body) + "\n"
-
-
-def _fault_exception(package: str, activity: str, fault_name: str, fault_exc: str) -> str:
-    lines = _header(package, []) + _BANNER + [
-        "/**",
-        f" * Throw this from {{@code start}} (or pass it to {{@code job.fail}}) to raise a {activity}",
-        " * fault whose data the process can read from the fault variable.",
-        " */",
-        f"public class {fault_exc} extends Exception {{",
-        "    private static final long serialVersionUID = 1L;",
-        "",
-        "    private final String code;",
-        f"    private final transient {fault_name} data;",
-        "",
-        f"    public {fault_exc}(final String code, final String message, final {fault_name} data) {{",
-        "        this(code, message, data, null);",
-        "    }",
-        "",
-        f"    public {fault_exc}(final String code, final String message, final {fault_name} data,",
-        "            final Throwable cause) {",
-        "        super(message, cause);",
-        "        this.code = code;",
-        "        this.data = data;",
-        "    }",
-        "",
-        "    /** Short fault code shown by the engine (for example an error identifier). */",
-        "    public String getCode() {",
-        "        return code;",
-        "    }",
-        "",
-        "    /** The fault data the process sees, or null. */",
-        f"    public {fault_name} getData() {{",
-        "        return data;",
-        "    }",
-        "}",
-        "",
-    ]
-    return "\n".join(lines)
-
-
-def _resource_field(shared_resource: tuple[str, str, str] | None) -> list[str]:
-    if not shared_resource:
-        return []
+def _async_base_state(out_name: str) -> list[str]:
+    """State of the async base: ProcessContext, outcome maps and the Outcome holder."""
     return [
-        "    /** The shared resource picked in this activity's resource property; injected by BW. */",
-        f'    @Property(name = "{shared_resource[1]}")',
-        f"    public {shared_resource[0].rsplit('.', 1)[-1]} {shared_resource[2]};",
-        "",
-    ]
-
-
-def _fault_to_activity(
-    activity: str, fault_name: str, fault_exc: str, *, indent: str,
-) -> list[str]:
-    """``toActivityFault`` body lines, as in the sync base's typed-fault path."""
-    pad = indent
-    return [
-        f"{pad}/** Encodes the fault data of a thrown {fault_exc} so the process can read it. */",
-        f"{pad}private ActivityFault toActivityFault(final {fault_exc} e,",
-        f"{pad}        final ProcessContext<N> processContext) {{",
-        f"{pad}    final ProcessingContext<N> pc = processContext.getXMLProcessingContext();",
-        f"{pad}    final Model<N> model = pc.getModel();",
-        f"{pad}    final FragmentBuilder<N> b = pc.newFragmentBuilder();",
-        f"{pad}    final String ns = activityContext.getActivityOutputType() == null ? \"\"",
-        f"{pad}            : activityContext.getActivityOutputType().getTargetNamespace();",
-        f"{pad}    b.startDocument(null, \"xml\");",
-        f"{pad}    b.startElement(ns, \"{fault_name}\", \"ns0\");",
-        f"{pad}    if (e.getData() != null) {{",
-        f"{pad}        e.getData().writeFields(b);",
-        f"{pad}    }}",
-        f"{pad}    b.endElement();",
-        f"{pad}    b.endDocument();",
-        f"{pad}    return new ActivityFault(activityContext, e.getCode(), e.getMessage(),",
-        f"{pad}            model.getFirstChildElement(b.getNode()), new QName(ns, \"{fault_name}\"), e.getCause());",
-        f"{pad}}}",
-    ]
-
-
-def render_async_logic(*, package: str, activity: str, constants: str, model_type: str,
-                       runtime_class: str, input_fields: list[Field],
-                       output_fields: list[Field], property_getters: list[str],
-                       shared_resource: tuple[str, str, str] | None = None,
-                       fault_fields: list[Field] | None = None) -> LogicSources:
-    """Render the typed logic files for an ``async`` activity.
-
-    ``shared_resource`` / ``fault_fields`` mean the same as in
-    ``render_sync_logic``: the stub declares the injected resource field, and a
-    declared fault gets a typed ``<Activity>Fault`` bean the process can read
-    when ``postExecute`` raises it.
-    """
-    in_name, out_name = f"{activity}Input", f"{activity}Output"
-    base_name = f"{activity}ActivityBase"
-    job_name = f"{activity}Job"
-    xml_class = f"{activity}Xml"
-    fault_name, fault_exc = f"{activity}Fault", f"{activity}FaultException"
-    reserved = {xml_class, in_name, out_name, base_name, job_name}
-    if fault_fields:
-        reserved |= {fault_name, fault_exc}
-    in_cls = _build_class(in_name, input_fields, reserved)
-    out_cls = _build_class(out_name, output_fields, reserved)
-    fault_cls = _build_class(fault_name, fault_fields, reserved) if fault_fields else None
-
-    out_ns_guard = (
-        "final String ns = activityContext.getActivityOutputType() == null ? \"\"\n"
-        "                    : activityContext.getActivityOutputType().getTargetNamespace();")
-    base_imports = [
-        "java.io.Serializable", "java.util.Collections", "java.util.IdentityHashMap",
-        "java.util.Map", "java.util.Set", "java.util.UUID",
-        "java.util.concurrent.ConcurrentHashMap",
-        "org.genxdm.Model", "org.genxdm.ProcessingContext", "org.genxdm.io.FragmentBuilder",
-        "com.tibco.bw.runtime.ActivityFault", "com.tibco.bw.runtime.ActivityLifecycleFault",
-        "com.tibco.bw.runtime.ActivityRetryableFault", "com.tibco.bw.runtime.AsyncActivity",
-        "com.tibco.bw.runtime.AsyncActivityController", "com.tibco.bw.runtime.ProcessContext",
-        *(["javax.xml.namespace.QName"] if fault_cls else []),
-    ]
-    base = _header(package, base_imports) + _BANNER + [
-        "/**",
-        f" * BW plumbing for the {activity} activity: decodes the input into {in_name},",
-        f" * calls {{@link #start({in_name}, {job_name})}} and encodes the outcome the job",
-        " * completes with in {@code postExecute}.",
-        " */",
-        f"public abstract class {base_name}<N> extends AsyncActivity<N> implements {constants} {{",
-        "",
         "    /** Process context of the job executing on this thread; set by the generated base. */",
         "    private final ThreadLocal<ProcessContext<N>> currentProcessContext =",
         "            new ThreadLocal<ProcessContext<N>>();",
@@ -245,6 +102,12 @@ def render_async_logic(*, package: str, activity: str, constants: str, model_typ
         "        }",
         "    }",
         "",
+    ]
+
+
+def _async_execute_method(activity: str, in_name: str, job_name: str) -> list[str]:
+    """Lifecycle no-ops plus the generated ``execute(N, ProcessContext, controller)``."""
+    return [
         "    @Override",
         "    public void init() throws ActivityLifecycleFault {",
         "        super.init();",
@@ -286,22 +149,18 @@ def render_async_logic(*, package: str, activity: str, constants: str, model_typ
         "            currentProcessContext.remove();",
         "        }",
         "        if (!job.isDone() && !job.isPending()) {",
-        f"            job.fail(new IllegalStateException(\"start(...) returned without completing the {activity} job;\"",
-        "                    + \" call job.complete(...)/job.fail(...) or job.setPending(timeoutMs) first\"));",
+        f'            job.fail(new IllegalStateException("start(...) returned without completing the {activity} job;"',
+        '                    + " call job.complete(...)/job.fail(...) or job.setPending(timeoutMs) first"));',
         "        }",
         "    }",
         "",
-        "    @Override",
-        "    public N postExecute(final Serializable jobId, final ProcessContext<N> processContext)",
-        "            throws ActivityFault {",
-        "        currentProcessContext.set(processContext);",
-        "        try {",
-        "            return postExecuteInternal(jobId, processContext);",
-        "        } finally {",
-        "            currentProcessContext.remove();",
-        "        }",
-        "    }",
-        "",
+    ]
+
+
+def _async_post_execute_internal(activity: str, out_name: str, out_ns_guard: str,
+                                 fault_exc: str, has_fault: bool) -> list[str]:
+    """Body of ``postExecute``: encodes the stored outcome or raises its failure."""
+    return [
         "    /** Body of {@link #postExecute}; runs with the process context in the ThreadLocal. */",
         "    private N postExecuteInternal(final Serializable jobId,",
         "            final ProcessContext<N> processContext) throws ActivityFault {",
@@ -319,7 +178,7 @@ def render_async_logic(*, package: str, activity: str, constants: str, model_typ
             f"            if (outcome.failure instanceof {fault_exc}) {{",
             f"                throw toActivityFault(({fault_exc}) outcome.failure, processContext);",
             "            }",
-        ] if fault_cls else []),
+        ] if has_fault else []),
         "            if (outcome.code != null) {",
         "                throw new ActivityFault(activityContext, outcome.code,",
         "                        outcome.failure.getMessage(), outcome.failure);",
@@ -337,8 +196,8 @@ def render_async_logic(*, package: str, activity: str, constants: str, model_typ
         "            }",
         "            final FragmentBuilder<N> b = pc.newFragmentBuilder();",
         f"            {out_ns_guard}",
-        "            b.startDocument(null, \"xml\");",
-        f"            b.startElement(ns, \"{activity}Output\", \"ns0\");",
+        '            b.startDocument(null, "xml");',
+        f'            b.startElement(ns, "{activity}Output", "ns0");',
         "            out.writeFields(b);",
         "            b.endElement();",
         "            b.endDocument();",
@@ -351,6 +210,12 @@ def render_async_logic(*, package: str, activity: str, constants: str, model_typ
         "        }",
         "    }",
         "",
+    ]
+
+
+def _async_cancel_and_store(out_name: str) -> list[str]:
+    """The ``cancel`` override, ``onCancel`` hook and package-private outcome sink."""
+    return [
         "    @Override",
         "    public void cancel(final ProcessContext<N> processContext) {",
         "        currentProcessContext.set(processContext);",
@@ -385,10 +250,49 @@ def render_async_logic(*, package: str, activity: str, constants: str, model_typ
         "        }",
         "        outcomes.put(jobId, new Outcome(output, failure, code));",
         "    }",
-        *(
-            [""] + _fault_to_activity(activity, fault_name, fault_exc, indent="    ")
-            if fault_cls else []
-        ),
+    ]
+
+
+def _async_base(*, package: str, activity: str, constants: str, in_name: str, out_name: str,
+                base_name: str, job_name: str, out_ns_guard: str,
+                fault_cls: _Class | None, fault_name: str, fault_exc: str) -> list[str]:
+    """Render the generated async activity base class."""
+    base_imports = [
+        "java.io.Serializable", "java.util.Collections", "java.util.IdentityHashMap",
+        "java.util.Map", "java.util.Set", "java.util.UUID",
+        "java.util.concurrent.ConcurrentHashMap",
+        "org.genxdm.Model", "org.genxdm.ProcessingContext", "org.genxdm.io.FragmentBuilder",
+        "com.tibco.bw.runtime.ActivityFault", "com.tibco.bw.runtime.ActivityLifecycleFault",
+        "com.tibco.bw.runtime.ActivityRetryableFault", "com.tibco.bw.runtime.AsyncActivity",
+        "com.tibco.bw.runtime.AsyncActivityController", "com.tibco.bw.runtime.ProcessContext",
+        *(["javax.xml.namespace.QName"] if fault_cls else []),
+    ]
+    return _header(package, base_imports) + _BANNER + [
+        "/**",
+        f" * BW plumbing for the {activity} activity: decodes the input into {in_name},",
+        f" * calls {{@link #start({in_name}, {job_name})}} and encodes the outcome the job",
+        " * completes with in {@code postExecute}.",
+        " */",
+        f"public abstract class {base_name}<N> extends AsyncActivity<N> implements {constants} {{",
+        "",
+        *_async_base_state(out_name),
+        *_async_execute_method(activity, in_name, job_name),
+        "    @Override",
+        "    public N postExecute(final Serializable jobId, final ProcessContext<N> processContext)",
+        "            throws ActivityFault {",
+        "        currentProcessContext.set(processContext);",
+        "        try {",
+        "            return postExecuteInternal(jobId, processContext);",
+        "        } finally {",
+        "            currentProcessContext.remove();",
+        "        }",
+        "    }",
+        "",
+        *_async_post_execute_internal(activity, out_name, out_ns_guard, fault_exc,
+                                      fault_cls is not None),
+        *_async_cancel_and_store(out_name),
+        *([""] + _fault_to_activity(activity, fault_name, fault_exc, indent="    ")
+          if fault_cls else []),
         "",
         "    /**",
         "     * Start the asynchronous work for one job.",
@@ -403,12 +307,10 @@ def render_async_logic(*, package: str, activity: str, constants: str, model_typ
         "",
     ]
 
-    job_imports = [
-        "com.tibco.bw.runtime.AsyncActivityCompletionNotifier",
-        "com.tibco.bw.runtime.AsyncActivityController",
-        "java.util.concurrent.atomic.AtomicBoolean",
-    ]
-    job = _header(package, job_imports) + _BANNER + [
+
+def _job_header_methods(activity: str, base_name: str, job_name: str) -> list[str]:
+    """Javadoc, fields, constructor and job-state accessors of the job handle."""
+    return [
         "/**",
         f" * Completion handle of one {activity} job: complete it exactly once, from any thread.",
         " *",
@@ -454,6 +356,12 @@ def render_async_logic(*, package: str, activity: str, constants: str, model_typ
         "        notifier = controller.setPending(timeoutMs);",
         "    }",
         "",
+    ]
+
+
+def _job_completion_methods(out_name: str) -> list[str]:
+    """Completion/failure methods, engine signalling and class close of the job handle."""
+    return [
         "    /** Finish successfully with this output; {@code postExecute} encodes and returns it. */",
         f"    public void complete(final {out_name} output) {{",
         "        if (done.compareAndSet(false, true)) {",
@@ -466,7 +374,7 @@ def render_async_logic(*, package: str, activity: str, constants: str, model_typ
         "    public void fail(final Exception exception) {",
         "        if (done.compareAndSet(false, true)) {",
         "            owner.storeOutcome(jobId, null,",
-        "                    exception == null ? new IllegalStateException(\"Activity logic failed\") : exception,",
+        '                    exception == null ? new IllegalStateException("Activity logic failed") : exception,',
         "                    null);",
         "            signal();",
         "        }",
@@ -492,39 +400,31 @@ def render_async_logic(*, package: str, activity: str, constants: str, model_typ
         "",
     ]
 
-    getters = "\n".join(f" *   {g}" for g in property_getters) or " *   (this activity declares no properties)"
-    in_hints = "\n".join(f"        //   input.{h}" for h in _accessor_hints(in_cls, setters=False)) \
-        or "        //   (no input fields)"
-    out_hints = "\n".join(f"        //   output.{h}" for h in _accessor_hints(out_cls, setters=True)) \
-        or "        //   (no output fields)"
+
+def _async_stub(*, package: str, activity: str, model_type: str, runtime_class: str,
+                base_name: str, in_name: str, out_name: str, job_name: str,
+                in_cls: _Class, out_cls: _Class, property_getters: list[str],
+                shared_resource: tuple[str, str, str] | None,
+                fault_name: str, fault_exc: str, has_fault: bool) -> str:
+    """Render the user-owned async activity stub class."""
+    getters = _property_doc(property_getters)
+    in_hints = _hint_block(_accessor_hints(in_cls, setters=False), "input")
+    out_hints = _hint_block(_accessor_hints(out_cls, setters=True), "output")
     fault_hint = (
         f"        // To fail with fault data, build a {fault_name} and throw a\n"
         f"        // {fault_exc}(code, message, fault), or pass it to job.fail(...).\n"
-        if fault_cls else "")
-    resource_imports = [f"import {shared_resource[0]};"] if shared_resource else []
-    stub = "\n".join(
-        [f"package {package};", "",
-         f"import {model_type};",
-         *resource_imports,
-         "import com.tibco.bw.runtime.annotation.Property;", "",
-         "/**",
-         f" * Logic of the {activity} activity - YOURS to edit.",
-         " *",
-         " * PaletteKit created this file once and never overwrites it (the package line",
-         " * is kept in sync by the build; leave it as is).",
-         f" * Input and output types ({in_name}, {out_name}), the {job_name} completion",
-         f" * handle and all BW plumbing live in the generated {base_name}.",
-         " * Inside start(...), the current job's ProcessContext is available via processContext().",
-         " *",
-         " * Activity properties available through activityConfig:",
-         getters,
-         " */",
-         f"public class {runtime_class}<N> extends {base_name}<N> {{",
-         "",
-         "    @Property",
-         f"    public {model_type.rsplit('.', 1)[-1]} activityConfig;",
-         "",
-         *_resource_field(shared_resource),
+        if has_fault else "")
+    doc_lines = [
+        f" * Input and output types ({in_name}, {out_name}), the {job_name} completion",
+        f" * handle and all BW plumbing live in the generated {base_name}.",
+        " * Inside start(...), the current job's ProcessContext is available via processContext().",
+    ]
+    return "\n".join(
+        [*_stub_header(package, model_type, shared_resource),
+         *_stub_class_head(
+             activity=activity, kind="activity", doc_lines=doc_lines,
+             runtime_class=runtime_class, base_name=base_name, model_type=model_type,
+             getters=getters, shared_resource=shared_resource),
          "    @Override",
          f"    protected void start(final {in_name} input, final {job_name} job) throws Exception {{",
          f"        final {out_name} output = new {out_name}();",
@@ -546,6 +446,60 @@ def render_async_logic(*, package: str, activity: str, constants: str, model_typ
          "    }",
          "}",
          ""])
+
+
+def render_async_logic(*, package: str, activity: str, constants: str, model_type: str,
+                       runtime_class: str, input_fields: list[Field],
+                       output_fields: list[Field], property_getters: list[str],
+                       shared_resource: tuple[str, str, str] | None = None,
+                       fault_fields: list[Field] | None = None) -> LogicSources:
+    """Render the typed logic files for an ``async`` activity.
+
+    ``shared_resource`` / ``fault_fields`` mean the same as in
+    ``render_sync_logic``: the stub declares the injected resource field, and a
+    declared fault gets a typed ``<Activity>Fault`` bean the process can read
+    when ``postExecute`` raises it.
+    """
+    in_name, out_name = f"{activity}Input", f"{activity}Output"
+    base_name = f"{activity}ActivityBase"
+    job_name = f"{activity}Job"
+    xml_class = f"{activity}Xml"
+    fault_name, fault_exc = f"{activity}Fault", f"{activity}FaultException"
+    reserved = {xml_class, in_name, out_name, base_name, job_name}
+    if fault_fields:
+        reserved |= {fault_name, fault_exc}
+    in_cls = _build_class(in_name, input_fields, reserved)
+    out_cls = _build_class(out_name, output_fields, reserved)
+    fault_cls = _build_class(fault_name, fault_fields, reserved) if fault_fields else None
+
+    out_ns_guard = (
+        "final String ns = activityContext.getActivityOutputType() == null ? \"\"\n"
+        "                    : activityContext.getActivityOutputType().getTargetNamespace();")
+    base = _async_base(
+        package=package, activity=activity, constants=constants, in_name=in_name,
+        out_name=out_name, base_name=base_name, job_name=job_name,
+        out_ns_guard=out_ns_guard, fault_cls=fault_cls, fault_name=fault_name,
+        fault_exc=fault_exc)
+    job_imports = [
+        "com.tibco.bw.runtime.AsyncActivityCompletionNotifier",
+        "com.tibco.bw.runtime.AsyncActivityController",
+        "java.util.concurrent.atomic.AtomicBoolean",
+    ]
+    job = _header(package, job_imports) + _BANNER + [
+        *_job_header_methods(activity, base_name, job_name),
+        *_job_completion_methods(out_name),
+    ]
+    stub = _async_stub(
+        package=package, activity=activity, model_type=model_type,
+        runtime_class=runtime_class, base_name=base_name, in_name=in_name,
+        out_name=out_name, job_name=job_name, in_cls=in_cls, out_cls=out_cls,
+        property_getters=property_getters, shared_resource=shared_resource,
+        fault_name=fault_name, fault_exc=fault_exc, has_fault=fault_cls is not None)
+
+    fault_doc = [
+        f" * Throw this from {{@code start}} (or pass it to {{@code job.fail}}) to raise a {activity}",
+        " * fault whose data the process can read from the fault variable.",
+    ]
     return LogicSources(
         package=package,
         generated={
@@ -555,7 +509,7 @@ def render_async_logic(*, package: str, activity: str, constants: str, model_typ
             f"{base_name}.java": "\n".join(base),
             f"{job_name}.java": "\n".join(job),
             **({f"{fault_name}.java": _pojo(package, fault_cls, xml_class, read=False, write=True),
-                f"{fault_exc}.java": _fault_exception(package, activity, fault_name, fault_exc),
+                f"{fault_exc}.java": _fault_exception(package, fault_name, fault_exc, fault_doc),
                 } if fault_cls else {}),
         },
         stub_name=f"{runtime_class}.java",
@@ -563,33 +517,10 @@ def render_async_logic(*, package: str, activity: str, constants: str, model_typ
     )
 
 
-def render_starter_logic(*, package: str, activity: str, constants: str, model_type: str,
-                         runtime_class: str, output_fields: list[Field],
-                         property_getters: list[str],
-                         shared_resource: tuple[str, str, str] | None = None) -> LogicSources:
-    """Render the typed logic files for a ``starter``/``signalin`` (event source) activity.
-
-    A starter (and a Signal-In) has no input: the process instance is created per event.  The
-    typed output bean is the event payload; the generated base encodes it and
-    raises it with ``eventSourceContext.newEvent``.  Declared ``fault:`` fields
-    have no event channel in this shape (a starter fault is not an activity
-    fault), so no fault bean is generated here.
-    """
-    out_name = f"{activity}Output"
-    base_name = f"{activity}ActivityBase"
-    xml_class = f"{activity}Xml"
-    reserved = {xml_class, out_name, base_name}
-    out_cls = _build_class(out_name, output_fields, reserved)
-
-    out_ns_guard = (
-        "final String ns = eventSourceContext.getEventSourceOutputType() == null ? \"\"\n"
-        "                    : eventSourceContext.getEventSourceOutputType().getTargetNamespace();")
-    base_imports = [
-        "com.tibco.bw.runtime.ActivityLifecycleFault",
-        "com.tibco.bw.runtime.EventSource",
-        "org.genxdm.Model", "org.genxdm.ProcessingContext", "org.genxdm.io.FragmentBuilder",
-    ]
-    base = _header(package, base_imports) + _BANNER + [
+def _starter_lifecycle(activity: str, out_name: str, base_name: str,
+                       constants: str) -> list[str]:
+    """Class header, lifecycle overrides and no-op hooks of the event-source base."""
+    return [
         "/**",
         f" * BW plumbing for the {activity} event source: owns the BW lifecycle and",
         f" * encodes every {{@code {out_name}}} passed to {{@code emit}} as a new event.",
@@ -641,6 +572,12 @@ def render_starter_logic(*, package: str, activity: str, constants: str, model_t
         "        return started;",
         "    }",
         "",
+    ]
+
+
+def _starter_emit_method(activity: str, out_name: str, out_ns_guard: str) -> list[str]:
+    """The final ``emit`` method that encodes one event for the engine."""
+    return [
         "    /** Encode one event and start a process instance with it. Callable from any thread. */",
         f"    protected final void emit(final {out_name} output) {{",
         "        if (output == null) {",
@@ -651,8 +588,8 @@ def render_starter_logic(*, package: str, activity: str, constants: str, model_t
         "            final Model<N> model = pc.getModel();",
         "            final FragmentBuilder<N> b = pc.newFragmentBuilder();",
         f"            {out_ns_guard}",
-        "            b.startDocument(null, \"xml\");",
-        f"            b.startElement(ns, \"{activity}Output\", \"ns0\");",
+        '            b.startDocument(null, "xml");',
+        f'            b.startElement(ns, "{activity}Output", "ns0");',
         "            output.writeFields(b);",
         "            b.endElement();",
         "            b.endDocument();",
@@ -664,39 +601,29 @@ def render_starter_logic(*, package: str, activity: str, constants: str, model_t
         "                    e.getMessage() == null ? e.getClass().getName() : e.getMessage(), e);",
         "        }",
         "    }",
-        "}",
-        "",
     ]
 
-    getters = "\n".join(f" *   {g}" for g in property_getters) or " *   (this activity declares no properties)"
-    out_hints = "\n".join(f"        //   output.{h}" for h in _accessor_hints(out_cls, setters=True)) \
-        or "        //   (no output fields)"
-    resource_imports = [f"import {shared_resource[0]};"] if shared_resource else []
-    stub = "\n".join(
-        [f"package {package};", "",
-         f"import {model_type};",
-         *resource_imports,
-         "import com.tibco.bw.runtime.ActivityLifecycleFault;",
-         "import com.tibco.bw.runtime.annotation.Property;", "",
-         "/**",
-         f" * Logic of the {activity} event source - YOURS to edit.",
-         " *",
-         " * PaletteKit created this file once and never overwrites it (the package line",
-         " * is kept in sync by the build; leave it as is).",
-         f" * The event type ({out_name}) and all BW plumbing live in the generated",
-         f" * {base_name}; call emit(...) for every event. You may also override onInit,",
-         " * onStop and onDestroy (no-op hooks in the base class) when the trigger needs",
-         " * setup or teardown, and poll isStarted() while producing events.",
-         " *",
-         " * Activity properties available through activityConfig:",
-         getters,
-         " */",
-         f"public class {runtime_class}<N> extends {base_name}<N> {{",
-         "",
-         "    @Property",
-         f"    public {model_type.rsplit('.', 1)[-1]} activityConfig;",
-         "",
-         *_resource_field(shared_resource),
+
+def _starter_stub(*, package: str, activity: str, model_type: str, runtime_class: str,
+                  base_name: str, out_name: str, out_cls: _Class,
+                  property_getters: list[str],
+                  shared_resource: tuple[str, str, str] | None) -> str:
+    """Render the user-owned event-source stub class."""
+    getters = _property_doc(property_getters)
+    out_hints = _hint_block(_accessor_hints(out_cls, setters=True), "output")
+    doc_lines = [
+        f" * The event type ({out_name}) and all BW plumbing live in the generated",
+        f" * {base_name}; call emit(...) for every event. You may also override onInit,",
+        " * onStop and onDestroy (no-op hooks in the base class) when the trigger needs",
+        " * setup or teardown, and poll isStarted() while producing events.",
+    ]
+    return "\n".join(
+        [*_stub_header(package, model_type, shared_resource,
+                       ["import com.tibco.bw.runtime.ActivityLifecycleFault;"]),
+         *_stub_class_head(
+             activity=activity, kind="event source", doc_lines=doc_lines,
+             runtime_class=runtime_class, base_name=base_name, model_type=model_type,
+             getters=getters, shared_resource=shared_resource),
          "    @Override",
          "    protected void onStart() throws ActivityLifecycleFault {",
          f"        final {out_name} output = new {out_name}();",
@@ -710,6 +637,45 @@ def render_starter_logic(*, package: str, activity: str, constants: str, model_t
          "    }",
          "}",
          ""])
+
+
+def render_starter_logic(*, package: str, activity: str, constants: str, model_type: str,
+                         runtime_class: str, output_fields: list[Field],
+                         property_getters: list[str],
+                         shared_resource: tuple[str, str, str] | None = None) -> LogicSources:
+    """Render the typed logic files for a ``starter``/``signalin`` (event source) activity.
+
+    A starter (and a Signal-In) has no input: the process instance is created per event.  The
+    typed output bean is the event payload; the generated base encodes it and
+    raises it with ``eventSourceContext.newEvent``.  Declared ``fault:`` fields
+    have no event channel in this shape (a starter fault is not an activity
+    fault), so no fault bean is generated here.
+    """
+    out_name = f"{activity}Output"
+    base_name = f"{activity}ActivityBase"
+    xml_class = f"{activity}Xml"
+    reserved = {xml_class, out_name, base_name}
+    out_cls = _build_class(out_name, output_fields, reserved)
+
+    out_ns_guard = (
+        "final String ns = eventSourceContext.getEventSourceOutputType() == null ? \"\"\n"
+        "                    : eventSourceContext.getEventSourceOutputType().getTargetNamespace();")
+    base_imports = [
+        "com.tibco.bw.runtime.ActivityLifecycleFault",
+        "com.tibco.bw.runtime.EventSource",
+        "org.genxdm.Model", "org.genxdm.ProcessingContext", "org.genxdm.io.FragmentBuilder",
+    ]
+    base = _header(package, base_imports) + _BANNER + [
+        *_starter_lifecycle(activity, out_name, base_name, constants),
+        *_starter_emit_method(activity, out_name, out_ns_guard),
+        "}",
+        "",
+    ]
+    stub = _starter_stub(
+        package=package, activity=activity, model_type=model_type,
+        runtime_class=runtime_class, base_name=base_name, out_name=out_name,
+        out_cls=out_cls, property_getters=property_getters,
+        shared_resource=shared_resource)
     return LogicSources(
         package=package,
         generated={
