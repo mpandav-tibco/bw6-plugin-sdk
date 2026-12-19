@@ -45,7 +45,10 @@ export function renderPreview(p) {
 export function ruleMatches(rule, byName) {
   if (!rule || typeof rule !== 'object' || !rule.field) return true;
   const value = String(byName[rule.field]?.default ?? '');
-  const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+  // Exact string comparison, like the generated Studio code
+  // ("expected".equals(actual) / Arrays.asList(...).contains(actual)) - one
+  // comparator for equals, notEquals and in so they can never disagree.
+  const same = (a, b) => String(a) === String(b);
   if (rule.equals !== undefined && rule.equals !== null && !same(rule.equals, value)) return false;
   if (rule.notEquals !== undefined && rule.notEquals !== null && same(rule.notEquals, value)) return false;
   if (Array.isArray(rule.in) && rule.in.length && !rule.in.map(String).includes(value)) return false;

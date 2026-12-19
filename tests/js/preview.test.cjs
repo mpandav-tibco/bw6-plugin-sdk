@@ -46,11 +46,17 @@ function renderInChild(md) {
     'an unknown field compares as the empty string');
   assert.strictEqual(ruleMatches({ field: 'missing', equals: 'x' }, {}), false);
   const byName = { mode: { default: 'A' }, count: { default: 5 } };
-  assert.strictEqual(ruleMatches({ field: 'mode', equals: 'a' }, byName), true, 'comparison is case-insensitive');
+  assert.strictEqual(ruleMatches({ field: 'mode', equals: 'a' }, byName), false,
+    'equals is case-sensitive, like the generated Studio code');
+  assert.strictEqual(ruleMatches({ field: 'mode', equals: 'A' }, byName), true);
   assert.strictEqual(ruleMatches({ field: 'mode', equals: 'b' }, byName), false);
-  assert.strictEqual(ruleMatches({ field: 'mode', notEquals: 'a' }, byName), false);
+  assert.strictEqual(ruleMatches({ field: 'mode', notEquals: 'a' }, byName), true,
+    'notEquals is case-sensitive too');
+  assert.strictEqual(ruleMatches({ field: 'mode', notEquals: 'A' }, byName), false);
   assert.strictEqual(ruleMatches({ field: 'mode', notEquals: 'b' }, byName), true);
   assert.strictEqual(ruleMatches({ field: 'mode', in: ['A', 'z'] }, byName), true);
+  assert.strictEqual(ruleMatches({ field: 'mode', in: ['a'] }, byName), false,
+    'in uses the same exact comparator as equals');
   assert.strictEqual(ruleMatches({ field: 'mode', in: ['z'] }, byName), false);
   assert.strictEqual(ruleMatches({ field: 'mode', equals: null }, byName), true,
     'null equals is ignored');
