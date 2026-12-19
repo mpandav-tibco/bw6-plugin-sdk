@@ -215,7 +215,7 @@ class EngineMainBranchTest(unittest.TestCase):
         rc, out, _err, _m, _p = self._run(["--dry-run", "--workspace", str(self.ws)])
         self.assertEqual(rc, 0)
         apps = json.loads(out)["apps"]
-        self.assertEqual(apps, [str(mod), str(other)])
+        self.assertEqual(apps, [str(mod.resolve()), str(other.resolve())])
 
     def test_stage_failure_fallback_and_missing_app_are_filtered(self) -> None:
         rc, out, _err, mocks, _p = self._run(

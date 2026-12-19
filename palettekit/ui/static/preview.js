@@ -177,7 +177,11 @@ export function renderMarkdown(md) {
       continue;
     }
     if (line.trim() === '') { i++; continue; }
-    const para = [];
+    // The current line is not a heading, fence or table row (those were
+    // handled above), so it always starts a paragraph. Seeding it keeps a
+    // line like "#text" or "##### five" from looping forever.
+    const para = [line];
+    i++;
     while (i < lines.length && lines[i].trim() !== '' && !/^(#|\||```)/.test(lines[i])) {
       para.push(lines[i]);
       i++;

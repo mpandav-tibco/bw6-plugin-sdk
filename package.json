@@ -4,7 +4,7 @@
   "type": "module",
   "description": "DOM smoke tests for the PaletteKit designer frontend",
   "scripts": {
-    "test": "node tests/js/smoke.test.cjs"
+    "test": "node tests/js/run-all.cjs"
   },
   "devDependencies": {
     "jsdom": "^24.1.0"

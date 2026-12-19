@@ -293,7 +293,7 @@ class ActivityIdTest(unittest.TestCase):
                                        side_effect=fake_popen):
                     result = run_console(Path("bwdesign"), ["x"],
                                          Path("relws"), timeout=5)
-                expected = str(Path(tmp) / "relws")
+                expected = str((Path(tmp) / "relws").resolve())
             finally:
                 _os.chdir(old_cwd)
         self.assertTrue(result.ok, result)

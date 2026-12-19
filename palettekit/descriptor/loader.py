@@ -31,6 +31,7 @@ def _load_yaml_file(path: Path) -> dict:
     try:
         data = yaml.safe_load(path.read_text()) or {}
     except Exception as e:
+        # Wrap any YAML parse failure in a ValueError with the file path (keep the from e chain).
         raise ValueError(f"{path}: failed to parse YAML: {e}") from e
     if not isinstance(data, dict):
         raise ValueError(f"{path}: YAML root must be a mapping")
@@ -71,6 +72,7 @@ def _read_descriptor_data(path: Path) -> dict:
     try:
         data = yaml.safe_load(path.read_text()) or {}
     except Exception as e:
+        # Wrap any YAML parse failure in a ValueError with the file path (keep the from e chain).
         raise ValueError(f"{path}: failed to parse YAML: {e}") from e
     if not isinstance(data, dict):
         raise ValueError(f"{path}: descriptor root must be a mapping")
