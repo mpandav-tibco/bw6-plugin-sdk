@@ -315,13 +315,15 @@ activities:
     documentation: Longer text shown only on this activity's page in the generated HTML user guide, under the short description.
     runtimeTemplate: sync
     resource: ApiConnection
+    properties:
+      - { name: apiConnection, resource: ApiConnection }
     input:
       - { name: orderId, type: string }
     output:
       - { name: status, type: string }
 ```
 
-Produces: the `FetchOrder` tooltip and docs page text, the built-in synchronous runtime template, and a shared-resource binding so the picked `ApiConnection` instance is injected into the activity logic in Studio.
+Produces: the `FetchOrder` tooltip and docs page text, the built-in synchronous runtime template, and an `apiConnection` picker property bound to `ApiConnection`, so the picked instance is available to the activity logic in Studio.
 
 ## Input, output and fault fields
 
@@ -762,7 +764,7 @@ Produces: an activity picker for `targetActivity` limited to `Timer`/`Invoke` ac
 
 ### Button control
 
-Use `control: button` for a push button that runs your own design-time handler in `logic/design/<Activity><Property>ButtonHandler.java`; a button is not a model property, so only `name`, `label`, `tooltip`, `tab`, `visibleWhen` and `enabledWhen` may be declared with it (no `type`, `default` or `moduleProperty`).
+Use `control: button` for a push button that runs your own design-time handler in `logic/design/<Activity><PropertyCap>ButtonHandler.java` (the property name with its first letter capitalized); a button is not a model property, so only `name`, `label`, `tooltip`, `tab`, `visibleWhen` and `enabledWhen` may be declared with it (no `type`, `default` or `moduleProperty`).
 
 <!-- cookbook:complete -->
 ```yaml

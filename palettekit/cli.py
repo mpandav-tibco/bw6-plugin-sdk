@@ -94,7 +94,7 @@ def _add_common_args(p: argparse.ArgumentParser) -> None:
 def _add_generate_parser(sub: argparse._SubParsersAction) -> None:
     p_gen = sub.add_parser("generate", help="render the Eclipse projects only")
     _add_common_args(p_gen)
-    p_gen.add_argument("--bw-home")
+    p_gen.add_argument("--bw-home", help="TIBCO/BW installation home (default: auto-detected)")
 
 
 def _add_plan_parser(sub: argparse._SubParsersAction) -> None:
@@ -112,8 +112,10 @@ def _add_validate_parser(sub: argparse._SubParsersAction) -> None:
 def _add_ui_parser(sub: argparse._SubParsersAction) -> None:
     p_ui = sub.add_parser("ui", help="open the local descriptor designer")
     p_ui.add_argument("-d", "--descriptor", default="palette.yaml", help="path to palette.yaml")
-    p_ui.add_argument("--host", default="127.0.0.1")
-    p_ui.add_argument("--port", type=int, default=8765)
+    p_ui.add_argument("--host", default="127.0.0.1",
+                      help="bind address (default: 127.0.0.1)")
+    p_ui.add_argument("--port", type=int, default=8765,
+                      help="HTTP port (default: 8765)")
     p_ui.add_argument("--no-browser", action="store_true", help="do not open a browser window")
 
 
@@ -127,7 +129,7 @@ def _add_mcp_parser(sub: argparse._SubParsersAction) -> None:
 def _add_build_parser(sub: argparse._SubParsersAction) -> None:
     p_build = sub.add_parser("build", help="generate, compile, jar and publish a p2 repo")
     _add_common_args(p_build)
-    p_build.add_argument("--bw-home")
+    p_build.add_argument("--bw-home", help="TIBCO/BW installation home (default: auto-detected)")
     p_build.add_argument("--no-install", action="store_true")
     p_build.add_argument("--no-docs", action="store_true",
                          help="skip writing the HTML user guide into the palette")
@@ -140,7 +142,7 @@ def _add_build_parser(sub: argparse._SubParsersAction) -> None:
 def _add_install_parser(sub: argparse._SubParsersAction) -> None:
     p_install = sub.add_parser("install", help="install the palette into BW6/Studio")
     _add_common_args(p_install)
-    p_install.add_argument("--bw-home")
+    p_install.add_argument("--bw-home", help="TIBCO/BW installation home (default: auto-detected)")
     p_install.add_argument("--no-studio", action="store_true", help="skip p2 installation into Studio")
     p_install.add_argument("--package",
                            help="install from a package zip created by 'palettekit package'")
@@ -156,15 +158,17 @@ def _add_package_parser(sub: argparse._SubParsersAction) -> None:
 
 def _add_engine_parser(sub: argparse._SubParsersAction) -> None:
     p_engine = sub.add_parser("engine", help="run a BW application in a headless local engine")
-    p_engine.add_argument("--bw-home")
+    p_engine.add_argument("--bw-home", help="TIBCO/BW installation home (default: auto-detected)")
     p_engine.add_argument("-w", "--workspace",
                           help="Studio workspace containing .com.tibco.bw.rad/runtime.target")
     p_engine.add_argument("--app", action="append", default=[],
                           help="BW project directory (repeatable)")
     p_engine.add_argument("--studio-launch", action="store_true",
                           help="reuse the launch configuration Studio generated for this workspace")
-    p_engine.add_argument("--port", type=int, default=8090)
-    p_engine.add_argument("--timeout", type=int, default=300)
+    p_engine.add_argument("--port", type=int, default=8090,
+                          help="HTTP port (default: 8090)")
+    p_engine.add_argument("--timeout", type=int, default=300,
+                          help="seconds to wait for the application to be ready (default: 300)")
     p_engine.add_argument("--osgi-command", action="append", default=[],
                           help="OSGi command to run after startup (repeatable)")
     p_engine.add_argument("--suite-xml", help="BW test suite XML posted to /bwut/tests/runtest")
@@ -184,13 +188,14 @@ def _add_engine_parser(sub: argparse._SubParsersAction) -> None:
 def _add_test_parser(sub: argparse._SubParsersAction) -> None:
     p_test = sub.add_parser("test", help="run the descriptor's demo BW application through the engine")
     _add_common_args(p_test)
-    p_test.add_argument("--bw-home")
+    p_test.add_argument("--bw-home", help="TIBCO/BW installation home (default: auto-detected)")
     p_test.add_argument("--unit", action="store_true",
                         help="run the generated per-activity JUnit 5 logic tests "
                              "(logic/test) without starting the BW engine")
     p_test.add_argument("--workspace", "-w",
                         help="Studio workspace with a BWApplication launch configuration")
-    p_test.add_argument("--port", type=int, default=8090)
+    p_test.add_argument("--port", type=int, default=8090,
+                        help="HTTP port (default: 8090)")
     p_test.add_argument("--timeout", type=int, default=300,
                         help="seconds to wait for the application to be ready")
     p_test.add_argument("--suite-xml", help="use this suite XML instead of generating one")
@@ -214,8 +219,9 @@ def _add_test_parser(sub: argparse._SubParsersAction) -> None:
 def _add_dev_parser(sub: argparse._SubParsersAction) -> None:
     p_dev = sub.add_parser("dev", help="rebuild and reinstall the palette when files change")
     _add_common_args(p_dev)
-    p_dev.add_argument("--bw-home")
-    p_dev.add_argument("--interval", type=float, default=2.0)
+    p_dev.add_argument("--bw-home", help="TIBCO/BW installation home (default: auto-detected)")
+    p_dev.add_argument("--interval", type=float, default=2.0,
+                       help="seconds between rebuild checks (default: 2.0)")
     p_dev.add_argument("--once", action="store_true", help="run one build/install cycle and exit")
     p_dev.add_argument("--no-emf-codegen", action="store_true")
     p_dev.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 2),
@@ -225,7 +231,7 @@ def _add_dev_parser(sub: argparse._SubParsersAction) -> None:
 def _add_uninstall_parser(sub: argparse._SubParsersAction) -> None:
     p_uninstall = sub.add_parser("uninstall", help="remove the palette from BW6/Studio")
     _add_common_args(p_uninstall)
-    p_uninstall.add_argument("--bw-home")
+    p_uninstall.add_argument("--bw-home", help="TIBCO/BW installation home (default: auto-detected)")
     p_uninstall.add_argument("--no-studio", action="store_true", help="skip p2 removal from Studio")
     p_uninstall.add_argument("--purge", action="store_true", help="also delete the palette files")
 
@@ -233,7 +239,7 @@ def _add_uninstall_parser(sub: argparse._SubParsersAction) -> None:
 def _add_repair_parser(sub: argparse._SubParsersAction) -> None:
     p_repair = sub.add_parser("repair", help="inspect/repair palette installation state (files/link/p2)")
     _add_common_args(p_repair)
-    p_repair.add_argument("--bw-home")
+    p_repair.add_argument("--bw-home", help="TIBCO/BW installation home (default: auto-detected)")
     p_repair.add_argument("--no-studio", action="store_true", help="skip Studio p2 repair")
     p_repair.add_argument("--json", action="store_true", help="emit machine-readable JSON")
 
@@ -247,7 +253,7 @@ def _add_init_parser(sub: argparse._SubParsersAction) -> None:
 
 def _add_doctor_parser(sub: argparse._SubParsersAction) -> None:
     p_doctor = sub.add_parser("doctor", help="check the BusinessWorks installation")
-    p_doctor.add_argument("--bw-home")
+    p_doctor.add_argument("--bw-home", help="TIBCO/BW installation home (default: auto-detected)")
     p_doctor.add_argument("--json", action="store_true", help="emit machine-readable JSON")
 
 

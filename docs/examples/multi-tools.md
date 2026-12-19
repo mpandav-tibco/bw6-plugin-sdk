@@ -1,7 +1,7 @@
 # Multi Tools
 
-Two activities in one palette drawer. `Alpha` prefixes text with a label;
-`Beta` multiplies a number by a factor. The lesson is composition: one
+Two activities in one palette drawer. `Alpha` prefixes text with its Mode
+property; `Beta` multiplies a number by a factor. The lesson is composition: one
 descriptor, one install, two independent activities - one with a fixed schema,
 one whose schema the Studio user picks per process instance.
 
@@ -18,36 +18,10 @@ one whose schema the Studio user picks per process instance.
 - how the generator keeps one design bundle, one model bundle and one runtime
   bundle per palette (two features: design and model)
 
-## Run it
+## Try it
 
-From the repository root:
-
-```bash
-cd examples/multi-tools
-palettekit validate -d palette.yaml
-palettekit generate -d palette.yaml -o build
-palettekit build -d palette.yaml -o build --bw-home "$BW_HOME"
-palettekit install -d palette.yaml -o build --bw-home "$BW_HOME"
-```
-
+Build and install it with the [shared run commands](index.md#run-any-example).
 In Studio, both activities appear under **Multi Tools**. For `Beta`, open the
 Input/Output Editor and choose the root elements before running.
-
-## Key descriptor
-
-```yaml
-activities:
-  - name: Alpha
-    kind: sync
-    schema: inline
-    property: { name: mode, label: Mode, default: "a" }
-    input: [{ name: text, type: string }]
-    output: [{ name: result, type: string }]
-
-  - name: Beta
-    kind: sync
-    schema: dynamic
-    property: { name: factor, label: Factor, default: "2" }
-```
 
 [Full walkthrough on GitHub](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/examples/multi-tools) · [Dynamic schema logic](../ACTIVITY-LOGIC.md#dynamic-schema-activities) · Next: [Inheritance](inheritance.md)

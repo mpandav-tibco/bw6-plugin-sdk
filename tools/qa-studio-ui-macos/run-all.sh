@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the Studio UI sweep cases serially (one Studio at a time via run.sh lock).
 # Prereqs: palettes installed in the local BW/Studio home and demo workspaces
-# generated (see AGENT-BRIEF.md). This script only runs UI tests; it does not
+# generated (see README.md). This script only runs UI tests; it does not
 # build/install palettes or generate workspaces.
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

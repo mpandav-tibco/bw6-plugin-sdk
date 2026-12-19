@@ -6,23 +6,20 @@ client) can build, test and manage a PaletteKit plugin interactively: read and
 write the descriptor, validate it, preview the Studio UI, plan, generate,
 build, install, run the demo test suite and edit project files.
 
-It is implemented with the Python standard library only and reuses the same
-descriptor parser, schema, planner and designer helpers as the CLI and UI.
+It is plain Python with no web framework and reuses the same descriptor
+parser, schema (PyYAML for the document, `jsonschema` for validation), planner
+and designer helpers as the CLI and UI.
 
 ## Running
 
 ```bash
-# serve ./palette.yaml (tool root: the current directory)
-palettekit mcp
-
-# serve a specific descriptor (tool root: its parent directory)
-palettekit mcp -d path/to/palette.yaml
-
-# override the sandbox root used by the path tools
-palettekit mcp -d path/to/palette.yaml --root path/to/project
+palettekit mcp                                    # serve ./palette.yaml, root = cwd
+palettekit mcp -d path/to/palette.yaml             # root = the descriptor's parent
+palettekit mcp -d path/to/palette.yaml --root dir  # override the sandbox root
 ```
 
-From a source checkout use `./bin/palettekit mcp ...`.
+From a source checkout use `./bin/palettekit mcp ...`; every flag is in the
+[CLI reference](CLI.md#palettekit-mcp).
 
 The transport is MCP's stdio framing: newline-delimited JSON-RPC 2.0 messages
 on stdin/stdout. Only protocol messages are written to stdout; command output
@@ -95,10 +92,12 @@ $ printf '%s\n' \
 
 ## Tools
 
-All tools take an optional `path` for the descriptor: it defaults to the
-descriptor given with `-d` and, when supplied, must resolve inside the tool root
-(absolute or relative to it). `bwHome` falls back to the `BW_HOME` environment
-variable.
+The descriptor tools (`descriptor_read`, `descriptor_write`, `validate`,
+`plan`, `preview`, `generate`, `build`, `install`, `test`) take an optional
+`path`: it defaults to the descriptor given with `-d` and, when supplied, must
+resolve inside the tool root (absolute or relative to it). The file tools take
+their own `path`/`dir` argument under the same root. `bwHome` falls back to the
+`BW_HOME` environment variable.
 
 | Tool | Arguments | What it does |
 |---|---|---|

@@ -6,8 +6,8 @@ palette link and the Studio p2 profile.
 
 ## The descriptor is invalid
 
-`validate` (and every other command) prints one line starting with
-`[palettekit] INVALID:` followed by the reason:
+`validate` prints one line starting with `[palettekit] INVALID:` followed by
+the reason:
 
 ```console
 --8<-- "docs/snippets/error-invalid-descriptor.txt"
@@ -89,18 +89,11 @@ See [UI Showcase](examples/ui-showcase.md) for every field key.
 
 ## Engine does not start
 
-- **It needs BW.** The engine launches a real BusinessWorks installation; set
-  `BW_HOME` and pass a Studio workspace. `palettekit test` printing
-  Maven/Studio instructions means no BW installation was found - that is the
-  documented fallback, not a crash.
+See [Running the engine directly](running-and-testing.md#running-the-engine-directly)
+for the BW/workspace setup, launch configuration, timeout, log and exit codes.
+
 - **Port 8090 is taken.** Add `--port 8095`.
-- **Stale launch configuration.** Rerun a BW Application launch in Studio, or
-  drop `--studio-launch` so the engine assembles its own configuration.
-- **Timeout.** Cold start takes tens of seconds; raise `--timeout`.
 - **Use BW's bundled JRE.** Do not point the engine at an unrelated JDK.
-- **Read the log.** Use `--config-dir` or `--keep-config` to keep it.
-- Exit codes: `0` started, `1` application did not start, `2` configuration or
-  test error, `130` interrupted.
 
 ## Windows path issues
 
@@ -130,12 +123,6 @@ report keeps `previous_repo` and `previous_ius` for a p2 rollback. Always keep
 
 ## Where to get help
 
-- Search the docs: [Concepts](concepts.md), [Tutorial](tutorial.md),
-  [Descriptor guide](DESCRIPTOR.md), [Examples](examples/index.md),
-  [CLI reference](CLI.md), [Support matrix](support-matrix.md).
-- `palettekit <command> --help` for command options.
-- `palettekit doctor --bw-home "$BW_HOME"` (add `--json` for automation).
-- Open an issue at
-  [github.com/mpandav-tibco/bw6-plugin-sdk/issues](https://github.com/mpandav-tibco/bw6-plugin-sdk/issues)
-  with the command, descriptor excerpt, full error output, `doctor` output, OS
-  and BW/Studio versions, and the engine log if relevant.
+- Search the docs: [Concepts](concepts.md), [Tutorial](tutorial.md), [Descriptor guide](DESCRIPTOR.md), [Examples](examples/index.md), [CLI reference](CLI.md), [Support matrix](support-matrix.md); `palettekit <command> --help` lists command options.
+- `palettekit doctor --bw-home "$BW_HOME"` (add `--json` for automation) checks the install.
+- Open an issue at [github.com/mpandav-tibco/bw6-plugin-sdk/issues](https://github.com/mpandav-tibco/bw6-plugin-sdk/issues) with the command, descriptor excerpt, full error output, `doctor` output, OS and BW/Studio versions, and the engine log if relevant.

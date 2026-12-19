@@ -119,8 +119,9 @@ public GraphQLClientResource graphqlClient;
 ```
 
 It is the object your resource factory registered, with a getter per resource
-field (passwords are already decrypted). Every activity has its own runtime
-bundle, so `static` fields are not shared between activities; use
+field (passwords are already decrypted). The palette has one runtime bundle,
+but each activity keeps its own Java package, so `static` fields are per
+activity class and not shared between activities; use
 `resource.getSharedState()` (a `ConcurrentMap`) for an HTTP client, a token cache
 or anything else all activities of the same resource instance should share.
 
