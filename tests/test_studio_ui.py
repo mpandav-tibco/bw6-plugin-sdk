@@ -120,6 +120,44 @@ class RewritePathsTest(unittest.TestCase):
             # Lock files are never rewritten.
             self.assertEqual((profile_dst / "x.lock").read_text(encoding="utf-8"), old)
 
+    def test_rewrite_copy_paths_rewrites_bw_wrappers_and_domain_configs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            home = fake_bw_tree(root)
+            copy_root = root / "cache" / "studio-copy"
+            home_path = str(home).replace("\\", "/")
+
+            def wrapper(name: str) -> str:
+                return "tibco.env.TIBCO_HOME=" + home_path + "\n"
+
+            files = {
+                "bw/6.12/bin/bwdesign.tra": wrapper("bwdesign"),
+                "bw/6.12/domains/defaultdomain/appnodes/a/bwappnode-1.tra":
+                    wrapper("bwappnode-1"),
+                "bw/6.12/domains/defaultdomain/appnodes/a/config.ini":
+                    "eclipse.home=" + home_path + "\n",
+                "thor/bin/thor.tra": wrapper("thor"),
+                "bw/6.12/backup/hf/bwappnode.tra": wrapper("backup"),
+            }
+            for rel, text in files.items():
+                target = copy_root / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(text, encoding="utf-8")
+
+            count = studio_ui.rewrite_copy_paths(copy_root, home)
+            self.assertGreater(count, 0)
+            new = str(copy_root.resolve()).replace("\\", "/")
+            for rel in ("bw/6.12/bin/bwdesign.tra",
+                        "bw/6.12/domains/defaultdomain/appnodes/a/bwappnode-1.tra",
+                        "bw/6.12/domains/defaultdomain/appnodes/a/config.ini",
+                        "thor/bin/thor.tra"):
+                text = (copy_root / rel).read_text(encoding="utf-8")
+                self.assertNotIn(home_path, text)
+                self.assertIn(new, text)
+            # Backup copies are not launch targets and stay untouched.
+            backup = (copy_root / "bw/6.12/backup/hf/bwappnode.tra").read_text(encoding="utf-8")
+            self.assertIn(home_path, backup)
+
 
 class CopyStateTest(unittest.TestCase):
     def test_prepare_configuration_restores_bundles_info_and_removes_caches(self):
