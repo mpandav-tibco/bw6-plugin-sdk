@@ -1,13 +1,11 @@
 # Running and testing
 
 You have a descriptor and a built palette - now run it. This page covers the
-pipeline stages, `palettekit test`, the headless engine and the JUnit 5
-extension. For every command option see the [CLI reference](CLI.md).
+pipeline stages, `palettekit test`, the headless engine and CI integration. For
+every command option see the [CLI reference](CLI.md).
 
-The commands below use the `palettekit` CLI - install it as shown in the
-[home page install block](index.md#install) (`pip install git+https://github.com/mpandav-tibco/bw6-plugin-sdk.git`,
-or `pip install -e .` from a checkout; `./bin/palettekit` runs without
-installing).
+The commands below use the `palettekit` CLI; see
+[Install](index.md#install) if it is not on your PATH.
 
 ## Pipeline stages
 
@@ -17,13 +15,14 @@ under the same output directory (`-o`, default `build`); `engine`, `validate`,
 `ui`, `mcp`, `doctor` and `clean` take their own options instead:
 
 ```mermaid
+%%{init: {'flowchart': {'nodeSpacing': 18, 'rankSpacing': 24}}}%%
 flowchart LR
-    V["validate<br/>parse + check"] --> P["plan<br/>what will be generated"]
-    P --> G["generate<br/>Eclipse projects"]
-    G --> B["build<br/>compile + jar + p2 + assemble"]
-    B --> I["install<br/>BW6 + Studio"]
-    I --> R["run<br/>Studio, engine or test"]
-    B --> T["test / engine<br/>headless run"]
+    V["validate"] --> P["plan"]
+    P --> G["generate"]
+    G --> B["build"]
+    B --> I["install"]
+    I --> R["run"]
+    B --> T["test / engine"]
 ```
 
 | Stage | Command | Output | Needs BW |
@@ -73,9 +72,9 @@ no `bw-app/`, so create your own application and process as the tutorial shows.
 *The palette drawer after install - installed palettes at a glance, one expanded to its activities.*
 
 !!! note "Windows"
-    The CLI pipeline and the headless engine both run on Windows 11; see the
-    [support matrix](support-matrix.md#platforms) for the BW versions verified
-    there.
+    The CLI pipeline and the headless engine both run on Windows 11; see
+    [Platforms and limits](support-matrix.md#platforms) for the BW versions that
+    work there.
 
 ## `palettekit test`
 
@@ -138,11 +137,9 @@ palettekit test --unit -d palette.yaml --bw-home "$BW_HOME" -o build
 - The first run creates `logic/test/<Activity>LogicTest.java` per activity
   (user-owned, created once - see [Testing your logic](ACTIVITY-LOGIC.md#testing-your-logic)
   for what each kind's test does and what needs the engine).
-- The workspace under `-o` is built (render + EMF codegen + compile) and
-  reused while the descriptor and `logic/` are unchanged, so re-runs only
-  recompile the tests. The JUnit 5 jars come from the BW installation
-  (`eclipse-platform/.../plugins`), the compiled test classes and the tiny
-  Platform Launcher runner land in `<out>/unit-tests/` - no Maven/Gradle.
+- The workspace under `-o` is built and reused while the descriptor and
+  `logic/` are unchanged, so re-runs only recompile the tests. BW's bundled
+  JUnit 5 jars are used; no Maven or Gradle is needed.
 - Exit `0` means every non-aborted test passed; aborted tests (for example
   the sync exception-propagation test while your logic does not throw for
   the sample input) are reported as skipped. Missing BW/JUnit jars, missing
@@ -182,22 +179,11 @@ Notes:
 
 If the engine cannot start, see [Engine problems](faq.md#engine-does-not-start).
 
-## JUnit 5 extension
+## CI with the JUnit 5 extension
 
-`extensions/junit5` wraps the engine for JUnit 5 so a CI job can start BW, run a
-`.bwt` suite and shut it down. Annotate a test class with `@BWEngineTest` and
-call `BWEngineExtension.runSuite(suite, reportOut)` from the test body. Annotation
-attributes fall back to system properties so one compiled test works on any
-machine; on Windows the extension ends the whole process tree the launcher
-started, not just the launcher, because the BW JVM would otherwise keep running.
-
-See the [extension README](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/extensions/junit5)
-for the example test, the attribute/property mapping and the build and run
-commands (`build.sh` finds the JUnit 5 jars and `javac` in the BW installation,
-so no network access is needed).
-
-The real-Studio UI test harnesses live in
-[`tools/qa-studio-ui-windows/`](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/tools/qa-studio-ui-windows)
-and [`tools/qa-studio-ui-macos/`](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/tools/qa-studio-ui-macos)
-(the macOS one also produces the docs screenshots). They are QA tooling, not
-part of the user workflow.
+`extensions/junit5` wraps the headless engine in a JUnit 5 extension so a CI
+job can start BW, run a `.bwt` suite and shut BW down. Annotate a test class
+with `@BWEngineTest` and call `BWEngineExtension.runSuite(suite, reportOut)`
+from the test body. See the
+[extension README](https://github.com/mpandav-tibco/bw6-plugin-sdk/tree/main/extensions/junit5)
+for the example test and the build and run commands.

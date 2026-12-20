@@ -74,7 +74,7 @@
           }
         ]
       },
-      "description": "Snake-case alias of sharedResources; the loader reads sharedResources first and falls back to this spelling."
+      "description": "Snake-case alias of sharedResources (sharedResources wins when both are set)."
     },
     "activities": {
       "type": "array",
@@ -252,7 +252,7 @@
             ],
             "description": "Value written into the field for this source value."
           },
-          "description": "Mapping from source-field values to the values written into this field and its model attribute (for example {HTTP: 80, HTTPS: 443})."
+          "description": "Mapping from source-field values to the values written into this field (for example {HTTP: 80, HTTPS: 443})."
         }
       }
     },
@@ -273,7 +273,7 @@
         "field": {
           "type": "string",
           "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$",
-          "description": "Field path on resource: dot-separated identifiers descending through nested object fields (flattened to the EMF attribute). Must be paired with resource."
+          "description": "Field path on resource: dot-separated identifiers descending through nested object fields. Must be paired with resource."
         }
       },
       "oneOf": [
@@ -383,11 +383,11 @@
             "number",
             "boolean"
           ],
-          "description": "Seed value stored in the model (also the EMF attribute default). Defaults to empty."
+          "description": "Seed value stored in the model. Defaults to empty."
         },
         "optional": {
           "type": "boolean",
-          "description": "True makes the field optional: minOccurs=\"0\" in activity schemas and a non-required model attribute; for a BW resource-reference field it also selects an OPTIONAL_SINGULAR instead of a MANDATORY_SINGULAR dependency. Defaults to false."
+          "description": "True makes the field optional: minOccurs=\"0\" in activity schemas and a non-required model attribute; for a BW resource-reference field it also makes the resource dependency optional instead of mandatory. Defaults to false."
         },
         "section": {
           "type": "string",
@@ -433,7 +433,7 @@
         },
         "hidden": {
           "type": "boolean",
-          "description": "True keeps the EMF attribute (saved and loaded) but does not render the field in the UI; hidden fields cannot drive conditional rules. Defaults to false."
+          "description": "True keeps the model attribute (saved and loaded) but does not render the field in the UI; hidden fields cannot drive conditional rules. Defaults to false."
         },
         "placeholder": {
           "type": "string",
@@ -456,7 +456,7 @@
         },
         "visibleWhen": {
           "$ref": "#/$defs/rule",
-          "description": "Conditional rule: hide this field (and exclude it from the layout) unless the rule matches another field in the same section. The loader also reads the visible_when, showWhen, show_when and shownWhen spellings."
+          "description": "Conditional rule: hide this field (and exclude it from the layout) unless the rule matches another field in the same section. Also accepts the visible_when, showWhen, show_when and shownWhen spellings."
         },
         "visible_when": {
           "$ref": "#/$defs/rule",
@@ -464,7 +464,7 @@
         },
         "shownWhen": {
           "$ref": "#/$defs/rule",
-          "description": "Alias of visibleWhen (the loader also reads showWhen, show_when and visible_when); visibleWhen wins when both are set."
+          "description": "Alias of visibleWhen (visibleWhen wins when both are set)."
         },
         "enabledWhen": {
           "$ref": "#/$defs/rule",
@@ -488,7 +488,7 @@
         },
         "valueMap": {
           "$ref": "#/$defs/valueMap",
-          "description": "Listen to another field and write the mapped value into this field and its model attribute."
+          "description": "Listen to another field and write the mapped value into this field."
         },
         "resourceType": {
           "type": "string",
@@ -556,7 +556,7 @@
         "name": {
           "type": "string",
           "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-          "description": "Property name; becomes the EMF feature and the get<Name>() runtime accessor. Required, unique per activity, an identifier and not a reserved Java word."
+          "description": "Property name; becomes the model attribute and the get<Name>() runtime accessor. Required, unique per activity, an identifier and not a reserved Java word."
         },
         "label": {
           "type": "string",
@@ -680,11 +680,11 @@
           "items": {
             "type": "string"
           },
-          "description": "Alias of enum (enum takes precedence when both are set); static combo/radio values for string properties."
+          "description": "Alias of enum (enum takes precedence when both are set)."
         },
         "valuesFrom": {
           "$ref": "#/$defs/valueSource",
-          "description": "Dynamic combo values from another property of the same activity ({property: <name>}) or from a shared-resource field ({resource: <name>, field: <path>}, field may be a dotted path through nested object fields). Combo controls only; not combined with enum. The loader also accepts a bare property-name string, which the schema does not."
+          "description": "Dynamic combo values from another property of the same activity ({property: <name>}) or from a shared-resource field ({resource: <name>, field: <path>}, field may be a dotted path through nested object fields). Combo controls only; not combined with enum. Also accepts a bare property name as shorthand."
         },
         "validation": {
           "$ref": "#/$defs/validation",
@@ -692,7 +692,7 @@
         },
         "visibleWhen": {
           "$ref": "#/$defs/rule",
-          "description": "Conditional rule: hide the property's whole row unless the rule matches another property in the same tab. The loader also reads the visible_when, showWhen, show_when and shownWhen spellings; buttons may be targets."
+          "description": "Conditional rule: hide the property's whole row unless the rule matches another property in the same tab. Also accepts the visible_when, showWhen, show_when and shownWhen spellings; buttons may be targets."
         },
         "visible_when": {
           "$ref": "#/$defs/rule",
@@ -700,11 +700,11 @@
         },
         "showWhen": {
           "$ref": "#/$defs/rule",
-          "description": "Alias of visibleWhen (the loader also reads show_when and shownWhen)."
+          "description": "Alias of visibleWhen."
         },
         "shownWhen": {
           "$ref": "#/$defs/rule",
-          "description": "Alias of visibleWhen (the loader also reads showWhen, show_when and visible_when); visibleWhen wins when both are set."
+          "description": "Alias of visibleWhen (visibleWhen wins when both are set)."
         },
         "enabledWhen": {
           "$ref": "#/$defs/rule",
@@ -983,14 +983,14 @@
               "$ref": "#/$defs/testConnection"
             }
           ],
-          "description": "Design-time Test Connection button in the shared-resource editor: true, false (the default when absent), or {label: <button text>} (a testConnection object). Requires at least one field; clicking runs your logic/design/<Resource>ConnectionTester off the UI thread."
+          "description": "Design-time Test Connection button in the shared-resource editor: true, false (the default when absent), or {label: <button text>} (a testConnection object). Requires at least one field; clicking runs your logic/design/<Resource>ConnectionTester."
         },
         "fields": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/field"
           },
-          "description": "Resource fields driving the EMF model, the runtime getters and the generated design UI."
+          "description": "Resource fields driving the generated model, runtime getters and Studio editor UI."
         }
       }
     },
@@ -1015,11 +1015,11 @@
         },
         "package": {
           "type": "string",
-          "description": "Java package and Eclipse bundle prefix (dot-separated identifiers). The loader requires it, although the schema's required list names only name."
+          "description": "Java package and Eclipse bundle prefix (dot-separated identifiers). Required alongside name."
         },
         "namespace": {
           "type": "string",
-          "description": "EMF package URI and base of each activity schema namespace. Defaults to http://ns.example.com/bw/palette/<name lower-cased>."
+          "description": "Base namespace of each activity's generated schemas. Defaults to http://ns.example.com/bw/palette/<name lower-cased>."
         },
         "version": {
           "type": "string",

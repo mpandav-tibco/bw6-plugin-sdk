@@ -61,7 +61,7 @@ YAML with a form, live YAML pane and an approximate Studio preview.
 
 Python 3.10+; TIBCO BusinessWorks 6 and Business Studio for `build`, `install`
 and the engine; a JDK. Generation and validation work without BW. See the
-[support matrix](support-matrix.md) for platforms and verified versions, and
+[Platforms and limits](support-matrix.md) for supported platforms and versions, and
 the [Windows notes](faq.md#windows-path-issues) for PowerShell/cmd syntax.
 
 ## Learn more
@@ -71,6 +71,7 @@ the [Windows notes](faq.md#windows-path-issues) for PowerShell/cmd syntax.
 - [Descriptor guide](DESCRIPTOR.md) - the YAML model and its keys
 - [Writing activity logic](ACTIVITY-LOGIC.md) - the Java boundary
 - [Troubleshooting](faq.md) - common errors and repairs
+- Tools: [Running and testing](running-and-testing.md), [Designer UI](UI.md), [CLI reference](CLI.md), [MCP server](MCP.md), [Platforms and limits](support-matrix.md)
 
 Stuck? Run `palettekit doctor --bw-home "$BW_HOME"`, then open an issue at
 [github.com/mpandav-tibco/bw6-plugin-sdk/issues](https://github.com/mpandav-tibco/bw6-plugin-sdk/issues)

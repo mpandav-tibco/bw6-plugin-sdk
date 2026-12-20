@@ -198,17 +198,17 @@ def _type_text(node: Any) -> str:
     return "—"
 
 
-def _allowed_text(node: Any) -> str:
-    """Allowed values / constraints column for a property schema."""
+def _constraint_text(node: Any) -> str:
+    """Allowed values or other schema constraints for a property."""
     if not isinstance(node, dict):
         return "—"
     parts: list[str] = []
     enum = node.get("enum")
     if enum:
-        parts.append(", ".join(f"`{value}`" for value in enum))
+        parts.append("one of " + ", ".join(f"`{value}`" for value in enum))
     pattern = node.get("pattern")
     if pattern:
-        parts.append(f"`{pattern}`")
+        parts.append(f"matches `{pattern}`")
     if node.get("minimum") is not None:
         parts.append(f">= {node['minimum']}")
     if node.get("minLength") is not None:
@@ -219,7 +219,7 @@ def _allowed_text(node: Any) -> str:
         return "; ".join(parts)
     for combinator in ("anyOf", "oneOf"):
         for branch in node.get(combinator, []) or []:
-            text = _allowed_text(branch)
+            text = _constraint_text(branch)
             if text != "—":
                 return text
     return "—"
@@ -252,6 +252,19 @@ def _escape_cell(text: str) -> str:
     return "".join(out)
 
 
+def _alias_target(key: str, prop: Any) -> str | None:
+    """Canonical key when ``key`` is a compatibility alias, else None."""
+    if not isinstance(prop, dict):
+        return None
+    description = str(prop.get("description", "") or "")
+    match = re.match(r"^(?:Snake-case )?[Aa]lias of ([A-Za-z_][A-Za-z0-9_]*)",
+                     description)
+    if not match:
+        return None
+    target = match.group(1)
+    return target if target != key else None
+
+
 def _section_lines(name: str, obj: dict) -> list[str]:
     heading = _heading(name)
     lines = [f"## {heading}", ""]
@@ -260,9 +273,14 @@ def _section_lines(name: str, obj: dict) -> list[str]:
         lines += [_escape_cell(description), ""]
     required = set(obj.get("required", []) or [])
     conditional = _conditional_required(obj)
-    lines.append("| Key | Type | Required | Allowed values | Default | Description |")
-    lines.append("|---|---|---|---|---|---|")
+    lines.append("| Key | Type / constraints | Required | Default | Description |")
+    lines.append("|---|---|---|---|---|")
+    aliases: list[tuple[str, str]] = []
     for key, prop in (obj.get("properties") or {}).items():
+        target = _alias_target(key, prop)
+        if target is not None:
+            aliases.append((key, target))
+            continue
         if key in required:
             required_text = "Yes"
         elif key in conditional:
@@ -272,17 +290,25 @@ def _section_lines(name: str, obj: dict) -> list[str]:
         prop_description = ""
         if isinstance(prop, dict):
             prop_description = str(prop.get("description", "") or "")
+        type_cell = _escape_cell(_type_text(prop))
+        constraint = _constraint_text(prop)
+        if constraint != "—":
+            type_cell += "<br>" + _escape_cell(constraint)
         lines.append(
-            f"| `{key}` | {_escape_cell(_type_text(prop))} | {required_text} | "
-            f"{_escape_cell(_allowed_text(prop))} | "
+            f"| `{key}` | {type_cell} | {required_text} | "
             f"{_escape_cell(_DEFAULTS.get((name, key), '—'))} | "
             f"{_escape_cell(prop_description)} |"
         )
     lines.append("")
+    if aliases:
+        rendered = ", ".join(f"`{key}` for `{target}`" for key, target in aliases)
+        lines += [
+            f"**Aliases** (the canonical key wins when both are set): {rendered}.",
+            "",
+        ]
     if conditional - required:
         lines.append(
-            "* Conditionally required: one of the anyOf/oneOf groups named in "
-            "this section's descriptions must be present."
+            "* Required in one of the alternative forms described in the row."
         )
         lines.append("")
     return lines
@@ -306,13 +332,13 @@ def render_descriptor_reference(schema: dict | None = None) -> str:
         "Generated from the descriptor JSON Schema - the vocabulary used to "
         "validate `palette.yaml`.",
         "",
-        "The prose guide is [DESCRIPTOR.md](DESCRIPTOR.md); this page is the generated "
-        "per-object key table for the same vocabulary. `Type` resolves nested objects to "
-        "their section below. `Required` follows the JSON Schema required lists (`Yes*` "
-        "marks keys an anyOf/oneOf branch requires). `Default` is the value the descriptor "
-        "loader applies when the key is omitted (`—` means there is no implicit default, "
-        "the value is inferred, or the key is simply absent). Where the loader reads a "
-        "spelling the schema does not list - or ignores one it does - the description says so.",
+        "The prose guide is [DESCRIPTOR.md](DESCRIPTOR.md); this page lists every key "
+        "per object. `Type / constraints` resolves nested objects to their section "
+        "below and lists allowed values or patterns where they apply. `Required` "
+        "marks keys needed in every entry (`Yes*` marks keys required only in one of the "
+        "alternative forms described in the row). `Default` is the value applied when the "
+        "key is omitted (`—` means there is no fixed default, the value is inferred, or "
+        "the key is optional and stays absent).",
         "",
     ]
     for name, obj in sections:

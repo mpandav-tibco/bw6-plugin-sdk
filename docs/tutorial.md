@@ -16,9 +16,11 @@ the [descriptor guide](DESCRIPTOR.md) and
 Set `BW_HOME` to the TIBCO home that contains `bw/<version>` and `studio/`:
 
 ```bash
-export BW_HOME=/path/to/tibco_home/bw6/6.12    # PowerShell: $env:BW_HOME = "C:\tibco\bw6\6.12"
+export BW_HOME=/path/to/tibco_home/bw6/6.12
 palettekit doctor --bw-home "$BW_HOME"
 ```
+
+In PowerShell, set it with `$env:BW_HOME = "C:\tibco\bw6\6.12"` instead.
 
 ## 1. Create the project
 
@@ -154,5 +156,5 @@ bundles. `--once` runs a single cycle.
 - [Examples](examples/index.md) - runnable palettes from one starter to a connector
 - [Descriptor guide](DESCRIPTOR.md) - every supported key
 - [Writing activity logic](ACTIVITY-LOGIC.md) - inputs, outputs, faults, async, starters
-- [Running and testing](running-and-testing.md) - the engine, `.bwt` suites, JUnit 5
+- [Running and testing](running-and-testing.md) - the pipeline, engine and tests
 - [CLI reference](CLI.md) - every command and option

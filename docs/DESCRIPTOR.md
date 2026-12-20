@@ -146,7 +146,7 @@ sharedResources:
 ```
 
 `name` is the type activities reference with `resource: ApiConnection`;
-`displayName` is the editor title; `fields` drive both the EMF model and the
+`displayName` is the editor title; `fields` drive both the generated model and the
 generated Studio form. Each shared resource generates model, design and runtime
 bundles, packaged as a design feature (design bundle) and a model feature (model
 and runtime bundles). The optional `icon` PNG (see [Icons](#icons)) replaces the
@@ -289,8 +289,8 @@ generated HTML user guide.
 | `signalin` | event-source runtime with `emit(...)` | a running process pauses at the activity and resumes on a matching signal; aliases `signal-in` and `signal_in` |
 
 `sync` and `async` bases expose `processContext()` inside engine execution.
-See [Writing activity logic](ACTIVITY-LOGIC.md) for the lifecycle and the
-[support matrix](support-matrix.md) for what has been verified in Studio.
+See [Writing activity logic](ACTIVITY-LOGIC.md) for the lifecycle and
+[Platforms and limits](support-matrix.md) for supported Studio behaviour.
 
 ### Schema mode
 
@@ -332,8 +332,8 @@ own section below.
 
 - Without `control`, boolean becomes checkbox, integers become spinner,
   `enum`/`valuesFrom` become combo, password becomes password, and other
-  scalars become text (`long` is text because the SWT spinner cannot hold it).
-  `button` is never inferred.
+  scalars become text (`long` renders as a text field). `button` is never
+  inferred.
 - Spinner and checkbox values are stored as strings in the model. `file` and
   `directory` use BW's native pickers; `fileExtensions` (file only) sets the
   filter patterns and `fileDialogTitle` (both) sets the dialog title.
@@ -378,10 +378,9 @@ contract:
 public void onClick(org.eclipse.swt.widgets.Shell shell, PriceOrder model) { ... }
 ```
 
-The handler runs on the UI thread inside a transactional command (so plain
-model setters are undoable and mark the process dirty) and is compiled into the
-design bundle. `plan` lists it; the ui-showcase example verifies in Studio that
-the button renders and its dialog opens.
+The handler runs as an undoable editor command, so plain model setters mark
+the process dirty. `plan` lists it; see the [UI Showcase](examples/ui-showcase.md)
+example for a working button and dialog.
 
 ### Custom tabs
 
@@ -402,8 +401,8 @@ are reserved. Properties using a custom tab are model attributes only, with no
 generated control and no conditional rules (implement rules in your section).
 Generation creates `logic/design/<Activity><TabName>Section.java` once, a
 compiling skeleton extending `AbstractBWTransactionalSection`, and registers the
-tab in the design `plugin.xml` after the generated tabs. `plan` lists it; the
-custom-tab example verifies the tab renders and edits round-trip in Studio.
+tab in the design `plugin.xml` after the generated tabs. `plan` lists it; see
+the custom-tab example in the [gallery](examples/index.md#gallery).
 
 ### Schema fields
 
@@ -464,9 +463,9 @@ activities:
 - The schema converts to the inline field model at load time, so validation,
   planning, generation and typed beans behave as if written inline. The designer
   keeps the `*Schema` key untouched on save; edit the schema file to change it.
-- The [support matrix](support-matrix.md#key-limitations) lists the supported
+- The [Platforms and limits](support-matrix.md#key-limitations) page lists the supported
   XSD/WSDL constructs and those that fail loading. Remote schemas are not fetched.
 
 ## Current limits
 
-The [support matrix](support-matrix.md#key-limitations) is the authoritative list of limits; anything not listed there as supported is not supported.
+[Platforms and limits](support-matrix.md#key-limitations) is the authoritative list of limits; anything not listed there as supported is not supported.

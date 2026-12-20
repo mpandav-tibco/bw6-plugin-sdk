@@ -165,11 +165,10 @@ def _shared_resource_schema() -> dict:
                                "description": "Design-time Test Connection button in the "
                                "shared-resource editor: true, false (the default when absent), or "
                                "{label: <button text>} (a testConnection object). Requires at least "
-                               "one field; clicking runs your logic/design/<Resource>ConnectionTester "
-                               "off the UI thread."},
+                               "one field; clicking runs your logic/design/<Resource>ConnectionTester."},
             "fields": {"type": "array", "items": {"$ref": "#/$defs/field"},
-                       "description": "Resource fields driving the EMF model, the runtime getters and "
-                       "the generated design UI."},
+                       "description": "Resource fields driving the generated model, runtime getters and "
+                       "Studio editor UI."},
         },
     }
 
@@ -192,11 +191,10 @@ def _palette_schema() -> dict:
                              "both are set)."},
             "package": {"type": "string",
                         "description": "Java package and Eclipse bundle prefix (dot-separated "
-                        "identifiers). The loader requires it, although the schema's required list "
-                        "names only name."},
+                        "identifiers). Required alongside name."},
             "namespace": {"type": "string",
-                          "description": "EMF package URI and base of each activity schema "
-                          "namespace. Defaults to http://ns.example.com/bw/palette/<name lower-cased>."},
+                          "description": "Base namespace of each activity's generated schemas. "
+                          "Defaults to http://ns.example.com/bw/palette/<name lower-cased>."},
             "version": {"type": "string",
                         "description": "Bundle base version in major[.minor[.micro[.qualifier]]] "
                         "form (for example 1.0.0); a build timestamp qualifier is appended at build "
@@ -281,8 +279,8 @@ def descriptor_schema() -> dict:
             "shared_resources": {
                 "type": "array",
                 "items": {"oneOf": [ref, {"$ref": "#/$defs/sharedResource"}]},
-                "description": "Snake-case alias of sharedResources; the loader reads "
-                "sharedResources first and falls back to this spelling.",
+                "description": "Snake-case alias of sharedResources (sharedResources wins "
+                "when both are set).",
             },
             "activities": {
                 "type": "array",

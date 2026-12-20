@@ -38,6 +38,9 @@ repo_url: https://github.com/mpandav-tibco/bw6-plugin-sdk
 repo_name: mpandav-tibco/bw6-plugin-sdk
 edit_uri: ""
 
+extra_css:
+  - stylesheets/extra.css
+
 markdown_extensions:
   - admonition
   - tables
@@ -81,10 +84,6 @@ exclude_docs: |
   HELP-INTEGRATION.md
   COOKBOOK.md
   install-repair-runbook.md
-
-# Pages that are intentionally reachable by link but not listed in the nav.
-not_in_nav: |
-  /examples/*.md
 
 nav:
   - Home: index.md

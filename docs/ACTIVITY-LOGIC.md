@@ -9,13 +9,13 @@ survives a rebuild.
 my-palette/
   palette.yaml                       what the activity is (fields, properties, UI)
   logic/
-    PriceOrderSynchronousActivity.java   YOUR code - created once, never overwritten
+    PriceOrderSynchronousActivity.java   YOUR code - edit freely, never overwritten
   build/                             generated - safe to delete at any time
     workspace/.../runtime/
       PriceOrderInput.java           typed input        (regenerated every build)
       PriceOrderOutput.java          typed output       (regenerated every build)
       PriceOrderActivityBase.java    BW plumbing        (regenerated every build)
-      PriceOrderSynchronousActivity.java   copy of logic/ with the package line fixed
+      PriceOrderSynchronousActivity.java   copy of logic/ with package fixed
 ```
 
 `palette.yaml` and `logic/` are the only things you edit and commit. `build/` is
@@ -206,15 +206,14 @@ protected PriceOrderOutput execute(final PriceOrderInput input) throws Exception
 }
 ```
 
-One activity instance serves concurrent jobs, so the context is held in a
-`ThreadLocal` in the generated base: it is set around the typed call
+One activity instance serves concurrent jobs, so the context is available only
+on the thread executing the activity: it is set around the typed call
 (`execute(...)` for `sync`, `start(...)` for `async`), during `postExecute`
-and `onCancel()`, and cleared in a `finally` block, so it returns `null`
-outside an execution. Call it on the executing thread inside the typed
-method; do not carry the returned context to other threads or retain it
-after the call returns. In particular a `ThreadLocal` does not propagate:
-after `job.setPending(...)` returns, `processContext()` is `null` on the
-thread that later completes the job.
+and `onCancel()`, and returns `null` outside an execution. Call it on the
+executing thread inside the typed method; do not carry the returned context to
+other threads or retain it after the call returns. After `job.setPending(...)`
+returns, `processContext()` is `null` on the thread that later completes the
+job.
 
 Useful `ProcessContext` accessors: `getJobId()`, `getProcessInstanceId()`,
 `getProcessId()`, `getActivityExecutionId()` and `getProcessResource(String)`;
@@ -344,7 +343,5 @@ one). Rules:
 - The SDK ships no connector-specific runtime code. Protocol and product
   behaviour (GraphQL, REST, Kafka, ...) belongs in the connector's own `logic/`
   folder, as `examples/graphql-connector` does.
-- Descriptors that are not loaded from a file (embedded use of the Python API)
-  have no `logic/` folder; the stub is rendered into the build only.
 
 [Descriptor guide](DESCRIPTOR.md) · Next: [Running and testing](running-and-testing.md)

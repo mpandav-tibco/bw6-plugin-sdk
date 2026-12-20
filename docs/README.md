@@ -4,7 +4,7 @@ Two audiences, two homes:
 
 - **Using PaletteKit to build a palette** - read the published site:
   **<https://mpandav-tibco.github.io/bw6-plugin-sdk/>** (concepts, tutorial,
-  descriptor guide and key reference, examples, CLI, MCP, FAQ, support matrix).
+  descriptor guide and key reference, examples, CLI, MCP, FAQ, platforms and limits).
 - **Working on PaletteKit itself** - read the engineering notes in this folder.
 
 The site is built from the user-facing files below with MkDocs (`mkdocs.yml`;

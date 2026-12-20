@@ -34,7 +34,7 @@ starter descriptor and lets you save it.
 | Workspace | The **Files** explorer lists the palette project directory (where `palette.yaml` and the rest of the plugin work live), previews any text file and opens it in the editor; new files can be created from here. |
 | Pipeline | Runs Validate / Plan / Generate / Build / Install / Test against the saved descriptor. Generate/Build/Install/Test run as a background CLI job with streamed log output; BW home and output dir are configurable (BW home remembered). |
 | Templates | Sample descriptors from the SDK examples (plus the built-in starter), previewed and loadable into the editor. |
-| Reference | The descriptor reference (`docs/DESCRIPTOR.md`) with the supported keys and constraints, available offline in the UI. |
+| Reference | The descriptor guide with the supported keys and constraints, available offline in the UI. |
 
 ## Round-trip rules
 
@@ -44,8 +44,8 @@ starter descriptor and lets you save it.
 - Editing the form merges the model onto the last round-trip document, so
   comments, anchors and quoting on untouched nodes survive. Install the
   optional `roundtrip` extra (`pip install -e ".[roundtrip]"` from a checkout;
-  see the [install block](index.md#install)) to enable this; without
-  `ruamel.yaml` the designer falls back to PyYAML and comments are dropped.
+  see the [install block](index.md#install)) to enable this; without it,
+  comments are dropped.
 - Invalid descriptors are never written: save returns the parser error.
 
 ## Screenshots
@@ -87,13 +87,13 @@ log.
 
 The screenshots above are the browser designer, and its **Preview** is
 approximate. These are the real Studio screens for similar descriptors - compare
-the structure with the actual SWT rendering.
+the structure with the real Studio rendering.
 
 ![GraphQL Client shared-resource editor in Studio](assets/studio-sr-editor.png)
 
-*The real Studio shared-resource editor for a GraphQL Client, with native SWT
-controls. This is the graphql-connector example; the section/field structure
-comes from the same descriptor vocabulary the preview sketches.*
+*The real Studio shared-resource editor for a GraphQL Client, with native
+Studio controls. This is the graphql-connector example; the section/field
+structure comes from the same descriptor vocabulary the preview sketches.*
 
 ![GraphQLQuery Input Editor in Studio](assets/studio-activity-input.png)
 
@@ -106,17 +106,10 @@ the editor's tabs (General / Advanced / Input / Output).*
 Name combo repopulates with the client's `Operations` values (`opAlpha`,
 `opBeta`) and selects the current one.*
 
-## HTTP API
-
-The server also exposes a small HTTP API for scripting - state and config
-(`/api/state`, `/api/config`), the schema (`/api/schema`), parse, validate,
-save, plan, render, templates, reference, the pipeline job endpoints (`/api/run`,
-`/api/job`) and the project file endpoints; the authoritative route list is in
-`palettekit/ui/http_server.py`.
-
 ## Notes
 
 - The preview is structural, not pixel-accurate: it shows sections, field
-  order, controls, groups and conditional rules. Real SWT rendering is verified
-  by building and installing the palette into Studio.
-- The UI is read/write on the descriptor and shells out to the CLI for pipeline actions; it does not embed the build. Use `palettekit build` / `palettekit dev` alongside it.
+  order, controls, groups and conditional rules. Real Studio rendering is
+  confirmed by building and installing the palette into Studio.
+- Pipeline actions run the same CLI commands; use `palettekit build` /
+  `palettekit dev` alongside the designer.

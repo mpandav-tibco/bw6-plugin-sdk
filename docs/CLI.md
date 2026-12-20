@@ -86,10 +86,10 @@ palettekit build [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
 | `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
 | `-o, --out OUT` | output directory |
 | `--bw-home BW_HOME` | TIBCO/BW installation home (default: auto-detected) |
-| `--no-install` |  |
+| `--no-install` | stop after assembling build/dist/; do not install into BW6/Studio |
 | `--no-docs` | skip writing the HTML user guide into the palette |
-| `--no-emf-codegen` | reuse the template model Java instead of running EMF codegen |
-| `--jobs JOBS` | parallel EMF codegen jobs |
+| `--no-emf-codegen` | reuse the template model classes instead of regenerating them |
+| `--jobs JOBS` | number of parallel model generation jobs |
 
 ### `palettekit install`
 
@@ -190,8 +190,8 @@ palettekit dev [-h] [-d DESCRIPTOR] [-o OUT] [--bw-home BW_HOME]
 | `--bw-home BW_HOME` | TIBCO/BW installation home (default: auto-detected) |
 | `--interval INTERVAL` | seconds between rebuild checks (default: 2.0) |
 | `--once` | run one build/install cycle and exit |
-| `--no-emf-codegen` |  |
-| `--jobs JOBS` | parallel EMF codegen jobs |
+| `--no-emf-codegen` | reuse the template model classes instead of regenerating them |
+| `--jobs JOBS` | number of parallel model generation jobs |
 
 ### `palettekit uninstall`
 
@@ -231,12 +231,9 @@ palettekit init [-h] [--name NAME] [--package PACKAGE] directory
 
 | Argument | Description |
 |---|---|
-| `directory` |  |
-
-| Argument | Description |
-|---|---|
-| `--name NAME` |  |
-| `--package PACKAGE` |  |
+| `directory` | target directory for the new palette |
+| `--name NAME` | palette name (default: MyTools) |
+| `--package PACKAGE` | Java package and bundle prefix (default: com.example.bw.mytools) |
 
 ### `palettekit doctor`
 
@@ -257,7 +254,7 @@ palettekit clean [-h] [-o OUT]
 
 | Argument | Description |
 |---|---|
-| `-o, --out OUT` |  |
+| `-o, --out OUT` | output directory to remove (default: build) |
 
 ### `palettekit reference`
 
@@ -285,3 +282,4 @@ palettekit docs [-h] [-d DESCRIPTOR] [-o OUT]
 |---|---|
 | `-d, --descriptor DESCRIPTOR` | path to palette.yaml |
 | `-o, --out OUT` | output directory for the guide |
+

@@ -48,8 +48,7 @@ def _render(parser: argparse.ArgumentParser, lines: list[str], level: int) -> No
         else:
             positionals.append((str(action.metavar or action.dest), action.help or ""))
 
-    _table(positionals, lines)
-    _table(options, lines)
+    _table(positionals + options, lines)
 
     sub = _subparsers(parser)
     if sub:
