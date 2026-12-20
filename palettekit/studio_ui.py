@@ -187,7 +187,12 @@ def is_copy_up_to_date(copy_root: Path, bw_home: Path) -> bool:
 def _rewrite_pairs(original: Path, copy: Path) -> list[tuple[str, str]]:
     old = str(original)
     new = str(copy)
+    # Java properties files escape the path (backslashes doubled, ':' as
+    # '\:'), so the plain forms above are not enough there.  Derive every
+    # variant from the real roots instead of recognizing a particular file.
     return [
+        (old.replace("\\", "\\\\").replace(":", "\\:"),
+         new.replace("\\", "\\\\").replace(":", "\\:")),
         (old.replace("\\", "/").replace(":", "\\:"),
          new.replace("\\", "/").replace(":", "\\:")),
         (old.replace("\\", "/"), new.replace("\\", "/")),
@@ -226,6 +231,7 @@ def _rewrite_targets(copy_root: Path) -> list[Path]:
         "bw/*/bin/*.tra",
         "bw/*/domains/**/*.tra",
         "bw/*/domains/**/config.ini",
+        "bw/*/domains/DomainHomes.properties",
         "thor/bin/*.tra",
     )
     for pattern in patterns:

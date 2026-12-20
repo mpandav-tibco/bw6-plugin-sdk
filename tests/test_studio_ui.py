@@ -158,6 +158,49 @@ class RewritePathsTest(unittest.TestCase):
             backup = (copy_root / "bw/6.12/backup/hf/bwappnode.tra").read_text(encoding="utf-8")
             self.assertIn(home_path, backup)
 
+    def test_rewrite_copy_paths_rewrites_domain_homes_properties(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            home = fake_bw_tree(root)
+            copy_root = root / "cache" / "studio-copy"
+
+            native = str(home)
+            posix = native.replace("\\", "/")
+            # java.util.Properties escaping: backslashes doubled, ':' as '\:'.
+            native_escaped = native.replace("\\", "\\\\").replace(":", "\\:")
+            posix_escaped = posix.replace(":", "\\:")
+            properties = copy_root / "bw/6.12/domains/DomainHomes.properties"
+            properties.parent.mkdir(parents=True)
+            properties.write_text(
+                "defaultdomain.domainHome=" + native_escaped + "\n"
+                "defaultdomain.domainHome.escaped=" + posix_escaped + "\n"
+                "defaultdomain.domainHome.posix=" + posix + "\n"
+                "defaultdomain.type=local\n"
+                "unrelated.setting=keep-me\n",
+                encoding="utf-8",
+            )
+
+            count = studio_ui.rewrite_copy_paths(copy_root, home)
+            self.assertGreater(count, 0)
+
+            copy_native = str(copy_root.resolve())
+            copy_escaped = copy_native.replace("\\", "\\\\").replace(":", "\\:")
+            copy_posix = copy_native.replace("\\", "/")
+            copy_posix_escaped = copy_posix.replace(":", "\\:")
+            text = properties.read_text(encoding="utf-8")
+            self.assertIn("defaultdomain.domainHome=" + copy_escaped, text)
+            self.assertIn("defaultdomain.domainHome.escaped=" + copy_posix_escaped, text)
+            self.assertIn("defaultdomain.domainHome.posix=" + copy_posix, text)
+            for stale in (native_escaped, posix_escaped, posix):
+                self.assertNotIn(stale, text)
+            self.assertIn("defaultdomain.type=local", text)
+            self.assertIn("unrelated.setting=keep-me", text)
+
+            # Rewriting an already rewritten copy changes nothing.
+            before = properties.read_text(encoding="utf-8")
+            self.assertEqual(studio_ui.rewrite_copy_paths(copy_root, home), 0)
+            self.assertEqual(properties.read_text(encoding="utf-8"), before)
+
 
 class CopyStateTest(unittest.TestCase):
     def test_prepare_configuration_restores_bundles_info_and_removes_caches(self):
