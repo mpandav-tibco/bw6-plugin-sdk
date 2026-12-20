@@ -1,0 +1,45 @@
+/* Descriptor key reference: keep the wide key tables inside the content
+   column, prevent key names from breaking mid-word, and give the long
+   description column the room it needs. */
+body:has(#descriptor-key-reference) .md-typeset__table {
+  display: block;
+  width: 100%;
+}
+
+body:has(#descriptor-key-reference) .md-typeset table:not([class]) {
+  display: table;
+  table-layout: fixed;
+  width: 100%;
+}
+
+body:has(#descriptor-key-reference) .md-typeset table:not([class]) th,
+body:has(#descriptor-key-reference) .md-typeset table:not([class]) td {
+  min-width: 0;
+  padding: 0.6rem 0.45rem;
+}
+
+body:has(#descriptor-key-reference) .md-typeset table:not([class]) :is(th, td):nth-child(1) {
+  width: 23%;
+}
+
+body:has(#descriptor-key-reference) .md-typeset table:not([class]) :is(th, td):nth-child(2) {
+  width: 20%;
+}
+
+body:has(#descriptor-key-reference) .md-typeset table:not([class]) :is(th, td):nth-child(3) {
+  width: 11%;
+}
+
+body:has(#descriptor-key-reference) .md-typeset table:not([class]) :is(th, td):nth-child(4) {
+  width: 16%;
+}
+
+body:has(#descriptor-key-reference) .md-typeset table:not([class]) :is(th, td):nth-child(5) {
+  width: 30%;
+}
+
+body:has(#descriptor-key-reference) .md-typeset table:not([class]) td:first-child code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}

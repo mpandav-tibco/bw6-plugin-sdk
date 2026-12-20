@@ -8,6 +8,7 @@ with **schemas**; you **build** the palette, then **install** it into Studio,
 where you use it through the **designer** or an **MCP client**.
 
 ```mermaid
+%%{init: {'flowchart': {'nodeSpacing': 18, 'rankSpacing': 24}}}%%
 flowchart LR
     D["palette.yaml<br/>descriptor"] --> G["generate<br/>Eclipse projects"]
     G --> B["build<br/>bundles + p2 repo"]
@@ -38,7 +39,7 @@ model bundle and one runtime bundle. The palette
 Eclipse bundle and Java package names, and `displayName` is the drawer label.
 
 A built palette contains design, model and runtime bundles plus design and
-model feature projects and a p2 repository. The [support matrix](support-matrix.md) lists what
+model feature projects and a p2 repository. [Platforms and limits](support-matrix.md) lists what
 a palette can contain today.
 
 ## Activity
@@ -49,7 +50,7 @@ optional properties rendered in the General and Advanced tabs, and
 input/output/fault schemas.
 
 Every activity gets its own Java package and palette entry in the palette's design bundle, and
-its own SCR runtime component inside the palette's runtime bundle. Activities
+its own runtime component in the palette's runtime bundle. Activities
 are the `activities:` list in the descriptor; see
 [Activities](DESCRIPTOR.md#activities).
 
@@ -69,7 +70,7 @@ palette.
 A shared resource is a reusable configuration object that lives in a
 BusinessWorks project - a connection, credentials, timeouts - created once and
 bound to activities. In the descriptor each shared resource declares `fields`
-with types, defaults and UI hints; PaletteKit generates its EMF model, Studio
+with types, defaults and UI hints; PaletteKit generates its model, Studio
 design UI, runtime factory and feature projects.
 
 Activities bind to one by name with `resource: <ResourceName>`, but a picker

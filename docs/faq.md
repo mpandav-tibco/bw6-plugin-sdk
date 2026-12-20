@@ -26,7 +26,7 @@ Quote values YAML would coerce: `default: "8.25"`, `default: "true"`,
 `version: "1.0"`. Validate after every edit, or use the [designer](UI.md),
 which refuses to save an invalid descriptor.
 
-## `pass --bw-home (or set BW_HOME) to the BW6 installation`
+## Pass --bw-home (or set BW_HOME)
 
 `build`, `install`, `uninstall`, `repair`, `dev`, `engine` and `doctor` need the
 TIBCO home that contains `bw/<version>` and `studio/`:
@@ -63,10 +63,10 @@ Maven/Studio instructions instead.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `No ComponentFactory found for activity type ...` | SCR factory PID does not use the TIBCO prefix | keep `com.tibco.bw.palette.<palette>.<Activity>` as the factory PID |
+| `No ComponentFactory found for activity type ...` | activity factory ID does not use the TIBCO prefix | keep `com.tibco.bw.palette.<palette>.<Activity>` as the activity factory ID |
 | Launch configuration misses the palette bundles | Studio runtime target is stale | run `palettekit install` again; it refreshes the target and launch configuration |
 | `Duplicate definition of element {...}` | duplicate XSD element | check custom XSD edits; the generator emits one definition per descriptor element |
-| `prefix cannot be "null" when creating a QName` | genxdm element built with a null prefix | pass `""` for unqualified elements |
+| `prefix cannot be "null" when creating a QName` | XML element created without a namespace prefix | pass `""` for unqualified elements |
 | Invalid conversion from string to int/decimal/boolean | literal text mapped to typed XSD elements | use `xs:int()`, `xs:decimal()`, `xs:boolean()` in the mapping |
 | `NullPointerException: ... "eAttributes" is null` during activity init | process saved against an older activity model | delete and re-import a fresh sample application |
 
@@ -118,11 +118,11 @@ It checks the palette directory, the palette link and the expected feature IUs,
 restores missing files/link from `build/dist/palette/<version>`, and reinstalls
 missing p2 units. If it reports `manual_repair_required`, read
 `bw/palettes/<palette>/install-report.json`, rebuild and re-run install; the
-report keeps `previous_repo` and `previous_ius` for a p2 rollback. Always keep
-`build/dist/palette/<version>/p2repos` for repair and rollback.
+report keeps the previous p2 repository and feature versions for rollback.
+Always keep `build/dist/palette/<version>/p2repos` for repair and rollback.
 
 ## Where to get help
 
-- Search the docs: [Concepts](concepts.md), [Tutorial](tutorial.md), [Descriptor guide](DESCRIPTOR.md), [Examples](examples/index.md), [CLI reference](CLI.md), [Support matrix](support-matrix.md); `palettekit <command> --help` lists command options.
+- Search the docs: [Concepts](concepts.md), [Tutorial](tutorial.md), [Descriptor guide](DESCRIPTOR.md), [Examples](examples/index.md), [CLI reference](CLI.md), [Platforms and limits](support-matrix.md); `palettekit <command> --help` lists command options.
 - `palettekit doctor --bw-home "$BW_HOME"` (add `--json` for automation) checks the install.
 - Open an issue at [github.com/mpandav-tibco/bw6-plugin-sdk/issues](https://github.com/mpandav-tibco/bw6-plugin-sdk/issues) with the command, descriptor excerpt, full error output, `doctor` output, OS and BW/Studio versions, and the engine log if relevant.

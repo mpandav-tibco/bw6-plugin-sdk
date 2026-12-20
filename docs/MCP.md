@@ -6,9 +6,8 @@ client) can build, test and manage a PaletteKit plugin interactively: read and
 write the descriptor, validate it, preview the Studio UI, plan, generate,
 build, install, run the demo test suite and edit project files.
 
-It is plain Python with no web framework and reuses the same descriptor
-parser, schema (PyYAML for the document, `jsonschema` for validation), planner
-and designer helpers as the CLI and UI.
+It uses the same descriptor parser, validation schema, planner and designer
+helpers as the CLI and UI.
 
 ## Running
 
@@ -21,9 +20,8 @@ palettekit mcp -d path/to/palette.yaml --root dir  # override the sandbox root
 From a source checkout use `./bin/palettekit mcp ...`; every flag is in the
 [CLI reference](CLI.md#palettekit-mcp).
 
-The transport is MCP's stdio framing: newline-delimited JSON-RPC 2.0 messages
-on stdin/stdout. Only protocol messages are written to stdout; command output
-is captured inside tool results.
+The server speaks JSON-RPC 2.0 over stdio; command output is captured inside
+tool results and never mixed into the protocol stream.
 
 ## Client configuration
 
@@ -159,14 +157,10 @@ version, notifications receive no response, and a failed `tools/call` returns
   `reportOut`) is confined to the tool root (the descriptor's parent by
   default); the descriptor passed with `-d` itself is always allowed. Configure
   `--root` so it covers everything the tools need.
-- `files_list`, `file_read` and `file_write` use the same path-traversal checks
-  as the designer UI; `file_write` also respects the UI's text-extension
-  allowlist.
+- `files_list`, `file_read` and `file_write` stay inside the tool root and only
+  edit text files.
 - `descriptor_write` never writes a descriptor that fails the real parser or
   the JSON Schema.
-- CLI steps run as subprocesses with stdin disconnected from the protocol pipe;
-  their output is captured into the tool result, never mixed into the
-  JSON-RPC stream.
 - Tool output can contain descriptor contents (including credentials or
   tokens stored in `palette.yaml`) and build logs. Treat it like the files
   themselves and only connect clients to projects you trust.

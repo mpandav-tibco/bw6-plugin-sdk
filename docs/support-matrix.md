@@ -4,11 +4,11 @@ What PaletteKit supports today, and where validation stops.
 
 ## Platforms
 
-| Platform | What is verified |
+| Platform | What works today |
 |---|---|
 | macOS (aarch64) | BW 6.12 / Business Studio 4.0 end to end: build, install, Studio and the headless engine |
 | Windows 11 | CLI pipeline against BW 6.12 hotfix 4 (`validate`, `plan`, `generate`, `build`, `install`, `repair`, `uninstall`, `dev`); headless engine against BW 6.13 |
-| Linux | Not validated with BW or Business Studio |
+| Linux | Not tested with BW or Business Studio |
 
 BW6 is auto-detected from the TIBCO/BW home. Generated code compiles against
 BW 6.12 and 6.13; 6.13 console differences are listed below.
@@ -32,19 +32,12 @@ BW 6.12 and 6.13; 6.13 console differences are listed below.
 | Headless engine | sync/starter/async activities, shared resources, `.bwt` suites, OSGi console, clean exit, JUnit 5 extension |
 | Demo app generation | `palettekit test --generate-demo` creates the BW application and process `.bwp`, writes sample values and optionally exports an EAR |
 | Unit tests (engine-free) | `palettekit test --unit` creates user-owned `logic/test/<Activity>LogicTest.java` stubs and runs them with BW's JUnit 5 jars, no engine or Maven |
-| Distribution packaging | deterministic `<Name>-<version>.zip` with palette payload, `INSTALL.md`, silent-install properties, BOM, `release_build.xml`, `MANIFEST.json` and `SHA256SUMS`; `install --package` verifies integrity and zip-slip safety |
+| Distribution packaging | deterministic `<Name>-<version>.zip` with palette payload, `INSTALL.md`, silent-install properties, BOM, `release_build.xml`, `MANIFEST.json` and `SHA256SUMS`; `install --package` verifies the package before installing |
 
 ## Key limitations
 
 **Studio and property UI**
 
-- A SWTBot sweep in `tools/qa-studio-ui-macos/` exercises every PaletteKit example palette
-  in a real TIBCO Business Studio 6.12 session; the per-item evidence matrix lives
-  in that folder's `COVERAGE.md`.
-- Verified in Studio: property controls, field states and rules, tabs and
-  sections, references and pickers, dynamic schema editor tabs, imported
-  XSD/WSDL field rendering, starter/async/signal-in pages, SR inheritance and
-  multi-SR palettes; the per-item list is in that folder's `COVERAGE.md`.
 - **Conditional rules work per section or tab** - they cannot cross sections or
   tabs.
 - **`valuesFrom` lists scalars** or collections of scalars, and does not
@@ -59,8 +52,8 @@ BW 6.12 and 6.13; 6.13 console differences are listed below.
   `.bwp` itself and validates it in a second console session; no `.bwt` is
   created.
 - Demo-generator limits: SR-picker properties get a generated backing
-  shared-resource instance, but an end-to-end engine deploy of the generated demo
-  is not re-verified; dynamic-schema activities can still fail bwdesign
+  shared-resource instance, but an end-to-end engine run of the generated demo
+  has not been tested yet; dynamic-schema activities can still fail bwdesign
   validation when the sample input has required elements the demo binding cannot
   fill; properties without a default get a type sample.
 - Imported XSD/WSDL supports sequences, nested/global elements, optional and
@@ -68,30 +61,27 @@ BW 6.12 and 6.13; 6.13 console differences are listed below.
   Attributes, `xs:choice`, `xs:any`, substitution groups, mixed content,
   recursion, derivation, groups, repeating particles and non-string enums fail
   loading with a named error. Remote schemas are not fetched. Imported fields
-  behave like inline fields, but a dedicated engine run is unverified.
+  behave like inline fields, but a full engine run has not been tested yet.
 
 **Platforms and the engine**
 
-- Linux is not validated with BW or Studio.
+- Linux is not supported with BW or Studio.
 - On BW 6.13, **`.bwt` suites need test mode, which stops process starters** and
   the runner answers `this.system is null`; use `test --unit` or run the demo in
   Studio. The engine needs a local BW installation and BW's bundled JRE.
-- Windows engine validation is BW 6.13 only; macOS is BW 6.12.
+- On Windows the engine works with BW 6.13 only; on macOS with BW 6.12.
 
 **Install, packaging and docs**
 
-- **Install is not transactional**: p2 profile operations are external and
-  stateful. Install has preflight, filesystem rollback and best-effort restore;
-  use `palettekit repair` and the [troubleshooting guide](faq.md#repair-a-partial-install).
-- Universal Installer files are generated and structure-validated only; building
-  and running a real Universal Installer package is unverified. Use
-  `palettekit install --package` or the generated `INSTALL.md`.
-- PaletteKit is installed from the checkout; no wheel/sdist is published. Only
-  `ruamel.yaml` is optional (comment-preserving designer edits); `jsonschema` is
-  required.
-- Generated help and custom icons have not been checked in a running Studio.
+- **Install is not transactional**: if an install is interrupted, run
+  `palettekit repair` and see the
+  [troubleshooting guide](faq.md#repair-a-partial-install).
+- Universal Installer files are generated but not tested as a full Universal
+  Installer build; use `palettekit install --package` or the generated
+  `INSTALL.md`.
+- Generated help and custom icons have not been tried in a running Studio yet.
 - Native TIBCO shared resources (JMS, JDBC, HTTP, SSL, Identity, ...) are not
-  reimplemented. References from generated resources: SSL Client is verified
-  end to end on 6.13; Identity storage is verified on 6.12; binding Identity,
-  OAuth Configuration, HTTP Proxy and HTTP Client into a running application
-  is unverified.
+  reimplemented. References from generated resources: SSL Client works end to
+  end on 6.13; Identity storage works on 6.12; binding Identity, OAuth
+  Configuration, HTTP Proxy and HTTP Client into a running application has not
+  been tested yet.

@@ -100,7 +100,7 @@ def _value_map_schema() -> dict:
                        "additionalProperties": _desc(_SCALAR,
                                                      "Value written into the field for this source value."),
                        "description": "Mapping from source-field values to the values written into "
-                       "this field and its model attribute (for example {HTTP: 80, HTTPS: 443})."},
+                       "this field (for example {HTTP: 80, HTTPS: 443})."},
         },
     }
 
@@ -120,7 +120,7 @@ def _value_source_schema() -> dict:
                               "shared resource for a concrete activity."),
             "field": _desc(_FIELD_PATH,
                            "Field path on resource: dot-separated identifiers descending through nested "
-                           "object fields (flattened to the EMF attribute). Must be paired with resource."),
+                           "object fields. Must be paired with resource."),
         },
         "oneOf": [
             {"required": ["property"]},
@@ -174,13 +174,12 @@ def _field_base_properties() -> dict:
         "tooltip": {"type": "string",
                     "description": "Hover text for the field's control. Defaults to empty."},
         "default": _desc(_SCALAR,
-                         "Seed value stored in the model (also the EMF attribute default). "
-                         "Defaults to empty."),
+                         "Seed value stored in the model. Defaults to empty."),
         "optional": {"type": "boolean",
                      "description": "True makes the field optional: minOccurs=\"0\" in activity "
                      "schemas and a non-required model attribute; for a BW resource-reference "
-                     "field it also selects an OPTIONAL_SINGULAR instead of a MANDATORY_SINGULAR "
-                     "dependency. Defaults to false."},
+                     "field it also makes the resource dependency optional instead of mandatory. "
+                     "Defaults to false."},
         "section": {"type": "string",
                     "description": "Form section grouping the field in the shared-resource editor "
                     "(one generated section class per section). Defaults to General. A field naming "
@@ -209,7 +208,7 @@ def _field_control_properties() -> dict:
                             "description": "Snake-case alias of moduleProperty (moduleProperty "
                             "takes precedence when both are set)."},
         "hidden": {"type": "boolean",
-                   "description": "True keeps the EMF attribute (saved and loaded) but does not "
+                   "description": "True keeps the model attribute (saved and loaded) but does not "
                    "render the field in the UI; hidden fields cannot drive conditional rules. "
                    "Defaults to false."},
         "placeholder": {"type": "string",
@@ -225,14 +224,12 @@ def _field_control_properties() -> dict:
                     "customizing the generated table's labels, widths and cell editors."},
         "visibleWhen": {"$ref": "#/$defs/rule",
                         "description": "Conditional rule: hide this field (and exclude it from the "
-                        "layout) unless the rule matches another field in the same section. The "
-                        "loader also reads the visible_when, showWhen, show_when and shownWhen "
-                        "spellings."},
+                        "layout) unless the rule matches another field in the same section. Also "
+                        "accepts the visible_when, showWhen, show_when and shownWhen spellings."},
         "visible_when": {"$ref": "#/$defs/rule",
                          "description": "Snake-case alias of visibleWhen."},
         "shownWhen": {"$ref": "#/$defs/rule",
-                      "description": "Alias of visibleWhen (the loader also reads showWhen, "
-                      "show_when and visible_when); visibleWhen wins when both are set."},
+                      "description": "Alias of visibleWhen (visibleWhen wins when both are set)."},
         "enabledWhen": {"$ref": "#/$defs/rule",
                         "description": "Conditional rule: keep the field visible but "
                         "enable/disable it (recursively) unless the rule matches. Alias enabled_when."},
@@ -250,7 +247,7 @@ def _field_control_properties() -> dict:
                        "tooltip on mismatch."},
         "valueMap": {"$ref": "#/$defs/valueMap",
                      "description": "Listen to another field and write the mapped value into this "
-                     "field and its model attribute."},
+                     "field."},
     }
 
 
@@ -304,7 +301,7 @@ def _property_identity_properties() -> dict:
     """Property identity, type, default and tab properties."""
     return {
         "name": _desc(_IDENTIFIER,
-                      "Property name; becomes the EMF feature and the get<Name>() runtime "
+                      "Property name; becomes the model attribute and the get<Name>() runtime "
                       "accessor. Required, unique per activity, an identifier and not a reserved "
                       "Java word."),
         "label": {"type": "string",
@@ -395,15 +392,13 @@ def _property_control_properties() -> dict:
                  "description": "Static allowed values for a combo or radio control (string "
                  "properties only; do not combine with valuesFrom)."},
         "options": {"type": "array", "items": {"type": "string"},
-                    "description": "Alias of enum (enum takes precedence when both are set); "
-                    "static combo/radio values for string properties."},
+                    "description": "Alias of enum (enum takes precedence when both are set)."},
         "valuesFrom": {"$ref": "#/$defs/valueSource",
                        "description": "Dynamic combo values from another property of the same "
                        "activity ({property: <name>}) or from a shared-resource field "
                        "({resource: <name>, field: <path>}, field may be a dotted path through "
-                       "nested object fields). Combo controls only; not combined with enum. The "
-                       "loader also accepts a bare property-name string, which the schema does "
-                       "not."},
+                       "nested object fields). Combo controls only; not combined with enum. Also "
+                       "accepts a bare property name as shorthand."},
         "validation": {"$ref": "#/$defs/validation",
                        "description": "Bounds for spinner controls ({min, max}); must be a "
                        "mapping when present."},
@@ -415,17 +410,15 @@ def _property_rule_properties() -> dict:
     return {
         "visibleWhen": {"$ref": "#/$defs/rule",
                         "description": "Conditional rule: hide the property's whole row unless "
-                        "the rule matches another property in the same tab. The loader also reads "
-                        "the visible_when, showWhen, show_when and shownWhen spellings; buttons "
-                        "may be targets."},
+                        "the rule matches another property in the same tab. Also accepts the "
+                        "visible_when, showWhen, show_when and shownWhen spellings; buttons may "
+                        "be targets."},
         "visible_when": {"$ref": "#/$defs/rule",
                          "description": "Snake-case alias of visibleWhen."},
         "showWhen": {"$ref": "#/$defs/rule",
-                     "description": "Alias of visibleWhen (the loader also reads show_when and "
-                     "shownWhen)."},
+                     "description": "Alias of visibleWhen."},
         "shownWhen": {"$ref": "#/$defs/rule",
-                      "description": "Alias of visibleWhen (the loader also reads showWhen, "
-                      "show_when and visible_when); visibleWhen wins when both are set."},
+                      "description": "Alias of visibleWhen (visibleWhen wins when both are set)."},
         "enabledWhen": {"$ref": "#/$defs/rule",
                         "description": "Conditional rule: enable/disable the property "
                         "(recursively) unless the rule matches. Alias enabled_when; buttons may "

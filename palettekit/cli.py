@@ -130,13 +130,14 @@ def _add_build_parser(sub: argparse._SubParsersAction) -> None:
     p_build = sub.add_parser("build", help="generate, compile, jar and publish a p2 repo")
     _add_common_args(p_build)
     p_build.add_argument("--bw-home", help="TIBCO/BW installation home (default: auto-detected)")
-    p_build.add_argument("--no-install", action="store_true")
+    p_build.add_argument("--no-install", action="store_true",
+                         help="stop after assembling build/dist/; do not install into BW6/Studio")
     p_build.add_argument("--no-docs", action="store_true",
                          help="skip writing the HTML user guide into the palette")
     p_build.add_argument("--no-emf-codegen", action="store_true",
-                         help="reuse the template model Java instead of running EMF codegen")
+                         help="reuse the template model classes instead of regenerating them")
     p_build.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 2),
-                         help="parallel EMF codegen jobs")
+                         help="number of parallel model generation jobs")
 
 
 def _add_install_parser(sub: argparse._SubParsersAction) -> None:
@@ -223,9 +224,10 @@ def _add_dev_parser(sub: argparse._SubParsersAction) -> None:
     p_dev.add_argument("--interval", type=float, default=2.0,
                        help="seconds between rebuild checks (default: 2.0)")
     p_dev.add_argument("--once", action="store_true", help="run one build/install cycle and exit")
-    p_dev.add_argument("--no-emf-codegen", action="store_true")
+    p_dev.add_argument("--no-emf-codegen", action="store_true",
+                       help="reuse the template model classes instead of regenerating them")
     p_dev.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 2),
-                       help="parallel EMF codegen jobs")
+                       help="number of parallel model generation jobs")
 
 
 def _add_uninstall_parser(sub: argparse._SubParsersAction) -> None:
@@ -246,9 +248,11 @@ def _add_repair_parser(sub: argparse._SubParsersAction) -> None:
 
 def _add_init_parser(sub: argparse._SubParsersAction) -> None:
     p_init = sub.add_parser("init", help="create a starter palette descriptor")
-    p_init.add_argument("directory")
-    p_init.add_argument("--name", default="MyTools")
-    p_init.add_argument("--package", default="com.example.bw.mytools")
+    p_init.add_argument("directory", help="target directory for the new palette")
+    p_init.add_argument("--name", default="MyTools",
+                        help="palette name (default: MyTools)")
+    p_init.add_argument("--package", default="com.example.bw.mytools",
+                        help="Java package and bundle prefix (default: com.example.bw.mytools)")
 
 
 def _add_doctor_parser(sub: argparse._SubParsersAction) -> None:
@@ -259,7 +263,8 @@ def _add_doctor_parser(sub: argparse._SubParsersAction) -> None:
 
 def _add_clean_parser(sub: argparse._SubParsersAction) -> None:
     p_clean = sub.add_parser("clean", help="remove build output")
-    p_clean.add_argument("-o", "--out", default="build")
+    p_clean.add_argument("-o", "--out", default="build",
+                         help="output directory to remove (default: build)")
 
 
 def _add_reference_parser(sub: argparse._SubParsersAction) -> None:
