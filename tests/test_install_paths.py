@@ -112,6 +112,20 @@ class ProfileReadingTest(unittest.TestCase):
             self.assertEqual(installmod._read_latest_profile_text(home), "")
             self.assertEqual(installmod._installed_iu_ids(home), set())
 
+    def test_corrupt_newest_profile_falls_back_to_previous(self):
+        with tempfile.TemporaryDirectory() as td:
+            home = fake_bw_home(Path(td))
+            write_profile(home, "<unit id='com.acme.old' version='1.0.0'/>",
+                          filename="1.profile.gz", mtime=1000)
+            directory = (home / "eclipse-platform" / "bundlepool" / "1.0"
+                         / "org.eclipse.equinox.p2.engine" / "profileRegistry"
+                         / "TIBCOBusinessStudio-4.0.profile")
+            truncated = directory / "2.profile.gz"
+            truncated.write_bytes(b"truncated gzip")
+            os.utime(truncated, (2000, 2000))
+            self.assertIn("com.acme.old", installmod._read_latest_profile_text(home))
+            self.assertEqual(installmod._installed_iu_ids(home), {"com.acme.old"})
+
     def test_single_and_double_quoted_units(self):
         with tempfile.TemporaryDirectory() as td:
             home = fake_bw_home(Path(td))

@@ -1,0 +1,1 @@
+FetchData	Auth Type	Username	Password	Use Proxy	Proxy Host

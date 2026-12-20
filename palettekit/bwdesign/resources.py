@@ -218,7 +218,7 @@ def _add_resource_variables(text: str, app: DemoApp) -> str:
     package = app.package or app.name.lower()
     variables = "".join(
         f'<bpws:variable name="{_escape_xml_attr(binding.variable)}" '
-        'sca-bpel:hotUpdate="true" sca-bpel:privateProperty="false" '
+        'sca-bpel:hotUpdate="true" sca-bpel:privateProperty="true" '
         'sca-bpel:property="yes" '
         f'sca-bpel:sharedResourceType="{_escape_xml_attr(binding.type_qname)}" '
         'type="xsd:string">'

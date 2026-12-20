@@ -1,0 +1,4 @@
+GraphQLQuery	GraphQL Client	Operation Name	Timeout Override (ms)
+GraphQLMutation	GraphQL Client	Operation Name	Timeout Override (ms)
+GraphQLAsyncRequest	GraphQL Client	Operation Name	Timeout Override (ms)
+GraphQLSubscription	GraphQL Client	Subscription Query	Variables JSON	Operation Name

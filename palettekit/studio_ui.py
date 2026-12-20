@@ -219,6 +219,19 @@ def _rewrite_targets(copy_root: Path) -> list[Path]:
                 if filename.endswith(".lock"):
                     continue
                 targets.append(Path(dirpath) / filename)
+    # BW command wrappers (.tra) and appnode domain configs also embed the
+    # installation root.  Without rewriting them a copied bwdesign/bwappnode
+    # would resolve its Eclipse home and JDK from the real install.
+    patterns = (
+        "bw/*/bin/*.tra",
+        "bw/*/domains/**/*.tra",
+        "bw/*/domains/**/config.ini",
+        "thor/bin/*.tra",
+    )
+    for pattern in patterns:
+        for path in sorted(copy_root.glob(pattern)):
+            if path.is_file() and path not in targets:
+                targets.append(path)
     return targets
 
 

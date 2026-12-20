@@ -24,12 +24,15 @@ def _read_latest_profile_text(bw_home: Path) -> str:
                 / "org.eclipse.equinox.p2.engine" / "profileRegistry")
     profiles = sorted(registry.glob("*.profile/*.profile.gz"),
                       key=lambda p: p.stat().st_mtime, reverse=True)
-    if not profiles:
-        return ""
-    try:
-        return gzip.open(profiles[0], "rt", errors="ignore").read()
-    except OSError:
-        return ""
+    # Studio can exit mid-write and leave a truncated snapshot behind; fall
+    # back to the newest snapshot that still decompresses instead of failing
+    # every later install/uninstall with an EOFError.
+    for profile in profiles:
+        try:
+            return gzip.open(profile, "rt", errors="ignore").read()
+        except (OSError, EOFError):
+            continue
+    return ""
 
 
 def _installed_iu_ids(bw_home: Path) -> set[str]:

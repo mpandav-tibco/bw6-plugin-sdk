@@ -160,3 +160,11 @@ edit-part model for the selected activity. No coordinates are hard-coded.
 
 A separate macOS harness that sweeps every example palette lives in
 `tools/qa-studio-ui-macos/` (see its README).
+
+## Windows sweep harness
+
+`tools/qa-studio-ui-windows/sweep.py` sweeps every example in the Studio UI
+validation queue through real Studio on Windows, one Studio session at a time,
+and writes JUnit XML, Studio logs and a results summary. See `SWEEP.md` for the
+case list, options and the latest sweep results.
+
